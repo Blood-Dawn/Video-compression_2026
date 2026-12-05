@@ -56,6 +56,21 @@ def cleanup(video_path) -> bool:
     return not folder.exists()
 
 
+def open_video(video) -> None:
+    """Open ``video`` in the system's default player.
+
+    Windows uses the shell association, macOS uses ``open``, and other
+    systems use ``xdg-open``. Raises OSError when the opener is not available.
+    """
+    import subprocess
+    if sys.platform.startswith("win"):
+        os.startfile(str(video))              # type: ignore[attr-defined]
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", str(video)])
+    else:
+        subprocess.Popen(["xdg-open", str(video)])
+
+
 def _run_gui(initial: str | None) -> int:
     import tkinter as tk
     from tkinter import filedialog, messagebox
@@ -106,13 +121,14 @@ def _run_gui(initial: str | None) -> int:
             return
         state["video"] = video
         pw_var.set("")
+        try:
+            open_video(video)
+        except OSError as e:
+            msg_var.set(f"Unlocked, but no video player could be opened ({e}). "
+                        f"The file is at {video}. Close this window to delete it.")
+            return
         msg_var.set("Playing now. Close this window when you are done. "
                     "The unlocked copy is deleted when you close it.")
-        try:
-            os.startfile(str(video))          # Windows default player
-        except AttributeError:                # non-Windows dev runs
-            import subprocess
-            subprocess.Popen(["xdg-open", str(video)])
 
     def done():
         if state["video"] is not None and not cleanup(state["video"]):

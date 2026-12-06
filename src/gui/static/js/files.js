@@ -446,6 +446,11 @@ function playSegment(url, path) {
     detail.style.display = '';
     detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
+  // The Clip details panel slides in from the right and stays hidden until
+  // opened. Row clicks open it through showMetricsDetail; playing a clip from
+  // anywhere else (Unlock and play) must open it too, or the player is there
+  // but off screen.
+  if (typeof window.xMetricsOpen === 'function') window.xMetricsOpen();
 }
 
 function closeHomePreview() {

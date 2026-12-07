@@ -488,17 +488,18 @@ def run_pipeline(
     MODES:
     mode0 (default): All post-warmup frames are buffered and encoded. Baseline
                      H.264 dual-CRF ROI encoding on every frame.
-    mode1:           Frame gating, the only mode that drops frames. Only frames
-                     with detected foreground activity are buffered. Segments
-                     are formed from active frames only, reducing storage when
-                     the scene is mostly static.
+    mode1:           Frame gating. Only frames with detected foreground
+                     activity are buffered. Segments are formed from active
+                     frames only, reducing storage when the scene is mostly
+                     static.
     mode2:           Background keyframe plus object patches. Every frame is
                      kept; each is built by compositing the detected bounding
                      boxes over the latest clean background frame, so a frame
                      with no objects is just the clean background.
-    mode3:           Object-only output. Every frame is kept, and pixels
-                     outside each detected bounding box are blacked out before
-                     encoding, so a frame with no objects is plain black.
+    mode3:           Object-only output. Like mode1, only frames with a
+                     detected object are kept, and pixels outside each detected
+                     bounding box are blacked out before encoding. Empty
+                     frames would be plain black, so they are dropped.
 
     Args:
         input_source: Camera index (int) or video file / CDnet scene path (str).
@@ -1180,7 +1181,7 @@ def run_pipeline(
                     break
 
             if not mode_decision.buffer_frame:
-                # Mode 1 only: a frame with no activity is not part of any segment
+                # Modes 1 and 3: a frame with no activity is not part of any segment
                 continue
 
             # Full-frame output upscale - increases the output video resolution.

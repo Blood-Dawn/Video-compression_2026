@@ -1,0 +1,86 @@
+# Build the macOS app (folder build zipped for download).
+#
+# Runs PyInstaller with installer/svcs.spec on a GitHub macOS runner (Apple
+# Silicon) and uploads SVCS-macOS-arm64.zip as a run artifact. It does not
+# publish a Release. The app is not signed or notarized, so the first launch
+# needs right click > Open. FFmpeg is not bundled on macOS yet; the app uses
+# the one on PATH (brew install ffmpeg).
+#
+# Triggers: manual, pushes to this branch, and version tags (v*).
+
+name: macOS build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/macos-build"]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Build macOS app (arm64)
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          lfs: true   # yolov8n.onnx may be tracked via LFS
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: false
+
+      - name: Install FFmpeg (smoke test only)
+        run: brew install ffmpeg
+
+      - name: Install the app and PyInstaller
+        run: |
+          set -euo pipefail
+          uv python install 3.11
+          uv venv --python 3.11 .venv
+          uv pip install --python .venv/bin/python . pyinstaller
+
+      - name: Build with PyInstaller
+        run: |
+          set -euo pipefail
+          .venv/bin/pyinstaller installer/svcs.spec --noconfirm --clean
+          ls -la dist/SVCS | head -40
+
+      - name: Smoke-test the app
+        run: |
+          set -euo pipefail
+          ./dist/SVCS/SVCS --host 127.0.0.1 --port 5057 --no-browser --no-sync > smoke.log 2>&1 &
+          APP_PID=$!
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:5057/; then ok=1; break; fi
+            sleep 2
+          done
+          kill "${APP_PID}" || true
+          tail -n 60 smoke.log || true
+          if [ "${ok}" != "1" ]; then echo "SVCS did not start"; exit 1; fi
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          cat > dist/SVCS/README-macOS.txt <<'TXT'
+          SVCS for macOS (Apple Silicon)
+
+          1. Install FFmpeg once: brew install ffmpeg
+          2. Right click SVCS (the black terminal icon) and choose Open, then Open again.
+             macOS asks because this build is not signed.
+          3. A terminal window starts the app and the dashboard opens in your browser.
+          TXT
+          ditto -c -k --keepParent dist/SVCS dist/SVCS-macOS-arm64.zip
+          ls -lh dist/SVCS-macOS-arm64.zip
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SVCS-macOS-arm64
+          path: dist/SVCS-macOS-arm64.zip
+          if-no-files-found: error

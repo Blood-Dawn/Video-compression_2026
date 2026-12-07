@@ -502,7 +502,7 @@ def scan_once(
         # polls of an empty/settled folder do not spam the history).
         if attempted > 0:
             _record_batch_job(watch_root, pass_started, attempted, done,
-                              interrupted, errors)
+                              interrupted, errors, mode=mode, preset=preset)
     return done
 
 
@@ -548,7 +548,7 @@ def _cap_blocks(output_dir) -> bool:
 
 
 def _record_batch_job(watch_root, pass_started, attempted, done,
-                      interrupted, errors) -> None:
+                      interrupted, errors, mode=None, preset=None) -> None:
     """Persist one batch pass to the job history. Best effort, never raises.
 
     ``errors`` is this pass's own collection (never a diff of the shared
@@ -575,7 +575,11 @@ def _record_batch_job(watch_root, pass_started, attempted, done,
             ended_at=time.time(),
             status=status,
             counts={"files": attempted, "compressed": len(done),
-                    "skipped": failed},
+                    "skipped": failed,
+                    # Mode and preset let the Recent Jobs list filter
+                    # auto-compress passes the same way as manual runs.
+                    "mode": mode or DEFAULT_MODE,
+                    **({"preset": str(preset)} if preset else {})},
             bytes_in=sum(int(e.get("src_bytes", 0) or 0) for e in done),
             bytes_out=sum(int(e.get("out_bytes", 0) or 0) for e in done),
             error="; ".join(errors[-3:]) if errors else None,

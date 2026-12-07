@@ -749,6 +749,23 @@
     .job-file .jf-size { color:var(--text-dim); white-space:nowrap; }
     .job-file .jf-missing { color:var(--red); }
     .job-files-more { font-family:var(--mono); font-size:0.75rem; color:var(--text-dim); padding:0.1rem 0.4rem; }
+    /* Recent Jobs filter and sort toolbar, panel and active-filter chips. */
+    .jobs-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; padding:0.45rem 0.75rem; border-bottom:1px solid var(--border); font-family:var(--mono); font-size:0.75rem; }
+    .jobs-toolbar .jf-q { flex:1 1 12rem; min-width:0; }
+    .jobs-toolbar .jf-sort-label { display:flex; align-items:center; gap:0.35rem; color:var(--text-dim); }
+    .jobs-toolbar .jf-toggle { font-size:0.75rem; padding:0.15rem 0.6rem; }
+    .jobs-filter-panel { display:grid; grid-template-columns:repeat(auto-fill,minmax(13rem,1fr)); gap:0.5rem 0.9rem; padding:0.5rem 0.75rem; border-bottom:1px solid var(--border); font-family:var(--mono); font-size:0.72rem; }
+    .jobs-filter-panel[hidden], .jobs-chips[hidden], .jobs-toolbar[hidden], .jf-dates[hidden] { display:none; }
+    .jf-group { border:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:0.3rem 0.6rem; align-items:center; }
+    .jf-group legend { color:var(--text-dim); letter-spacing:0.08em; text-transform:uppercase; font-size:0.68rem; margin-bottom:0.2rem; padding:0; }
+    .jf-group input[type=number] { width:5.5rem; }
+    .jf-check { display:inline-flex; align-items:center; gap:0.25rem; white-space:nowrap; }
+    .jf-dates { display:flex; flex-wrap:wrap; gap:0.4rem; }
+    .jobs-chips { display:flex; flex-wrap:wrap; gap:0.35rem; padding:0.4rem 0.75rem; border-bottom:1px solid var(--border); }
+    .jf-chip { font-family:var(--mono); font-size:0.7rem; padding:0.12rem 0.5rem; border:1px solid var(--teal, var(--border)); border-radius:999px; background:rgba(31,212,200,0.08); color:var(--text); cursor:pointer; }
+    .jf-chip:hover, .jf-chip:focus-visible { background:rgba(31,212,200,0.18); }
+    .jf-chip.jf-clear { border-style:dashed; background:transparent; color:var(--text-dim); }
+    .job-row .job-mode { color:var(--text-dim); border:1px solid var(--border); border-radius:3px; padding:0 0.3rem; font-size:0.68rem; }
 
     /* ─────────────── PROGRESS BAR ─────────────── */
     .progress-row {
@@ -3961,6 +3978,15 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <span id="jobs-count" class="jobs-count"></span>
               <button class="btn btn-ghost jobs-refresh" onclick="loadRecentJobs()" title="Refresh" aria-label="Refresh recent jobs">↻</button>
             </div>
+            <!-- Filter and sort (job_filters.js holds the logic; ui.js builds
+                 the controls on first load, so this stays hidden without JS). -->
+            <div class="jobs-toolbar" id="jobs-toolbar" role="search" aria-label="Filter and sort recent jobs" hidden>
+              <input type="search" id="jf-q" class="jf-q" placeholder="Search name or file" aria-label="Search jobs by name or file name" autocomplete="off">
+              <label class="jf-sort-label">Sort <select id="jf-sort" aria-label="Sort jobs"></select></label>
+              <button type="button" class="btn btn-ghost jf-toggle" id="jf-toggle" aria-expanded="false" aria-controls="jf-panel">Filters <span id="jf-badge"></span></button>
+            </div>
+            <div class="jobs-filter-panel" id="jf-panel" hidden></div>
+            <div class="jobs-chips" id="jf-chips" aria-live="polite" hidden></div>
             <div id="jobs-list">
               <div class="jobs-empty">No jobs yet. Finished compressions (manual runs and auto-compress batches) will be listed here.</div>
             </div>
@@ -4885,6 +4911,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/files.js') }}"></script>
   <script src="{{ url_for('static', filename='js/demo.js') }}"></script>
   <script src="{{ url_for('static', filename='js/encryption.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/job_filters.js') }}"></script>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
   <script src="{{ url_for('static', filename='js/hls.js') }}"></script>
   <script src="{{ url_for('static', filename='js/rtsp.js') }}"></script>

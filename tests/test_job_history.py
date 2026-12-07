@@ -210,7 +210,7 @@ def test_scan_records_one_batch_job_with_bytes(iso):
     assert len(jobs) == 1
     j = jobs[0]
     assert j["status"] == "completed"
-    assert j["counts"] == {"files": 2, "compressed": 2, "skipped": 0}
+    assert j["counts"] == {"files": 2, "compressed": 2, "skipped": 0, "mode": "mode0"}
     assert j["bytes_in"] == 8000
     assert j["bytes_out"] > 0
     assert j["error"] is None
@@ -242,7 +242,7 @@ def test_all_failed_pass_recorded_as_error_every_pass(iso, monkeypatch):
     for j in jobs:
         assert j["status"] == "error"
         assert "corrupt.mp4" in j["error"] and "codec exploded" in j["error"]
-        assert j["counts"] == {"files": 1, "compressed": 0, "skipped": 1}
+        assert j["counts"] == {"files": 1, "compressed": 0, "skipped": 1, "mode": "mode0"}
 
 
 def test_exception_escape_resets_batch_fields_and_records(iso, monkeypatch):

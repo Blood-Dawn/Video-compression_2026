@@ -41,18 +41,19 @@ def test_mode3_buffers_foreground_frames_for_object_only_segment():
     assert decision.store_foreground_layer is False
 
 
-def test_mode3_keeps_empty_background_frames():
+def test_mode3_drops_empty_frames():
     decision = get_mode_decision("mode3", [])
 
     assert decision.target_detected is False
-    assert decision.store_full_frame is True
+    assert decision.buffer_frame is False
     assert decision.store_foreground_layer is False
 
 
-def test_only_mode1_drops_frames_without_activity():
-    assert get_mode_decision("mode1", []).buffer_frame is False
-    assert get_mode_decision("mode1", [DummyRegion()]).buffer_frame is True
-    for m in ("mode0", "mode2", "mode3"):
+def test_modes_1_and_3_drop_frames_without_activity():
+    for m in ("mode1", "mode3"):
+        assert get_mode_decision(m, []).buffer_frame is False
+        assert get_mode_decision(m, [DummyRegion()]).buffer_frame is True
+    for m in ("mode0", "mode2"):
         assert get_mode_decision(m, []).buffer_frame is True
 
 

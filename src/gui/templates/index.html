@@ -2824,6 +2824,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <input type="text" id="library-folder" class="x-grow" placeholder="folder to browse (defaults to your output folder)"
                    onkeydown="if(event.key==='Enter')loadLibrary()" aria-label="Folder to browse"/>
             <button class="btn btn-ghost" id="library-browse-btn" onclick="browseLibraryFolder()">Browse...</button>
+            <button class="btn btn-ghost" id="library-phone-btn" onclick="libraryShowPhoneUploads()" title="Open the folder paired phones upload into">Phone uploads</button>
             <button class="btn btn-primary" onclick="loadLibrary()">Load</button>
           </div>
           <div class="x-row x-between">
@@ -4912,6 +4913,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/validation.js') }}"></script>
   <script src="{{ url_for('static', filename='js/widgets.js') }}"></script>
   <script src="{{ url_for('static', filename='js/simple.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/phone_uploads.js') }}"></script>
 
 <!-- Global server-activity drawer: visible on every tab (not just Home),
      fed by the same /api/status poll and /api/logs SSE stream that already

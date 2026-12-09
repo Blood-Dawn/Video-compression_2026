@@ -21,6 +21,7 @@ sidecar; upload_id is server-minted hex, so no client string ever becomes a
 path. Author: Bloodawn (KheivenD), 2026-08-17 (R6 Track B).
 """
 
+import collections
 import hashlib
 import json
 import os
@@ -302,6 +303,7 @@ def api_upload_finish():
     from_device = _sending_device_name()
     if from_device:
         _upload_sources.record(str(dest), from_device)
+        _note_arrival(dest, from_device)
     log.info("Chunked upload finished: %s (%d bytes)", dest.name, declared)
     return jsonify({"ok": True, "path": str(dest), "filename": dest.name,
                     "from_device": from_device})
@@ -335,3 +337,38 @@ def _sending_device_name() -> str | None:
     except Exception:  # noqa: BLE001 - a label must never fail an upload
         return "Phone"
     return "Phone"
+
+
+# Phone arrivals: the dashboard polls this to pop up "New clip from <phone>".
+# In memory only; a restart just means no pop-up for clips sent before it.
+_arrivals: "collections.deque[dict]" = collections.deque(maxlen=50)
+_arrivals_lock = threading.Lock()
+_arrival_seq = 0
+
+
+def _note_arrival(dest: Path, device: str) -> None:
+    global _arrival_seq
+    with _arrivals_lock:
+        _arrival_seq += 1
+        _arrivals.append({"seq": _arrival_seq, "name": dest.name, "path": str(dest),
+                          "device": device, "at": time.time()})
+
+
+@ingest_bp.route("/api/upload/arrivals", methods=["GET"])
+def api_upload_arrivals():
+    """Phone uploads newer than ``since``. since<0 (the default) returns only
+    the latest sequence number, so a freshly opened dashboard starts quiet."""
+    try:
+        since = int(request.args.get("since", "-1"))
+    except (TypeError, ValueError):
+        since = -1
+    with _arrivals_lock:
+        latest = _arrival_seq
+        items = [] if since < 0 else [a for a in _arrivals if a["seq"] > since]
+    return jsonify({"latest": latest, "items": items})
+
+
+@ingest_bp.route("/api/upload/folder", methods=["GET"])
+def api_upload_folder():
+    """Where phone uploads land, for the Library's Phone uploads button."""
+    return jsonify({"folder": str(_upload_dir())})

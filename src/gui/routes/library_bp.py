@@ -443,6 +443,12 @@ def api_library_videos():
     page_items = items[start:start + page_size]
     if not (label_f or mode_f):
         page_items = _ll.attach(page_items)
+    # "From <phone>" for clips a paired phone uploaded (and their compressed copies).
+    try:
+        from gui.services import upload_sources as _us
+    except ModuleNotFoundError:  # pragma: no cover - import path shim
+        from src.gui.services import upload_sources as _us
+    page_items = _us.attach(page_items)
     return jsonify({
         "folder": str(folder), "exists": True, "total": total,
         "page": page, "page_size": page_size,

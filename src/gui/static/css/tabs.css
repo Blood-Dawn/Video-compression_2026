@@ -321,6 +321,7 @@ body.svcs-advanced #simple-home { display: none; }
 .x-tag.is-person { color: #e08a2c; border-color: #e08a2c; }
 .x-tag.is-vehicle { color: #4f8fe0; border-color: #4f8fe0; }
 .x-badge.is-mode { color: var(--text); }
+.x-badge.is-phone { color: var(--cyan, #38bdf8); border-color: var(--cyan, #38bdf8); text-transform: none; }
 /* Recent jobs: today's totals line */
 .jobs-summary { font-family: var(--mono); font-size: 0.75rem; color: var(--text-dim); padding: 0.35rem 0.75rem; border-bottom: 1px solid var(--border); }
 .jobs-summary b { color: var(--text); font-weight: 600; }

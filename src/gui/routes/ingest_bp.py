@@ -35,15 +35,19 @@ from flask import Blueprint, Response, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 try:
-    from gui.auth import SCHEME_BEARER, current_auth_scheme
+    from gui import device_tokens as _device_tokens
+    from gui.auth import SCHEME_BEARER, current_auth_scheme, current_device_id
     from gui.logging_setup import log
+    from gui.services import upload_sources as _upload_sources
     from gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
     from utils.ffmpeg import ffprobe_path
     from utils.paths import data_dir
     from utils import upload_limits as _limits
 except ModuleNotFoundError:  # pragma: no cover - import path shim
-    from src.gui.auth import SCHEME_BEARER, current_auth_scheme
+    from src.gui import device_tokens as _device_tokens
+    from src.gui.auth import SCHEME_BEARER, current_auth_scheme, current_device_id
     from src.gui.logging_setup import log
+    from src.gui.services import upload_sources as _upload_sources
     from src.gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
     from src.utils.ffmpeg import ffprobe_path
     from src.utils.paths import data_dir
@@ -295,5 +299,23 @@ def api_upload_finish():
     part.replace(dest)
     _paths(upload_id)[1].unlink(missing_ok=True)
     _forget_lock(upload_id)
+    from_device = _sending_device_name()
+    if from_device:
+        _upload_sources.record(str(dest), from_device)
     log.info("Chunked upload finished: %s (%d bytes)", dest.name, declared)
-    return jsonify({"ok": True, "path": str(dest), "filename": dest.name})
+    return jsonify({"ok": True, "path": str(dest), "filename": dest.name,
+                    "from_device": from_device})
+
+
+def _sending_device_name() -> str | None:
+    """The paired phone's shown name when a device token sent this request."""
+    device_id = current_device_id()
+    if not device_id:
+        return None
+    try:
+        for rec in _device_tokens.list_tokens():
+            if rec.id == device_id:
+                return (rec.label or rec.device_name or "Phone").strip() or "Phone"
+    except Exception:  # noqa: BLE001 - a label must never fail an upload
+        return "Phone"
+    return "Phone"

@@ -309,13 +309,29 @@ def api_upload_finish():
 
 def _sending_device_name() -> str | None:
     """The paired phone's shown name when a device token sent this request."""
-    device_id = current_device_id()
-    if not device_id:
-        return None
     try:
+        device_id = current_device_id()
+        if not device_id:
+            # Auth may be off (a localhost-only dashboard), so nothing checked
+            # the phone's token on the way in. It still sends one: use it.
+            header = request.headers.get("Authorization", "")
+            if not header.lower().startswith("bearer "):
+                return None
+            rec = _device_tokens.verify_token(header[7:].strip())
+            if rec is None:
+                return None
+            device_id = rec.id
+        reported = "".join(ch for ch in request.headers.get("X-SVCS-Device-Name", "")
+                           if ch.isprintable()).strip()
         for rec in _device_tokens.list_tokens():
             if rec.id == device_id:
-                return (rec.label or rec.device_name or "Phone").strip() or "Phone"
+                # A name the operator typed wins; otherwise the phone's own
+                # name (the stored label may still be the "waiting" placeholder).
+                if getattr(rec, "custom_label", False) and rec.label:
+                    name = rec.label
+                else:
+                    name = rec.device_name or reported or rec.label
+                return (name or "Phone").strip()[:64] or "Phone"
     except Exception:  # noqa: BLE001 - a label must never fail an upload
         return "Phone"
     return "Phone"

@@ -82,6 +82,7 @@ def test_finish_from_a_phone_records_its_name(client, monkeypatch):
         id = "dev1"
         label = "Kheiven's Pixel"
         device_name = "Pixel 8"
+        custom_label = True
 
     monkeypatch.setattr(ing, "current_device_id", lambda: "dev1")
     monkeypatch.setattr(ing._device_tokens, "list_tokens", lambda: [Rec()])
@@ -97,3 +98,42 @@ def test_finish_from_the_dashboard_records_nothing(client, monkeypatch):
     assert body["ok"] is True
     assert body["from_device"] is None
     assert us.device_for(body["path"]) is None
+
+
+def test_finish_with_auth_off_still_reads_the_phone_token(client, monkeypatch):
+    class Rec:
+        id = "dev2"
+        label = ""
+        device_name = "Galaxy S24"
+
+    monkeypatch.setattr(ing, "current_device_id", lambda: None)
+    monkeypatch.setattr(ing._device_tokens, "verify_token",
+                        lambda tok, **kw: Rec() if tok == "svcs_good" else None)
+    monkeypatch.setattr(ing._device_tokens, "list_tokens", lambda: [Rec()])
+    uid = client.post("/api/upload/begin",
+                      json={"name": "phone.mp4", "size": len(PAYLOAD)}).get_json()["upload_id"]
+    client.post(f"/api/upload/chunk?upload_id={uid}&offset=0", data=PAYLOAD)
+    body = client.post("/api/upload/finish",
+                       headers={"Authorization": "Bearer svcs_good"},
+                       json={"upload_id": uid,
+                             "sha256": hashlib.sha256(PAYLOAD).hexdigest()}).get_json()
+    assert body["from_device"] == "Galaxy S24"
+
+
+def test_placeholder_label_falls_back_to_the_phone_name(client, monkeypatch):
+    class Rec:
+        id = "dev3"
+        label = "New device (waiting for the phone)"
+        device_name = None
+        custom_label = False
+
+    monkeypatch.setattr(ing, "current_device_id", lambda: "dev3")
+    monkeypatch.setattr(ing._device_tokens, "list_tokens", lambda: [Rec()])
+    uid = client.post("/api/upload/begin",
+                      json={"name": "phone.mp4", "size": len(PAYLOAD)}).get_json()["upload_id"]
+    client.post(f"/api/upload/chunk?upload_id={uid}&offset=0", data=PAYLOAD)
+    body = client.post("/api/upload/finish",
+                       headers={"X-SVCS-Device-Name": "Pixel 9 Pro"},
+                       json={"upload_id": uid,
+                             "sha256": hashlib.sha256(PAYLOAD).hexdigest()}).get_json()
+    assert body["from_device"] == "Pixel 9 Pro"

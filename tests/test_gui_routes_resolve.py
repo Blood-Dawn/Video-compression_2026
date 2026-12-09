@@ -130,6 +130,8 @@ SAMPLES = [
     ("POST", "/api/upload/chunk"),
     ("POST", "/api/upload/finish"),
     ("GET", "/api/upload/limit"),
+    ("GET", "/api/upload/arrivals"),
+    ("GET", "/api/upload/folder"),
     # R6 Track C: closed-app push settings.
     ("GET", "/api/push/config"),
     ("POST", "/api/push/test"),
@@ -179,5 +181,6 @@ def test_sample_count_matches_route_count():
     # auto-update routes (status, download, install), +1 for the 2026-10-01
     # /api/timelapse route (quiet-period summary generation), +1 for
     # /api/upload/limit (upload size cap, GET+POST on one rule), +1 for
-    # /api/library/delete (move videos to the trash folder).
-    assert len(SAMPLES) == len(rules) == 109
+    # /api/library/delete (move videos to the trash folder), +2 for the phone
+    # upload routes (/api/upload/arrivals, /api/upload/folder).
+    assert len(SAMPLES) == len(rules) == 111

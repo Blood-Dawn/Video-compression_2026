@@ -21,6 +21,7 @@ sidecar; upload_id is server-minted hex, so no client string ever becomes a
 path. Author: Bloodawn (KheivenD), 2026-08-17 (R6 Track B).
 """
 
+import collections
 import hashlib
 import json
 import os
@@ -35,15 +36,19 @@ from flask import Blueprint, Response, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 try:
-    from gui.auth import SCHEME_BEARER, current_auth_scheme
+    from gui import device_tokens as _device_tokens
+    from gui.auth import SCHEME_BEARER, current_auth_scheme, current_device_id
     from gui.logging_setup import log
+    from gui.services import upload_sources as _upload_sources
     from gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
     from utils.ffmpeg import ffprobe_path
     from utils.paths import data_dir
     from utils import upload_limits as _limits
 except ModuleNotFoundError:  # pragma: no cover - import path shim
-    from src.gui.auth import SCHEME_BEARER, current_auth_scheme
+    from src.gui import device_tokens as _device_tokens
+    from src.gui.auth import SCHEME_BEARER, current_auth_scheme, current_device_id
     from src.gui.logging_setup import log
+    from src.gui.services import upload_sources as _upload_sources
     from src.gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
     from src.utils.ffmpeg import ffprobe_path
     from src.utils.paths import data_dir
@@ -295,5 +300,75 @@ def api_upload_finish():
     part.replace(dest)
     _paths(upload_id)[1].unlink(missing_ok=True)
     _forget_lock(upload_id)
+    from_device = _sending_device_name()
+    if from_device:
+        _upload_sources.record(str(dest), from_device)
+        _note_arrival(dest, from_device)
     log.info("Chunked upload finished: %s (%d bytes)", dest.name, declared)
-    return jsonify({"ok": True, "path": str(dest), "filename": dest.name})
+    return jsonify({"ok": True, "path": str(dest), "filename": dest.name,
+                    "from_device": from_device})
+
+
+def _sending_device_name() -> str | None:
+    """The paired phone's shown name when a device token sent this request."""
+    try:
+        device_id = current_device_id()
+        if not device_id:
+            # Auth may be off (a localhost-only dashboard), so nothing checked
+            # the phone's token on the way in. It still sends one: use it.
+            header = request.headers.get("Authorization", "")
+            if not header.lower().startswith("bearer "):
+                return None
+            rec = _device_tokens.verify_token(header[7:].strip())
+            if rec is None:
+                return None
+            device_id = rec.id
+        reported = "".join(ch for ch in request.headers.get("X-SVCS-Device-Name", "")
+                           if ch.isprintable()).strip()
+        for rec in _device_tokens.list_tokens():
+            if rec.id == device_id:
+                # A name the operator typed wins; otherwise the phone's own
+                # name (the stored label may still be the "waiting" placeholder).
+                if getattr(rec, "custom_label", False) and rec.label:
+                    name = rec.label
+                else:
+                    name = rec.device_name or reported or rec.label
+                return (name or "Phone").strip()[:64] or "Phone"
+    except Exception:  # noqa: BLE001 - a label must never fail an upload
+        return "Phone"
+    return "Phone"
+
+
+# Phone arrivals: the dashboard polls this to pop up "New clip from <phone>".
+# In memory only; a restart just means no pop-up for clips sent before it.
+_arrivals: "collections.deque[dict]" = collections.deque(maxlen=50)
+_arrivals_lock = threading.Lock()
+_arrival_seq = 0
+
+
+def _note_arrival(dest: Path, device: str) -> None:
+    global _arrival_seq
+    with _arrivals_lock:
+        _arrival_seq += 1
+        _arrivals.append({"seq": _arrival_seq, "name": dest.name, "path": str(dest),
+                          "device": device, "at": time.time()})
+
+
+@ingest_bp.route("/api/upload/arrivals", methods=["GET"])
+def api_upload_arrivals():
+    """Phone uploads newer than ``since``. since<0 (the default) returns only
+    the latest sequence number, so a freshly opened dashboard starts quiet."""
+    try:
+        since = int(request.args.get("since", "-1"))
+    except (TypeError, ValueError):
+        since = -1
+    with _arrivals_lock:
+        latest = _arrival_seq
+        items = [] if since < 0 else [a for a in _arrivals if a["seq"] > since]
+    return jsonify({"latest": latest, "items": items})
+
+
+@ingest_bp.route("/api/upload/folder", methods=["GET"])
+def api_upload_folder():
+    """Where phone uploads land, for the Library's Phone uploads button."""
+    return jsonify({"folder": str(_upload_dir())})

@@ -60,8 +60,8 @@ android {
         //      the file instead of shrinking it (reported: a 3.5 MB clip
         //      came back over 30 MB). Compression is now capped at the
         //      source's own bitrate whenever no explicit limit is set.
-        versionCode = 19
-        versionName = "3.3.0-dev"
+        versionCode = 20
+        versionName = "3.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -228,6 +228,8 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.video)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.zxing.core)
     implementation(libs.androidx.lifecycle.service)
 
     testImplementation(libs.junit)

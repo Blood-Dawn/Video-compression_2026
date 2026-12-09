@@ -321,6 +321,7 @@ body.svcs-advanced #simple-home { display: none; }
 .x-tag.is-person { color: #e08a2c; border-color: #e08a2c; }
 .x-tag.is-vehicle { color: #4f8fe0; border-color: #4f8fe0; }
 .x-badge.is-mode { color: var(--text); }
+.x-badge.is-phone { color: var(--cyan, #38bdf8); border-color: var(--cyan, #38bdf8); text-transform: none; }
 /* Recent jobs: today's totals line */
 .jobs-summary { font-family: var(--mono); font-size: 0.75rem; color: var(--text-dim); padding: 0.35rem 0.75rem; border-bottom: 1px solid var(--border); }
 .jobs-summary b { color: var(--text); font-weight: 600; }
@@ -340,3 +341,10 @@ body.svcs-advanced #simple-home { display: none; }
 .sc-alerts { display: flex; flex-direction: column; gap: 0.6rem; }
 .sc-alert { display: flex; gap: 0.75rem; align-items: center; }
 .sc-alert-img { width: 96px; height: 54px; object-fit: cover; border-radius: 3px; background: var(--surface2); flex: none; display: block; }
+
+/* Phone arrival pop-ups (phone_uploads.js) */
+#phone-toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 9999; display: flex; flex-direction: column; gap: 0.5rem; max-width: 22rem; }
+.phone-toast { background: var(--surface1, #111); border: 1px solid var(--cyan, #38bdf8); border-radius: 6px; padding: 0.7rem 0.8rem; box-shadow: 0 6px 24px rgba(0,0,0,0.45); }
+.phone-toast-title { font-family: var(--mono); color: var(--cyan, #38bdf8); font-size: 0.85rem; margin-bottom: 0.2rem; }
+.phone-toast-name { color: var(--text); font-size: 0.8rem; word-break: break-all; margin-bottom: 0.5rem; }
+.phone-toast-row { display: flex; gap: 0.4rem; }

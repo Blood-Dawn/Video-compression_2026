@@ -327,6 +327,7 @@ function _renderLibrary(list) {
     meta.innerHTML = '<span class="x-badge ' + (isComp ? "is-comp" : "is-orig") + '">' +
       (isComp ? "Compressed" : "Original") + '</span>' +
       (v.mode ? '<span class="x-badge is-mode">Mode ' + _esc(v.mode.replace("mode", "")) + '</span>' : '') +
+      (v.from_device ? '<span class="x-badge is-phone" title="Uploaded from this paired phone">From ' + _esc(v.from_device) + '</span>' : '') +
       '<span class="x-size">' + _esc(_fmtSize(v.size)) + '</span>';
     body.appendChild(meta);
 

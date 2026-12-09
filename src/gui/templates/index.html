@@ -2824,6 +2824,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <input type="text" id="library-folder" class="x-grow" placeholder="folder to browse (defaults to your output folder)"
                    onkeydown="if(event.key==='Enter')loadLibrary()" aria-label="Folder to browse"/>
             <button class="btn btn-ghost" id="library-browse-btn" onclick="browseLibraryFolder()">Browse...</button>
+            <button class="btn btn-ghost" id="library-phone-btn" onclick="libraryShowPhoneUploads()" title="Open the folder paired phones upload into">Phone uploads</button>
             <button class="btn btn-primary" onclick="loadLibrary()">Load</button>
           </div>
           <div class="x-row x-between">
@@ -3682,7 +3683,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                 <input type="checkbox" id="demo-no-boxes" aria-label="demo no boxes"/> Disable ROI boxes
               </label>
               <label style="font-family:var(--mono);font-size: 0.75rem;display:flex;align-items:center;gap:0.4rem;margin-top:0.35rem;">
-                <input type="checkbox" id="demo-no-tint" aria-label="demo no tint"/> Disable ROI tint
+                <input type="checkbox" id="demo-no-tint" checked aria-label="Full brightness, no background dimming"/> Full brightness (no background dim)
               </label>
               <button class="btn btn-primary btn-full" style="margin-top:0.75rem;"
                       onclick="runDemo()" id="btn-run-demo">&#9654; RUN DEMO</button>
@@ -4912,6 +4913,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/validation.js') }}"></script>
   <script src="{{ url_for('static', filename='js/widgets.js') }}"></script>
   <script src="{{ url_for('static', filename='js/simple.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/phone_uploads.js') }}"></script>
 
 <!-- Global server-activity drawer: visible on every tab (not just Home),
      fed by the same /api/status poll and /api/logs SSE stream that already

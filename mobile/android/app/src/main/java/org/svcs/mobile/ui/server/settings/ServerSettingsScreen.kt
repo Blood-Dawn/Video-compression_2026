@@ -115,13 +115,32 @@ fun ServerSettingsScreen(
                 )
             }
 
-            // Pairing code: the dashboard's Pair panel shows a QR code. Scan it
-            // with the phone's camera app, copy the svcs://pair link it
-            // reads, and paste it here to fill address, token and certificate
-            // in one go. (No in-app scanner: that needs Google Play Services,
-            // which would close the F-Droid channel.)
+            // Pairing code: the dashboard's Pair panel shows a QR code. SCAN
+            // QR CODE reads it with the in-app scanner (CameraX + ZXing, no
+            // Play Services) and fills address, token and certificate in one
+            // go, then tests the connection. Pasting the svcs://pair link
+            // still works too.
             var pairingCode by remember { mutableStateOf("") }
             var codeError by remember { mutableStateOf<String?>(null) }
+            var scanning by remember { mutableStateOf(false) }
+            if (scanning) {
+                PairingQrScanner(
+                    onResult = { code ->
+                        scanning = false
+                        if (vm.applyPairingCode(code)) {
+                            codeError = null
+                            vm.testConnection()
+                        } else {
+                            codeError = "That is not a valid SVCS pairing code."
+                        }
+                    },
+                    onDismiss = { scanning = false },
+                )
+            }
+            Button(
+                onClick = { scanning = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("SCAN QR CODE") }
             OutlinedTextField(
                 value = pairingCode,
                 onValueChange = { v ->

@@ -137,3 +137,32 @@ def test_placeholder_label_falls_back_to_the_phone_name(client, monkeypatch):
                        json={"upload_id": uid,
                              "sha256": hashlib.sha256(PAYLOAD).hexdigest()}).get_json()
     assert body["from_device"] == "Pixel 9 Pro"
+
+
+def test_phone_upload_shows_up_in_arrivals(client, monkeypatch):
+    class Rec:
+        id = "dev4"
+        label = "Pixel 8"
+        device_name = "Pixel 8"
+        custom_label = False
+
+    start = client.get("/api/upload/arrivals").get_json()
+    assert start["items"] == []          # since<0: position only, no replay
+    monkeypatch.setattr(ing, "current_device_id", lambda: "dev4")
+    monkeypatch.setattr(ing._device_tokens, "list_tokens", lambda: [Rec()])
+    body = _upload(client)
+    got = client.get(f"/api/upload/arrivals?since={start['latest']}").get_json()
+    assert [a["name"] for a in got["items"]] == [Path(body["path"]).name]
+    assert got["items"][0]["device"] == "Pixel 8"
+    assert got["latest"] == start["latest"] + 1
+
+
+def test_dashboard_upload_is_not_an_arrival(client, monkeypatch):
+    start = client.get("/api/upload/arrivals").get_json()["latest"]
+    monkeypatch.setattr(ing, "current_device_id", lambda: None)
+    _upload(client)
+    assert client.get(f"/api/upload/arrivals?since={start}").get_json()["items"] == []
+
+
+def test_upload_folder_route(client, tmp_path):
+    assert client.get("/api/upload/folder").get_json()["folder"] == str(tmp_path / "uploads")

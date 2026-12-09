@@ -52,4 +52,10 @@ class PairingQrDecodeTest {
         val blank = ByteArray(200 * 200) { 0xFF.toByte() }
         assertNull(decodeLuma(reader(), blank, 200, 200, 200))
     }
+
+    @Test
+    fun halfTypedCodeIsNotACrash() {
+        assertNull(PairingCode.parse("svcs://pair?u=http%3"))
+        assertNull(PairingCode.parse("svcs://pair?u=http%3A%2F%2Fx&t=ab%"))
+    }
 }

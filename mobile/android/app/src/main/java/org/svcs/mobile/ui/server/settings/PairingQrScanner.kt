@@ -91,9 +91,13 @@ fun PairingQrScanner(onResult: (String) -> Unit, onDismiss: () -> Unit) {
                     Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
                 }
             }
+            // Top of the screen, below a fixed status bar allowance: a dialog
+            // window does not always get insets, and at the bottom the
+            // gesture bar hid the CANCEL button.
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.6f)).padding(16.dp),
+                Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(

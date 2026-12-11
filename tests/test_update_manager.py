@@ -310,6 +310,13 @@ class TestStartDownload:
         assert calls == []  # never even re-checked GitHub
 
 
+class _AliveHelper:
+    """A Popen stand-in still running when install_and_restart() checks it."""
+
+    def wait(self, timeout=None):
+        raise um.subprocess.TimeoutExpired("powershell", timeout)
+
+
 class TestInstallAndRestart:
     def test_refuses_when_not_ready(self):
         result = um.install_and_restart()
@@ -336,18 +343,14 @@ class TestInstallAndRestart:
         um._set(phase="ready", installer_path=str(installer))
         monkeypatch.setattr(um.sys, "platform", "win32")
         monkeypatch.setattr(um, "_staging_dir", lambda: tmp_path)
-        # DETACHED_PROCESS / CREATE_NEW_PROCESS_GROUP only exist on the
-        # subprocess module when running on Windows; force them present so
-        # this test's logic (not the OS) is what's under test.
-        monkeypatch.setattr(um.subprocess, "DETACHED_PROCESS", 0x00000008, raising=False)
-        monkeypatch.setattr(um.subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200, raising=False)
+        monkeypatch.setattr(um, "_HELPER_STARTUP_CHECK_S", 0.01)
 
         calls = {}
 
         def _fake_popen(cmd, creationflags=None, close_fds=None):
             calls["cmd"] = cmd
             calls["creationflags"] = creationflags
-            return object()
+            return _AliveHelper()
 
         monkeypatch.setattr(um.subprocess, "Popen", _fake_popen)
         result = um.install_and_restart(app_exe_path=r"C:\Program Files\SVCS\SVCS.exe")
@@ -356,9 +359,49 @@ class TestInstallAndRestart:
         assert "cmd" in calls
         assert "powershell" in calls["cmd"][0].lower()
         script = calls["cmd"][-1]
-        assert str(installer) in script
+        assert um._ps_quote(installer) in script
         assert "/VERYSILENT" in script
-        assert r"C:\Program Files\SVCS\SVCS.exe" in script
+        assert r"'C:\Program Files\SVCS\SVCS.exe'" in script
+
+    def test_helper_is_not_spawned_detached(self, monkeypatch, tmp_path):
+        """Windows PowerShell under DETACHED_PROCESS exits before running
+        anything, so the helper must get CREATE_NO_WINDOW instead."""
+        installer = tmp_path / "SVCS-Setup.exe"
+        installer.write_bytes(b"x")
+        um._set(phase="ready", installer_path=str(installer))
+        monkeypatch.setattr(um.sys, "platform", "win32")
+        monkeypatch.setattr(um, "_staging_dir", lambda: tmp_path)
+        monkeypatch.setattr(um, "_HELPER_STARTUP_CHECK_S", 0.01)
+        seen = {}
+
+        def _fake_popen(cmd, creationflags=None, close_fds=None):
+            seen["flags"] = creationflags
+            return _AliveHelper()
+
+        monkeypatch.setattr(um.subprocess, "Popen", _fake_popen)
+        um.install_and_restart()
+        assert seen["flags"] & 0x00000008 == 0  # DETACHED_PROCESS
+        assert seen["flags"] & 0x08000000      # CREATE_NO_WINDOW
+
+    def test_helper_that_dies_at_startup_is_an_error(self, monkeypatch, tmp_path):
+        installer = tmp_path / "SVCS-Setup.exe"
+        installer.write_bytes(b"x")
+        um._set(phase="ready", installer_path=str(installer))
+        monkeypatch.setattr(um.sys, "platform", "win32")
+        monkeypatch.setattr(um, "_staging_dir", lambda: tmp_path)
+
+        class _DeadHelper:
+            def wait(self, timeout=None):
+                return 1
+
+        monkeypatch.setattr(um.subprocess, "Popen", lambda *a, **k: _DeadHelper())
+        result = um.install_and_restart()
+        assert result["ok"] is False
+        assert um.get_status()["phase"] == "error"
+        assert str(installer) in result["error"]
+
+    def test_paths_are_single_quoted_literals(self):
+        assert um._ps_quote("C:/$me/it's.exe") == "'C:/$me/it''s.exe'"
 
     def test_popen_failure_sets_error(self, monkeypatch, tmp_path):
         installer = tmp_path / "SVCS-Setup.exe"
@@ -366,8 +409,6 @@ class TestInstallAndRestart:
         um._set(phase="ready", installer_path=str(installer))
         monkeypatch.setattr(um.sys, "platform", "win32")
         monkeypatch.setattr(um, "_staging_dir", lambda: tmp_path)
-        monkeypatch.setattr(um.subprocess, "DETACHED_PROCESS", 0x8, raising=False)
-        monkeypatch.setattr(um.subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200, raising=False)
 
         def _boom(*a, **k):
             raise OSError("no powershell")

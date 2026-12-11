@@ -73,6 +73,27 @@ MOBILE_TAG_PREFIX = "mobile-"
 _USER_AGENT = "SVCS-dashboard-update-check"
 _CHECKSUM_ASSET_NAMES = {"sha256sums.txt"}
 _INSTALL_WAIT_TIMEOUT_S = 30
+# How long install_and_restart() watches the helper right after spawning it.
+# The helper's first job is to wait for THIS process to exit, so a helper that
+# is already gone this soon died on startup and nothing would install.
+_HELPER_STARTUP_CHECK_S = 1.5
+
+# Windows process creation flags, spelled out so this module imports (and its
+# tests run) on any OS. CREATE_NO_WINDOW, not DETACHED_PROCESS: Windows
+# PowerShell started with DETACHED_PROCESS has no console to attach its host
+# to and exits at once without running a single line of the script, which is
+# exactly how the 3.3 updater failed (the app quit, nothing installed).
+_CREATE_NO_WINDOW = 0x08000000
+_CREATE_NEW_PROCESS_GROUP = 0x00000200
+
+
+def _ps_quote(value) -> str:
+    """A PowerShell single-quoted string literal for ``value``.
+
+    Single quotes do no $-expansion, so a path holding $ or a backtick cannot
+    turn into code; a single quote inside is escaped by doubling it.
+    """
+    return "'" + str(value).replace("'", "''") + "'"
 
 
 # ── Fall 3.17: find the newest desktop release (shared with setup_bp) ────────
@@ -412,37 +433,52 @@ def install_and_restart(app_exe_path: str | None = None) -> dict:
         exe_path = sys.executable
 
     pid = os.getpid()
-    log_path = _staging_dir() / "install.log"
-    restart_cmd = f'Start-Process -FilePath "{exe_path}"' if exe_path else ""
+    log_q = _ps_quote(_staging_dir() / "install.log")
+    restart_cmd = f"Start-Process -FilePath {_ps_quote(exe_path)}" if exe_path else ""
 
     # PowerShell here-string-free script: waits for our pid to exit (with a
     # timeout so the helper never hangs forever if this process fails to
     # exit), runs the installer silently and waits for it, then relaunches.
+    # Every path goes in as a single-quoted literal (see _ps_quote).
     script = (
         f'$ErrorActionPreference = "SilentlyContinue"\n'
-        f'"$(Get-Date) waiting for pid {pid} to exit" | Out-File -Append "{log_path}"\n'
+        f'"$(Get-Date) waiting for pid {pid} to exit" | Out-File -Append {log_q}\n'
         f'$deadline = (Get-Date).AddSeconds({_INSTALL_WAIT_TIMEOUT_S})\n'
         f'while ((Get-Process -Id {pid} -ErrorAction SilentlyContinue) -and '
         f'((Get-Date) -lt $deadline)) {{ Start-Sleep -Milliseconds 300 }}\n'
-        f'"$(Get-Date) running installer" | Out-File -Append "{log_path}"\n'
-        f'Start-Process -FilePath "{installer_path}" '
+        f'"$(Get-Date) running installer" | Out-File -Append {log_q}\n'
+        f'Start-Process -FilePath {_ps_quote(installer_path)} '
         f'-ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait\n'
-        f'"$(Get-Date) installer finished" | Out-File -Append "{log_path}"\n'
+        f'"$(Get-Date) installer finished" | Out-File -Append {log_q}\n'
         f'{restart_cmd}\n'
     )
 
     try:
-        creationflags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-        subprocess.Popen(
+        helper = subprocess.Popen(
             ["powershell", "-NoProfile", "-NonInteractive",
              "-WindowStyle", "Hidden", "-Command", script],
-            creationflags=creationflags,
+            creationflags=_CREATE_NO_WINDOW | _CREATE_NEW_PROCESS_GROUP,
             close_fds=True,
         )
     except Exception as exc:  # noqa: BLE001
         log.error("Failed to launch update helper: %s", exc)
         _set(phase="error", error=f"Could not launch the installer: {exc}")
         return {"ok": False, "error": str(exc)}
+
+    # The helper should still be in its wait-for-our-pid loop. If it already
+    # exited, nothing will install, so keep the app running and say so
+    # instead of quitting into a dead end.
+    try:
+        code = helper.wait(timeout=_HELPER_STARTUP_CHECK_S)
+    except subprocess.TimeoutExpired:
+        code = None
+    if code is not None:
+        log.error("Update helper exited at startup with code %s", code)
+        msg = (f"The update helper stopped before it could run the installer "
+               f"(exit code {code}). The installer is at {installer_path}; "
+               f"you can run it by hand.")
+        _set(phase="error", error=msg)
+        return {"ok": False, "error": msg}
 
     _set(phase="installing")
     log.info(

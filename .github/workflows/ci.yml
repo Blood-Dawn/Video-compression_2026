@@ -60,6 +60,10 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
+          # Pinned: requirements.txt is a `uv export` of uv.lock and newer uv
+          # releases format that export differently, which fails
+          # test_requirements_matches_uv_lock with no dependency change.
+          version: "0.11.7"
           enable-cache: true
 
       - name: Set up Python 3.11

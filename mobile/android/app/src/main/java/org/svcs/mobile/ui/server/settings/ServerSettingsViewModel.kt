@@ -28,6 +28,18 @@ data class ServerSettingsState(
     val settingsLoaded: Boolean = false,
     val serverUrl: String = "",
     val token: String = "",
+    /** Pinned certificate fingerprint (64 hex), blank for plain http. */
+    val fingerprint: String = "",
+    val savedFingerprint: String = "",
+    /**
+     * The pairing that is actually saved, as opposed to [serverUrl] and
+     * [token], which are the editable draft. Everything that talks to the
+     * server on the user's behalf (push settings) must use these, so a
+     * re-pair the user typed but never saved, or cancelled, cannot send the
+     * push topic and token to an address that was never tested or consented to.
+     */
+    val savedUrl: String = "",
+    val savedToken: String = "",
     val busy: Boolean = false,
     val ok: Boolean = false,
     val message: String? = null,
@@ -80,6 +92,9 @@ data class ServerSettingsState(
 class ServerSettingsViewModel @JvmOverloads constructor(
     app: Application,
     private val apiFactory: (String, String) -> SvcsApiClient = { url, tok -> SvcsApi(url, tok) },
+    /** Used instead of [apiFactory] when a certificate fingerprint is pinned. */
+    private val pinnedApiFactory: (String, String, String) -> SvcsApiClient =
+        { url, tok, fp -> SvcsApi(url, tok, fp) },
     /** Overridden in tests so a fetch resolves on the test's virtual clock. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Always the Keystore cipher in the app. JVM tests pass an in-memory one
@@ -88,6 +103,9 @@ class ServerSettingsViewModel @JvmOverloads constructor(
 ) : AndroidViewModel(app) {
 
     private val store = TokenStore(app, tokenCipher)
+
+    private fun makeApi(url: String, tok: String, fp: String): SvcsApiClient =
+        if (fp.isBlank()) apiFactory(url, tok) else pinnedApiFactory(url, tok, fp)
     private val _state = MutableStateFlow(ServerSettingsState())
     val state: StateFlow<ServerSettingsState> = _state.asStateFlow()
 
@@ -98,9 +116,16 @@ class ServerSettingsViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val url = store.serverUrl().orEmpty()
             val tok = store.token().orEmpty()
+            val fp = store.fingerprint().orEmpty()
             val auto = store.autoCompressUpload()
             _state.update {
-                it.copy(serverUrl = url, token = tok, autoCompressUpload = auto, settingsLoaded = true)
+                // The saved pairing always loads; the editable draft only fills
+                // in if the user has not already started typing.
+                it.copy(serverUrl = it.serverUrl.ifEmpty { url },
+                    token = it.token.ifEmpty { tok },
+                    savedUrl = url, savedToken = tok,
+                    fingerprint = it.fingerprint.ifEmpty { fp }, savedFingerprint = fp,
+                    autoCompressUpload = auto, settingsLoaded = true)
             }
         }
     }
@@ -117,13 +142,46 @@ class ServerSettingsViewModel @JvmOverloads constructor(
     fun onServerUrlChanged(v: String) {
         publicAddressAccepted = false
         _state.update {
-            it.copy(serverUrl = v, urlError = null, message = null,
+            it.copy(serverUrl = v, urlError = null, message = null, ok = false,
                 capabilities = null, needsPublicConsent = false)
         }
     }
 
+    fun onFingerprintChanged(v: String) {
+        _state.update { it.copy(fingerprint = v, message = null, ok = false, capabilities = null) }
+    }
+
+    /**
+     * Fill the whole pairing from a scanned QR code: svcs://pair?u=<url>&t=<token>[&fp=<hex>].
+     * Returns false when the text is not an SVCS pairing code.
+     */
+    fun applyPairingCode(code: String): Boolean {
+        val p = org.svcs.mobile.net.PairingCode.parse(code) ?: return false
+        publicAddressAccepted = false
+        _state.update {
+            it.copy(serverUrl = p.url, token = p.token, fingerprint = p.fingerprint.orEmpty(),
+                message = null, ok = false, urlError = null, capabilities = null,
+                needsPublicConsent = false)
+        }
+        return true
+    }
+
     fun onTokenChanged(v: String) {
-        _state.update { it.copy(token = v, message = null, capabilities = null) }
+        _state.update { it.copy(token = v, message = null, ok = false, capabilities = null) }
+    }
+
+    /**
+     * Throw away an unsaved re-pair and go back to the saved pairing.
+     * Nothing is written: storage only changes in [save].
+     */
+    fun discardChanges() {
+        publicAddressAccepted = false
+        _state.update {
+            it.copy(serverUrl = it.savedUrl, token = it.savedToken,
+                fingerprint = it.savedFingerprint, ok = false,
+                message = null, urlError = null, capabilities = null,
+                needsPublicConsent = false)
+        }
     }
 
     fun confirmPublicAddress() {
@@ -154,12 +212,21 @@ class ServerSettingsViewModel @JvmOverloads constructor(
             return
         }
 
+        val probedUrl = raw
+        val probedToken = _state.value.token.trim()
+        val probedFp = _state.value.fingerprint.trim()
         _state.update { it.copy(busy = true, message = null, capabilities = null) }
         viewModelScope.launch {
             val result = withContext(ioDispatcher) {
-                apiFactory(normalized, _state.value.token.trim()).probe()
+                makeApi(normalized, probedToken, probedFp).probe()
             }
             _state.update { s ->
+                // The user edited the URL or token while this probe was in
+                // flight. Its result describes credentials that are no longer
+                // on screen, so it must not mark the new ones as tested.
+                if (s.serverUrl.trim() != probedUrl || s.token.trim() != probedToken) {
+                    return@update s.copy(busy = false)
+                }
                 when (result) {
                     is ProbeResult.Ok -> s.copy(
                         busy = false, ok = true, capabilities = result.capabilities,
@@ -195,10 +262,10 @@ class ServerSettingsViewModel @JvmOverloads constructor(
 
     /** An API client on the SAVED pairing, or null if there is not one yet. */
     private fun pairedApi(): SvcsApiClient? {
-        val url = normalizeUrl(_state.value.serverUrl.trim()) ?: return null
-        val tok = _state.value.token.trim()
+        val url = normalizeUrl(_state.value.savedUrl.trim()) ?: return null
+        val tok = _state.value.savedToken.trim()
         if (tok.isBlank()) return null
-        return apiFactory(url, tok)
+        return makeApi(url, tok, _state.value.savedFingerprint)
     }
 
     fun onPushTopicChanged(v: String) {
@@ -224,10 +291,16 @@ class ServerSettingsViewModel @JvmOverloads constructor(
     /** Fetch the settings once, so the switches show the server's truth. */
     fun loadPushConfig() {
         val api = pairedApi() ?: return
+        val forUrl = _state.value.savedUrl
+        val forToken = _state.value.savedToken
         _state.update { it.copy(pushBusy = true) }
         viewModelScope.launch {
             val res = withContext(ioDispatcher) { api.getPushConfig() }
             _state.update { s ->
+                // The pairing changed while this fetch was in flight: these are
+                // the previous server's settings and must not be shown or saved
+                // to the new one. The new pairing's own fetch reports instead.
+                if (s.savedUrl != forUrl || s.savedToken != forToken) return@update s
                 when (res) {
                     is Fetched.Ok -> s.copy(
                         pushBusy = false, pushLoaded = true,
@@ -331,11 +404,31 @@ class ServerSettingsViewModel @JvmOverloads constructor(
     }
 
     fun save() {
+        // Busy for the whole write, so DISCARD CHANGES (disabled while busy)
+        // cannot race it and leave a pairing the user meant to drop.
+        _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            store.setServerUrl(_state.value.serverUrl.trim())
-            store.setToken(_state.value.token.trim())
+            val url = _state.value.serverUrl.trim()
+            val tok = _state.value.token.trim()
+            val fp = org.svcs.mobile.net.PinnedTls.normalize(_state.value.fingerprint).orEmpty()
+            try {
+                store.setPairing(url, tok, fp.ifEmpty { null })
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(busy = false, ok = false,
+                        message = "Could not save the pairing: ${e.message}")
+                }
+                return@launch
+            }
             _state.update {
-                it.copy(message = "Saved.", ok = true, saveCount = it.saveCount + 1)
+                // pushLoaded goes back to false: the settings on screen belong
+                // to the previous pairing until this one's fetch succeeds.
+                it.copy(busy = false, message = "Saved.", ok = true,
+                    saveCount = it.saveCount + 1,
+                    savedUrl = url, savedToken = tok, savedFingerprint = fp,
+                    fingerprint = fp, pushLoaded = false)
             }
             // Re-read the server-side push settings with the credentials that
             // were just saved. The screen's LaunchedEffect cannot do this: it

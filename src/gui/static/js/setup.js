@@ -19,10 +19,15 @@ window._svcsSetup = { complete: false, output_dir: "", encrypted_dir: "" };
 function _setStartEnabled(enabled) {
   const btn = document.getElementById("btn-start");
   if (!btn) return;
-  btn.disabled = !enabled;
-  btn.style.opacity = enabled ? "" : "0.5";
-  btn.style.pointerEvents = enabled ? "" : "none";
+  const stop = document.getElementById("btn-stop");
+  const running = !!(stop && !stop.disabled);
+  const usable = enabled && !running;
+  btn.disabled = !usable;
+  btn.style.opacity = usable ? "" : "0.5";
+  btn.style.pointerEvents = usable ? "" : "none";
   btn.title = enabled ? "" : "Choose an output destination in Setup first";
+  const hint = document.getElementById("start-hint");
+  if (hint) hint.hidden = enabled;
 }
 
 function _setOutputFields(path) {
@@ -33,10 +38,23 @@ function _setOutputFields(path) {
   if (demo && !demo.value) demo.value = path;
 }
 
-function _showSetupOverlay(show) {
+function _showSetupOverlay(show, reopened) {
   const ov = document.getElementById("setup-overlay");
-  if (ov) ov.style.display = show ? "flex" : "none";
+  if (!ov) return;
+  // Reopened from "Change...": the user already has a destination, so they
+  // can back out with Cancel or Escape instead of being forced to Skip (which
+  // would switch them to the local folder).
+  if (show) ov.dataset.reopened = reopened ? "1" : "";
+  const cancel = document.getElementById("setup-cancel-btn");
+  if (cancel) cancel.hidden = !(show && reopened);
+  ov.style.display = show ? "flex" : "none";
 }
+
+function closeSetup() {
+  _setupError("");
+  _showSetupOverlay(false);
+}
+window.closeSetup = closeSetup;
 
 function _setupError(msg) {
   const el = document.getElementById("setup-error");
@@ -151,9 +169,10 @@ function setupBrowseEncryptedDir() {
 }
 window.setupBrowseEncryptedDir = setupBrowseEncryptedDir;
 
-async function openSetup() {
+async function openSetup(reopened) {
   await _populateDestinations();
-  _showSetupOverlay(true);
+  // First run passes false: there is no earlier choice to go back to, so no Cancel.
+  _showSetupOverlay(true, reopened !== false);
 }
 window.openSetup = openSetup;
 
@@ -235,12 +254,31 @@ async function _checkForUpdate(showResult) {
         : "Up to date (" + data.current_version + ").";
     if (out) out.textContent = msg;
     if (toolsOut) toolsOut.textContent = msg;
+    _renderUpdateNotes(data);
   }
   if (actions) actions.style.display = data.update_available ? "block" : "none";
   if (data.update_available) {
     _showUpdateNotif(data);
   }
 }
+// "What's new" lines from the release, shown under the Tools update card.
+function _renderUpdateNotes(data) {
+  const box = document.getElementById("tools-update-notes");
+  if (!box) return;
+  box.innerHTML = "";
+  const notes = (data && data.update_available && data.notes) || [];
+  if (!notes.length) { box.style.display = "none"; return; }
+  const h = document.createElement("div");
+  h.textContent = "What's new in " + data.latest_version;
+  h.style.cssText = "color:var(--text);margin-bottom:0.2rem;";
+  box.appendChild(h);
+  const ul = document.createElement("ul");
+  ul.style.cssText = "margin:0;padding-left:1.1rem;";
+  notes.forEach((n) => { const li = document.createElement("li"); li.textContent = n; ul.appendChild(li); });
+  box.appendChild(ul);
+  box.style.display = "block";
+}
+
 window.checkForUpdate = () => _checkForUpdate(true);
 window.addEventListener("DOMContentLoaded", () => _checkForUpdate(false));
 
@@ -278,7 +316,8 @@ function _showUpdateNotif(info) {
       : null);
   _updateNotifCard = pushNotif(
     "Update available",
-    "SVCS " + info.latest_version + " is out - you have " + info.current_version + ".",
+    "SVCS " + info.latest_version + " is out - you have " + info.current_version + "."
+      + ((info.notes && info.notes.length) ? " New: " + info.notes.slice(0, 3).join("; ") + "." : ""),
     "info",
     actionButtons,
     0,
@@ -436,7 +475,7 @@ async function initSetup() {
   }
   if (!st.setup_complete) {
     _setStartEnabled(false);
-    await openSetup();
+    await openSetup(false);
   } else {
     _setStartEnabled(true);
   }

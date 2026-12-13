@@ -115,6 +115,49 @@ fun ServerSettingsScreen(
                 )
             }
 
+            // Pairing code: the dashboard's Pair panel shows a QR code. SCAN
+            // QR CODE reads it with the in-app scanner (CameraX + ZXing, no
+            // Play Services) and fills address, token and certificate in one
+            // go, then tests the connection. Pasting the svcs://pair link
+            // still works too.
+            var pairingCode by remember { mutableStateOf("") }
+            var codeError by remember { mutableStateOf<String?>(null) }
+            var scanning by remember { mutableStateOf(false) }
+            if (scanning) {
+                PairingQrScanner(
+                    onResult = { code ->
+                        scanning = false
+                        if (vm.applyPairingCode(code)) {
+                            codeError = null
+                            vm.testConnection()
+                        } else {
+                            codeError = "That is not a valid SVCS pairing code."
+                        }
+                    },
+                    onDismiss = { scanning = false },
+                )
+            }
+            Button(
+                onClick = { scanning = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("SCAN QR CODE") }
+            OutlinedTextField(
+                value = pairingCode,
+                onValueChange = { v ->
+                    pairingCode = v
+                    codeError = null
+                    if (v.trim().startsWith("svcs://")) {
+                        if (vm.applyPairingCode(v)) pairingCode = "" else codeError = "That is not a valid SVCS pairing code."
+                    }
+                },
+                label = { Text("PAIRING CODE (OPTIONAL)") },
+                placeholder = { Text("svcs://pair?...") },
+                singleLine = true,
+                isError = codeError != null,
+                supportingText = { codeError?.let { Text(it, color = SvcsRed) } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
             OutlinedTextField(
                 value = state.serverUrl,
                 onValueChange = vm::onServerUrlChanged,
@@ -147,6 +190,22 @@ fun ServerSettingsScreen(
                 color = SvcsTextDim,
             )
 
+            OutlinedTextField(
+                value = state.fingerprint,
+                onValueChange = vm::onFingerprintChanged,
+                label = { Text("CERTIFICATE FINGERPRINT (HTTPS)") },
+                placeholder = { Text("64 hex characters, from the Pair panel") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "Use an https:// address and paste the fingerprint to encrypt the " +
+                    "link. The phone then trusts only that certificate, so nobody " +
+                    "else on the Wi-Fi can read your token or video.",
+                style = MaterialTheme.typography.bodySmall,
+                color = SvcsTextDim,
+            )
+
             Button(
                 onClick = vm::testConnection,
                 enabled = !state.busy && state.serverUrl.isNotBlank() &&
@@ -157,6 +216,16 @@ fun ServerSettingsScreen(
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
                 }
                 Text(if (state.busy) "TESTING..." else "TEST CONNECTION")
+            }
+
+            // An unsaved re-pair can be dropped without leaving the screen.
+            if (state.savedUrl.isNotBlank() &&
+                (state.serverUrl != state.savedUrl || state.token != state.savedToken ||
+                    state.fingerprint != state.savedFingerprint)
+            ) {
+                TextButton(onClick = vm::discardChanges, enabled = !state.busy) {
+                    Text("DISCARD CHANGES")
+                }
             }
 
             state.message?.let { msg ->
@@ -232,8 +301,8 @@ fun ServerSettingsScreen(
             // SERVER, because the server is what posts to ntfy, so this is a
             // remote control rather than a phone preference. Hidden until the
             // pairing exists, since without it there is nothing to talk to.
-            if (state.serverUrl.isNotBlank() && state.token.isNotBlank()) {
-                LaunchedEffect(state.serverUrl, state.token) {
+            if (state.savedUrl.isNotBlank() && state.savedToken.isNotBlank()) {
+                LaunchedEffect(state.savedUrl, state.savedToken) {
                     if (!state.pushLoaded) vm.loadPushConfig()
                 }
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -309,7 +378,10 @@ fun ServerSettingsScreen(
                             ) { Text(if (state.pushBusy) "WORKING..." else "SEND TEST") }
                             Button(
                                 onClick = vm::savePushConfig,
-                                enabled = !state.pushBusy,
+                                // Not until this pairing's settings have loaded:
+                                // saving before that would write defaults over
+                                // what the server really has.
+                                enabled = !state.pushBusy && state.pushLoaded,
                                 modifier = Modifier.weight(1f),
                             ) { Text("SAVE ALERTS") }
                         }

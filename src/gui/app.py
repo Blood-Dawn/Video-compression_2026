@@ -39,21 +39,23 @@ app = Flask(__name__, template_folder="templates")
 # Author: Bloodawn (KheivenD), 2026-05-14 (installer prep).
 try:
     from utils import paths as _paths
+    from gui.secret_key import load_or_create_secret_key as _load_or_create_secret_key
 except ModuleNotFoundError:
     from src.utils import paths as _paths
+    from src.gui.secret_key import load_or_create_secret_key as _load_or_create_secret_key
 
 # Persist SECRET_KEY so signed cookies/sessions survive restarts.
 _SK_FILE = _paths.state_file("flask_secret")
+app.config["SECRET_KEY"] = _load_or_create_secret_key(_SK_FILE)
+
+# Hard cap on any request body, so the single shot /api/upload cannot fill the
+# disk. It matches the chunked upload cap (utils.upload_limits.max_upload_bytes); a chunk body
+# is far below it.
 try:
-    app.config["SECRET_KEY"] = _SK_FILE.read_bytes()
-except FileNotFoundError:
-    _sk = os.urandom(32)
-    _SK_FILE.write_bytes(_sk)
-    try:
-        _SK_FILE.chmod(0o600)   # owner-only; a no-op on Windows
-    except OSError:
-        pass
-    app.config["SECRET_KEY"] = _sk
+    from utils.upload_limits import max_upload_bytes as _max_upload_bytes
+except ModuleNotFoundError:  # pragma: no cover - import path shim
+    from src.utils.upload_limits import max_upload_bytes as _max_upload_bytes
+app.config["MAX_CONTENT_LENGTH"] = _max_upload_bytes()
 
 # State globals live in gui.state and logging in gui.logging_setup. They are
 # re-exported here because the gui.app.* test contract reaches into them.
@@ -186,6 +188,7 @@ def register_blueprints(flask_app: Flask, edition: str | None = None) -> None:
         from gui.routes.webhook_bp import webhook_bp
         from gui.routes.update_bp import update_bp
         from gui.routes.timelapse_bp import timelapse_bp
+        from gui.routes.security_cam_bp import security_cam_bp
     except ModuleNotFoundError:  # pragma: no cover - import path shim
         from src.gui.routes.ui_bp import ui_bp
         from src.gui.routes.sse_bp import sse_bp
@@ -213,11 +216,12 @@ def register_blueprints(flask_app: Flask, edition: str | None = None) -> None:
         from src.gui.routes.webhook_bp import webhook_bp
         from src.gui.routes.update_bp import update_bp
         from src.gui.routes.timelapse_bp import timelapse_bp
+        from src.gui.routes.security_cam_bp import security_cam_bp
     all_bps = [ui_bp, sse_bp, metrics_bp, presets_bp, encryption_bp, plates_bp,
                queries_bp, rtsp_bp, demo_bp, hls_bp, files_bp, pipeline_bp,
                cameras_bp, usage_bp, setup_bp, library_bp, autocompress_bp,
                tokens_bp, capabilities_bp, savings_bp, events_bp, ingest_bp,
-               push_bp, webhook_bp, update_bp, timelapse_bp]
+               push_bp, webhook_bp, update_bp, timelapse_bp, security_cam_bp]
     if field:
         server_only = {rtsp_bp, hls_bp}
         all_bps = [bp for bp in all_bps if bp not in server_only]
@@ -360,4 +364,9 @@ if __name__ == "__main__":
     if _decision.auth_enabled:
         log.info("Dashboard auth: ENABLED (user %r)", _decision.username)
     log.info("Dashboard:     http://%s:%d", _host, _port)
+    try:
+        from gui import tls_cert
+    except ModuleNotFoundError:
+        from src.gui import tls_cert
+    tls_cert.start_https_listener(_app, _host)
     _app.run(host=_host, port=_port, debug=False, threaded=True)

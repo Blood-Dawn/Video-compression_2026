@@ -113,7 +113,7 @@ class DummyEncoder:
 
     def write_frame(self, frame, boxes=None, background_frame=None,
                     object_only=False, mode_label="", draw_roi_boxes=None,
-                    measure_sharpness=True, compress_background=False):
+                    measure_sharpness=True, compress_background=False, **kwargs):
         pass
 
     def abort_segment(self):
@@ -220,7 +220,7 @@ class TestEOFBoundaryBehavior:
         class RecordingEncoder(DummyEncoder):
             def write_frame(self, frame, boxes=None, background_frame=None,
                             object_only=False, mode_label="", draw_roi_boxes=None,
-                            measure_sharpness=True, compress_background=False):
+                            measure_sharpness=True, compress_background=False, **kwargs):
                 if calls["compress_background"] is None:
                     calls["compress_background"] = compress_background
 
@@ -357,7 +357,7 @@ class TestMode1Behavior:
 
             def write_frame(self, frame, boxes=None, background_frame=None,
                             object_only=False, mode_label="", draw_roi_boxes=None,
-                            measure_sharpness=True, compress_background=False):
+                            measure_sharpness=True, compress_background=False, **kwargs):
                 self._frame_count += 1
                 self._bbox_count += 1  # one bboxes_per_frame entry per write_frame call
                 if calls["compress_background"] is None:
@@ -511,7 +511,7 @@ class TestMode2Behavior:
 
             def write_frame(self, frame, boxes=None, background_frame=None,
                             object_only=False, mode_label="", draw_roi_boxes=None,
-                            measure_sharpness=True, compress_background=False):
+                            measure_sharpness=True, compress_background=False, **kwargs):
                 self._frame_count += 1
                 # Capture the first frame's object_only and background value
                 if self._object_only is None:
@@ -553,10 +553,14 @@ class TestMode2Behavior:
             mode2_clean_seconds=2.0,
         )
 
-        assert calls["encode_segment"] == 2
-        assert calls["encoded_frame_counts"] == [1, 1]
-        assert calls["object_only"] == [False, False]
-        assert calls["background_values"] == [0, 4]
+        # Mode 2 keeps every frame now (one frame per segment at this tiny
+        # segment length), so there is one segment per source frame.
+        assert calls["encode_segment"] == 9
+        assert calls["encoded_frame_counts"] == [1] * 9
+        assert calls["object_only"] == [False] * 9
+        # The plate only refreshes once a clean stretch of 2 s has ended: the
+        # last frame's segment starts from the plate learned in frames 4 to 7.
+        assert calls["background_values"] == [0] * 8 + [4]
 
     def test_mode2_does_not_learn_clean_background_during_first_second_after_warmup(
         self, monkeypatch, tmp_path
@@ -602,7 +606,7 @@ class TestMode2Behavior:
 
             def write_frame(self, frame, boxes=None, background_frame=None,
                             object_only=False, mode_label="", draw_roi_boxes=None,
-                            measure_sharpness=True, compress_background=False):
+                            measure_sharpness=True, compress_background=False, **kwargs):
                 if self._background_val is None:
                     self._background_val = (
                         None if background_frame is None
@@ -693,7 +697,7 @@ class TestMode2Behavior:
 
             def write_frame(self, frame, boxes=None, background_frame=None,
                             object_only=False, mode_label="", draw_roi_boxes=None,
-                            measure_sharpness=True, compress_background=False):
+                            measure_sharpness=True, compress_background=False, **kwargs):
                 calls["background_values_per_write"].append(
                     None if background_frame is None
                     else int(background_frame[0, 0, 0])
@@ -728,7 +732,9 @@ class TestMode2Behavior:
         )
 
         assert calls["encode_segment"] == 1
-        assert calls["background_values_per_write"] == [0, 5, 5]
+        # Every frame is written. The plate refreshes when the first target
+        # arrives after the clean gap (frame 9), so frames 9 and 10 get 5.
+        assert calls["background_values_per_write"] == [0] * 9 + [5, 5]
 
 
 # ---------------------------------------------------------------------------
@@ -790,9 +796,9 @@ class TestMode3Behavior:
 
             def write_frame(self, frame, boxes=None, background_frame=None,
                             object_only=False, mode_label="", draw_roi_boxes=None,
-                            measure_sharpness=True, compress_background=False):
+                            measure_sharpness=True, compress_background=False, **kwargs):
                 self._frame_count += 1
-                self._bbox_count += 1
+                self._bbox_count += len(boxes or [])
                 if self._object_only is None:
                     self._object_only = object_only
 
@@ -833,8 +839,9 @@ class TestMode3Behavior:
         )
 
         # Mode 3 contract: object_only=True is passed on every write_frame,
-        # the encoder is called once per segment, and 3 frames + 3 bboxes
-        # made it through.
+        # the encoder is called once per segment, and only the 3 frames with
+        # an object made it through (empty frames would be plain black, so
+        # mode3 drops them), each with a bounding box.
         assert calls["encode_segment"] == 1
         assert calls["encoded_frame_count"] == 3
         assert calls["encoded_bboxes_count"] == 3
@@ -977,14 +984,14 @@ class TestAutoBitrateCap:
         )
         assert cap == 800
 
-    def test_mode0_is_exempt_stays_uncapped(self, monkeypatch, tmp_path):
-        # Archive (mode0) is explicitly "quality over size" - must not be
-        # silently capped just because no explicit limit was given.
+    def test_mode0_is_capped_at_the_source_bitrate(self, monkeypatch, tmp_path):
+        # A corpus run saw a Mode 0 file twice the size of its source, so
+        # Mode 0 gets the same safety cap as the other modes.
         cap = self._run(
             monkeypatch, tmp_path, mode="mode0",
             source_bytes=1_000_000, total_frames=100, fps=10.0,
         )
-        assert cap == 0
+        assert cap == 800
 
     def test_explicit_cap_is_never_overridden(self, monkeypatch, tmp_path):
         # Even though the source's own rate (800 kbps) is lower, an explicit

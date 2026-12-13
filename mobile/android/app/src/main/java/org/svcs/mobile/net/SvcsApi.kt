@@ -80,6 +80,8 @@ sealed interface ProbeResult {
 class SvcsApi(
     private val baseUrl: String,
     private val token: String,
+    /** SHA-256 of the server's self-signed certificate; null for plain http. */
+    private val fingerprint: String? = null,
 ) : SvcsApiClient {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -90,6 +92,7 @@ class SvcsApi(
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .addInterceptor(AuthInterceptor(token))
+        .let { PinnedTls.apply(it, fingerprint) }
         .apply {
             // HTTP logging is gated by ENABLE_HTTP_LOG (Fall 3.2), not
             // BuildConfig.DEBUG directly: debug sets it true, release sets it
@@ -247,6 +250,14 @@ class SvcsApi(
         getJson("${baseUrl.trimEnd('/')}/api/setup/state")
 
     /** Newest finished jobs (the M5 notifier polls this with limit=1). */
+    override fun encryptedClips(folder: String?): Fetched<EncryptedClips> =
+        getJson("${baseUrl.trimEnd('/')}/api/library/encrypted" +
+            if (folder.isNullOrBlank()) "" else "?folder=" + java.net.URLEncoder.encode(folder, "UTF-8"))
+
+    override fun encFileUrl(path: String, folder: String?): String =
+        "${baseUrl.trimEnd('/')}/api/library/enc_file?path=" +
+            java.net.URLEncoder.encode(path, "UTF-8") + folderSuffix(folder)
+
     override fun jobsRecent(limit: Int): Fetched<JobsRecent> =
         getJson("${baseUrl.trimEnd('/')}/api/jobs/recent?limit=$limit")
 
@@ -465,6 +476,9 @@ class SvcsApi(
     override fun savings(): Fetched<Savings> =
         getJson("${baseUrl.trimEnd('/')}/api/savings")
 
+    override fun securityCam(): Fetched<SecurityCamInfo> =
+        getJson("${baseUrl.trimEnd('/')}/api/security-cam")
+
     /**
      * URL for one thumbnail. Handed to Coil, which uses [httpClient].
      *
@@ -605,7 +619,27 @@ private class AuthInterceptor(private val token: String) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
         val req = chain.request().newBuilder()
             .header("Authorization", "Bearer $token")
+            .header("X-SVCS-Device-Name", phoneDisplayName())
             .build()
         return chain.proceed(req)
     }
+}
+
+/**
+ * The name the desktop shows for this phone in Paired devices, for example
+ * "Samsung SM-S918U". The desktop uses it until the owner renames the device.
+ * OkHttp only accepts printable ASCII in header values, so anything else is
+ * dropped rather than letting the request fail.
+ */
+internal fun phoneDisplayName(): String {
+    // Build fields are stubs in JVM unit tests; never let that break a request.
+    val maker = runCatching { android.os.Build.MANUFACTURER.orEmpty().trim() }.getOrDefault("")
+    val model = runCatching { android.os.Build.MODEL.orEmpty().trim() }.getOrDefault("")
+    val raw = when {
+        model.isEmpty() -> maker
+        maker.isEmpty() || model.startsWith(maker, ignoreCase = true) -> model
+        else -> maker.replaceFirstChar { it.uppercase() } + " " + model
+    }
+    val clean = raw.filter { it in ' '..'~' }.trim().take(64)
+    return clean.ifEmpty { "Android phone" }
 }

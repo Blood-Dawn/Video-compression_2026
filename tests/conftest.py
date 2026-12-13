@@ -17,6 +17,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+# Pipeline runs pick YOLO automatically when yolov8n.onnx is present; keep the
+# suite deterministic whether or not the model file is on this machine.
+import os  # noqa: E402
+os.environ.setdefault("SVCS_NO_AUTO_YOLO", "1")
+
 # Make src/ importable from any test file.
 SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
@@ -167,3 +172,37 @@ def _reset_auth_throttle():
     _reset_throttle()
     yield
     _reset_throttle()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_gui_state(tmp_path, monkeypatch):
+    """Keep tests from writing the developer's real gui_state.json.
+
+    Tests that move the library folder or change retention call
+    _save_gui_state(), which used to overwrite the real file under
+    %LOCALAPPDATA%. Patch the path on both import spellings of the module.
+    """
+    for modname in ("gui.services.gui_state_persist", "src.gui.services.gui_state_persist"):
+        try:
+            mod = __import__(modname, fromlist=["_GUI_STATE_FILE"])
+        except Exception:
+            continue
+        monkeypatch.setattr(mod, "_GUI_STATE_FILE", tmp_path / "gui_state.json", raising=False)
+    yield
+
+@pytest.fixture(autouse=True)
+def _isolate_state_files(tmp_path, monkeypatch):
+    """Send every utils.paths.state_file() (job history, indexes, cpu averages)
+    to the test's own folder, so no test writes the developer's real state."""
+    for modname in ("utils.paths", "src.utils.paths"):
+        try:
+            mod = __import__(modname, fromlist=["state_file"])
+        except Exception:
+            continue
+
+        def _state_file(name, _root=tmp_path / "state"):
+            _root.mkdir(parents=True, exist_ok=True)
+            return _root / name
+
+        monkeypatch.setattr(mod, "state_file", _state_file, raising=False)
+    yield

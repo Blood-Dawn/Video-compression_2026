@@ -132,10 +132,11 @@ fun SvcsApp(
         val isRepair = checked
         val url = store.serverUrl()
         val token = store.token()
+        val fingerprint = store.fingerprint()
         var newApi: SvcsApiClient? = null
         var newCaps: Capabilities? = null
         if (!url.isNullOrBlank() && !token.isNullOrBlank()) {
-            val client = SvcsApi(url, token)
+            val client = SvcsApi(url, token, fingerprint)
             val probe = withContext(Dispatchers.IO) { client.probe() }
             if (probe is ProbeResult.Ok) {
                 newApi = client
@@ -177,7 +178,7 @@ fun SvcsApp(
                     } else if (newest != null && ts != null && ts != lastSeen) {
                         lastSeen = ts
                         JobNotifier.notifyJobDone(
-                            appContext, newest.label, newest.status)
+                            appContext, newest.label, newest.status, newest.kind)
                     }
                 }
                 // R6 Track A4: behavior events ride the same poll cadence.

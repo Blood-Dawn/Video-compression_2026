@@ -16,14 +16,14 @@ try:
     from gui.services.path_safety import _safe_filename
     from gui.services.cloud_detection import _detect_onedrive_root
     from gui.services.db_helpers import _get_db_path
-    from utils.db import (get_connection)
+    from utils.db import (get_connection, initialize_database)
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.state import (_state_lock, _status)
     from src.gui.logging_setup import log
     from src.gui.services.path_safety import _safe_filename
     from src.gui.services.cloud_detection import _detect_onedrive_root
     from src.gui.services.db_helpers import _get_db_path
-    from src.utils.db import (get_connection)
+    from src.utils.db import (get_connection, initialize_database)
 
 # Optional backend: keygen/encrypt/decrypt return 503 when cryptography is missing.
 try:
@@ -493,16 +493,20 @@ def _insert_encrypted_row(conn, src_path, enc_path):
 def _record_encrypted_segment(src_path, enc_path):
     """Add a row for the .enc copy; the original row stays.
 
-    Only when a pipeline has already created the database: opening a missing
-    path makes sqlite create an empty metadata.db, which turns the storage and
-    search routes into 500s ("no such table: segments"). A failure here is
+    If no metadata.db exists yet (a fresh install that has encrypted a clip
+    before compressing any), one is created with the full schema, so Metrics
+    and the Library count the encrypted clip. Never a bare sqlite file: an empty
+    metadata.db makes the storage and search routes fail with "no such table:
+    segments". The output folder itself is never created here. A failure is
     logged, never raised: the file was encrypted, so the request still succeeds.
     Author: Bloodawn (KheivenD), 2026-09-24 (cleanup sweep).
     """
     try:
         db_path = _get_db_path()
         if not db_path.exists():
-            raise FileNotFoundError(f"no metadata database at {db_path} yet")
+            if not db_path.parent.is_dir():
+                raise FileNotFoundError(f"no output folder for the metadata database: {db_path.parent}")
+            initialize_database(db_path)
         with get_connection(str(db_path)) as conn:
             _insert_encrypted_row(conn, src_path, enc_path)
     except Exception as e:  # noqa: BLE001

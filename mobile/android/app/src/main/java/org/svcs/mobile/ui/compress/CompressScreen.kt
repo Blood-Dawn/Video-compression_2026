@@ -616,6 +616,7 @@ private fun DoneView(s: CompressState, vm: CompressViewModel) {
                 icon = SvcsIcons.Share,
                 onClick = { VideoIntents.share(context, out) },
             )
+            SendToDesktop(out)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SvcsSecondaryButton(
                     "Play",

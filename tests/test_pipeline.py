@@ -839,11 +839,11 @@ class TestMode3Behavior:
         )
 
         # Mode 3 contract: object_only=True is passed on every write_frame,
-        # the encoder is called once per segment, and all 6 frames made it
-        # through (frames with no object are plain black), 3 of them with a
-        # bounding box.
+        # the encoder is called once per segment, and only the 3 frames with
+        # an object made it through (empty frames would be plain black, so
+        # mode3 drops them), each with a bounding box.
         assert calls["encode_segment"] == 1
-        assert calls["encoded_frame_count"] == 6
+        assert calls["encoded_frame_count"] == 3
         assert calls["encoded_bboxes_count"] == 3
         assert calls["object_only"] is True
         # mode3 uses ultrafast (CPU) and the most aggressive CRF 38

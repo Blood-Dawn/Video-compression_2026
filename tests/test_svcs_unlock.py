@@ -52,3 +52,21 @@ def test_cleanup_refuses_foreign_folders(tmp_path):
     f.parent.mkdir()
     f.write_bytes(b"x")
     assert u.cleanup(f) is False and f.exists()
+
+
+@pytest.mark.parametrize("platform,opener", [("darwin", "open"), ("linux", "xdg-open")])
+def test_open_video_uses_the_native_opener(monkeypatch, platform, opener):
+    import subprocess
+    calls = []
+    monkeypatch.setattr(u.sys, "platform", platform)
+    monkeypatch.setattr(subprocess, "Popen", lambda args, **kw: calls.append(args))
+    u.open_video("/tmp/clip.mp4")
+    assert calls == [[opener, "/tmp/clip.mp4"]]
+
+
+def test_open_video_uses_the_shell_association_on_windows(monkeypatch):
+    calls = []
+    monkeypatch.setattr(u.sys, "platform", "win32")
+    monkeypatch.setattr(u.os, "startfile", lambda p: calls.append(p), raising=False)
+    u.open_video("C:/clips/clip.mp4")
+    assert calls == ["C:/clips/clip.mp4"]

@@ -74,7 +74,11 @@ def test_encrypting_before_any_job_does_not_create_an_empty_db(client, tmp_path,
     """The encrypt route's DB bookkeeping used to open metadata.db in the output
     folder unconditionally, which is what created the empty database above
     (found through tests/security/test_encrypt_confinement.py, which left one
-    in the repo's own outputs/ folder)."""
+    in the repo's own outputs/ folder).
+
+    Since #59 the route creates the database on purpose so Metrics and the
+    Library count the encrypted clip, but always with the full schema. What
+    must never appear is a bare file with no segments table."""
     import gui.routes.encryption_bp as eb
     if not eb._CRYPTO_AVAILABLE:
         pytest.skip("cryptography not installed")
@@ -88,4 +92,11 @@ def test_encrypting_before_any_job_does_not_create_an_empty_db(client, tmp_path,
     src.write_bytes(b"z" * 256)
     r = client.post("/api/encrypt", json={"file_path": str(src), "password": "pw"})
     assert r.status_code == 200, r.get_json()
-    assert not (out / "metadata.db").exists()
+    db = out / "metadata.db"
+    assert db.exists()
+    con = sqlite3.connect(str(db))
+    try:
+        rows = con.execute("SELECT file_path FROM segments").fetchall()
+    finally:
+        con.close()
+    assert rows == [(r.get_json()["enc_path"],)]

@@ -150,6 +150,7 @@ def api_config_import():
         "segment_seconds":  _int("segment_seconds", 60, lo=10, hi=3600),
         "bg_method":        _choice("bg_method", _VALID_BG, "MOG2"),
         "warmup_frames":    _int("warmup_frames", 120, lo=0, hi=9999),
+        "detector_size":    _choice("detector_size", ("320", "416", "512", "640", "960", "1280"), "320"),
         "enhance":          _bool("enhance"),
         "enhance_model":    _choice("enhance_model", _VALID_MODELS, "bicubic"),
         "enhance_scale":    _int("enhance_scale", 4, lo=2, hi=8),
@@ -163,9 +164,18 @@ def api_config_import():
         # preset is the named preset key (None for a hand-tuned config); crf
         # None means the mode default.
         "preset":           (str(data.get("preset")) if str(data.get("preset", "")) in PRESETS else None),
-        "codec":            _choice("codec", VALID_CODECS, "auto"),
+        "codec":            _choice("codec", set(VALID_CODECS) | {"libx265", "h264_nvenc", "hevc_nvenc", "av1_nvenc"}, "auto"),
         "crf":              _int("crf", None, lo=0, hi=63),
         "background_crf":   _int("background_crf", 45, lo=0, hi=63),
+        # Profile fields (v1.1). Absent in older files, so they default off.
+        "verbose":          _bool("verbose"),
+        "target_vmaf":      _int("target_vmaf", None, lo=85, hi=97),
+        "max_bitrate_kbps": _int("max_bitrate_kbps", None, lo=0, hi=200000),
+        "gop_seconds":      _int("gop_seconds", None, lo=0, hi=600),
+        "denoise":          _choice("denoise", {"", "auto", "hqdn3d", "atadenoise"}, ""),
+        "roi_qp":           _bool("roi_qp"),
+        "segment_default":  _bool("segment_default", data.get("segment_seconds") is None),
+        "advanced_open":    _bool("advanced_open"),
     }
 
     with _state_lock:
@@ -195,6 +205,7 @@ def api_config_export():
         "segment_seconds": cfg.get("segment_seconds", 60),
         "bg_method": cfg.get("bg_method", "MOG2"),
         "warmup_frames": cfg.get("warmup_frames", 120),
+        "detector_size": cfg.get("detector_size"),
         "enhance": cfg.get("enhance", False),
         "enhance_model": cfg.get("enhance_model", "bicubic"),
         "enhance_scale": cfg.get("enhance_scale", 4),

@@ -174,6 +174,20 @@ def _encode_kwargs_for(video_path: Path, mode: str, preset: str | None) -> dict:
 
 # ── per-file processing ───────────────────────────────────────────────────────
 
+def _security_cam_alert(record: dict) -> None:
+    """Clips from a paired phone raise an alert that says what was seen."""
+    try:
+        try:
+            from gui.routes.files_bp import _upload_dir
+            from gui.services import security_alerts
+        except ModuleNotFoundError:  # pragma: no cover - import path shim
+            from src.gui.routes.files_bp import _upload_dir
+            from src.gui.services import security_alerts
+        security_alerts.maybe_alert(record, _upload_dir())
+    except Exception as exc:  # noqa: BLE001 - an alert problem must not fail a compress
+        log.debug("Security cam alert skipped: %s", exc)
+
+
 def _process_one(
     src: Path,
     output_dir: str,
@@ -223,6 +237,7 @@ def _process_one(
             bg_method="MOG2",
             warmup_frames=_WARMUP_FRAMES,
             stop_event=stop_event,
+            overlays=_overlays,
             **encode_kwargs,
         )
     except Exception as exc:  # noqa: BLE001
@@ -276,6 +291,27 @@ def _process_one(
             errors.append(f"unverified output for {src.name}")
         return None
 
+    # Never keep a "compressed" copy that is not smaller than its source. Mode 0
+    # skips the encoder's bitrate cap (its Archive preset favours quality), so a
+    # low-bitrate source can be re-encoded LARGER. Recording that would waste
+    # disk and, with delete_original on, would swap the original for a bigger
+    # file. Drop this run's own outputs and leave the source untouched. The
+    # file stays marked ingested, so it is not retried in a loop.
+    try:
+        out_total = sum(p.stat().st_size for p in new_files if p.exists())
+    except OSError:
+        out_total = 0
+    if src_bytes > 0 and out_total >= src_bytes:
+        log.warning("Auto-compress output for %s is not smaller than the source "
+                    "(%d >= %d bytes); keeping the original and discarding the "
+                    "output.", src.name, out_total, src_bytes)
+        for p in new_files:
+            try:
+                p.unlink()
+            except OSError as exc:
+                log.warning("Could not remove oversized output %s: %s", p.name, exc)
+        return None
+
     entry = cidx.record(src, output, preset=preset, mode=encode_kwargs.get("mode", mode))
     log.info("Auto-compressed %s -> %s", src.name, output.name)
 
@@ -304,6 +340,7 @@ def _process_one(
         "src_bytes": src_bytes, "out_bytes": out_bytes,
     }
     _record_recent(record)
+    _security_cam_alert(record)
     return record
 
 
@@ -338,6 +375,45 @@ def _safe_delete_original(src: Path, output: Path, comp_dir: Path, watch_root: P
 
 # ── one scan pass ─────────────────────────────────────────────────────────────
 
+def _scan_settings(profile, settle_seconds, stable_checks):
+    """(recursive, settle_seconds, stable_checks) for a scan pass.
+
+    A named watch-folder profile supplies the layout and stability tuning;
+    explicit settle_seconds or stable_checks arguments win over the profile.
+    """
+    prof = wf.WATCHFOLDER_PROFILES.get(profile) if profile else None
+    recursive = prof.recursive if prof else False
+    if settle_seconds is None:
+        settle_seconds = prof.settle_seconds if prof else 1.0
+    if stable_checks is None:
+        stable_checks = prof.stable_checks if prof else 2
+    return recursive, settle_seconds, stable_checks
+
+
+def _find_candidates(watch_root: Path, recursive: bool, comp_resolved: Path) -> list:
+    """Supported video files under watch_root that still need compressing.
+
+    Skips anything already ingested, anything inside the compressed folder,
+    and anything that is itself a compressed output.
+    """
+    walker = watch_root.rglob("*") if recursive else watch_root.iterdir()
+    candidates = []
+    for f in walker:
+        try:
+            if not (f.is_file() and f.suffix.lower() in wf.SUPPORTED_EXTENSIONS):
+                continue
+        except OSError:
+            continue
+        if wf._already_ingested(f):
+            continue
+        if _is_within(f, comp_resolved, parent_resolved=True) or cidx.classify(f) == "compressed":
+            continue
+        if cidx.is_compressed(f):
+            continue
+        candidates.append(f)
+    return candidates
+
+
 def scan_once(
     folder: str,
     output_dir: str,
@@ -359,30 +435,11 @@ def scan_once(
     if not watch_root.is_dir():
         return []
 
-    prof = wf.WATCHFOLDER_PROFILES.get(profile) if profile else None
-    recursive = prof.recursive if prof else False
-    if settle_seconds is None:
-        settle_seconds = prof.settle_seconds if prof else 1.0
-    if stable_checks is None:
-        stable_checks = prof.stable_checks if prof else 2
+    recursive, settle_seconds, stable_checks = _scan_settings(profile, settle_seconds, stable_checks)
 
     comp_dir = cidx.compressed_subdir(output_dir)
     comp_resolved = comp_dir.resolve()
-    walker = watch_root.rglob("*") if recursive else watch_root.iterdir()
-    candidates = []
-    for f in walker:
-        try:
-            if not (f.is_file() and f.suffix.lower() in wf.SUPPORTED_EXTENSIONS):
-                continue
-        except OSError:
-            continue
-        if wf._already_ingested(f):
-            continue
-        if _is_within(f, comp_resolved, parent_resolved=True) or cidx.classify(f) == "compressed":
-            continue
-        if cidx.is_compressed(f):
-            continue
-        candidates.append(f)
+    candidates = _find_candidates(watch_root, recursive, comp_resolved)
 
     # The most recent pass OWNS the shared batch display. The daemon loop and
     # POST /api/autocompress/scan_now (a Flask request thread) can both run
@@ -413,6 +470,10 @@ def scan_once(
         for f in candidates:
             if stop_event is not None and stop_event.is_set():
                 break
+            # Size cap: when the compressed folder is full and the policy says
+            # "stop", do not start another file. Notify once per full period.
+            if _cap_blocks(output_dir):
+                break
             if not wf._is_fully_written(f, settle_seconds, stable_checks):
                 log.info("Auto-compress skipping (still writing): %s", f.name)
                 batch_done += 1
@@ -441,12 +502,53 @@ def scan_once(
         # polls of an empty/settled folder do not spam the history).
         if attempted > 0:
             _record_batch_job(watch_root, pass_started, attempted, done,
-                              interrupted, errors)
+                              interrupted, errors, mode=mode, preset=preset)
     return done
 
 
+def _cap_blocks(output_dir) -> bool:
+    """True when the size cap is reached and compressing must pause.
+
+    Publishes ``cap_reached`` in the status (the UI shows a banner), and
+    records one job-history entry (which also triggers the push and webhook
+    notifications) when the cap is first hit. Clears the flag once there is
+    room again, so compressing resumes by itself after space is freed or the
+    cap is raised.
+    """
+    try:
+        try:
+            from gui.services import retention as _retention
+        except ModuleNotFoundError:  # pragma: no cover - import path shim
+            from src.gui.services import retention as _retention
+        cs = _retention.cap_status(output_dir)
+    except Exception:  # noqa: BLE001 - a cap check must never break a scan
+        return False
+    with _ac_lock:
+        was = bool(_ac_status.get("cap_reached"))
+        _ac_status["cap_reached"] = bool(cs["stop"])
+        _ac_status["cap_used_bytes"] = cs["used_bytes"]
+        _ac_status["cap_bytes"] = cs["cap_bytes"]
+    if cs["stop"] and not was:
+        def _sz(n):
+            return "%.1f GB" % (n / 1e9) if n >= 1e9 else "%.0f MB" % (n / 1e6)
+        msg = ("Storage cap reached (%s of %s). Auto-compress is paused "
+               "until space is freed or the cap is raised."
+               % (_sz(cs["used_bytes"]), _sz(cs["cap_bytes"])))
+        log.warning("Auto-compress: %s", msg)
+        try:
+            try:
+                from gui.services import job_history
+            except ModuleNotFoundError:  # pragma: no cover
+                from src.gui.services import job_history
+            job_history.record_job("cap", label=msg, status="stopped",
+                                   bytes_in=cs["used_bytes"], bytes_out=0)
+        except Exception:  # noqa: BLE001
+            pass
+    return bool(cs["stop"])
+
+
 def _record_batch_job(watch_root, pass_started, attempted, done,
-                      interrupted, errors) -> None:
+                      interrupted, errors, mode=None, preset=None) -> None:
     """Persist one batch pass to the job history. Best effort, never raises.
 
     ``errors`` is this pass's own collection (never a diff of the shared
@@ -473,10 +575,15 @@ def _record_batch_job(watch_root, pass_started, attempted, done,
             ended_at=time.time(),
             status=status,
             counts={"files": attempted, "compressed": len(done),
-                    "skipped": failed},
+                    "skipped": failed,
+                    # Mode and preset let the Recent Jobs list filter
+                    # auto-compress passes the same way as manual runs.
+                    "mode": mode or DEFAULT_MODE,
+                    **({"preset": str(preset)} if preset else {})},
             bytes_in=sum(int(e.get("src_bytes", 0) or 0) for e in done),
             bytes_out=sum(int(e.get("out_bytes", 0) or 0) for e in done),
             error="; ".join(errors[-3:]) if errors else None,
+            outputs=[e.get("output") for e in done if e.get("output")],
         )
     except Exception:  # noqa: BLE001 - history must never break the daemon
         pass
@@ -517,6 +624,7 @@ def _run_autocompress_thread(config: dict, stop_event: threading.Event) -> None:
             # 24/7 compressed footage stays bounded on disk. Best effort - a
             # retention error never stops the daemon (purge_once never raises).
             _enforce_retention(output_dir)
+            _cap_blocks(output_dir)  # refresh the cap flag and notify on first hit
             # Sleep in short slices so a stop is honoured promptly.
             for _ in range(poll_interval * 2):
                 if stop_event.is_set():
@@ -547,6 +655,10 @@ def is_running() -> bool:
     return bool(_ac_thread and _ac_thread.is_alive())
 
 
+#: Boxes, mode name and time burned into auto-compressed clips (Home toggle).
+_overlays = True
+
+
 def start_autocompress(config: dict) -> bool:
     """Start the daemon with ``config``. Returns False if already running.
 
@@ -554,9 +666,10 @@ def start_autocompress(config: dict) -> bool:
     gui_state_persist so it survives a restart - but the daemon is only ever
     started here, on an explicit user toggle, never on app launch.
     """
-    global _ac_thread, _ac_stop
+    global _ac_thread, _ac_stop, _overlays
     if is_running():
         return False
+    _overlays = bool(config.get("overlays", True))
 
     _persist_config(config, enabled=True)
 

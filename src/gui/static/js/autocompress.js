@@ -28,11 +28,30 @@ function _acSelectedCompression() {
   return kind === "preset" ? { preset: val } : { mode: val || "mode0" };
 }
 
+// Four cards stand in for the old dropdown; the hidden <select id="ac-mode">
+// stays the single source of truth so every other function keeps working.
+function acSyncModeCards() {
+  const cur = ((document.getElementById("ac-mode") || {}).value || "mode:mode0").split(":")[1] || "mode0";
+  document.querySelectorAll(".ac-card").forEach((c) => {
+    const on = c.dataset.acMode === cur;
+    c.classList.toggle("selected", on);
+    c.setAttribute("aria-checked", on ? "true" : "false");
+  });
+}
+function acPickMode(mode) {
+  const sel = document.getElementById("ac-mode");
+  if (sel) sel.value = "mode:" + mode;
+  acSyncModeCards();
+}
+window.acPickMode = acPickMode;
+
 function _acRequestBody() {
   const body = {
     folder: (document.getElementById("ac-folder")?.value || "").trim(),
     profile: (document.getElementById("ac-profile")?.value || "") || null,
     delete_original: !!document.getElementById("ac-delete-original")?.checked,
+    // Same overlay switch as Home, so both paths produce the same video.
+    overlays: document.getElementById("overlay-toggle") ? document.getElementById("overlay-toggle").checked : true,
   };
   Object.assign(body, _acSelectedCompression());
   return body;
@@ -174,14 +193,18 @@ function _acRenderStatus(st) {
     if (pEl && s.profile) pEl.value = s.profile;
     const mEl = document.getElementById("ac-mode");
     if (mEl && s.mode) mEl.value = "mode:" + s.mode;
+    acSyncModeCards();
     _acFormRestored = true;
   }
 
   const badge = document.getElementById("ac-state-badge");
   if (badge) {
     badge.textContent = _acRunning ? "ON" : "OFF";
-    badge.style.color = _acRunning ? "#ff5fa2" : "var(--text-dim)";
+    badge.classList.toggle("is-on", _acRunning);
+    badge.classList.toggle("is-off", !_acRunning);
   }
+  const ttl = document.getElementById("ac-status-title");
+  if (ttl) ttl.textContent = _acRunning ? "Auto compress is on" : "Auto compress is off";
   const btn = document.getElementById("ac-toggle-btn");
   if (btn) btn.textContent = _acRunning ? "Turn OFF" : "Turn ON";
 
@@ -200,6 +223,18 @@ function _acRenderStatus(st) {
     _acStatusLine("Stopped. Compressed " + st.compressed_total + " clip(s) this session.");
   } else {
     _acStatusLine("Idle. Not watching.");
+  }
+
+  if (st.cap_reached) {
+    const sz = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : Math.round(n / 1e6) + " MB");
+    _acStatusLine("Paused: storage cap reached (" + sz(st.cap_used_bytes) + " of " + sz(st.cap_bytes) +
+                  "). Free space or raise the cap and compressing resumes by itself.");
+    if (!window._acCapToasted && typeof pushNotif === "function") {
+      window._acCapToasted = true;
+      pushNotif("Storage cap reached", "Auto-compress is paused until space is freed or the cap is raised.", "warning", null, 12000);
+    }
+  } else {
+    window._acCapToasted = false;
   }
 
   const recEl = document.getElementById("ac-recent");
@@ -281,9 +316,26 @@ function _retRenderEstimate(est) {
   if (est.est_days_headroom != null) {
     lines.push("Estimated headroom: ~" + _retFmtDays(est.est_days_headroom));
   } else {
-    lines.push("Headroom: record more footage to estimate");
+    lines.push("Headroom: needs about 6 hours of recorded footage to estimate");
+  }
+  if (est.would_delete > 0) {
+    lines.push("Would remove now: " + est.would_delete + " clip" + (est.would_delete === 1 ? "" : "s") +
+      " (" + ((est.would_free_bytes || 0) / 1e9).toFixed(2) + " GB)");
   }
   el.innerHTML = lines.map(_esc).join("<br>");
+  window._retLastEstimate = est;
+  // Disk bar: how much of (compressed + free) the compressed clips use. Only
+  // drawn when the API returned both numbers.
+  const bar = document.getElementById("ret-bar");
+  const fill = document.getElementById("ret-bar-fill");
+  if (bar && fill && est.used_gb != null && est.free_gb != null && (est.used_gb + est.free_gb) > 0) {
+    const pct = Math.max(0, Math.min(100, est.used_gb / (est.used_gb + est.free_gb) * 100));
+    fill.style.width = pct.toFixed(1) + "%";
+    bar.hidden = false;
+    bar.setAttribute("aria-label", "Compressed clips use " + est.used_gb + " GB. " + est.free_gb + " GB of disk is free.");
+  } else if (bar) {
+    bar.hidden = true;
+  }
 }
 
 async function retentionRefresh() {
@@ -297,6 +349,8 @@ async function retentionRefresh() {
     if (en) en.checked = !!p.enabled;
     if (age && !_retLoaded) age.value = p.max_age_days || "";
     if (gb && !_retLoaded) gb.value = p.max_total_gb || "";
+    const onFull = document.getElementById("ret-on-full");
+    if (onFull && !_retLoaded) onFull.value = p.on_full || "stop";
     _retLoaded = true;
     _retRenderEstimate(data.estimate);
   } catch (e) { /* keep last render */ }
@@ -308,6 +362,7 @@ async function retentionSave() {
     enabled: !!document.getElementById("ret-enabled")?.checked,
     max_age_days: (document.getElementById("ret-max-age")?.value || "0").trim() || "0",
     max_total_gb: (document.getElementById("ret-max-gb")?.value || "0").trim() || "0",
+    on_full: document.getElementById("ret-on-full")?.value || "stop",
   };
   try {
     const data = await (await fetch("/api/retention", {
@@ -326,7 +381,16 @@ async function retentionPurgeNow() {
       pushNotif("Retention off", "Enable retention and set a limit before purging.", "info", null, 5000);
     return;
   }
-  if (!window.confirm("Delete old compressed clips now that exceed the retention limits? This cannot be undone.")) return;
+  const _e = window._retLastEstimate || {};
+  const _age = (document.getElementById("ret-max-age")?.value || "0").trim();
+  const _gb = (document.getElementById("ret-max-gb")?.value || "0").trim();
+  const _lim = [];
+  if (_age && _age !== "0") _lim.push("older than " + _age + " days");
+  if (_gb && _gb !== "0") _lim.push("beyond a total of " + _gb + " GB");
+  const _msg = "Delete compressed clips" + (_lim.length ? " " + _lim.join(" or ") : " that exceed the retention limits") +
+    " now?" + (_e.would_delete != null ? "\n\nThis removes " + _e.would_delete + " clip" + (_e.would_delete === 1 ? "" : "s") + " (" + ((_e.would_free_bytes || 0) / 1e9).toFixed(2) + " GB)." : "") + (_e.used_gb != null ? "\n\nCompressed clips currently use " + _e.used_gb + " GB." : "") +
+    "\n\nOriginals and clips written today are kept. This cannot be undone.";
+  if (!window.confirm(_msg)) return;
   if (btn) { btn.disabled = true; btn.textContent = "Purging..."; }
   try {
     const data = await (await fetch("/api/retention/purge_now", { method: "POST" })).json();

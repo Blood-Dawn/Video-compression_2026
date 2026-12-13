@@ -21,6 +21,7 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - pipeline-runner extracti
 
 import subprocess
 import threading
+import os
 import time
 from pathlib import Path
 
@@ -88,6 +89,17 @@ def _patch_encoder(enc_obj):
         result = original_finish(*args, **kwargs)
         with _state_lock:
             _status["segment_count"] += 1
+            # Remember each playable clip so the dashboard can offer it while
+            # the rest of the run is still compressing. Encrypted clips
+            # (.enc) cannot be played in a browser, so they are skipped.
+            try:
+                fp = str(result.get("file_path") or "")
+            except AttributeError:
+                fp = ""
+            if fp and not fp.lower().endswith(".enc"):
+                files = list(_status.get("segment_files") or [])
+                files.append(fp)
+                _status["segment_files"] = files[-20:]
             _status["encryption_failures"] = getattr(enc_obj, "encryption_failures", 0)
         return result
 
@@ -149,9 +161,11 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
         _status["running"] = True
         _status["frame_count"] = 0
         _status["segment_count"] = 0
+        _status["segment_files"] = []
         _status["total_frames"] = 0
         _status["error"] = None
         _status["start_time"] = time.time()
+        _status["output_note"] = None
         _status["config"] = config
         # Cleared here for the same reason as enhancer_backend just below: a
         # stale failure count from a previous encrypted run must never leak
@@ -222,6 +236,12 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
 
         _enh.Enhancer.__init__ = _patched_enh_init
 
+        try:
+            from detection.onnx_backend import set_detector_size
+        except ModuleNotFoundError:
+            from src.detection.onnx_backend import set_detector_size
+        set_detector_size(config.get("detector_size"))
+
         run_pipeline(
             input_source=config.get("input_source", 0),
             camera_id=config.get("camera_id", "cam_00"),
@@ -242,7 +262,8 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
             encrypt=config.get("encrypt", False),
             encrypt_password=config.get("encrypt_password") or None,
             encrypt_key_file=config.get("encrypt_key_file") or None,
-            object_filter=config.get("object_filter", False),
+            object_filter=config.get("object_filter", True),
+            overlays=bool(config.get("overlays", True)),
             filter_confidence=float(config.get("filter_confidence", 0.30)),
             stop_event=stop_event,
             # "auto" / None -> run_pipeline picks the per-mode default codec
@@ -253,7 +274,7 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
             verbose=bool(config.get("verbose", False)),
             # R4 Phase 2 encoder knobs (docs/RESEARCH-COMPRESSION.md).
             max_bitrate_kbps=int(config.get("max_bitrate_kbps", 0) or 0),
-            denoise=config.get("denoise", "") or "",
+            denoise=config.get("denoise", "auto"),
             roi_qp=bool(config.get("roi_qp", False)),
             gop_seconds=int(config.get("gop_seconds", 20)
                             if config.get("gop_seconds") is not None else 20),
@@ -267,7 +288,9 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
         # auto-compress output. Interrupted runs are skipped, and the helper
         # ffprobe-verifies first, so a broken output is never indexed.
         if not stop_event.is_set():
-            _record_compressed_outputs(config)
+            if _record_compressed_outputs(config) == "larger":
+                with _state_lock:
+                    _status["output_note"] = LARGER_NOTE
 
     except Exception as exc:
         log.error(f"Pipeline error: {exc}", exc_info=True)
@@ -289,11 +312,13 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
             _run_started = _status.get("start_time")
             _run_frames = _status.get("frame_count", 0)
             _run_segments = _status.get("segment_count", 0)
+            _run_output_note = _status.get("output_note")
         # Record BEFORE flipping running=False: the UI shows the completion
         # summary on the running->stopped transition, so the history entry
         # must already be readable when /api/status first reports stopped.
         _record_job_history(config, stop_event, _run_started, _run_error,
-                            _run_frames, _run_segments)
+                            _run_frames, _run_segments,
+                            output_note=_run_output_note)
         with _state_lock:
             _status["running"] = False
         global _active_encoder
@@ -349,6 +374,19 @@ def _record_compressed_outputs(config: dict) -> None:
                 candidates.append((st.st_mtime, p))
         if not candidates:
             return
+        # Mode 0 skips the encoder's bitrate cap, so a low-bitrate source can be
+        # re-encoded larger. Do not present that as a compressed copy. The file
+        # is left on disk (the user ran this by hand); it is only not indexed.
+        try:
+            src_size = src.stat().st_size
+            out_total = sum(p.stat().st_size for _, p in candidates)
+        except OSError:
+            src_size = out_total = 0
+        if src_size > 0 and out_total >= src_size:
+            log.warning("Output for %s is not smaller than the source (%d >= %d "
+                        "bytes); not indexing it as compressed.",
+                        src.name, out_total, src_size)
+            return "larger"
         output = max(candidates, key=lambda c: c[0])[1]
         probe = subprocess.run(
             [ffprobe_path(), "-v", "error", "-select_streams", "v:0",
@@ -358,7 +396,7 @@ def _record_compressed_outputs(config: dict) -> None:
         if probe.returncode != 0 or "video" not in (probe.stdout or ""):
             log.warning("Not indexing unverified output %s", output.name)
             return
-        cidx.record(src, output, mode=config.get("mode"))
+        cidx.record(src, output, mode=config.get("mode"), output_bytes=out_total)
         log.info("Compressed index: %s -> %s", src.name, output.name)
     except Exception as exc:  # noqa: BLE001 - best effort
         log.warning("Compressed-index recording skipped: %s", exc)
@@ -375,6 +413,12 @@ NO_CLIPS_NOTE = (
 )
 
 
+LARGER_NOTE = (
+    "The compressed file came out larger than the original, so it was not "
+    "listed as compressed and your original is untouched. Try a different mode."
+)
+
+
 def no_output_note(status, frames, segments):
     """Plain-language reason a finished run produced nothing, else None."""
     if status != "completed" or segments:
@@ -382,7 +426,71 @@ def no_output_note(status, frames, segments):
     return NO_CLIPS_NOTE if frames else NO_FRAMES_NOTE
 
 
-def _record_job_history(config, stop_event, started, error, frames, segments):
+def _run_outputs(config, started) -> list:
+    """Video files this run wrote: files under output_dir modified since start.
+
+    Newest first, capped. Plain mtime scan so it works for every mode and for
+    encrypted (.enc) output alike. Never raises.
+    """
+    try:
+        out_dir = Path(str(config.get("output_dir") or ""))
+        if not out_dir.is_dir() or not started:
+            return []
+        found = []
+        for p in out_dir.rglob("*"):
+            if p.suffix.lower() not in (".mp4", ".mkv", ".enc") or not p.is_file():
+                continue
+            if "Decrypted" in p.parts:
+                continue
+            try:
+                m = p.stat().st_mtime
+            except OSError:
+                continue
+            if m >= float(started) - 2:
+                found.append((m, str(p.resolve())))
+        found.sort(reverse=True)
+        return [f for _, f in found[:25]]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _speed_numbers(src, frames, started, ended):
+    """Video length, wall time and realtime factor for one run. Never raises.
+
+    video_seconds is frames processed divided by the source frame rate, so a
+    run stopped half way reports the half it actually did. realtime_x above
+    1.0 means the run finished faster than the video plays.
+    """
+    out = {}
+    try:
+        wall = float(ended) - float(started)
+        fps = 0.0
+        try:
+            import cv2
+            if os.path.isfile(src):
+                cap = cv2.VideoCapture(src)
+                try:
+                    fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+                finally:
+                    cap.release()
+        except Exception:  # noqa: BLE001
+            fps = 0.0
+        n = int(frames or 0)
+        if fps > 0 and n > 0 and wall > 0:
+            vs = n / fps
+            out = {"video_seconds": round(vs, 2),
+                   "wall_seconds": round(wall, 2),
+                   "realtime_x": round(vs / wall, 2),
+                   # compression time divided by video time: 0.5 means the
+                   # run took half as long as the video plays.
+                   "time_ratio": round(wall / vs, 3)}
+    except Exception:  # noqa: BLE001
+        out = {}
+    return out
+
+
+def _record_job_history(config, stop_event, started, error, frames, segments,
+                        output_note=None):
     """Persist this run to the job history (R4 Phase 1). Never raises."""
     try:
         try:
@@ -401,19 +509,43 @@ def _record_job_history(config, stop_event, started, error, frames, segments):
             status = "error"
         else:
             status = "completed"
+        outs = _run_outputs(config, started)
+        bytes_out = 0
+        for o in outs:
+            try:
+                bytes_out += os.path.getsize(o)
+            except OSError:
+                pass
+        try:
+            bytes_in = os.path.getsize(src) if os.path.isfile(src) else 0
+        except OSError:
+            bytes_in = 0
+        ended = time.time()
+        speed = _speed_numbers(src, frames, started, ended)
         job_history.record_job(
             "pipeline",
             label=label,
+            bytes_in=bytes_in,
+            bytes_out=bytes_out,
             started_at=started,
-            ended_at=time.time(),
+            ended_at=ended,
             status=status,
             counts={"frames": int(frames or 0), "segments": int(segments or 0),
                     "mode": config.get("mode", "mode0"),
+                    # Preset name (left out when the run used a bare mode), so
+                    # Recent Jobs can filter by preset.
+                    **({"preset": str(config["preset"])} if config.get("preset") else {}),
+                    # Whether the YOLO class gate was asked for, so the Metrics
+                    # speed table can show speed with YOLO on, per mode.
+                    "yolo": bool(config.get("object_filter", True)),
+                    **speed,
                     # M4 job registry: lets a client correlate this history
                     # entry with the job_id it got back from /api/start.
                     "job_id": config.get("job_id"),
-                    "note": no_output_note(status, frames, segments)},
+                    "note": no_output_note(status, frames, segments),
+                    **({"larger_note": output_note} if output_note else {})},
             error=error,
+            outputs=outs,
         )
     except Exception:  # noqa: BLE001 - history must never affect the pipeline
         pass

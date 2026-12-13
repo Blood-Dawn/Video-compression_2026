@@ -82,38 +82,14 @@ def get_mode_decision(mode: str, regions: Iterable[object]) -> ModeDecision:
 
     has_targets = len(regions) > 0
 
-    if mode == "mode0":
-        # Baseline: keep every post-warmup frame, regardless of detections.
+    if mode in ("mode0", "mode2"):
+        # mode0 (baseline) and mode2 (background plus object patches) keep
+        # EVERY post-warmup frame, so the output is as long as the source and a
+        # time in it matches the same time in the source. A mode2 frame with no
+        # target is just the clean background.
         return ModeDecision(buffer_frame=True, target_detected=has_targets)
 
-    # mode1 (event recording), mode2 (background keyframe plus patches) and
-    # mode3 (object-only) all keep event frames only; they differ in how the
-    # encoder renders those frames, not in which frames are kept.
+    # mode1 (event recording) and mode3 (objects only) drop frames with no
+    # foreground activity. A mode3 frame with nothing in it would be plain
+    # black, so keeping it adds length without showing anything.
     return ModeDecision(buffer_frame=has_targets, target_detected=has_targets)
-
-
-def describe_mode(mode: str) -> str:
-    """
-    Human-readable description for logs / CLI help / future UI use.
-    """
-    validate_mode(mode)
-
-    descriptions = {
-        "mode0": (
-            "Current full-segment pipeline: store all post-warmup frames, "
-            "whether targets are present or not."
-        ),
-        "mode1": (
-            "Standard event recording: store only post-warmup frames with "
-            "detected foreground objects."
-        ),
-        "mode2": (
-            "Background keyframe plus object patches: store detected "
-            "bounding-box pixels composited over a clean scene background."
-        ),
-        "mode3": (
-            "Object-only segment: store detected bounding-box pixels on a "
-            "black canvas using the normal MP4 encoder."
-        ),
-    }
-    return descriptions[mode]

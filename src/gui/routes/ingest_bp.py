@@ -21,6 +21,7 @@ sidecar; upload_id is server-minted hex, so no client string ever becomes a
 path. Author: Bloodawn (KheivenD), 2026-08-17 (R6 Track B).
 """
 
+import collections
 import hashlib
 import json
 import os
@@ -31,23 +32,33 @@ import time
 import uuid
 from pathlib import Path
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
+from werkzeug.exceptions import RequestEntityTooLarge
 
 try:
+    from gui import device_tokens as _device_tokens
+    from gui.auth import SCHEME_BEARER, current_auth_scheme, current_device_id
     from gui.logging_setup import log
+    from gui.services import upload_sources as _upload_sources
     from gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
     from utils.ffmpeg import ffprobe_path
     from utils.paths import data_dir
+    from utils import upload_limits as _limits
 except ModuleNotFoundError:  # pragma: no cover - import path shim
+    from src.gui import device_tokens as _device_tokens
+    from src.gui.auth import SCHEME_BEARER, current_auth_scheme, current_device_id
     from src.gui.logging_setup import log
+    from src.gui.services import upload_sources as _upload_sources
     from src.gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
     from src.utils.ffmpeg import ffprobe_path
     from src.utils.paths import data_dir
+    from src.utils import upload_limits as _limits
 
 ingest_bp = Blueprint("ingest", __name__)
 
 _ID_RE = _re.compile(r"^[a-f0-9]{16,32}$")
-_MAX_SIZE = 8 * 1024 * 1024 * 1024  # 8 GB cap per upload
+# The per-upload size cap is configurable (utils/upload_limits.py, default 8 GB).
+_MAX_CHUNK_BYTES = 16 * 1024 * 1024  # one chunk body is read into memory
 CHUNK_HINT = 1024 * 1024
 
 # Two guards:
@@ -172,8 +183,9 @@ def api_upload_begin():
     suffix = Path(name).suffix.lower()
     if not name or suffix not in _ALLOWED_EXTENSIONS:
         return jsonify({"error": f"File type {suffix or '?'} not allowed"}), 400
-    if size <= 0 or size > _MAX_SIZE:
-        return jsonify({"error": "size must be positive and under 8 GB"}), 400
+    cap_gb = _limits.max_upload_gb()
+    if size <= 0 or size > _limits.max_upload_bytes():
+        return jsonify({"error": f"size must be positive and under {_limits.describe(cap_gb)}"}), 400
     upload_id = uuid.uuid4().hex[:24]
     part, meta = _paths(upload_id)
     part.write_bytes(b"")
@@ -191,6 +203,29 @@ def api_upload_status():
     return jsonify({"offset": part.stat().st_size if part.exists() else 0})
 
 
+@ingest_bp.route("/api/upload/limit", methods=["GET", "POST"])
+def api_upload_limit():
+    """Read or change the per-file upload size cap (GB, default 8).
+
+    Changing it needs the dashboard password, not a device token: a stolen
+    phone token must not be able to lift the guard that protects the disk.
+    """
+    if request.method == "GET":
+        return jsonify({"config": _limits.public_config()})
+    if current_auth_scheme() == SCHEME_BEARER:
+        return Response(
+            '{"error": "Changing the upload limit requires the dashboard '
+            'password, not a device token."}',
+            403, {"Content-Type": "application/json"})
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or "max_upload_gb" not in data:
+        return jsonify({"error": "Request body must be a JSON object with max_upload_gb"}), 400
+    ok, error, cfg = _limits.save_max_upload_gb(data["max_upload_gb"])
+    if not ok:
+        return jsonify({"error": error, "config": cfg}), 400
+    return jsonify({"ok": True, "config": cfg})
+
+
 @ingest_bp.route("/api/upload/chunk", methods=["POST"])
 def api_upload_chunk():
     upload_id = request.args.get("upload_id", "")
@@ -202,7 +237,14 @@ def api_upload_chunk():
         offset = int(request.args.get("offset", "-1"))
     except (TypeError, ValueError):
         offset = -1
-    blob = request.get_data(cache=False)
+    if request.content_length is not None and request.content_length > _MAX_CHUNK_BYTES:
+        return jsonify({"error": "chunk too large"}), 413
+    # Also bounds a body sent without a Content-Length (chunked transfer).
+    request.max_content_length = _MAX_CHUNK_BYTES
+    try:
+        blob = request.get_data(cache=False)
+    except RequestEntityTooLarge:
+        return jsonify({"error": "chunk too large"}), 413
     if not blob:
         return jsonify({"error": "empty chunk"}), 400
     # The read-check-write sequence is the critical section.
@@ -258,5 +300,75 @@ def api_upload_finish():
     part.replace(dest)
     _paths(upload_id)[1].unlink(missing_ok=True)
     _forget_lock(upload_id)
+    from_device = _sending_device_name()
+    if from_device:
+        _upload_sources.record(str(dest), from_device)
+        _note_arrival(dest, from_device)
     log.info("Chunked upload finished: %s (%d bytes)", dest.name, declared)
-    return jsonify({"ok": True, "path": str(dest), "filename": dest.name})
+    return jsonify({"ok": True, "path": str(dest), "filename": dest.name,
+                    "from_device": from_device})
+
+
+def _sending_device_name() -> str | None:
+    """The paired phone's shown name when a device token sent this request."""
+    try:
+        device_id = current_device_id()
+        if not device_id:
+            # Auth may be off (a localhost-only dashboard), so nothing checked
+            # the phone's token on the way in. It still sends one: use it.
+            header = request.headers.get("Authorization", "")
+            if not header.lower().startswith("bearer "):
+                return None
+            rec = _device_tokens.verify_token(header[7:].strip())
+            if rec is None:
+                return None
+            device_id = rec.id
+        reported = "".join(ch for ch in request.headers.get("X-SVCS-Device-Name", "")
+                           if ch.isprintable()).strip()
+        for rec in _device_tokens.list_tokens():
+            if rec.id == device_id:
+                # A name the operator typed wins; otherwise the phone's own
+                # name (the stored label may still be the "waiting" placeholder).
+                if getattr(rec, "custom_label", False) and rec.label:
+                    name = rec.label
+                else:
+                    name = rec.device_name or reported or rec.label
+                return (name or "Phone").strip()[:64] or "Phone"
+    except Exception:  # noqa: BLE001 - a label must never fail an upload
+        return "Phone"
+    return "Phone"
+
+
+# Phone arrivals: the dashboard polls this to pop up "New clip from <phone>".
+# In memory only; a restart just means no pop-up for clips sent before it.
+_arrivals: "collections.deque[dict]" = collections.deque(maxlen=50)
+_arrivals_lock = threading.Lock()
+_arrival_seq = 0
+
+
+def _note_arrival(dest: Path, device: str) -> None:
+    global _arrival_seq
+    with _arrivals_lock:
+        _arrival_seq += 1
+        _arrivals.append({"seq": _arrival_seq, "name": dest.name, "path": str(dest),
+                          "device": device, "at": time.time()})
+
+
+@ingest_bp.route("/api/upload/arrivals", methods=["GET"])
+def api_upload_arrivals():
+    """Phone uploads newer than ``since``. since<0 (the default) returns only
+    the latest sequence number, so a freshly opened dashboard starts quiet."""
+    try:
+        since = int(request.args.get("since", "-1"))
+    except (TypeError, ValueError):
+        since = -1
+    with _arrivals_lock:
+        latest = _arrival_seq
+        items = [] if since < 0 else [a for a in _arrivals if a["seq"] > since]
+    return jsonify({"latest": latest, "items": items})
+
+
+@ingest_bp.route("/api/upload/folder", methods=["GET"])
+def api_upload_folder():
+    """Where phone uploads land, for the Library's Phone uploads button."""
+    return jsonify({"folder": str(_upload_dir())})

@@ -17,12 +17,13 @@
 
 #define MyAppName "SVCS"
 #define MyAppFullName "SVCS - Selective Video Compression System"
-#define MyAppVersion "2.2.4.dev0"
+#define MyAppVersion "3.4.0"
 #define MyAppPublisher "SVCS Project"
 #define MyAppURL "https://github.com/Blood-Dawn/Video-compression_2026"
 #define MyAppExeName "SVCS.exe"
 
 [Setup]
+ChangesAssociations=yes
 ; A stable AppId so upgrades replace the prior install (keep this GUID forever).
 AppId={{8E2C1F4A-3B6D-4E2A-9C7F-5A1D0B2E6C44}
 AppName={#MyAppName}
@@ -74,8 +75,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Everything EXCEPT the bundled FFmpeg and AI Super-Resolution models goes in
 ; the required "main" component.
 Source: "..\dist\SVCS\*"; DestDir: "{app}"; \
-    Excludes: "_internal\ffmpeg\*,_internal\models\*,_internal\src\gui\static\src\*"; \
+    Excludes: "_internal\ffmpeg\*,_internal\models\*,_internal\src\gui\static\src\*,\SVCS-Unlock.exe"; \
     Flags: ignoreversion recursesubdirs createallsubdirs; Components: main
+; The .enc viewer is listed on its own (no skipifsourcedoesntexist) so ISCC
+; fails loudly if build.ps1 did not produce it; the [Registry] .enc
+; association below points at it.
+Source: "..\dist\SVCS\SVCS-Unlock.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 ; The bundled FFmpeg is its own optional component.
 Source: "..\dist\SVCS\_internal\ffmpeg\*"; DestDir: "{app}\_internal\ffmpeg"; \
     Flags: ignoreversion recursesubdirs createallsubdirs; Components: ffmpeg
@@ -85,6 +90,12 @@ Source: "..\dist\SVCS\_internal\ffmpeg\*"; DestDir: "{app}\_internal\ffmpeg"; \
 ; still runs, just with plain bicubic upscaling instead of AI enhancement.
 Source: "..\dist\SVCS\_internal\models\*"; DestDir: "{app}\_internal\models"; \
     Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist; Components: enhance_models
+
+[Registry]
+; Double-clicking a .enc file opens the SVCS Unlock viewer (asks for the password or key file).
+Root: HKA; Subkey: "Software\Classes\.enc"; ValueType: string; ValueData: "SVCS.EncryptedVideo"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\SVCS.EncryptedVideo"; ValueType: string; ValueData: "SVCS encrypted video"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SVCS.EncryptedVideo\shell\open\command"; ValueType: string; ValueData: """{app}\SVCS-Unlock.exe"" ""%1"""
 
 [Icons]
 Name: "{group}\SVCS Dashboard"; Filename: "{app}\{#MyAppExeName}"

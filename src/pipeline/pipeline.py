@@ -22,7 +22,9 @@ import argparse
 import json
 import logging
 import re
+import os
 import sys
+from datetime import datetime
 from collections import Counter, deque
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
@@ -43,6 +45,7 @@ from demo.demo_metadata import DemoMetadataWriter
 from pipeline.modes import get_mode_decision, validate_mode
 from detection.object_filter import (
     ObjectFilter,
+    storable as _storable_classes,
     detect_dominant_color,
     detect_scene_type,
     _VEHICLE_CLASSES,
@@ -129,6 +132,56 @@ def _enhance_rois(frame, regions, enhancer):
     return frame
 
 
+def _enhance_patches(frame, regions, enhancer):
+    """Enhance each region and return only the patches: [(x, y, w, h, patch)].
+
+    The caller pastes these onto the CURRENT frame. Returning whole enhanced
+    frames (the old behaviour) meant later frames were replaced by an older
+    one, which froze and ghosted moving content.
+    """
+    fh, fw = frame.shape[:2]
+    patches = []
+    for r in regions:
+        x = max(0, min(int(r.x), fw - 1))
+        y = max(0, min(int(r.y), fh - 1))
+        w = min(int(r.w), fw - x)
+        h = min(int(r.h), fh - y)
+        if w <= 0 or h <= 0:
+            continue
+        out = enhancer.upscale_roi(frame, (x, y, w, h))
+        patches.append((x, y, w, h, out[y:y + h, x:x + w].copy()))
+    return patches
+
+
+def _iou(a, b):
+    """Intersection over union of two (x, y, w, h) boxes."""
+    ax2, ay2, bx2, by2 = a[0] + a[2], a[1] + a[3], b[0] + b[2], b[1] + b[3]
+    iw = max(0, min(ax2, bx2) - max(a[0], b[0]))
+    ih = max(0, min(ay2, by2) - max(a[1], b[1]))
+    inter = iw * ih
+    union = a[2] * a[3] + b[2] * b[3] - inter
+    return inter / union if union > 0 else 0.0
+
+
+def _paste_patches(frame, patches, regions, min_iou=0.3):
+    """Paste enhanced patches onto ``frame`` where a current region still sits.
+
+    Returns a new frame when anything was pasted, else ``frame`` unchanged.
+    A patch whose object has moved on (no current region overlaps it) is
+    skipped, so nothing stale ever lands on the live frame.
+    """
+    if not patches or not regions:
+        return frame
+    out = None
+    for (x, y, w, h, patch) in patches:
+        if not any(_iou((x, y, w, h), (r.x, r.y, r.w, r.h)) >= min_iou for r in regions):
+            continue
+        if out is None:
+            out = frame.copy()
+        out[y:y + h, x:x + w] = patch
+    return out if out is not None else frame
+
+
 def _source_bitrate_kbps(input_source, total_frames: int, fps: float) -> int:
     """Average bitrate of a source file in kbps, or 0 when it cannot be measured."""
     try:
@@ -170,6 +223,208 @@ def _sanitize_camera_id(camera_id: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "_", camera_id)
 
 
+def _apply_vmaf_target(input_source, codec, resolved_crf: int, target_vmaf,
+                       encode_preset: str) -> int:
+    """VMAF-targeted rate control (R5 TASK 5.1). Opt-in.
+
+    When target_vmaf is set and the source is a FILE, sample-encode a few short
+    segments to find the largest CRF (smallest file) that still clears the
+    perceptual target, and return that instead of the fixed CRF. The search
+    never raises and never hangs: any failure (no libvmaf, live source, no
+    convergence) returns resolved_crf unchanged and logs the reason.
+    Design: docs/RESEARCH-VMAF-TARGET.md.
+    """
+    if target_vmaf is None or isinstance(input_source, int):
+        return resolved_crf
+    try:
+        from compression.vmaf_target import find_crf_for_target
+    except ModuleNotFoundError:  # pragma: no cover - import path shim
+        from src.compression.vmaf_target import find_crf_for_target
+    _tv = find_crf_for_target(
+        input_source, codec=codec, fixed_crf=resolved_crf,
+        target_vmaf=target_vmaf, preset=encode_preset,
+    )
+    if _tv.used_target:
+        log.info("VMAF target %.1f: CRF %d -> %d (measured VMAF %.2f, "
+                 "%d probe(s)%s)", _tv.target_vmaf, resolved_crf, _tv.crf,
+                 _tv.measured_vmaf if _tv.measured_vmaf is not None else -1.0,
+                 _tv.probes, ", cached" if _tv.cached else "")
+        return _tv.crf
+    log.info("VMAF target requested but not used (%s); keeping fixed CRF %d.",
+             _tv.fallback_reason, resolved_crf)
+    return resolved_crf
+
+
+def _resolve_max_bitrate_kbps(mode: str, max_bitrate_kbps, input_source,
+                              total_frames: int, fps: float):
+    """Auto safety cap on the output bitrate.
+
+    On hard or noisy footage, or with the ultrafast preset of modes 2 and 3,
+    CRF encoding can land above the source's own bitrate and produce a
+    "compressed" file bigger than the original. Without an explicit
+    --max-bitrate-kbps, cap at the source file's average bitrate. Skipped for
+    live sources (no file to measure) and when the caller gave a cap (theirs wins, even above
+    the source rate). Mode 0 is capped too: a corpus run saw a Mode 0 file
+    twice the size of its source. Returns the value to hand the encoder.
+    """
+    if max_bitrate_kbps:
+        return max_bitrate_kbps
+    auto_cap_kbps = _source_bitrate_kbps(input_source, total_frames, fps)
+    if auto_cap_kbps > 0:
+        log.info(
+            "No max-bitrate-kbps given: capping at the source file's own "
+            "~%d kbps so compression can't make the file bigger.",
+            auto_cap_kbps,
+        )
+        return auto_cap_kbps
+    return max_bitrate_kbps
+
+
+def _resolve_foreground_crf(mode: str, crf) -> int:
+    """Foreground CRF: an explicit value wins, otherwise a per-mode default.
+
+    Modes get progressively more aggressive foreground CRF from mode0 to mode3
+    so each mode compresses harder than the last: mode0 uses 26 (regular
+    everyday compression, every frame kept), mode1 uses 18 (event clips stay
+    near lossless), mode2 uses 23, mode3 uses 38 (its blacked-out background takes near-zero
+    bits, so the ROI pixels get compressed hardest).
+    """
+    if crf is not None:
+        return int(crf)
+    if mode == "mode3":
+        return 38
+    if mode == "mode2":
+        return 23
+    if mode == "mode0":
+        return 26
+    return 18
+
+
+def _resolve_codec(mode: str, codec):
+    """Codec: an explicit value wins, None or "auto" or "" picks the per-mode
+    default (H.264 for mode0 and mode1, AV1 for mode2 and mode3). ROIEncoder
+    still falls back if the running FFmpeg lacks the chosen encoder."""
+    if codec is None or str(codec).strip().lower() in ("", "auto"):
+        return default_codec_for_mode(mode)
+    return codec
+
+
+def _resolve_background_crf(background_crf) -> int:
+    """Background CRF for the dual-CRF stream; 40 unless the caller set one."""
+    return int(background_crf) if background_crf is not None else 40
+
+
+def _load_zone_event_setup(camera_id: str):
+    """Read the per-camera zone and event config once at run start.
+
+    Returns (zone_cfg, event_engine, zone_filter, append_events). A saved
+    change applies to the next run. Every failure path only disables the
+    feature (all four come back None); it can never take down an encode.
+    event_engine is None unless the camera has lines or loiter zones.
+    Author: Bloodawn (KheivenD), 2026-08-17 (R5 TASKS 5.6/5.7).
+    """
+    zone_cfg = None
+    event_engine = None
+    zone_filter = None
+    append_events = None
+    try:
+        try:
+            from utils.zones_config import (load_camera_config as _load_zcfg,
+                                            filter_regions as _zone_filter)
+            from utils.track_events import EventEngine as _EventEngine
+            from utils.event_log import append_events as _append_events
+        except ModuleNotFoundError:  # pragma: no cover - import path shim
+            from src.utils.zones_config import (load_camera_config as _load_zcfg,
+                                                filter_regions as _zone_filter)
+            from src.utils.track_events import EventEngine as _EventEngine
+            from src.utils.event_log import append_events as _append_events
+        zone_filter = _zone_filter
+        append_events = _append_events
+        zone_cfg = _load_zcfg(camera_id)
+        if zone_cfg["lines"] or zone_cfg["zones"]:
+            event_engine = _EventEngine(
+                lines=zone_cfg["lines"], zones=zone_cfg["zones"],
+                loiter_s=zone_cfg["loiter_s"],
+                class_filter=zone_cfg["class_filter"])
+            log.info("Behavior events armed: %d line(s), %d loiter zone(s).",
+                     len(zone_cfg["lines"]), len(zone_cfg["zones"]))
+        if zone_cfg["exclude"]:
+            log.info("Zone masks active: %d exclude region(s).",
+                     len(zone_cfg["exclude"]))
+    except Exception as _zexc:  # noqa: BLE001 - feature must never kill a run
+        log.warning("Zones/events config unavailable: %s", _zexc)
+        zone_cfg = None
+        event_engine = None
+    return zone_cfg, event_engine, zone_filter, append_events
+
+
+def _yolo_model_available() -> bool:
+    """True when yolov8n.onnx is where the ONNX detector looks for it.
+
+    SVCS_NO_AUTO_YOLO=1 turns the automatic choice off (the test suite sets it
+    so results do not depend on whether the model file happens to be present).
+    """
+    if os.environ.get("SVCS_NO_AUTO_YOLO") == "1":
+        return False
+    try:
+        from detection.onnx_backend import _default_model_path
+        return _default_model_path().is_file()
+    except Exception:  # noqa: BLE001 - no detector means MOG2 only
+        return False
+
+
+def _update_background_plate(accum, frame, mask, dilate_kernel, alpha=0.03):
+    """Running average of the pixels that are background in this frame.
+
+    Pixels under (a dilated) foreground mask are not learned, so moving
+    objects do not smear into the plate. Returns the float32 accumulator.
+    """
+    if accum is None or accum.shape != frame.shape:
+        return frame.astype(np.float32)
+    keep = cv2.bitwise_not(cv2.dilate(mask, dilate_kernel)) if mask is not None else None
+    cv2.accumulateWeighted(frame, accum, alpha, mask=keep)
+    return accum
+
+
+
+NIGHT_LUMA_THRESHOLD = 60.0
+
+
+def _resolve_denoise(denoise, mode: str, input_source) -> str:
+    """Turn denoise="auto" into "hqdn3d" for night or infrared footage, else off.
+
+    Night grain costs a lot of bits on areas that never change. A light
+    spatial plus temporal denoise before encoding removes most of that without
+    touching daytime footage. Mode 0 keeps every pixel as recorded, so it is
+    never denoised automatically. Live sources and unreadable files stay off.
+    An explicit "", "hqdn3d" or "atadenoise" always wins.
+    """
+    wanted = (denoise or "").strip().lower()
+    if wanted != "auto":
+        return wanted
+    if mode == "mode0" or not isinstance(input_source, (str, os.PathLike)):
+        return ""
+    try:
+        cap = cv2.VideoCapture(str(input_source))
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        if not cap.isOpened() or total < 10:
+            cap.release()
+            return ""
+        lumas = []
+        for frac in (0.1, 0.3, 0.5, 0.7, 0.9):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * frac))
+            ok, frame = cap.read()
+            if ok and frame is not None:
+                lumas.append(float(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).mean()))
+        cap.release()
+    except Exception:  # noqa: BLE001 - probing must never break a compression run
+        return ""
+    if lumas and (sum(lumas) / len(lumas)) < NIGHT_LUMA_THRESHOLD:
+        log.info("Night footage detected (mean luma %.0f): denoising with hqdn3d.",
+                 sum(lumas) / len(lumas))
+        return "hqdn3d"
+    return ""
+
 def run_pipeline(
     input_source,
     camera_id: str = "cam_00",
@@ -192,7 +447,7 @@ def run_pipeline(
     enhance_max_roi_px: int = 200,
     enhance_device: str = "auto",
     upscale_output: bool = False,
-    object_filter: bool = False,
+    object_filter: bool | None = None,
     filter_confidence: float = 0.30,
     stop_event=None,
     codec: str | None = None,
@@ -200,12 +455,13 @@ def run_pipeline(
     background_crf: int | None = None,
     verbose: bool = False,
     max_bitrate_kbps: int = 0,
-    denoise: str = "",
+    denoise: str = "auto",
     roi_qp: bool = False,
     gop_seconds: int = 20,
     target_vmaf: float | None = None,
     use_pose_classification: bool = False,
     pose_confidence: float = 0.25,
+    overlays: bool = True,
 ):
     """
     Main pipeline loop.
@@ -232,16 +488,18 @@ def run_pipeline(
     MODES:
     mode0 (default): All post-warmup frames are buffered and encoded. Baseline
                      H.264 dual-CRF ROI encoding on every frame.
-    mode1:           Frame gating. Only frames with detected foreground activity
-                     are buffered. Segments are formed from active frames only,
-                     reducing storage when the scene is mostly static.
-    mode2:           Background keyframe plus object patches. Only frames with
-                     foreground detections are buffered; the encoded segment is
-                     built by compositing each detected bounding box over the
-                     latest clean background frame.
-    mode3:           Object-only segment output. Only frames with foreground
-                     detections are buffered, and pixels outside each detected
-                     bounding box are blacked out before MP4 encoding.
+    mode1:           Frame gating. Only frames with detected foreground
+                     activity are buffered. Segments are formed from active
+                     frames only, reducing storage when the scene is mostly
+                     static.
+    mode2:           Background keyframe plus object patches. Every frame is
+                     kept; each is built by compositing the detected bounding
+                     boxes over the latest clean background frame, so a frame
+                     with no objects is just the clean background.
+    mode3:           Object-only output. Like mode1, only frames with a
+                     detected object are kept, and pixels outside each detected
+                     bounding box are blacked out before encoding. Empty
+                     frames would be plain black, so they are dropped.
 
     Args:
         input_source: Camera index (int) or video file / CDnet scene path (str).
@@ -269,7 +527,7 @@ def run_pipeline(
                  Adds per-frame CPU cost; not recommended for real-time sources.
         enhance_scale: Intermediate upscale factor used by the Enhancer.
                        Default 4 (matches RealESRGAN_x4plus weights).
-        encrypt: If True, encrypt each output segment with AES-256-CBC after
+        encrypt: If True, encrypt each output segment with AES-256-GCM after
                  encoding. Requires `encrypt_password` or `encrypt_key_file`.
                  The plaintext .mp4 is deleted; only the .mp4.enc file is kept.
                  Requires the `cryptography` package.
@@ -300,6 +558,12 @@ def run_pipeline(
 
     # If the source provides a temporal_roi (CDnet benchmark), use that as the
     # warmup count so results are comparable to published CDnet scores.
+    # A fixed 120 frames eats a third of a short clip, so scale the default
+    # down to at most a tenth of the file (never below 15 frames). Long clips
+    # keep the full warm-up.
+    _clip_frames = int(getattr(src, "total_frames", 0) or 0)
+    if _clip_frames > 0 and warmup_frames > 0:
+        warmup_frames = min(warmup_frames, max(15, _clip_frames // 10))
     effective_warmup = src.get_warmup_frames(fallback=warmup_frames)
 
     fps = src.fps
@@ -318,37 +582,7 @@ def run_pipeline(
     log.info(f"Source: {input_source} | {frame_w}x{frame_h} @ {fps:.1f}fps")
 
     # ── R5 TASKS 5.6/5.7: zone masks + behavior events ───────────────────────
-    # Per-camera config is read ONCE at run start (a saved change applies to
-    # the next run). Every failure path only disables the feature; it can
-    # never take down an encode. Author: Bloodawn (KheivenD), 2026-08-17.
-    _zone_cfg = None
-    _event_engine = None
-    try:
-        try:
-            from utils.zones_config import (load_camera_config as _load_zcfg,
-                                            filter_regions as _zone_filter)
-            from utils.track_events import EventEngine as _EventEngine
-            from utils.event_log import append_events as _append_events
-        except ModuleNotFoundError:  # pragma: no cover - import path shim
-            from src.utils.zones_config import (load_camera_config as _load_zcfg,
-                                                filter_regions as _zone_filter)
-            from src.utils.track_events import EventEngine as _EventEngine
-            from src.utils.event_log import append_events as _append_events
-        _zone_cfg = _load_zcfg(camera_id)
-        if _zone_cfg["lines"] or _zone_cfg["zones"]:
-            _event_engine = _EventEngine(
-                lines=_zone_cfg["lines"], zones=_zone_cfg["zones"],
-                loiter_s=_zone_cfg["loiter_s"],
-                class_filter=_zone_cfg["class_filter"])
-            log.info("Behavior events armed: %d line(s), %d loiter zone(s).",
-                     len(_zone_cfg["lines"]), len(_zone_cfg["zones"]))
-        if _zone_cfg["exclude"]:
-            log.info("Zone masks active: %d exclude region(s).",
-                     len(_zone_cfg["exclude"]))
-    except Exception as _zexc:  # noqa: BLE001 - feature must never kill a run
-        log.warning("Zones/events config unavailable: %s", _zexc)
-        _zone_cfg = None
-        _event_engine = None
+    _zone_cfg, _event_engine, _zone_filter, _append_events = _load_zone_event_setup(camera_id)
 
     # Week 3 TASK 3.7: throttled "last seen" still for the zone editor's
     # background image. Best effort like the event engine above; a camera
@@ -398,14 +632,7 @@ def run_pipeline(
     # User-supplied `crf` overrides the mode default.
     # Author: Bloodawn (KheivenD), 2026-05-31 (M0 TASK 0.3 - mode2 was wrongly
     # left at CRF 18; restored progressive mode0<mode1<mode2<mode3 compression).
-    if crf is not None:
-        resolved_crf = int(crf)
-    elif mode == "mode3":
-        resolved_crf = 38
-    elif mode == "mode2":
-        resolved_crf = 23
-    else:
-        resolved_crf = 18
+    resolved_crf = _resolve_foreground_crf(mode, crf)
 
     # Codec resolution (TASK 1.6, codec gate RESOLVED 2026-06-01). When the
     # caller passes no explicit codec (codec is None / "auto"), pick the
@@ -413,8 +640,7 @@ def run_pipeline(
     # (libsvtav1). An explicit codec always wins. ROIEncoder still auto-falls
     # back to FALLBACK_CODEC if the running FFmpeg lacks the chosen encoder.
     # Author: Bloodawn (KheivenD), 2026-06-02 (per-mode codec).
-    if codec is None or str(codec).strip().lower() in ("", "auto"):
-        codec = default_codec_for_mode(mode)
+    codec = _resolve_codec(mode, codec)
 
     # ── VMAF-targeted rate control (R5 TASK 5.1) ─────────────────────────────
     # Opt-in: when target_vmaf is set and the source is a FILE, sample-encode a
@@ -423,29 +649,13 @@ def run_pipeline(
     # search never raises and never hangs: any failure (no libvmaf, live source,
     # no convergence) keeps resolved_crf and logs the reason.
     # Design: docs/RESEARCH-VMAF-TARGET.md.
-    if target_vmaf is not None and not isinstance(input_source, int):
-        try:
-            from compression.vmaf_target import find_crf_for_target
-        except ModuleNotFoundError:  # pragma: no cover - import path shim
-            from src.compression.vmaf_target import find_crf_for_target
-        _tv = find_crf_for_target(
-            input_source, codec=codec, fixed_crf=resolved_crf,
-            target_vmaf=target_vmaf, preset=encode_preset,
-        )
-        if _tv.used_target:
-            log.info("VMAF target %.1f: CRF %d -> %d (measured VMAF %.2f, "
-                     "%d probe(s)%s)", _tv.target_vmaf, resolved_crf, _tv.crf,
-                     _tv.measured_vmaf if _tv.measured_vmaf is not None else -1.0,
-                     _tv.probes, ", cached" if _tv.cached else "")
-            resolved_crf = _tv.crf
-        else:
-            log.info("VMAF target requested but not used (%s); keeping fixed CRF %d.",
-                     _tv.fallback_reason, resolved_crf)
+    resolved_crf = _apply_vmaf_target(input_source, codec, resolved_crf,
+                                      target_vmaf, encode_preset)
 
     # Background CRF (dual-CRF background stream). None keeps the encoder's own
     # default; a preset (M3 TASK 3.1) or explicit caller can raise it for more
     # background compression. Author: Bloodawn (KheivenD), 2026-06-03.
-    _bg_crf = int(background_crf) if background_crf is not None else 40
+    _bg_crf = _resolve_background_crf(background_crf)
 
     # Auto safety cap: on hard or noisy footage, or with the ultrafast preset
     # of modes 2 and 3, CRF encoding can land above the source's own bitrate
@@ -454,15 +664,10 @@ def run_pipeline(
     # Skipped for mode0 (its Archive preset is "quality over size"), for live
     # sources (no file to measure), and when the caller gave a cap (theirs
     # wins, even above the source rate).
-    if not max_bitrate_kbps and mode != "mode0":
-        _auto_cap_kbps = _source_bitrate_kbps(input_source, total_frames, fps)
-        if _auto_cap_kbps > 0:
-            log.info(
-                "No max-bitrate-kbps given: capping at the source file's own "
-                "~%d kbps so compression can't make the file bigger.",
-                _auto_cap_kbps,
-            )
-            max_bitrate_kbps = _auto_cap_kbps
+    max_bitrate_kbps = _resolve_max_bitrate_kbps(
+        mode, max_bitrate_kbps, input_source, total_frames, fps)
+
+    denoise = _resolve_denoise(denoise, mode, input_source)
 
     encoder = ROIEncoder(
         output_dir=output_dir,
@@ -492,6 +697,10 @@ def run_pipeline(
     initialize_database(db_path)
 
     obj_filter: ObjectFilter | None = None
+    if object_filter is None:
+        # Auto: classify with YOLO whenever the model shipped, so every run
+        # (Start, Auto-compress, Demo) labels people and vehicles for search.
+        object_filter = _yolo_model_available()
     if object_filter:
         obj_filter = ObjectFilter(
             confidence=filter_confidence, device="auto",
@@ -513,7 +722,8 @@ def run_pipeline(
     _enhance_executor: ThreadPoolExecutor | None = None
     _enhance_future: Future | None = None
     _enhance_frame_counter = 0          # counts post-warmup frames for N-frame sampling
-    _last_enhanced_frame = None         # cached result from the last enhancement pass
+    _last_enhanced_patches = []         # enhanced ROI patches from the last completed pass
+    _last_patches_frame = 0             # frame counter when those patches were produced
     if enhance or upscale_output:
         _enh_device = None if enhance_device == "auto" else enhance_device
         # enhance_model is the user's explicit pick among the 6 real backends
@@ -569,6 +779,16 @@ def run_pipeline(
     # FFmpeg is opened at segment start and frames are piped one by one as they
     # are read, so encoding and decoding overlap and nothing is buffered.
     last_clean_background = None
+    # Mode 2 needs a clean background plate to paste the moving patches on.
+    # It used to come ONLY from a gap with no detections; a scene that never
+    # goes fully quiet (a swaying branch, busy road) never had one, so mode 2
+    # was patches on black and looked exactly like mode 3. This running
+    # average learns every pixel only while it is background (mask == 0), so
+    # it converges to a clean plate even when something is always moving.
+    _bg_accum             = None
+    _bg_dilate            = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+    _bg_refresh_frames    = max(1, int(round((fps or 25) * 10)))
+    _frames_since_bg      = 0
     clean_frame_streak    = 0
     clean_frame_buffer    = deque(maxlen=max(1, mode2_background_lag_frames + 1))
     post_warmup_frame_count = 0
@@ -577,14 +797,22 @@ def run_pipeline(
     target_frames_this_segment = 0
     segment_index         = 0
     segment_start_background = None   # background keyframe for current mode2 segment
-    mode_label            = _MODE_LABELS.get(mode, "")
+    # One overlay switch for every entry point: boxes with class names, the
+    # mode name and the time, or a clean picture when overlays is False.
+    mode_label            = _MODE_LABELS.get(mode, "") if overlays else ""
+    try:
+        encoder.draw_roi_boxes = bool(overlays)
+    except AttributeError:  # pragma: no cover - minimal test doubles
+        pass
+    _is_live_source = not (isinstance(input_source, str) and os.path.isfile(input_source))
     object_only           = (mode == "mode3")
 
     # ── Per-segment metadata accumulators ────────────────────────────────────
     # Colors and brightness are running tallies, not per-frame lists: in modes
     # 1-3 a segment stays open until it has enough *buffered* frames, which on
     # a quiet live camera can mean hours of skipped frames in between.
-    _seg_all_classes: set = set()        # union of YOLO classes seen
+    _seg_all_classes: set = set()        # union of YOLO classes seen (stored ones only)
+    _seg_first_seen: dict = {}           # class -> seconds into the segment it first appeared
     _seg_colors: Counter = Counter()     # dominant_color label -> sample count
     _seg_motion_vecs: list = []          # (dx, dy) vectors for detect_scene_type
     _seg_prev_centroids: list = []       # previous frame's centroids
@@ -592,11 +820,19 @@ def run_pipeline(
     _seg_brightness_n = 0
     _seg_pose_confirmed = 0              # pose-verified person detections (6.11)
 
+    def _note_classes(labels, t_seconds: float) -> None:
+        """Remember stored classes seen in this segment and when each first showed up."""
+        for c in _storable_classes(labels):
+            _seg_all_classes.add(c)
+            _seg_first_seen.setdefault(c, round(float(t_seconds), 1))
+
     def _open_new_segment(first_frame, first_regions):
         """Open FFmpeg pipe for a new segment.  Returns the background frame used."""
         nonlocal segment_start_background, _seg_all_classes, _seg_colors, _seg_motion_vecs
+        nonlocal _seg_first_seen
         nonlocal _seg_prev_centroids, _seg_brightness_sum, _seg_brightness_n, _seg_pose_confirmed
         _seg_all_classes = set()
+        _seg_first_seen = {}
         _seg_colors = Counter()
         _seg_motion_vecs = []
         _seg_prev_centroids = []
@@ -614,15 +850,18 @@ def run_pipeline(
         if obj_filter is not None and hasattr(obj_filter, "last_detected_classes"):
             obj_type = obj_filter.classify_detected_objects()
             for labels in obj_filter.last_detected_classes.values():
-                _seg_all_classes |= labels
+                _note_classes(labels, 0.0)
         else:
             obj_type = "unknown"
 
         bg = None
         if mode == "mode2":
-            raw_bg = (last_clean_background.copy()
-                      if last_clean_background is not None
-                      else np.zeros_like(first_frame))
+            if last_clean_background is not None:
+                raw_bg = last_clean_background.copy()
+            elif _bg_accum is not None:
+                raw_bg = cv2.convertScaleAbs(_bg_accum)
+            else:
+                raw_bg = np.zeros_like(first_frame)
             # If output is being upscaled, the background must match the upscaled
             # frame dimensions. last_clean_background is always stored pre-upscale.
             if upscale_output and enhancer is not None and last_clean_background is not None:
@@ -678,9 +917,13 @@ def run_pipeline(
 
         # Sorted so the stored JSON is stable from run to run.
         _obj_cls_json = json.dumps(sorted(_seg_all_classes)) if _seg_all_classes else None
+        # When each class first appeared, in seconds from the start of this
+        # clip, so a search result can jump straight to the moment.
+        _times_json = json.dumps(_seg_first_seen, sort_keys=True) if _seg_first_seen else None
 
         out = encoder.finish_segment(
             object_classes = _obj_cls_json,
+            detection_times = _times_json,
             dominant_color = _dom_color,
             scene_type     = _scene,
             time_of_day    = _tod,
@@ -737,17 +980,24 @@ def run_pipeline(
                 log.debug("Frame cache write skipped: %s", _cexc)
 
             mask             = subtractor.apply(frame)
+            if mode == "mode2" and source_frame_index % 2 == 0:
+                _bg_accum = _update_background_plate(_bg_accum, frame, mask, _bg_dilate)
             raw_regions      = subtractor.get_foreground_regions(mask)
 
             # YOLO classification gate: drop leaves/shadows/false detections.
             # Tiny boxes (< min_box_px) are passed through unfiltered by ObjectFilter
             # so real targets that are briefly small don't get silently dropped.
+            _region_labels: dict = {}
             if obj_filter is not None:
                 regions = obj_filter.filter(frame, raw_regions)
+                for _i, _r in enumerate(regions):
+                    _cls = getattr(obj_filter, "last_detected_classes", {}).get(_i) or ()
+                    if _cls:
+                        _region_labels[id(_r)] = ", ".join(sorted(_cls))
                 # Accumulate YOLO labels for this segment's metadata
                 if segment_open and hasattr(obj_filter, "last_detected_classes"):
                     for labels in obj_filter.last_detected_classes.values():
-                        _seg_all_classes |= labels
+                        _note_classes(labels, frames_in_segment / max(fps, 1.0))
                     # Pose-verified subset of person detections (planner 6.11).
                     if hasattr(obj_filter, "pose_confirmed_count"):
                         _seg_pose_confirmed += obj_filter.pose_confirmed_count()
@@ -854,27 +1104,30 @@ def run_pipeline(
                         # Collect the previous result before submitting the next.
                         if _enhance_future is not None and _enhance_future.done():
                             try:
-                                _last_enhanced_frame = _enhance_future.result()
+                                _last_enhanced_patches = _enhance_future.result()
+                                _last_patches_frame = _enhance_frame_counter
                             except Exception as _e:  # noqa: BLE001 - any SR backend error; enhancement is optional
                                 log.debug("Enhancement error (ignored): %s", _e)
 
                         # Copy: the worker thread must not see this frame change.
                         _enhance_future = _enhance_executor.submit(
-                            _enhance_rois, frame.copy(), eligible, enhancer
+                            _enhance_patches, frame.copy(), eligible, enhancer
                         )
 
-                # Use cached enhanced frame if we have one
-                if _last_enhanced_frame is not None and _last_enhanced_frame.shape == frame.shape:
-                    frame = _last_enhanced_frame
+                # Paste the latest enhanced patches onto THIS frame, only where an
+                # object is still present and only while they are fresh.
+                if _last_enhanced_patches and (
+                        _enhance_frame_counter - _last_patches_frame) <= 3 * max(1, enhance_every_n):
+                    frame = _paste_patches(frame, _last_enhanced_patches, regions)
 
             mode_decision = get_mode_decision(mode, regions)
 
             # Track clean-background streak for mode2 keyframe refresh.
             #
-            # A frame is only eligible if mode2 would skip it. That means the
-            # clean background comes from actual empty gaps between encoded
-            # events, including frames that were skipped after optional YOLO
-            # filtering. Never learn a clean keyframe during warmup or during
+            # A frame is only eligible if it has no target. That means the
+            # clean background comes from actual empty gaps between events,
+            # including frames where optional YOLO filtering rejected every
+            # detection. Never learn a clean keyframe during warmup or during
             # the first second after warmup; that window is where the detector
             # is most likely to briefly miss an object already on screen.
             #
@@ -889,13 +1142,14 @@ def run_pipeline(
                 if in_post_warmup_quarantine:
                     clean_frame_streak = 0
                     clean_frame_buffer.clear()
-                elif mode_decision.buffer_frame:
+                elif mode_decision.target_detected:
                     if clean_frame_streak >= mode2_clean_frames and clean_frame_buffer:
                         lag_index = max(
                             0,
                             len(clean_frame_buffer) - mode2_background_lag_frames - 1,
                         )
                         last_clean_background = clean_frame_buffer[lag_index].copy()
+                        _frames_since_bg = 0
                         if segment_open and current_bg_frame is not None:
                             current_bg_frame = last_clean_background.copy()
                     clean_frame_streak = 0
@@ -905,6 +1159,17 @@ def run_pipeline(
                     # No copy needed: every read returns a fresh array and a
                     # skipped frame is never modified after this point.
                     clean_frame_buffer.append(frame)
+                # No quiet gap for a while: refresh the plate from the
+                # learned background so lighting changes still show up.
+                _frames_since_bg += 1
+                if (segment_open and current_bg_frame is not None and _bg_accum is not None
+                        and _frames_since_bg >= _bg_refresh_frames):
+                    _frames_since_bg = 0
+                    plate = cv2.convertScaleAbs(_bg_accum)
+                    if upscale_output and enhancer is not None:
+                        plate = enhancer.upscale_frame(plate)
+                    if plate.shape == current_bg_frame.shape:
+                        current_bg_frame = plate
 
             if mode_decision.target_detected:
                 target_frames_this_segment += 1
@@ -916,7 +1181,7 @@ def run_pipeline(
                     break
 
             if not mode_decision.buffer_frame:
-                # This frame is not included in any segment (mode1/2/3 gate)
+                # Modes 1 and 3: a frame with no activity is not part of any segment
                 continue
 
             # Full-frame output upscale - increases the output video resolution.
@@ -936,6 +1201,14 @@ def run_pipeline(
                 break
 
             boxes = [r.to_tuple() for r in regions]
+            box_labels = [_region_labels.get(id(r), "") for r in regions] if overlays else None
+            if not overlays:
+                time_text = None
+            elif _is_live_source:
+                time_text = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            else:
+                _ts = int(source_frame_index / fps) if fps > 0 else 0
+                time_text = f"{_ts // 3600:02d}:{_ts % 3600 // 60:02d}:{_ts % 60:02d}"
             if upscale_output and enhance_scale > 1 and boxes:
                 s = enhance_scale
                 boxes = [(x * s, y * s, w * s, h * s) for x, y, w, h in boxes]
@@ -946,6 +1219,8 @@ def run_pipeline(
                 object_only=object_only,
                 mode_label=mode_label,
                 measure_sharpness=(len(boxes) > 0),
+                labels=box_labels,
+                time_text=time_text,
                 # No 8x background blur: mode 0 must leave the picture visually
                 # unchanged (product direction 2026-10-01), and modes 2 and 3
                 # already trade background detail for size by compositing.
@@ -977,13 +1252,16 @@ def run_pipeline(
         stopping = _stop_requested(stop_event)
         # Close any open pipe for the final partial segment
         if segment_open and frames_in_segment > 0:
-            if stopping:
-                # User hit STOP. Kill FFmpeg immediately, no flush wait.
+            if stopping and not _is_live_source:
+                # User hit STOP on a file. Kill FFmpeg immediately, no flush wait.
                 log.info("Stop requested: aborting open segment (%d frames).", frames_in_segment)
                 _close_segment(discard=True)
             else:
                 log.info("Flushing final partial segment (%d frames).", frames_in_segment)
-                _close_segment()
+                try:
+                    _close_segment()
+                except Exception as _fexc:  # noqa: BLE001 - a bad last clip must not hide why the run ended
+                    log.error("Could not save the final segment: %s", _fexc)
         elif segment_open:
             # Pipe open but no frames written. Discard cleanly.
             encoder.abort_segment()
@@ -1076,8 +1354,8 @@ if __name__ == "__main__":
                         help="Storage cap in kbps (capped CRF). 0 = uncapped.")
     parser.add_argument("--gop-seconds", type=int, default=20,
                         help="Keyframe interval in seconds (long GOP for static cameras). 0 = ffmpeg default.")
-    parser.add_argument("--denoise", default="", choices=["", "hqdn3d", "atadenoise"],
-                        help="Pre-encode denoiser for night/IR footage. Empty = off.")
+    parser.add_argument("--denoise", default="auto", choices=["", "auto", "hqdn3d", "atadenoise"],
+                        help="Pre-encode denoiser. auto = on for night/IR footage only (default); empty = off.")
     parser.add_argument("--roi-qp", action="store_true",
                         help="Encoder-level ROI (x264/x265 only): degrade long-static areas via addroi.")
     parser.add_argument("--target-vmaf", type=float, default=None,

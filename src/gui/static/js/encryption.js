@@ -23,21 +23,29 @@ function decMethodChanged() {
   document.getElementById('dec-keyfile-group').style.display  = pw ? 'none' : '';
 }
 
-async function browseEncFile() {
+async function _browseInto(inputId, kind, statusId) {
+  const input = document.getElementById(inputId);
+  const status = statusId ? document.getElementById(statusId) : null;
+  if (status) status.textContent = 'A file dialog is open on this PC. It may be behind this window.';
   try {
-    const res = await fetch('/api/browse');
+    const res = await fetch('/api/browse?kind=' + encodeURIComponent(kind));
     const data = await res.json();
-    if (data.path) document.getElementById('enc-src-path').value = data.path;
-  } catch(e) { /* ignore */ }
+    if (data.path) {
+      input.value = data.path;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      if (status) status.textContent = 'Selected ' + data.path.split(/[\\/]/).pop();
+    } else if (status) {
+      status.textContent = 'No file selected.';
+    }
+  } catch (e) {
+    if (status) status.textContent = 'Could not open the file dialog: ' + e;
+  }
 }
 
-async function browseDecFile() {
-  try {
-    const res = await fetch('/api/browse');
-    const data = await res.json();
-    if (data.path) document.getElementById('dec-src-path').value = data.path;
-  } catch(e) { /* ignore */ }
-}
+function browseEncFile() { return _browseInto('enc-src-path', 'video', 'enc-encrypt-status'); }
+function browseDecFile() { return _browseInto('dec-src-path', 'enc', 'enc-decrypt-status'); }
+function browseEncKey()  { return _browseInto('enc-keyfile-path', 'key', 'enc-encrypt-status'); }
+function browseDecKey()  { return _browseInto('dec-keyfile-path', 'key', 'enc-decrypt-status'); }
 
 // Called by per-row decrypt button - pre-fills the encrypt tab and switches to it
 function promptEncryptSegment(filePath) {
@@ -117,22 +125,12 @@ async function doDecryptPanel() {
       return;
     }
 
-    // Saved path comes back in a custom header - stream the bytes for
-    // playback AND tell the user where the persistent copy landed.
-    // Author: Bloodawn (KheivenD), 2026-05-03 (decrypt destination).
-    const savedPath = res.headers.get('X-Decrypted-Path') || '';
+    // The server deletes its plaintext copy once the download finishes, so
+    // the clip only exists as this in-browser blob (planner 11.8).
     const blob   = await res.blob();
     const blobUrl = URL.createObjectURL(blob);
-    const savedBase = savedPath ? savedPath.split(/[\\/]/).pop() : '';
-    statusEl.textContent = savedBase
-      ? `Decrypted → ${savedBase} (saved to Decrypted/)`
-      : 'Decrypted (playing)';
+    statusEl.textContent = 'Decrypted (playing, not saved to disk)';
     statusEl.style.color = 'var(--green)';
-    if (savedPath) {
-      pushNotif('DECRYPTED',
-        `Saved to: ${savedPath}`,
-        'success', null, 8000);
-    }
     // Switch to Metrics tab and play in the preview
     switchTab('metrics');
     playSegment(blobUrl, filePath + ' (decrypted)');
@@ -241,9 +239,9 @@ function _renderArchiveSegments(segments, showToast) {
       <td title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}</td>
       <td style="color:${modeColor};font-weight:bold;letter-spacing:0.04em;">${escHtml(mode)}</td>
       <td><span class="arc-badge ${typeCls}">${escHtml(s.object_type || 'unknown')}</span></td>
-      <td style="font-size:0.63rem">${colorCell}</td>
-      <td style="font-size:0.63rem">${sceneCell}</td>
-      <td style="font-size:0.63rem">${todCell}</td>
+      <td style="font-size:0.75rem">${colorCell}</td>
+      <td style="font-size:0.75rem">${sceneCell}</td>
+      <td style="font-size:0.75rem">${todCell}</td>
       <td style="color:var(--amber);text-align:center">${s.roi_count}</td>
       <td style="color:var(--text-dim)">${s.duration_s}s</td>
       <td style="color:var(--text-dim)">${sizeMb} MB</td>
@@ -386,6 +384,24 @@ function loadDailySummary() { toggleArchivePanel(); setTimeout(loadArchiveDaily,
 // The parser is deterministic and server-side (gui/services/nl_query.py);
 // this renderer only escapes and displays. Author: Bloodawn (KheivenD),
 // 2026-08-16 (R5 TASK 5.4 UI).
+// "0:12" style label for a second count.
+function _nlClock(sec) {
+  const t = Math.max(0, Math.round(Number(sec) || 0));
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+}
+
+// The moment in the clip where the searched thing first shows up. A link that
+// opens the clip at that second (browser media fragment) when the file is a
+// plain mp4; just the time when it is encrypted or missing.
+function _nlMomentCell(s) {
+  if (s.seek_seconds === null || s.seek_seconds === undefined) return '';
+  const label = 'at ' + _nlClock(s.seek_seconds);
+  const path = String(s.file_path || '');
+  if (!/\.(mp4|webm|mov)$/i.test(path)) return escHtml(label);
+  const url = '/api/media?path=' + encodeURIComponent(path) + '#t=' + Number(s.seek_seconds);
+  return '<a href="' + escHtml(url) + '" target="_blank" rel="noopener">' + escHtml(label) + '</a>';
+}
+
 async function runNlSearch() {
   const q = (document.getElementById('nl-search-q').value || '').trim();
   const explainEl = document.getElementById('nl-search-explain');
@@ -403,9 +419,9 @@ async function runNlSearch() {
   table.style.display = 'table';
   table.querySelector('thead tr').innerHTML = `
     <th>Timestamp</th><th>Camera</th><th>Type</th><th>Classes</th>
-    <th>Color</th><th>Scene</th><th>Time of day</th><th>Vehicles</th><th>People</th><th>File</th>`;
+    <th>Color</th><th>Scene</th><th>Time of day</th><th>Vehicles</th><th>People</th><th>File</th><th>Moment</th>`;
   const body = table.querySelector('tbody');
-  body.innerHTML = '<tr><td colspan="10" style="color:var(--text-dim);">Searching...</td></tr>';
+  body.innerHTML = '<tr><td colspan="11" style="color:var(--text-dim);">Searching...</td></tr>';
   try {
     const r = await fetch('/api/nl_search?q=' + encodeURIComponent(q));
     const data = await r.json();
@@ -428,7 +444,7 @@ async function runNlSearch() {
       : 'No structured filters recognized; matched as free text.';
     countEl.textContent = data.count + (data.count === 1 ? ' result' : ' results');
     if (!data.segments.length) {
-      body.innerHTML = '<tr><td colspan="10" style="color:var(--text-dim);">No matches.</td></tr>';
+      body.innerHTML = '<tr><td colspan="11" style="color:var(--text-dim);">No matches.</td></tr>';
       return;
     }
     body.innerHTML = data.segments.map(s => `
@@ -443,10 +459,11 @@ async function runNlSearch() {
         <td>${Number(s.vehicle_count) || 0}</td>
         <td>${Number(s.person_count) || 0}</td>
         <td title="${escHtml(s.file_path || '')}">${escHtml(String(s.file_path || '').split(/[\\/]/).pop())}</td>
+        <td>${_nlMomentCell(s)}</td>
       </tr>`).join('');
   } catch (e) {
     explainEl.textContent = '';
-    body.innerHTML = '<tr><td colspan="10" style="color:#f66;">Search failed: '
+    body.innerHTML = '<tr><td colspan="11" style="color:#f66;">Search failed: '
       + escHtml(String(e && e.message ? e.message : e)) + '</td></tr>';
   }
 }

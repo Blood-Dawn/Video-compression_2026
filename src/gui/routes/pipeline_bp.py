@@ -38,6 +38,8 @@ pipeline_bp = Blueprint("pipeline", __name__)
 
 _CAMERA_ID_RE = re.compile(r"^[a-zA-Z0-9_\-]{1,64}$")
 _LIVE_URL_RE = re.compile(r"^(rtsp|rtsps|rtmp|http|https)://", re.I)
+# How long STOP waits for a live camera's last segment to be saved.
+_LIVE_STOP_GRACE_SECONDS = 45
 
 # Supported VMAF target band, taken from the search module so the route and the
 # searcher cannot drift apart.
@@ -133,7 +135,153 @@ def api_jobs_recent():
     completion-summary modal. ?limit=N caps the list (default 20).
     """
     limit = request.args.get("limit", 20, type=int)
-    return jsonify({"jobs": _job_history.recent_jobs(limit=limit)})
+    jobs = _job_history.recent_jobs(limit=limit)
+    from urllib.parse import quote
+    for j in jobs:
+        files = []
+        for raw in (j.get("outputs") or []):
+            try:
+                p = Path(str(raw))
+                exists = p.is_file()
+                enc = p.suffix.lower() == ".enc"
+                files.append({
+                    "path": str(p),
+                    "name": p.name,
+                    "exists": exists,
+                    "encrypted": enc,
+                    "size": p.stat().st_size if exists else 0,
+                    "url": (f"/api/media?path={quote(str(p))}"
+                            if exists and not enc and p.suffix.lower() in
+                            (".mp4", ".webm", ".mov", ".avi") else None),
+                })
+            except OSError:
+                continue
+        j["files"] = files
+    return jsonify({"jobs": jobs})
+
+
+def _parse_input_source(data: dict):
+    """Resolve the request's input_source. Returns (value, error_message).
+
+    A digit string is a camera index (int); anything else is a path or URL,
+    which must pass the SSRF guard (SEC-013: blocks file:// and
+    cloud-metadata or link-local targets that cv2.VideoCapture would open).
+    """
+    raw_input = str(data.get("input_source", "0")).strip()
+    try:
+        return int(raw_input), None
+    except ValueError:
+        pass
+    ok, why = is_safe_input_source(raw_input)
+    if not ok:
+        return None, f"input_source not allowed: {why}"
+    return raw_input, None
+
+
+def _validate_encrypt_inputs(data: dict):
+    """Check the encryption key file and credentials.
+
+    Returns (encrypt_key_file, error_message); the key file comes back as a
+    resolved path string or None. Rejects encrypt=True with no credential:
+    otherwise the encoder writes plaintext while the dashboard's ENCRYPT chip
+    claims it is encrypted.
+    """
+    encrypt_key_file = (data.get("encrypt_key_file") or "").strip() or None
+    if encrypt_key_file:
+        kf = Path(encrypt_key_file).resolve()
+        if not kf.exists():
+            return None, f"encrypt_key_file not found: {kf}"
+        if not kf.is_file():
+            return None, "encrypt_key_file must be a regular file"
+        encrypt_key_file = str(kf)
+    encrypt_password = (data.get("encrypt_password") or "").strip()
+    if bool(data.get("encrypt", False)) and not encrypt_password and not encrypt_key_file:
+        return None, ("encrypt requires encrypt_password or encrypt_key_file "
+                      "(a run would otherwise silently write unencrypted output)")
+    return encrypt_key_file, None
+
+
+def _number(data: dict, key: str, cast, default=None):
+    """data[key] converted with int or float, or ValueError naming the field.
+
+    A value the client sent that is not a number is the client's mistake, so
+    api_start answers it with a 400 (RFC 9110: 400 for a client error, 500 for
+    a server fault) instead of letting the conversion crash into a 500.
+    """
+    try:
+        return cast(data.get(key, default))
+    except (TypeError, ValueError):
+        raise ValueError(f"{key} must be a number") from None
+
+
+def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: str,
+                        encrypt_key_file):
+    """The pipeline config dict for a validated start request."""
+    # A live camera/stream defaults to 10 min segments, a file to 60 s. Only
+    # when the caller omits segment_seconds; an explicit value always wins.
+    _is_live_input = isinstance(resolved_input, int) or (
+        isinstance(resolved_input, str) and bool(_LIVE_URL_RE.match(resolved_input))
+    )
+    _default_segment_seconds = 600 if _is_live_input else 60
+
+    config = {
+        "input_source": resolved_input,
+        "camera_id": camera_id,
+        "output_dir": output_dir,
+        "segment_seconds": data.get("segment_seconds", _default_segment_seconds),
+        "bg_method": data.get("bg_method", "MOG2"),
+        "warmup_frames": data.get("warmup_frames", 120),
+        "detector_size": data.get("detector_size"),
+        "mode": data.get("mode", "mode0"),
+        "enhance": bool(data.get("enhance", False)),
+        "enhance_model": data.get("enhance_model", "bicubic"),
+        "enhance_scale": data.get("enhance_scale", 4),
+        "enhance_every_n": _number(data, "enhance_every_n", int, 5),
+        "enhance_max_roi_px": _number(data, "enhance_max_roi_px", int, 200),
+        "enhance_device": data.get("enhance_device", "auto"),
+        "upscale_output": bool(data.get("upscale_output", False)),
+        "encrypt": bool(data.get("encrypt", False)),
+        "encrypt_password": data.get("encrypt_password", ""),
+        "encrypt_key_file": encrypt_key_file,
+        "object_filter": bool(data.get("object_filter", True)),
+        # One switch for boxes, mode name and time on the saved video.
+        "overlays": bool(data.get("overlays", True)),
+        "filter_confidence": _number(data, "filter_confidence", float, 0.30),
+        # Codec: "auto" (default; libx264 for mode0/mode1, libsvtav1 for
+        # mode2/mode3 via config.default_codec_for_mode), "libsvtav1",
+        # "libaom-av1" (slower reference AV1) or "libx264". H.265/HEVC is not
+        # offered (patent licensing). ROIEncoder falls back to libx264 if the
+        # chosen encoder is missing from the ffmpeg build.
+        # Author: Bloodawn (KheivenD), 2026-05-03.
+        "codec": str(data.get("codec", "auto") or "auto").strip(),
+        # Foreground CRF. None means the mode default (18 for Mode 0/1/2, 38
+        # for Mode 3). Lower = better quality, larger file.
+        # Author: Bloodawn (KheivenD), 2026-05-02 (Mode 3 redo).
+        "crf": (_number(data, "crf", int) if str(data.get("crf", "")).strip() else None),
+        # background_crf drives the dual-CRF background stream (None keeps the
+        # encoder default); preset names the surveillance preset the config
+        # came from (informational).
+        "background_crf": (_number(data, "background_crf", int)
+                           if str(data.get("background_crf", "")).strip() else None),
+        "preset": (str(data.get("preset")).strip() or None) if data.get("preset") else None,
+        "verbose": bool(data.get("verbose", False)),
+        # Storage cap (capped CRF), 0 = uncapped.
+        "max_bitrate_kbps": _clamp_int(data.get("max_bitrate_kbps"), 0, 0, 200000),
+        # Pre-encode denoiser for night/IR footage: "auto" (default, night footage only), "", "hqdn3d", "atadenoise"
+        # (the encoder drops anything else).
+        "denoise": (str(data.get("denoise")).strip().lower()
+                    if data.get("denoise") is not None else "auto"),
+        # Encoder-level ROI (x264/x265 only), opt-in.
+        "roi_qp": bool(data.get("roi_qp", False)),
+        # Keyframe interval in seconds (long GOP for static cameras); 0 keeps
+        # the FFmpeg default.
+        "gop_seconds": _clamp_int(data.get("gop_seconds"), 20, 0, 600),
+        # VMAF-targeted rate control: None keeps the fixed-CRF path, a value
+        # is clamped into the supported band (docs/RESEARCH-VMAF-TARGET.md).
+        "target_vmaf": _clamp_float_or_none(
+            data.get("target_vmaf"), _TARGET_VMAF_MIN, _TARGET_VMAF_MAX),
+    }
+    return config
 
 
 @pipeline_bp.route("/api/start", methods=["POST"])
@@ -150,17 +298,9 @@ def api_start():
     if not _CAMERA_ID_RE.match(camera_id):
         return jsonify({"error": "camera_id must be 1-64 alphanumeric/dash/underscore chars"}), 400
 
-    # A digit string is a camera index, anything else a path or URL.
-    raw_input = str(data.get("input_source", "0")).strip()
-    try:
-        resolved_input = int(raw_input)
-    except ValueError:
-        resolved_input = raw_input
-        # SEC-013: block file:// and cloud-metadata/link-local SSRF targets
-        # (cv2.VideoCapture would otherwise open them).
-        _ok, _why = is_safe_input_source(resolved_input)
-        if not _ok:
-            return jsonify({"error": f"input_source not allowed: {_why}"}), 400
+    resolved_input, input_error = _parse_input_source(data)
+    if input_error:
+        return jsonify({"error": input_error}), 400
 
     # Default output dir: the folder chosen in Setup, else a local default;
     # never an implicit cloud folder (see _default_output_dir).
@@ -171,85 +311,14 @@ def api_start():
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
-    encrypt_key_file = (data.get("encrypt_key_file") or "").strip() or None
-    if encrypt_key_file:
-        kf = Path(encrypt_key_file).resolve()
-        if not kf.exists():
-            return jsonify({"error": f"encrypt_key_file not found: {kf}"}), 400
-        if not kf.is_file():
-            return jsonify({"error": "encrypt_key_file must be a regular file"}), 400
-        encrypt_key_file = str(kf)
+    encrypt_key_file, encrypt_error = _validate_encrypt_inputs(data)
+    if encrypt_error:
+        return jsonify({"error": encrypt_error}), 400
 
-    # Reject encrypt=True with no credential: otherwise the encoder writes
-    # plaintext while the dashboard's ENCRYPT chip claims it is encrypted.
-    encrypt_password = (data.get("encrypt_password") or "").strip()
-    if bool(data.get("encrypt", False)) and not encrypt_password and not encrypt_key_file:
-        return jsonify({
-            "error": "encrypt requires encrypt_password or encrypt_key_file "
-                     "(a run would otherwise silently write unencrypted output)"
-        }), 400
-
-    # A live camera/stream defaults to 10 min segments, a file to 60 s. Only
-    # when the caller omits segment_seconds; an explicit value always wins.
-    _is_live_input = isinstance(resolved_input, int) or (
-        isinstance(resolved_input, str) and bool(_LIVE_URL_RE.match(resolved_input))
-    )
-    _default_segment_seconds = 600 if _is_live_input else 60
-
-    config = {
-        "input_source": resolved_input,
-        "camera_id": camera_id,
-        "output_dir": output_dir,
-        "segment_seconds": data.get("segment_seconds", _default_segment_seconds),
-        "bg_method": data.get("bg_method", "MOG2"),
-        "warmup_frames": data.get("warmup_frames", 120),
-        "mode": data.get("mode", "mode0"),
-        "enhance": bool(data.get("enhance", False)),
-        "enhance_model": data.get("enhance_model", "bicubic"),
-        "enhance_scale": data.get("enhance_scale", 4),
-        "enhance_every_n": int(data.get("enhance_every_n", 5)),
-        "enhance_max_roi_px": int(data.get("enhance_max_roi_px", 200)),
-        "enhance_device": data.get("enhance_device", "auto"),
-        "upscale_output": bool(data.get("upscale_output", False)),
-        "encrypt": bool(data.get("encrypt", False)),
-        "encrypt_password": data.get("encrypt_password", ""),
-        "encrypt_key_file": encrypt_key_file,
-        "object_filter": bool(data.get("object_filter", False)),
-        "filter_confidence": float(data.get("filter_confidence", 0.30)),
-        # Codec: "auto" (default; libx264 for mode0/mode1, libsvtav1 for
-        # mode2/mode3 via config.default_codec_for_mode), "libsvtav1",
-        # "libaom-av1" (slower reference AV1) or "libx264". H.265/HEVC is not
-        # offered (patent licensing). ROIEncoder falls back to libx264 if the
-        # chosen encoder is missing from the ffmpeg build.
-        # Author: Bloodawn (KheivenD), 2026-05-03.
-        "codec": str(data.get("codec", "auto") or "auto").strip(),
-        # Foreground CRF. None means the mode default (18 for Mode 0/1/2, 38
-        # for Mode 3). Lower = better quality, larger file.
-        # Author: Bloodawn (KheivenD), 2026-05-02 (Mode 3 redo).
-        "crf": (int(data.get("crf")) if str(data.get("crf", "")).strip() else None),
-        # background_crf drives the dual-CRF background stream (None keeps the
-        # encoder default); preset names the surveillance preset the config
-        # came from (informational).
-        "background_crf": (int(data.get("background_crf"))
-                           if str(data.get("background_crf", "")).strip() else None),
-        "preset": (str(data.get("preset")).strip() or None) if data.get("preset") else None,
-        "verbose": bool(data.get("verbose", False)),
-        # Storage cap (capped CRF), 0 = uncapped.
-        "max_bitrate_kbps": _clamp_int(data.get("max_bitrate_kbps"), 0, 0, 200000),
-        # Pre-encode denoiser for night/IR footage: "", "hqdn3d", "atadenoise"
-        # (the encoder drops anything else).
-        "denoise": (str(data.get("denoise", "")).strip().lower()
-                    if data.get("denoise") else ""),
-        # Encoder-level ROI (x264/x265 only), opt-in.
-        "roi_qp": bool(data.get("roi_qp", False)),
-        # Keyframe interval in seconds (long GOP for static cameras); 0 keeps
-        # the FFmpeg default.
-        "gop_seconds": _clamp_int(data.get("gop_seconds"), 20, 0, 600),
-        # VMAF-targeted rate control: None keeps the fixed-CRF path, a value
-        # is clamped into the supported band (docs/RESEARCH-VMAF-TARGET.md).
-        "target_vmaf": _clamp_float_or_none(
-            data.get("target_vmaf"), _TARGET_VMAF_MIN, _TARGET_VMAF_MAX),
-    }
+    try:
+        config = _build_start_config(data, camera_id, resolved_input, output_dir, encrypt_key_file)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     # A job id clients can correlate across /api/status and /api/jobs/recent.
     config["job_id"] = _uuid.uuid4().hex[:12]
@@ -296,12 +365,37 @@ def api_stop():
 
     # A thread blocked in finish_segment() waiting for FFmpeg needs the pipe
     # aborted so it can exit.
+    #
+    # A camera or stream is different from a file: the segment being written
+    # is footage that cannot be recorded again, so STOP lets the pipeline save
+    # it (a few seconds) instead of killing FFmpeg. If that has not finished
+    # in _LIVE_STOP_GRACE_SECONDS the pipe is aborted as before, so a stuck
+    # encoder can never make STOP hang.
     enc = _pipeline_runner._active_encoder
     if enc is not None:
-        try:
-            enc.abort_segment()
-            log.info("Active FFmpeg pipe aborted.")
-        except Exception as exc:  # noqa: BLE001 - best effort; the stop event is already set
-            log.debug("abort_segment failed: %s", exc)
+        with _state_lock:
+            src = (_status.get("last_config") or {}).get("input_source")
+        live = isinstance(src, int) or (
+            isinstance(src, str) and bool(_LIVE_URL_RE.match(src)))
+        if live:
+            def _abort_if_still_running(_enc=enc):
+                with _state_lock:
+                    still = _status["running"]
+                if still:
+                    try:
+                        _enc.abort_segment()
+                        log.warning("Live stop: saving took over %ds, FFmpeg pipe aborted.",
+                                    _LIVE_STOP_GRACE_SECONDS)
+                    except Exception as exc:  # noqa: BLE001
+                        log.debug("abort_segment failed: %s", exc)
+            _t = threading.Timer(_LIVE_STOP_GRACE_SECONDS, _abort_if_still_running)
+            _t.daemon = True
+            _t.start()
+        else:
+            try:
+                enc.abort_segment()
+                log.info("Active FFmpeg pipe aborted.")
+            except Exception as exc:  # noqa: BLE001 - best effort; the stop event is already set
+                log.debug("abort_segment failed: %s", exc)
 
     return jsonify({"ok": True})

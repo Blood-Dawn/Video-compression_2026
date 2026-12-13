@@ -50,6 +50,7 @@ EXPECTED = {
     "/api/nl_search": "queries",
     "/api/daily_summary": "queries",
     "/api/busiest": "queries",
+    "/api/detections_by_hour": "queries",
     "/api/demo": "demo",
     "/api/demo/status": "demo",
     "/api/demo/search_debug": "demo",
@@ -96,6 +97,12 @@ EXPECTED = {
     "/api/library/thumb": "library",
     "/api/library/file": "library",
     "/api/library/compress": "library",
+    "/api/library/delete": "library",
+    "/api/library/trash": "library",
+    "/api/library/encrypted": "library",
+    "/api/library/enc_file": "library",
+    "/api/library/trash/restore": "library",
+    "/api/library/trash/purge": "library",
     "/api/autocompress/start": "autocompress",
     "/api/autocompress/stop": "autocompress",
     "/api/autocompress/status": "autocompress",
@@ -110,6 +117,8 @@ EXPECTED = {
     "/api/capabilities": "capabilities",
     # M2.3: compression savings summary.
     "/api/savings": "savings",
+    "/api/segment-plan": "savings",
+    "/api/security-cam": "security_cam",
     # R5 5.6/5.7: zones config + behavior events.
     "/api/zones": "events",
     "/api/events/recent": "events",
@@ -118,6 +127,9 @@ EXPECTED = {
     "/api/upload/status": "ingest",
     "/api/upload/chunk": "ingest",
     "/api/upload/finish": "ingest",
+    "/api/upload/limit": "ingest",
+    "/api/upload/arrivals": "ingest",
+    "/api/upload/folder": "ingest",
     # R6 Track C: closed-app push settings.
     "/api/push/config": "push",
     "/api/push/test": "push",
@@ -146,6 +158,7 @@ EXPECTED_BLUEPRINTS = {
     "tokens",          # M0.10: device-token management for the mobile client
     "capabilities",    # M0.6: capabilities probe for the mobile client
     "savings",         # M2.3: compression savings summary
+    "security_cam",    # Demo branch: phone as a camera, compressed here
     "events",          # R5 5.6/5.7: zones config + behavior events
     "ingest",          # R6 Track B: chunked resumable upload
     "push",            # R6 Track C: closed-app push settings
@@ -171,9 +184,11 @@ def test_route_count():
     # GET+POST on one rule, /api/webhook/test, /api/setup/update_check), then
     # +3 for the Fall 3.18 auto-update pipeline (/api/update/status,
     # /api/update/download, /api/update/install), then +1 for the 2026-10-01
-    # competitive-gap pass's /api/timelapse (quiet-period summary generation).
+    # competitive-gap pass's /api/timelapse (quiet-period summary generation),
+    # then +1 for /api/upload/limit (GET+POST on one rule, upload size cap),
+    # then +2 for /api/upload/arrivals and /api/upload/folder (phone uploads).
     rules = _rules()
-    assert len(rules) == 96, f"expected 96 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 108, f"expected 108 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

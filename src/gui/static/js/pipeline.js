@@ -59,13 +59,7 @@ function selectPreset(card) {
   }
   // Same per-source segment-length default as _onInputSourceChange; an
   // explicit slider choice (_segLenUserTouched) survives a preset click.
-  if (!_segLenUserTouched) {
-    const segSlider = document.getElementById('segment-seconds-slider');
-    const srcVal = (document.getElementById('input-source') || {}).value || '';
-    const defSeg = _defaultSegLenForSource(srcVal);
-    if (segSlider) segSlider.value = defSeg;
-    _onSegLenChange(defSeg);
-  }
+  if (window.SegPlan) SegPlan.refresh();
 }
 
 // ── Advanced panel toggle ──────────────────────────────────────
@@ -112,7 +106,8 @@ function _defaultSegLenForSource(val) {
 // oninput handler of the visible slider.
 function _onSegLenUserChange(val) {
   _segLenUserTouched = true;
-  _onSegLenChange(val);
+  if (window.SegPlan) SegPlan.setFixed(val);
+  else _onSegLenChange(val);
 }
 
 function _onSegLenChange(val) {
@@ -126,11 +121,7 @@ function _onSegLenChange(val) {
 function _friendlyStatus(data) {
   if (!data.running) {
     if (data.segment_count > 0) {
-      const mb = _lastStorageMb || 0;
-      const ratio = _lastCompressionRatio;
-      if (ratio && ratio > 1) {
-        return { text: `Done: ${data.segment_count} segment${data.segment_count > 1 ? 's' : ''} saved · ${ratio}× smaller than raw`, cls: 'done' };
-      }
+      // The measured result (real file sizes) is on the Last result card.
       return { text: `Done: ${data.segment_count} segment${data.segment_count > 1 ? 's' : ''} saved`, cls: 'done' };
     }
     return { text: 'Ready. Configure a source and press Start.', cls: '' };
@@ -231,14 +222,14 @@ async function scanVideos() {
     const data = await res.json();
     const listEl = document.getElementById('video-list');
     if (!data.videos.length) {
-      listEl.innerHTML = `<div style="font-family:var(--mono);font-size:0.6rem;color:var(--text-dim);">
+      listEl.innerHTML = `<div style="font-family:var(--mono);font-size:0.75rem;color:var(--text-dim);">
         No videos found in ${escHtml(data.data_dir)}</div>`;
       return;
     }
     listEl.innerHTML = data.videos.map(v => {
       const name = v.split('/').pop();
       return `<div onclick="document.getElementById('input-source').value='${jsAttr(v)}';_onInputSourceChange('${jsAttr(v)}')"
-                   style="font-family:var(--mono);font-size:0.62rem;color:var(--amber);
+                   style="font-family:var(--mono);font-size:0.75rem;color:var(--amber);
                           cursor:pointer;padding:0.2rem 0;border-bottom:1px solid var(--border);"
                    title="${escHtml(v)}">▸ ${escHtml(name)}</div>`;
     }).join('');
@@ -270,33 +261,83 @@ function _onInputSourceChange(val) {
     // Store the auto-derived ID in the hidden field
     document.getElementById('camera-id-auto').value = _autoCamera(val);
   }
-  // Per-source segment-length default, unless the user already picked one.
-  if (!_segLenUserTouched) {
-    const segSlider = document.getElementById('segment-seconds-slider');
-    const defSeg = _defaultSegLenForSource(val);
-    if (segSlider) segSlider.value = defSeg;
-    _onSegLenChange(defSeg);
-  }
+  // Whole video for a file, 10 minutes for a live source; a length the user
+  // picked is kept. SegPlan asks the server for the plan of this source.
+  if (window.SegPlan) SegPlan.refresh(val);
   // Keep DEMO tab source display in sync
   _syncDemoSrcDisplay();
 }
 
 // ── File upload from remote device ────────────────────────────
-async function _uploadVideoFile(file) {
+function _fmtUpBytes(n) {
+  if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+
+function _upCard(cls, name, line, extra) {
   const status = document.getElementById('upload-status');
-  status.textContent = `Uploading ${file.name}…`;
-  const form = new FormData();
-  form.append('file', file);
-  try {
-    const res = await fetch('/api/upload', { method: 'POST', body: form });
-    const data = await res.json();
-    if (!res.ok) { status.textContent = `Error: ${data.error}`; return; }
-    document.getElementById('input-source').value = data.path;
-    _onInputSourceChange(data.path);
-    status.textContent = ` ${data.filename} ready`;
-  } catch(e) {
-    status.textContent = `Upload failed: ${e}`;
-  }
+  if (!status) return;
+  status.innerHTML = '<div class="x-up ' + cls + '"><div class="x-up-name">' + escHtml(name) + '</div>' +
+    '<div class="x-up-line">' + line + '</div>' + (extra || '') + '</div>';
+}
+
+function uploadCancel() {
+  if (window._uploadXhr) window._uploadXhr.abort();
+}
+window.uploadCancel = uploadCancel;
+
+// Upload with real progress (XMLHttpRequest, because fetch cannot report
+// upload progress) and a Cancel button.
+function _uploadVideoFile(file) {
+  return new Promise((resolve) => {
+    const status = document.getElementById('upload-status');
+    if (!status) { resolve(); return; }
+    const total = file.size || 0;
+    _upCard('', file.name, 'Starting upload...',
+      '<div class="x-bar"><span id="up-fill"></span></div>' +
+      '<button class="btn btn-ghost" onclick="uploadCancel()">Cancel upload</button>');
+    const form = new FormData();
+    form.append('file', file);
+    const xhr = new XMLHttpRequest();
+    window._uploadXhr = xhr;
+    xhr.open('POST', '/api/upload');
+    xhr.upload.onprogress = (e) => {
+      const done = e.loaded;
+      const t = e.lengthComputable ? e.total : total;
+      const pct = t ? Math.min(100, Math.round(done / t * 100)) : 0;
+      const fill = document.getElementById('up-fill');
+      if (fill) fill.style.width = pct + '%';
+      const line = status.querySelector('.x-up-line');
+      if (line) line.textContent = 'Uploading ' + pct + '% (' + _fmtUpBytes(done) + ' of ' + _fmtUpBytes(t) + ')';
+    };
+    xhr.onload = () => {
+      window._uploadXhr = null;
+      let data = {};
+      try { data = JSON.parse(xhr.responseText || '{}'); } catch (e) { /* keep {} */ }
+      if (xhr.status < 200 || xhr.status >= 300) {
+        _upCard('is-err', file.name, 'Upload failed: ' + escHtml(data.error || ('server said ' + xhr.status)) +
+          '. Pick the file again to retry.');
+        resolve(); return;
+      }
+      document.getElementById('input-source').value = data.path;
+      _onInputSourceChange(data.path);
+      _upCard('is-done', data.filename || file.name, 'Uploaded and ready (' + _fmtUpBytes(total) + ').',
+        '<div class="x-row"><button class="btn btn-primary" onclick="startPipeline()">Compress this video</button>' +
+        '<button class="btn btn-ghost" onclick="switchTab(\'library\')">Open in Library</button></div>');
+      resolve();
+    };
+    xhr.onerror = () => {
+      window._uploadXhr = null;
+      _upCard('is-err', file.name, 'Upload failed: the connection dropped. Pick the file again to retry.');
+      resolve();
+    };
+    xhr.onabort = () => {
+      window._uploadXhr = null;
+      _upCard('', file.name, 'Upload cancelled. Nothing was added.');
+      resolve();
+    };
+    xhr.send(form);
+  });
 }
 
 async function _uploadVideo(input) {
@@ -321,6 +362,46 @@ async function _uploadVideo(input) {
       const file = e.dataTransfer.files[0];
       if (file) await _uploadVideoFile(file);
     });
+  });
+})();
+
+// ── Drop a video anywhere on the page ─────────────────────────
+// The upload box is small, and a file dropped anywhere else would make the
+// browser open it and leave the dashboard. So the whole page takes the drop:
+// a video is uploaded like one dropped on the box; anything else is ignored
+// with a short message instead of navigating away.
+(function _initPageDropZone() {
+  const VIDEO_EXT = /\.(mp4|avi|mov|mkv|m4v|h264|webm)$/i;
+  let depth = 0;
+  const hasFiles = (e) => e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1;
+  const isVideo = (f) => (f.type && f.type.indexOf('video/') === 0) || VIDEO_EXT.test(f.name || '');
+  document.addEventListener('dragenter', (e) => {
+    if (!hasFiles(e)) return;
+    depth += 1;
+    document.body.classList.add('page-drop');
+  });
+  document.addEventListener('dragleave', (e) => {
+    if (!hasFiles(e)) return;
+    depth = Math.max(0, depth - 1);
+    if (!depth) document.body.classList.remove('page-drop');
+  });
+  document.addEventListener('dragover', (e) => {
+    if (hasFiles(e)) e.preventDefault();
+  });
+  document.addEventListener('drop', async (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth = 0;
+    document.body.classList.remove('page-drop');
+    const zone = document.getElementById('upload-zone');
+    if (zone && zone.contains(e.target)) return;          // the box handles its own drop
+    const file = Array.prototype.find.call(e.dataTransfer.files || [], isVideo);
+    if (!file) {
+      if (typeof pushNotif === 'function') pushNotif('Not a video', 'Drop an MP4, AVI, MOV or MKV file.', 'error', null, 3500);
+      return;
+    }
+    if (typeof switchTab === 'function') switchTab('home');
+    await _uploadVideoFile(file);
   });
 })();
 
@@ -407,6 +488,7 @@ async function startPipeline() {
     output_dir:       document.getElementById('output-dir').value.trim(),
     segment_seconds:  parseInt(document.getElementById('segment-seconds').value),
     warmup_frames:    parseInt(document.getElementById('warmup-frames').value),
+    detector_size:    parseInt((document.getElementById('detector-size') || {}).value) || null,
     bg_method:        document.getElementById('bg-method').value,
     mode:             document.getElementById('mode-select').value,
     enhance:          document.getElementById('enhance-toggle').checked,
@@ -420,6 +502,7 @@ async function startPipeline() {
     encrypt_password: document.getElementById('encrypt-password').value,
     encrypt_key_file: document.getElementById('encrypt-keyfile').value.trim(),
     object_filter:    document.getElementById('object-filter-toggle').checked,
+    overlays:         document.getElementById('overlay-toggle') ? document.getElementById('overlay-toggle').checked : true,
     filter_confidence: parseFloat(document.getElementById('filter-confidence').value),
     // Codec selector - Save To section. Pass through to /api/start. Default
     // "auto" lets the backend pick the per-mode codec (H.264 for mode0/1, AV1
@@ -445,7 +528,7 @@ async function startPipeline() {
                        : null),
     max_bitrate_kbps: ((document.getElementById('maxbitrate-input') || {}).value || '').trim(),
     gop_seconds:      ((document.getElementById('gop-input') || {}).value || '').trim(),
-    denoise:          (document.getElementById('denoise-select') || {}).value || '',
+    denoise:          ((document.getElementById('denoise-select') || {}).value) ?? 'auto',
     roi_qp:           (document.getElementById('roiqp-toggle') || {}).checked || false,
   };
 
@@ -552,7 +635,8 @@ function _applyImportedConfig(cfg) {
   if (cfg.segment_seconds != null) {
     const slider = document.getElementById('segment-seconds-slider');
     slider.value = cfg.segment_seconds;
-    _onSegLenChange(cfg.segment_seconds);
+    if (window.SegPlan) SegPlan.setFixed(cfg.segment_seconds);
+    else _onSegLenChange(cfg.segment_seconds);
   }
 
   // BG method + warmup: try to find matching sensitivity slider position,
@@ -563,6 +647,8 @@ function _applyImportedConfig(cfg) {
     if (bgMethodEl) bgMethodEl.value = cfg.bg_method;
     const wfEl = document.getElementById('warmup-frames');
     if (cfg.warmup_frames != null && wfEl) wfEl.value = cfg.warmup_frames;
+    const dsEl = document.getElementById('detector-size');
+    if (cfg.detector_size != null && dsEl) dsEl.value = String(cfg.detector_size);
 
     // Snap the sensitivity slider to the first matching position.
     let bestIdx = 2; // default "Balanced"
@@ -821,10 +907,10 @@ function toggleHomeLog() {
 const _tooltip = document.getElementById('seg-tooltip');
 
 function _showSegTooltip(evt, seg) {
-  const rawMb  = (seg.duration_s * (seg.width || 640) * (seg.height || 480) * 3 * (seg.fps || 25)) / 1e6;
+  const rawMb  = _rawMbOf(seg);
   const compMb = seg.file_size_kb / 1024;
-  const ratio  = rawMb > 0 ? (rawMb / compMb).toFixed(1) : null;
-  const savedPct = rawMb > 0 ? Math.round((1 - compMb / rawMb) * 100) : null;
+  const ratio  = rawMb && compMb > 0 ? (rawMb / compMb).toFixed(1) : null;
+  const savedPct = rawMb ? Math.round((1 - compMb / rawMb) * 100) : null;
   const isEnc  = seg.file_path && seg.file_path.endsWith('.enc');
 
   // ── Plain-English lines ──────────────────────────────────
@@ -839,10 +925,10 @@ function _showSegTooltip(evt, seg) {
 
   // Compression result
   if (ratio !== null) {
-    lines.push(`Compressed: ${savedPct}% smaller than raw`);
-    lines.push(`   Before: ~${rawMb.toFixed(0)} MB uncompressed`);
+    lines.push(`Against uncompressed frames: ${savedPct}% smaller`);
+    lines.push(`   Raw frames would be about ${rawMb.toFixed(0)} MB`);
     lines.push(`   After:  ${compMb >= 1 ? compMb.toFixed(1) + ' MB' : seg.file_size_kb + ' KB'} saved to disk`);
-    lines.push(`   Ratio:  ${ratio}× space saving`);
+    lines.push(`   Ratio: ${ratio}×`);
   } else {
     lines.push(` File size: ${compMb >= 1 ? compMb.toFixed(1) + ' MB' : seg.file_size_kb + ' KB'}`);
   }

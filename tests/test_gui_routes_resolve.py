@@ -45,6 +45,7 @@ SAMPLES = [
     ("GET", "/api/query_segments"),
     ("GET", "/api/daily_summary"),
     ("GET", "/api/busiest"),
+    ("GET", "/api/detections_by_hour"),
     ("POST", "/api/demo"),
     ("GET", "/api/demo/status"),
     ("GET", "/api/demo/search_debug"),
@@ -91,6 +92,12 @@ SAMPLES = [
     ("GET", "/api/library/thumb"),
     ("GET", "/api/library/file"),
     ("POST", "/api/library/compress"),
+    ("POST", "/api/library/delete"),
+    ("GET", "/api/library/trash"),
+    ("GET", "/api/library/encrypted"),
+    ("GET", "/api/library/enc_file"),
+    ("POST", "/api/library/trash/restore"),
+    ("POST", "/api/library/trash/purge"),
     ("POST", "/api/autocompress/start"),
     ("POST", "/api/autocompress/stop"),
     ("GET", "/api/autocompress/status"),
@@ -101,11 +108,17 @@ SAMPLES = [
     ("GET", "/api/auth/tokens"),
     ("POST", "/api/auth/tokens"),
     ("DELETE", "/api/auth/tokens/abc123"),
+    ("PATCH", "/api/auth/tokens/abc123"),
     ("POST", "/api/auth/tokens/revoke_all"),
     # M0.6: capabilities probe.
     ("GET", "/api/capabilities"),
     # M2.3: compression savings summary.
     ("GET", "/api/savings"),
+    # Demo branch: segment length plan for a file or live source.
+    ("GET", "/api/segment-plan"),
+    # Demo branch: Security cam settings and receiving state.
+    ("GET", "/api/security-cam"),
+    ("POST", "/api/security-cam"),
     # R5 5.4: natural-language search.
     ("GET", "/api/nl_search"),
     # R5 5.6/5.7: zones config + behavior events.
@@ -116,6 +129,9 @@ SAMPLES = [
     ("GET", "/api/upload/status"),
     ("POST", "/api/upload/chunk"),
     ("POST", "/api/upload/finish"),
+    ("GET", "/api/upload/limit"),
+    ("GET", "/api/upload/arrivals"),
+    ("GET", "/api/upload/folder"),
     # R6 Track C: closed-app push settings.
     ("GET", "/api/push/config"),
     ("POST", "/api/push/test"),
@@ -163,5 +179,8 @@ def test_sample_count_matches_route_count():
     # Track C push routes, +4 for the Fall Week 3 routes (zones/frame,
     # webhook config and test, setup/update_check), +3 for the Fall 3.18
     # auto-update routes (status, download, install), +1 for the 2026-10-01
-    # /api/timelapse route (quiet-period summary generation).
-    assert len(SAMPLES) == len(rules) == 97
+    # /api/timelapse route (quiet-period summary generation), +1 for
+    # /api/upload/limit (upload size cap, GET+POST on one rule), +1 for
+    # /api/library/delete (move videos to the trash folder), +2 for the phone
+    # upload routes (/api/upload/arrivals, /api/upload/folder).
+    assert len(SAMPLES) == len(rules) == 111

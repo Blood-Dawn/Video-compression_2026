@@ -32,7 +32,7 @@ function _setField(id, value) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-function applyPreset(key) {
+function applyPreset(key, quiet) {
   const cfg = window._svcsPresetConfigs[key];
   if (!cfg) return;
   // Mode: set the select and highlight the matching preset card if present.
@@ -46,20 +46,19 @@ function applyPreset(key) {
   _setField("bg-method", cfg.bg_method || "MOG2");
   // Move the visible slider and its "Xs"/"Xm" label too; _setField() alone
   // only updates the hidden input, so the slider would show a stale length.
-  const _segVal = cfg.segment_seconds || 60;
-  const _segSlider = document.getElementById("segment-seconds-slider");
-  if (_segSlider) _segSlider.value = _segVal;
-  if (typeof _onSegLenChange === "function") {
-    _onSegLenChange(_segVal);
-  } else {
-    _setField("segment-seconds", _segVal);
-  }
+  // Segment length is not part of what a surveillance preset decides here.
+  // The Segment Length control (segment_plan.js) defaults to the whole video
+  // for a file and to 10 minutes for a live source, and only changes when the
+  // user picks a length. A preset's own segment_seconds stays in the config
+  // for the CLI and for exported settings.
   _setField("object-filter-toggle", !!cfg.object_filter);
   // Record the active preset for pipeline.js (it sends preset + background_crf).
   window._svcsPreset = { key: key, background_crf: cfg.background_crf };
   const sel = document.getElementById("preset-select");
   if (sel && sel.value !== key) sel.value = key;
-  if (typeof pushNotif === "function") {
+  // "Preset applied" only when someone picked it, not on page load or when a
+  // saved profile fills the form: a pop-up nobody asked for is just noise.
+  if (!quiet && typeof pushNotif === "function") {
     const meta = (window._svcsPresetMeta || {})[key];
     pushNotif("Preset applied", (meta && meta.label) || key, "info", null, 2500);
   }
@@ -91,7 +90,7 @@ async function loadPresets() {
     sel.value = data.default || (data.presets[0] && data.presets[0].key);
     sel.addEventListener("change", () => applyPreset(sel.value));
     // Apply the default preset on first load so the form starts sensible.
-    if (sel.value) applyPreset(sel.value);
+    if (sel.value) applyPreset(sel.value, true);
   }
 }
 

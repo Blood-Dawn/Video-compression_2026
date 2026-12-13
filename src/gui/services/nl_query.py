@@ -16,6 +16,7 @@ Author: Bloodawn (KheivenD), 2026-08-16 (R5 TASK 5.4).
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from datetime import date, timedelta
@@ -58,7 +59,14 @@ _STOPWORDS = {
     "videos", "segment", "segments", "footage", "from", "to",
 }
 
-_HOUR_EXPR = "CAST(strftime('%H', timestamp) AS INTEGER)"
+_NOT_A_CAMERA_ID = (set(_STOPWORDS) | set(_CLASS_WORDS) | set(_COLOR_WORDS) | set(_SCENE_WORDS)
+                    | set(_TOD_WORDS) | set(_DAYPART_HOURS) | {"era", "ras", "today", "yesterday", "after", "before", "between"})
+
+# The pipeline stores timestamps as 20260315T213000Z; older rows and tests use
+# 2026-03-15T21:30:00Z. strftime() reads only the second form (it returns NULL
+# for the first), so every time filter works on a normalized compact string.
+_TS = "replace(replace(replace(timestamp, '-', ''), ':', ''), ' ', 'T')"
+_HOUR_EXPR = f"CAST(substr({_TS}, 10, 2) AS INTEGER)"
 
 
 def _to_24h(hour: int, ampm: str | None) -> int:
@@ -68,68 +76,83 @@ def _to_24h(hour: int, ampm: str | None) -> int:
     return min(max(hour, 0), 23)
 
 
-def parse(q: str) -> dict[str, Any]:
-    """Parse a phrase into SQL filter clauses + bound params.
-
-    Returns {"clauses": [sql...], "params": [...], "explain": {...}}.
-    ``explain`` echoes what was understood so the UI can show it and the
-    user can correct a misread instead of silently getting wrong results.
-    """
-    text = (q or "").strip().lower()
-    clauses: list[str] = []
-    params: list[Any] = []
-    explain: dict[str, Any] = {}
-
+def _parse_time_windows(text: str, clauses: list, params: list, explain: dict) -> str:
+    """Hour windows ("between 9am and 5pm", "after 6pm", "before 8"). Returns the leftover text."""
     # Time windows first (their words must not fall through to free text).
     m = re.search(r"between\s+(\d{1,2})\s*(am|pm)?\s+and\s+(\d{1,2})\s*(am|pm)?", text)
     if m:
         h1 = _to_24h(int(m.group(1)), m.group(2))
         h2 = _to_24h(int(m.group(3)), m.group(4))
-        lo, hi = min(h1, h2), max(h1, h2)
-        clauses.append(f"{_HOUR_EXPR} >= ? AND {_HOUR_EXPR} < ?")
-        params.extend([lo, hi])
-        explain["hours"] = [lo, hi]
+        if h1 <= h2:
+            clauses.append(f"{_HOUR_EXPR} >= ? AND {_HOUR_EXPR} < ?")
+        else:
+            # "between 9pm and 5am" runs through midnight.
+            clauses.append(f"({_HOUR_EXPR} >= ? OR {_HOUR_EXPR} < ?)")
+        params.extend([h1, h2])
+        explain["hours"] = [h1, h2]
         text = text.replace(m.group(0), " ")
-    m = re.search(r"after\s+(\d{1,2})(?::\d{2})?\s*(am|pm)?", text)
+    m = re.search(r"after\s+(\d{1,2})(?![\d-])(?::\d{2})?\s*(am|pm)?", text)
     if m:
         h = _to_24h(int(m.group(1)), m.group(2))
         clauses.append(f"{_HOUR_EXPR} >= ?")
         params.append(h)
         explain["after_hour"] = h
         text = text.replace(m.group(0), " ")
-    m = re.search(r"before\s+(\d{1,2})(?::\d{2})?\s*(am|pm)?", text)
+    m = re.search(r"before\s+(\d{1,2})(?![\d-])(?::\d{2})?\s*(am|pm)?", text)
     if m:
         h = _to_24h(int(m.group(1)), m.group(2))
         clauses.append(f"{_HOUR_EXPR} < ?")
         params.append(h)
         explain["before_hour"] = h
         text = text.replace(m.group(0), " ")
+    return text
 
+
+def _parse_dates(text: str, clauses: list, params: list, explain: dict) -> str:
+    """An ISO date, "today" or "yesterday". Returns the leftover text."""
     # Absolute date (ISO) and relative days. timestamp is TEXT, ISO-ordered,
     # so a date is a simple prefix match on the bound value.
     m = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
     if m:
-        clauses.append("timestamp LIKE ? || '%'")
-        params.append(m.group(1))
+        clauses.append(f"{_TS} LIKE ? || '%'")
+        params.append(m.group(1).replace("-", ""))
         explain["date"] = m.group(1)
+        text = text.replace(m.group(0), " ")
+    m = re.search(r"\b(?:last|past)\s+(\d{1,3})\s+days?\b", text) or re.search(r"\b(this week)\b", text)
+    if m:
+        n = int(m.group(1)) if m.group(1).isdigit() else 7
+        since = (date.today() - timedelta(days=max(n - 1, 0))).isoformat()
+        clauses.append(f"{_TS} >= ?")
+        params.append(since.replace("-", ""))
+        explain["since"] = since
         text = text.replace(m.group(0), " ")
     for word, delta in (("today", 0), ("yesterday", 1)):
         if re.search(rf"\b{word}\b", text):
             day = (date.today() - timedelta(days=delta)).isoformat()
-            clauses.append("timestamp LIKE ? || '%'")
-            params.append(day)
+            clauses.append(f"{_TS} LIKE ? || '%'")
+            params.append(day.replace("-", ""))
             explain["date"] = day
             text = re.sub(rf"\b{word}\b", " ", text)
+    return text
 
+
+def _parse_camera(text: str, clauses: list, params: list, explain: dict) -> str:
+    """"cam2", "camera 2", "camera_north". Returns the leftover text."""
     # Camera: "cam2", "camera 2", "camera_north".
     m = re.search(r"\bcam(?:era)?[\s_]*([a-z0-9_-]+)\b", text)
+    if m and m.group(1) in _NOT_A_CAMERA_ID:
+        m = None  # "camera footage" asks about footage, it does not name a camera
     if m:
         cam = m.group(1)
         clauses.append("camera_id LIKE '%' || ? || '%'")
         params.append(cam)
         explain["camera"] = cam
         text = text.replace(m.group(0), " ")
+    return text
 
+
+def _parse_counts(text: str, clauses: list, params: list, explain: dict) -> str:
+    """"more than 2 people", "at least 3 cars". Returns the leftover text."""
     # Count comparisons: "more than 2 people", "at least 3 cars".
     m = re.search(r"(?:more than|over|at least)\s+(\d+)\s+(people|persons|person|cars|vehicles)", text)
     if m:
@@ -140,7 +163,11 @@ def parse(q: str) -> dict[str, Any]:
         params.append(n)
         explain["count"] = {col: f"{op} {n}"}
         text = text.replace(m.group(0), " ")
+    return text
 
+
+def _parse_word_filters(text: str, clauses: list, params: list, explain: dict) -> list[str]:
+    """Map colors, classes, scenes and times of day; returns the unknown words."""
     # Word-mapped filters over the remaining tokens.
     free_text: list[str] = []
     for token in re.findall(r"[a-z0-9_-]+", text):
@@ -172,6 +199,28 @@ def parse(q: str) -> dict[str, Any]:
             explain["hours"] = [lo, hi]
         else:
             free_text.append(token)
+    return free_text
+
+
+def parse(q: str) -> dict[str, Any]:
+    """Parse a phrase into SQL filter clauses + bound params.
+
+    Returns {"clauses": [sql...], "params": [...], "explain": {...}}.
+    ``explain`` echoes what was understood so the UI can show it and the
+    user can correct a misread instead of silently getting wrong results.
+    """
+    text = (q or "").strip().lower()
+    clauses: list[str] = []
+    params: list[Any] = []
+    explain: dict[str, Any] = {}
+
+    # Stage order matters: each stage removes the words it understood, so
+    # later stages (and the free text fallback) never see them.
+    text = _parse_time_windows(text, clauses, params, explain)
+    text = _parse_dates(text, clauses, params, explain)
+    text = _parse_camera(text, clauses, params, explain)
+    text = _parse_counts(text, clauses, params, explain)
+    free_text = _parse_word_filters(text, clauses, params, explain)
 
     # Unknown words degrade to a broad LIKE, never an error (R5 acceptance).
     for token in free_text:
@@ -184,6 +233,34 @@ def parse(q: str) -> dict[str, Any]:
         explain["free_text"] = free_text
 
     return {"clauses": clauses, "params": params, "explain": explain}
+
+
+def _with_seek(row: dict, wanted: list) -> dict:
+    """Add ``seek_seconds``: where in the clip the searched thing first appears.
+
+    ``detection_times`` is a JSON object {class: seconds}. When the phrase named
+    classes, the earliest of those wins; with no class in the phrase, the
+    earliest of anything detected. None when the clip has no timings (clips
+    made before they were stored).
+    """
+    raw = row.pop("detection_times", None)
+    seek = None
+    try:
+        times = json.loads(raw) if raw else {}
+    except (ValueError, TypeError):
+        times = {}
+    if isinstance(times, dict) and times:
+        # "car" in a phrase also covers truck and bus, as the class filter does.
+        group = {"car": {"car", "truck", "bus", "motorcycle"}}
+        names = set()
+        for w in wanted:
+            names |= group.get(w, {w})
+        vals = [float(v) for k, v in times.items()
+                if (not names or k in names) and isinstance(v, (int, float))]
+        if vals:
+            seek = min(vals)
+    row["seek_seconds"] = seek
+    return row
 
 
 def search(q: str, db_path: str, limit: int = 100) -> dict[str, Any]:
@@ -207,7 +284,7 @@ def search(q: str, db_path: str, limit: int = 100) -> dict[str, Any]:
     sql = (
         "SELECT id, timestamp, camera_id, file_path, object_type, object_classes,"
         " dominant_color, scene_type, time_of_day, person_count, vehicle_count,"
-        " duration, file_size FROM segments"
+        " duration, file_size, detection_times FROM segments"
         f" WHERE {where} ORDER BY timestamp DESC LIMIT ?"
     )
     limit = max(1, min(int(limit), 500))
@@ -221,5 +298,5 @@ def search(q: str, db_path: str, limit: int = 100) -> dict[str, Any]:
         "query": q,
         "explain": parsed["explain"],
         "count": len(rows),
-        "segments": [dict(r) for r in rows],
+        "segments": [_with_seek(dict(r), parsed["explain"].get("classes") or []) for r in rows],
     }

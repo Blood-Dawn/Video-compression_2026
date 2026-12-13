@@ -532,6 +532,9 @@ def _record_job_history(config, stop_event, started, error, frames, segments,
             status=status,
             counts={"frames": int(frames or 0), "segments": int(segments or 0),
                     "mode": config.get("mode", "mode0"),
+                    # Preset name (left out when the run used a bare mode), so
+                    # Recent Jobs can filter by preset.
+                    **({"preset": str(config["preset"])} if config.get("preset") else {}),
                     # Whether the YOLO class gate was asked for, so the Metrics
                     # speed table can show speed with YOLO on, per mode.
                     "yolo": bool(config.get("object_filter", True)),

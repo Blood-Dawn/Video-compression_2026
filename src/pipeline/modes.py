@@ -82,14 +82,14 @@ def get_mode_decision(mode: str, regions: Iterable[object]) -> ModeDecision:
 
     has_targets = len(regions) > 0
 
-    if mode != "mode1":
-        # mode0 (baseline), mode2 (background plus object patches) and mode3
-        # (objects on black) keep EVERY post-warmup frame, so the output is as
-        # long as the source and a time in it matches the same time in the
-        # source. Frames with no target still shrink to almost nothing because
-        # mode2 shows the clean background and mode3 shows a black frame.
+    if mode in ("mode0", "mode2"):
+        # mode0 (baseline) and mode2 (background plus object patches) keep
+        # EVERY post-warmup frame, so the output is as long as the source and a
+        # time in it matches the same time in the source. A mode2 frame with no
+        # target is just the clean background.
         return ModeDecision(buffer_frame=True, target_detected=has_targets)
 
-    # mode1 (event recording) is the one mode that drops frames: it keeps only
-    # frames with foreground activity.
+    # mode1 (event recording) and mode3 (objects only) drop frames with no
+    # foreground activity. A mode3 frame with nothing in it would be plain
+    # black, so keeping it adds length without showing anything.
     return ModeDecision(buffer_frame=has_targets, target_detected=has_targets)

@@ -88,7 +88,10 @@ data class PairingCode(val url: String, val token: String, val fingerprint: Stri
             val q = raw.substringAfter('?').split('&').mapNotNull {
                 val i = it.indexOf('=')
                 if (i <= 0) null
-                else it.substring(0, i) to java.net.URLDecoder.decode(it.substring(i + 1), "UTF-8")
+                // A half-typed code ("...u=http%3") is not a crash, just not a code yet.
+                else it.substring(0, i) to (runCatching {
+                    java.net.URLDecoder.decode(it.substring(i + 1), "UTF-8")
+                }.getOrNull() ?: return null)
             }.toMap()
             val u = q["u"]?.takeIf { it.isNotBlank() } ?: return null
             val t = q["t"]?.takeIf { it.isNotBlank() } ?: return null

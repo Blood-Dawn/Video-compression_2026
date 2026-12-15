@@ -7,16 +7,43 @@ this file stays short so it can stay correct.
 
 Last full rewrite: 2026-09-24 (the previous guide is kept at
 [docs/archive/DEV-SPRING-2026.md](docs/archive/DEV-SPRING-2026.md)).
+Last updated: 2026-12-15, for the v3.4.0 release.
 
-Contents: [What's new](#whats-new-september-2026) |
+New to the project? Read the [README](README.md) or open the interactive
+overview at [docs/overview/index.html](docs/overview/index.html) (also hosted
+at <https://claude.ai/artifact/Suq2KMZAohkr7gSqQpB3jk>) before this guide.
+
+Contents: [What's new](#whats-new-december-2026) |
 [The three products](#the-three-products) | [Repo layout](#repo-layout) |
 [Desktop](#desktop-app-python) | [Android](#android-app-kotlin) |
 [Releases](#releases) | [Conventions](#conventions) | [Where next](#where-to-read-next)
 
-## What's new (September 2026)
+## What's new (December 2026)
 
-The desktop app, the graded capstone deliverable, is done and delivered. Since
-then the Android app turned from a remote control into a real compressor:
+The capstone course ended with the final showcase on 2026-12-09. Development
+continues after it on the same repo.
+
+- **v3.4.0 released** (Dec 9, tag `v3.4.0`): the desktop and Android apps now
+  share one version number. Release assets are `SVCS-Setup-3.4.0.exe`
+  (unsigned), `svcs-mobile-v3.4.0-showcase.apk` (package
+  `org.svcs.mobile.debug`, installs next to an older build) and
+  `SHA256SUMS.txt`. 2,761 desktop tests and 172 Android unit tests passed.
+- **Phone to desktop handoff**: QR pairing (`svcs://pair` link carrying the
+  server address, a one time device token and the HTTPS certificate
+  fingerprint, which the phone pins), Send to desktop with chunked,
+  resumable uploads through WorkManager, an arrival pop-up and phone name
+  labels in the Library.
+- **Demo mode** keeps full brightness by default; the background dim is opt in.
+- **v3.0.0-dev to v3.3.0-dev** (Nov 24 to Nov 29) were pre-release builds on
+  the way to 3.4; see their GitHub release pages.
+- **New README and overview page** (Dec 15): the README was rewritten for
+  3.4, and `docs/overview/index.html` is a self contained page with a live
+  mode demo, results, install steps and team credits.
+
+### Earlier (September 2026)
+
+The desktop app, the graded capstone deliverable, was done and delivered. Then
+the Android app turned from a remote control into a real compressor:
 
 - **Standalone compressor** (Sep 22). The phone compresses video itself with
   its hardware encoder through Jetpack Media3 Transformer, in a WorkManager
@@ -63,13 +90,14 @@ The Android plan and progress notes live in
 [mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md](mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md);
 open UI work is ranked in [mobile/android/UI-REVIEW.md](mobile/android/UI-REVIEW.md).
 
-## The three products
+## The products
 
 | Product | Tech | Where | Status |
 |---|---|---|---|
-| Desktop app: web dashboard + selective compression pipeline for camera footage | Python 3.11, Flask, OpenCV (contrib), ONNX Runtime (YOLOv8n), FFmpeg | `src/`, `run_gui.py`, `installer/` | v2.2.0-beta (Windows installer, released); `2.2.1.dev0` in active dev on `mobile` (82 commits ahead of `main`, not yet merged back) |
-| Android standalone compressor | Kotlin, Jetpack Compose, Media3 Transformer, WorkManager, LiteRT | `mobile/android/` | 1.2.0-beta released (tag `v1.2-beta`); 1.2.1-beta (versionCode 16) prepared on `mobile` |
-| Android Server Mode: pair with a desktop install for library, live view, events, metrics | Kotlin, OkHttp, ExoPlayer (HLS) | `mobile/android/` (`net/`, `ui/server/`) | Same APK, optional |
+| Desktop app: web dashboard + selective compression pipeline for camera footage | Python 3.11, Flask (28 route modules), OpenCV (contrib), ONNX Runtime (YOLOv8n), FFmpeg | `src/`, `run_gui.py`, `installer/` | 3.4.0 released (tag `v3.4.0`, Windows installer) |
+| Android standalone compressor | Kotlin, Jetpack Compose, Media3 Transformer, WorkManager, LiteRT | `mobile/android/` | 3.4.0 (versionCode 20) released as a showcase APK |
+| Android Server Mode and phone handoff: QR pairing, Send to desktop, library, live view, events, metrics | Kotlin, OkHttp, ExoPlayer (HLS), CameraX + ZXing | `mobile/android/` (`net/`, `ui/server/`) | Same APK, optional |
+| SVCS Web: optional multi-user cloud companion | React, Vite, Supabase | `web/` (own CI in `.github/workflows/web.yml`) | In review; never runs compression |
 
 The desktop pipeline in one paragraph: background subtraction (MOG2, KNN or
 GMG) finds moving regions, the YOLOv8n detector confirms which ones are people,
@@ -87,10 +115,12 @@ src/                  desktop app (Python)
   gui/                Flask app: app.py, routes/ (one blueprint per area),
                       services/, templates/, static/js
   utils/              db, ffmpeg resolution, paths, encryption, retention, ...
-tests/                desktop tests (~100 files), tests/security/ for the security guards
+tests/                desktop tests (~175 files), tests/security/ for the security guards
 installer/            PyInstaller spec, Inno Setup script, build.ps1, AppImage, winget, one-line installer
 mobile/android/       Android app (Gradle project) and its docs
 docs/                 documentation; docs/README.md is the map
+  overview/index.html the interactive project overview (no build step)
+web/                  SVCS Web, the optional React + Supabase companion
 scripts/              helper scripts; scripts/README.md lists them
 data/, models/        local test data and model weights (mostly gitignored)
 pyproject.toml, uv.lock   the Python dependency source of truth
@@ -200,7 +230,7 @@ about if SR ever silently stops working again:
 ### Test and lint
 
 ```bash
-uv run pytest                            # full suite (~1,660 tests, a few minutes)
+uv run pytest                            # full suite (~2,770 tests, 4 to 6 minutes)
 uv run pytest tests/security             # auth, CSRF, SQLi, XSS, SSRF, traversal, crypto
 uv run pytest tests/test_encoder_r4.py -q   # one file
 uvx ruff check .                         # pyflakes rules, kept clean (config in pyproject)
@@ -209,14 +239,17 @@ python scripts/check_doc_links.py        # after moving or renaming docs
 
 Skips are expected for things this machine lacks: CDnet clips, a webcam, an
 NVIDIA GPU for NVENC, libvmaf. CI (`.github/workflows/ci.yml`) runs the suite
-on Linux and Windows for every push to `main` and `mobile` and every PR to
-`main`. More: [docs/TESTING.md](docs/TESTING.md).
+on Linux and Windows, plus the Android unit tests and a debug build, for every
+push to `main` and `mobile` and every PR to `main`. `web.yml` covers `web/`,
+`appimage.yml` builds the AppImage by hand, and `macos.yml` is a manual
+macOS build. More: [docs/TESTING.md](docs/TESTING.md).
 
 Some tests pin things you might want to move, so check before renaming:
 `tests/test_gui_state_reexports.py` pins the private names re-exported from
 `gui.app`, the route-registration tests list every Flask route, and the
 release tests read `docs/RELEASE-CHECKLIST.md`, `docs/BLOCKERS.md` and
-`docs/releases/release-notes-v2.2.0-beta.md`. `installer/svcs.spec` has
+`docs/releases/release-notes-v2.2.0-beta.md`, and `tests/test_download_page.py`
+checks that the README keeps a `## Download` section with a release tag link. `installer/svcs.spec` has
 PyInstaller hidden imports for modules loaded dynamically.
 
 ### Package
@@ -252,7 +285,7 @@ Full module guide: [mobile/android/README.md](mobile/android/README.md).
 
 ```bash
 cd mobile/android
-./gradlew testDebugUnitTest              # ~100 JVM tests, all green
+./gradlew testDebugUnitTest              # 172 JVM tests at 3.4.0, all green
 ./gradlew assembleDebug                  # package org.svcs.mobile.debug
 ./gradlew assembleRelease                # R8, ABI splits + universal APK
 ./gradlew assembleQa                     # minified like release, HTTP logging on
@@ -278,17 +311,19 @@ cd mobile/android
 One checklist covers both products:
 [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md). Everything up to the
 tag can be done by anyone; tagging and publishing is the repo owner's call.
-Desktop tags look like `v2.2.0-beta`; the Android app uses its own tags
-(`v1-beta`) and bumps `versionCode`/`versionName` in
-`mobile/android/app/build.gradle.kts` plus a fastlane changelog
-(`changelogs/<versionCode>.txt`). Open gates such as code signing and the
+Since 3.0 both apps share one version and one tag (`v3.4.0`); older tags
+(`v2.2.0-beta` desktop, `v1-beta` Android) were separate. An Android release
+bumps `versionCode`/`versionName` in `mobile/android/app/build.gradle.kts`
+plus a fastlane changelog (`changelogs/<versionCode>.txt`). Open gates such as code signing and the
 Android keystore are in [docs/BLOCKERS.md](docs/BLOCKERS.md).
 
 ## Conventions
 
-- **Branches.** `main` is the public, stable branch. `mobile` is the active
-  working branch (desktop and Android). Open PRs into `main`. The old `dev`
-  and `app` branches no longer exist.
+- **Branches.** `main` is the default branch and holds 3.4.0; open PRs into
+  `main`. `area/*` branches (`area/ui`, `area/android`, `area/security`, ...)
+  were per-area working branches during the course, and `chore/*` branches
+  hold code quality waves. `mobile` has been idle since 2026-10-06. The old
+  `dev` and `app` branches no longer exist.
 - **Writing style.** ASCII hyphens only: no em or en dashes anywhere (code,
   comments, UI strings, docs, commit messages).
   `tests/test_no_unicode_dashes.py` enforces it.

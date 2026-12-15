@@ -182,7 +182,7 @@ body.plain #more{animation:none}
    <div class="side">
     One desktop app does the heavy work. One Android app records, compresses on the phone, and sends clips home over your own network.
     <div class="btns">
-     <a class="pill" href="https://github.com/Blood-Dawn/Video-compression_2026/releases/latest">Download 3.4</a>
+     <a class="pill" href="https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0">Download 3.4</a>
      <a class="pill ghost" href="https://github.com/Blood-Dawn/Video-compression_2026">Source on GitHub</a>
     </div>
    </div>
@@ -226,8 +226,8 @@ body.plain #more{animation:none}
    <div class="step rv"><b>01</b><h3>Ingest</h3><p>Files, a watch folder, RTSP cameras, or clips sent from the phone. Several streams can run at once.</p></div>
    <div class="step rv"><b>02</b><h3>Find motion</h3><p>OpenCV MOG2 background subtraction marks what changed. CLAHE lifts contrast at night so shadows don't hide people.</p></div>
    <div class="step rv"><b>03</b><h3>Confirm it</h3><p>YOLOv8n on ONNX Runtime checks that the motion is a person or vehicle, not leaves or rain. Detections carry over 5 frames to save CPU.</p></div>
-   <div class="step rv"><b>04</b><h3>Encode by region</h3><p>FFmpeg gets raw frames on stdin plus a region map. Objects get CRF 18. Background gets CRF 40.</p></div>
-   <div class="step rv"><b>05</b><h3>Index and check</h3><p>Every clip lands in a SQLite index with its events. PSNR, SSIM and VMAF tell you what quality you kept.</p></div>
+   <div class="step rv"><b>04</b><h3>Encode by activity</h3><p>FFmpeg gets raw frames on stdin. Stretches with a person or vehicle get the mode's high quality CRF. Empty stretches drop to CRF 40.</p></div>
+   <div class="step rv"><b>05</b><h3>Index and check</h3><p>Every clip lands in a SQLite index with its events. PSNR, SSIM and VMAF measure quality in benchmarks, and an optional VMAF target picks the CRF.</p></div>
   </div>
  </div>
 </section>
@@ -236,14 +236,14 @@ body.plain #more{animation:none}
 <section class="ch paper" id="s-enc" data-name="Encoder">
  <div class="in">
   <div class="kicker">The encoder</div>
-  <h2>Two quality levels <span class="claude">in one frame.</span></h2>
+  <h2>Quality follows <span class="claude">the action.</span></h2>
   <div class="two">
-   <p class="big rv">A normal encoder picks one quality for the whole picture. SVCS hands FFmpeg a map of regions through the addroi filter, so the face at the door and the empty wall next to it get very different treatment inside the same frame.</p>
+   <p class="big rv">A normal encoder spends the same effort on an empty hallway as on a person walking down it. SVCS checks every segment for people and vehicles and hands FFmpeg a different quality setting depending on what it found, so the bits go where something is happening.</p>
    <ul class="list rv">
-    <li><b>Foreground CRF 18, background CRF 40.</b> Mode 0 uses a flat CRF 26 since it keeps every frame.</li>
-    <li><b>Region offset capped at 0.30</b> so object edges don't smear into the background.</li>
+    <li><b>A foreground CRF per mode</b>: 26 for Mode 0, 18 for Mode 1, 23 for Mode 2, 38 for Mode 3. Segments with nothing in them drop to CRF 40.</li>
+    <li><b>Optional in-frame ROI</b> (x264 and x265 only): FFmpeg's addroi filter lowers quality in grid cells that have stayed static, while anything that moved keeps full quality.</li>
     <li><b>Codec picked per mode.</b> H.264 for Modes 0 and 1, SVT-AV1 for Modes 2 and 3. NVENC is used when a supported GPU is present.</li>
-    <li><b>Never bigger than the source.</b> Output bitrate is capped at the input bitrate.</li>
+    <li><b>Never bigger than the source file.</b> For file inputs the output bitrate is capped at the input's own bitrate.</li>
    </ul>
   </div>
  </div>
@@ -255,12 +255,12 @@ body.plain #more{animation:none}
   <div class="kicker">What's inside</div>
   <h2>One sheet of <span class="claude">features.</span></h2>
   <div class="sheet rv">
-   <div class="stamp"><div class="art a1">D</div><h3>Desktop dashboard</h3><p>Flask app on localhost:5000 (HTTPS on 5443). Queue jobs, watch progress, browse the index.</p><span class="who">Windows installer + winget</span></div>
+   <div class="stamp"><div class="art a1">D</div><h3>Desktop dashboard</h3><p>Flask app on localhost:5000 (HTTPS on 5443). Queue jobs, watch progress, browse the index.</p><span class="who">Windows installer</span></div>
    <div class="stamp"><div class="art a2">0-3</div><h3>Four modes</h3><p>Full frame, active stretches, objects over a clean plate, or object pixels alone.</p><span class="who">Built by Riley</span></div>
-   <div class="stamp"><div class="art a3">ROI</div><h3>Dual CRF encoder</h3><p>Region map into FFmpeg addroi. High quality where it matters, low everywhere else.</p><span class="who">Built by Jorge</span></div>
+   <div class="stamp"><div class="art a3">ROI</div><h3>Dual CRF encoder</h3><p>High quality CRF while something is in frame, CRF 40 while nothing is, plus optional in-frame ROI.</p><span class="who">Built by Jorge</span></div>
    <div class="stamp"><div class="art a4">RTSP</div><h3>Live cameras</h3><p>Several RTSP streams plus a watch folder that picks up new files on its own.</p><span class="who">Built by Jorge</span></div>
    <div class="stamp"><div class="art a5">Z</div><h3>Zones and alerts</h3><p>Draw zones, set line crossing or loitering rules, get an alert or a webhook.</p><span class="who">Zone editor by Riley</span></div>
-   <div class="stamp"><div class="art a6">dB</div><h3>Quality metrics</h3><p>PSNR, SSIM and VMAF on every run, so a smaller file never hides a worse one.</p><span class="who">Built by Victor</span></div>
+   <div class="stamp"><div class="art a6">dB</div><h3>Quality metrics</h3><p>PSNR, SSIM and VMAF for benchmarks, plus an optional VMAF target that picks the CRF for you.</p><span class="who">Built by Victor</span></div>
    <div class="stamp"><div class="art a7">DB</div><h3>Event index</h3><p>SQLite tables for clips, detections and events, with queries tuned for search.</p><span class="who">Built by Ashleyn</span></div>
    <div class="stamp"><div class="art a8">GCM</div><h3>Encrypted export</h3><p>AES-256-GCM with a key from PBKDF2 at 600,000 rounds.</p><span class="who">CBC to GCM move by Victor</span></div>
   </div>
@@ -336,16 +336,16 @@ body.plain #more{animation:none}
    <div class="rv">
     <h3 style="font-size:28px">Windows desktop</h3>
     <div class="cmd"><code>irm https://raw.githubusercontent.com/Blood-Dawn/Video-compression_2026/main/installer/Install-SVCS.ps1 | iex</code><button data-copy>Copy</button></div>
-    <p>Or grab <b>SVCS-Setup-3.4.0.exe</b> from the latest release. The installer isn't code signed yet, so Windows SmartScreen may ask you to confirm.</p>
+    <p>Or grab <b>SVCS-Setup-3.4.0.exe</b> from the <a href="https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0">v3.4.0 release</a>. The installer isn't code signed yet, so check it against <b>SHA256SUMS.txt</b> on the release page before you run it (the one line installer prints the hash for you). SmartScreen will then ask you to confirm.</p>
     <h3 style="font-size:28px;margin-top:26px">Android</h3>
     <p>Download <b>svcs-mobile-v3.4.0-showcase.apk</b> from the same release. It installs next to any older build.</p>
    </div>
    <div class="rv">
     <h3 style="font-size:28px">Run from source</h3>
     <div class="cmd"><code>uv sync --frozen
-uv run python run_gui.py</code><button data-copy>Copy</button></div>
+uv run python run_gui.py --host 127.0.0.1</code><button data-copy>Copy</button></div>
     <p>Needs FFmpeg on your PATH and opencv-contrib. Then open localhost:5000.</p>
-    <div class="cmd"><code>cd android && ./gradlew testDebugUnitTest</code><button data-copy>Copy</button></div>
+    <div class="cmd"><code>cd mobile/android && ./gradlew testDebugUnitTest</code><button data-copy>Copy</button></div>
     <p>Android builds need JDK 17 and SDK 35. The 3.4 release passed 2,761 desktop tests and 172 Android unit tests.</p>
    </div>
   </div>
@@ -386,7 +386,7 @@ uv run python run_gui.py</code><button data-copy>Copy</button></div>
    </ul>
   </div>
   <div class="btns" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:34px">
-   <a class="pill" href="https://github.com/Blood-Dawn/Video-compression_2026/releases/latest">Download 3.4</a>
+   <a class="pill" href="https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0">Download 3.4</a>
    <a class="pill ghost" href="https://github.com/Blood-Dawn/Video-compression_2026/blob/main/DEV.md">Developer guide</a>
   </div>
  </div>
@@ -410,10 +410,16 @@ stages.forEach(s=>{const a=document.createElement('a');a.href='#'+s.id;a.title=s
 const dots=[...nav.children];
 const more=document.getElementById('more');
 let current=0;
-const io=new IntersectionObserver(es=>{es.forEach(e=>{
-  if(e.isIntersecting){current=stages.indexOf(e.target);dots.forEach((d,i)=>d.classList.toggle('on',i===current));
-    more.classList.toggle('gone',current===stages.length-1);}
-});},{threshold:.5});
+// the current stage is the one filling most of the window, so a stage that
+// only peeks in at the bottom never makes the Scroll button skip ahead
+const ratios=new Map();
+const io=new IntersectionObserver(es=>{
+  es.forEach(e=>ratios.set(e.target,e.intersectionRatio*e.target.offsetHeight/innerHeight));
+  let best=current,bestR=-1;
+  stages.forEach((s,i)=>{const r=ratios.get(s)||0;if(r>bestR){bestR=r;best=i}});
+  current=best;dots.forEach((d,i)=>d.classList.toggle('on',i===current));
+  more.classList.toggle('gone',current===stages.length-1);
+},{threshold:[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1]});
 stages.forEach(s=>io.observe(s));
 more.onclick=()=>{const n=stages[Math.min(current+1,stages.length-1)];n.scrollIntoView({behavior:reduce?'auto':'smooth'})};
 
@@ -446,7 +452,7 @@ if(!reduce) grain();
 const cv=document.getElementById('scene'),c=cv.getContext('2d');
 const W=cv.width,H=cv.height;
 const text={
- 0:'<b>Mode 0, every frame.</b> Nothing is dropped. Objects get high quality, the background gets low quality, all in the same frame. The safe default.',
+ 0:'<b>Mode 0, every frame.</b> Nothing is dropped. Stretches with people or vehicles get the higher quality setting, empty stretches a lower one. The safe default.',
  1:'<b>Mode 1, active only.</b> Stretches with no motion are cut out. When the lot is empty the file stops growing, and it resumes the moment something moves.',
  2:'<b>Mode 2, objects over a plate.</b> SVCS stores one clean background plate, then only the moving objects on top of it. Playback puts them back together.',
  3:'<b>Mode 3, objects only.</b> Just the object pixels, nothing else. The smallest files, for when you only care about who and what came through.'

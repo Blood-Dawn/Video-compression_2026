@@ -80,10 +80,11 @@ h2{font-size:clamp(44px,calc(var(--u)*7.4),118px)}
 .step p{margin:0;font-size:15.5px;line-height:1.45}
 
 /* stamp sheet */
-.sheet{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:30px;background:var(--cream);padding:10px;border-radius:4px}
-.stamp{position:relative;padding:14px 14px 16px;color:var(--ink);background:var(--paper);
-  -webkit-mask:radial-gradient(circle 5px at 5px 5px,transparent 98%,#000) -5px -5px/14px 14px;
-  mask:radial-gradient(circle 5px at 5px 5px,transparent 98%,#000) -5px -5px/14px 14px}
+.sheet{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:30px;background:#cdbd95;padding:8px;border-radius:4px}
+/* perforations only along the edge: the transparent border carries the punched holes, the padding box stays solid */
+.stamp{position:relative;padding:8px 8px 10px;color:var(--ink);border:7px solid transparent;background:var(--paper) border-box;
+  -webkit-mask:linear-gradient(#000 0 0) padding-box,radial-gradient(circle 4px at 7px 7px,transparent 97%,#000) -7px -7px/14px 14px border-box;
+  mask:linear-gradient(#000 0 0) padding-box,radial-gradient(circle 4px at 7px 7px,transparent 97%,#000) -7px -7px/14px 14px border-box}
 .stamp .art{height:110px;border-radius:2px;display:flex;align-items:flex-end;padding:10px;font:800 40px/1 var(--display);color:var(--cream)}
 .stamp h3{font-size:19px;margin:12px 0 6px;letter-spacing:-.01em}
 .stamp p{margin:0;font-size:14px;line-height:1.42}

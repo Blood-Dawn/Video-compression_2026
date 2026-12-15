@@ -2,7 +2,7 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Release: v3.4.0](https://img.shields.io/badge/release-v3.4.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0)
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%2010%2B-brightgreen)](#install)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%2010%2B-brightgreen)](#download)
 
 **Keep what moves. Drop the rest.**
 
@@ -30,7 +30,7 @@ the Defense Innovation Unit (DIU) / NIWC Pacific.
 - [Results](#results)
 - [The Android app](#the-android-app)
 - [Security](#security)
-- [Install](#install)
+- [Download](#download)
 - [For developers](#for-developers)
 - [Limits and what's next](#limits-and-whats-next)
 - [The team](#the-team)
@@ -104,7 +104,7 @@ Average Mode 0 saving by CDnet category:
 - **SSRF and webhook tests** keep alert hooks from reaching where they shouldn't.
 - The dashboard stays on this machine unless you bind it to the network with a password.
 
-## Install
+## Download
 
 **Windows desktop.** Download `SVCS-Setup-3.4.0.exe` from the
 [v3.4.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0),

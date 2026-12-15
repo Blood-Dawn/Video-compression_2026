@@ -315,6 +315,22 @@ def is_private_bind(host: str) -> bool:
     return addr.version == 4 and addr in _CGNAT_NET
 
 
+def plain_http_host(host: str, *, http_on_network: bool = False) -> str:
+    """Where the plain HTTP listener binds when the operator asked for ``host``.
+
+    The dashboard login is HTTP Basic Auth, so on plain HTTP the password
+    crosses the network readable on every request. A network bind therefore
+    keeps plain HTTP on loopback and leaves the network to the HTTPS listener
+    (tls_cert, port 5443), which is what the phone pairs with anyway.
+    ``http_on_network`` restores plain HTTP on ``host`` for setups that need
+    it, such as a Docker port mapping.
+    Author: Bloodawn (KheivenD), 2026-12-15 (HTTP local, HTTPS on network).
+    """
+    if http_on_network or is_localhost(host):
+        return host
+    return "127.0.0.1"
+
+
 def bind_exposure_warning(host: str) -> str | None:
     """Return a warning for a bind that may expose the dashboard, else None.
 

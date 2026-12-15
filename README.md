@@ -1,92 +1,161 @@
-# SVCS: Selective Video Compression
+# SVCS: Selective Video Compression System
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Desktop: v2.2.2-beta](https://img.shields.io/badge/desktop-v2.2.2--beta-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v2.2.2-beta)
-[![Android: v1-beta](https://img.shields.io/badge/android-v1--beta-brightgreen)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v1-beta)
+[![Release: v3.4.0](https://img.shields.io/badge/release-v3.4.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%2010%2B-brightgreen)](#install)
 
-**EGN 4950C Senior Design Capstone | Florida Atlantic University | Group 22**
-Sponsored by the Defense Innovation Unit (DIU) / NIWC Pacific.
+**Keep what moves. Drop the rest.**
 
-SVCS keeps the parts of a video that matter at full quality and squeezes the
-rest. It started as a desktop system for security cameras and now also ships
-an Android app that compresses video on the phone itself. Everything is free,
-open source (AGPL-3.0), and runs on your own hardware with no account and no
+SVCS watches security and surveillance footage, finds the parts where
+something is happening, and spends the bits there. Empty hallways and parked
+cars cost almost nothing. A person walking through the frame keeps full
+detail. A Windows desktop app does the heavy work, and an Android app
+records, compresses on the phone, and sends clips home over your own network.
+It is free, open source, and runs on your own hardware with no account and no
 cloud.
 
-This repository holds three things:
+**[Open the interactive overview](https://claude.ai/artifact/Suq2KMZAohkr7gSqQpB3jk)**
+(live mode demo, results, install, team). The same page lives in this repo at
+[`docs/overview/index.html`](docs/overview/index.html), so you can open it
+locally in any browser.
 
-| Product | What it is | Status |
+EGN 4950C Senior Design, Florida Atlantic University, Group 22. Sponsored by
+the Defense Innovation Unit (DIU) / NIWC Pacific.
+
+## Contents
+
+- [What's in the repo](#whats-in-the-repo)
+- [How it works](#how-it-works)
+- [The four modes](#the-four-modes)
+- [Results](#results)
+- [The Android app](#the-android-app)
+- [Security](#security)
+- [Install](#install)
+- [For developers](#for-developers)
+- [Limits and what's next](#limits-and-whats-next)
+- [The team](#the-team)
+- [License](#license)
+
+## What's in the repo
+
+| Product | What it is |
+|---|---|
+| **Desktop app** (Python, Flask) | A local web dashboard at `http://localhost:5000` (HTTPS on 5443) that compresses files, a watch folder or live RTSP cameras. Keeps moving people and vehicles at high quality and compresses the static background hard. Windows installer and winget. |
+| **Android app** (Kotlin, Compose) | Compresses video on the phone with its hardware encoder, runs Smart Compress on device, pairs with a desktop by QR code and sends clips to it. |
+| **Android Server Mode** | The same app turned into a camera: HLS live view, zones, line crossing and loitering alerts. |
+| **SVCS Web** ([`web/`](web/)) | An optional, separate multi-user cloud companion (React, Supabase). It never runs compression, and the desktop and Android apps work the same without it. See [`web/README.md`](web/README.md). |
+
+## How it works
+
+1. **Ingest.** Files, a watch folder, RTSP cameras, or clips sent from the phone. Several streams can run at once.
+2. **Find motion.** OpenCV MOG2 background subtraction marks what changed. CLAHE lifts contrast at night.
+3. **Confirm it.** YOLOv8n on ONNX Runtime (CPU) checks that the motion is a person or vehicle and not leaves or rain. Detections carry over 5 frames to save CPU.
+4. **Encode by region.** FFmpeg gets raw frames on stdin plus a region map through the `addroi` filter. Objects get CRF 18, background gets CRF 40. Mode 0 uses a flat CRF 26. Region offset is capped at 0.30, and output bitrate never exceeds the source.
+5. **Index and check.** Every clip lands in a SQLite index with its events. PSNR, SSIM and VMAF report the quality you kept.
+
+The codec is picked per mode: H.264 for Modes 0 and 1, SVT-AV1 for Modes 2
+and 3, with NVENC when a supported GPU is present. Full detail:
+[docs/SYSTEM-ARCHITECTURE.md](docs/SYSTEM-ARCHITECTURE.md).
+
+## The four modes
+
+| Mode | Keeps | Use it when |
 |---|---|---|
-| **Desktop app** (Python) | A local web dashboard that watches camera footage, keeps moving people and vehicles at high quality, and compresses the static background hard. The graded capstone deliverable. | v2.2.2-beta, Windows installer |
-| **Android compressor** (Kotlin) | Compresses videos on the phone with its hardware encoder: quality presets, app size limits (Discord, WhatsApp, email...), on-device Smart Compress, a history of saved jobs. Fully offline. | v1-beta (1.1.0-beta) APK |
-| **Android Server Mode** | The same app, paired to a desktop install: browse its library, watch live cameras, get event alerts. Optional. | Included in the APK |
-| **SVCS Web** (React, [`web/`](web/)) | An optional, separate multi-user cloud companion: real accounts and roles (admin/operator/guest) via Supabase Auth + Postgres RLS, showing job history the desktop app syncs up through its existing outbound webhook. Never runs the actual compression, and the desktop/Android apps above work identically with or without it; this is the one opt-in exception to "no account and no cloud." Kheiven's own initiative, outside the team's Fall 2026 roadmap. | In review, see [`docs/plans/WEB-DASHBOARD-PLAN.md`](docs/plans/WEB-DASHBOARD-PLAN.md) and [`web/README.md`](web/README.md) |
+| **0** Every frame | The whole video. Objects at high quality, background at low quality. | You need a complete record. The safe default. |
+| **1** Active only | Only the stretches with motion. | Long quiet periods, such as an empty lot overnight. |
+| **2** Objects + plate | One clean background plate, then only the moving objects on top. | You want a watchable scene at a fraction of the size. |
+| **3** Objects only | Just the object pixels. | You only care about who and what came through. |
 
-## Download
+## Results
 
-- **Windows desktop app:** the installer is on the
-  [v2.2.2-beta release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v2.2.2-beta),
-  or install from PowerShell in one line:
+- **Hallway clip, Mode 3:** 12.1 MB down to 0.13 MB. Only the people are stored.
+- **CDnet 2014, Mode 0, all 52 clips:** 1,400.4 MB down to 1,004.2 MB, 28.3% smaller while keeping every frame. Data: [`docs/measurements/all_videos_mode0_20261108.csv`](docs/measurements/all_videos_mode0_20261108.csv).
+- **CDnet 2014, Modes 2 and 3:** 6 to 16 times smaller than standard compression, on an ordinary PC with no GPU.
 
-  ```powershell
-  irm https://raw.githubusercontent.com/Blood-Dawn/Video-compression_2026/main/installer/Install-SVCS.ps1 | iex
-  ```
+Average Mode 0 saving by CDnet category:
 
-  It is an unsigned beta, so Windows SmartScreen will warn ("More info", then
-  "Run anyway"). Check the download against `SHA256SUMS.txt` on the release
-  page first. Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
-- **Android app:** `svcs-mobile-v1-beta.apk` from the
-  [v1-beta release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v1-beta)
-  (the `-universal` APK covers 32-bit phones and emulators). Android 10 or
-  newer. It is sideloaded, so allow installs from your browser or file manager
-  when Android asks.
-
-## The desktop app
-
-A camera watching an empty parking lot records 24 hours a day, and almost none
-of it has anything happening in it. SVCS separates the moving foreground from
-the static background (OpenCV background subtraction, confirmed by a YOLOv8n
-detector running on ONNX Runtime), then encodes with FFmpeg so the regions of
-interest keep their quality while the background is compressed or dropped,
-depending on which of four recording modes you pick. On the CDnet 2014
-benchmark (52 real surveillance clips) that came out 6 to 16 times smaller
-than standard compression, on an ordinary PC with no GPU.
-
-The dashboard runs locally at `http://localhost:5000` and stays on this
-machine unless you bind it to the network with a password. How it all fits
-together: [docs/SYSTEM-ARCHITECTURE.md](docs/SYSTEM-ARCHITECTURE.md).
+| Category | Smaller by |
+|---|---|
+| Thermal | 45.3% |
+| Baseline | 40.9% |
+| Intermittent motion | 36.8% |
+| Shadow | 34.4% |
+| Bad weather | 32.8% |
+| PTZ | 31.1% |
+| Camera jitter | 28.9% |
+| Low framerate | 28.7% |
+| Night | 28.2% |
+| Turbulence | 22.7% |
+| Dynamic background | 22.1% |
 
 ## The Android app
 
-Pick or share a video, choose a quality preset or a size limit, and the phone
-compresses it with its own hardware encoder (Jetpack Media3 Transformer, no
-FFmpeg). Output lands in `Movies/SVCS`. Opt-in **Smart Compress** runs
-YOLOv8n on the phone (LiteRT, INT8) over a sample of frames and, when no
-people, vehicles or animals appear anywhere, compresses harder; it never
-spends more than you asked for. Nothing is uploaded and the app has no ads,
-analytics or trackers.
+- **On-device compression** with Jetpack Media3 Transformer, quality presets and size limits for chat apps and email. Output lands in `Movies/SVCS`.
+- **Smart Compress** runs YOLOv8n as a 3.3 MB INT8 LiteRT model on the phone and compresses harder when nothing important is in the frame.
+- **QR pairing.** The desktop shows a QR code with its address, a one time token and its certificate fingerprint. The phone scans it (CameraX and ZXing) and pins that certificate.
+- **Send to desktop.** Uploads go up in chunks through WorkManager and resume after interruptions. In testing, a 75 MB upload force stopped at 43% resumed and finished byte for byte. The desktop shows which phone sent each clip.
+- **Server mode** turns an old phone into a camera with HLS live view, zones and alerts.
+- Android 10 and newer (minSdk 29, target 35). No ads, analytics or trackers.
 
-Pairing with a desktop install is optional and adds Server Mode (library,
-live view, events, metrics). Plans, research and progress:
-[mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md](mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md).
+## Security
+
+- **AES-256-GCM** for encrypted exports (12 byte nonce, 16 byte tag), key from PBKDF2-HMAC-SHA256 at 600,000 iterations.
+- **Certificate pinning** on the phone from the pairing QR code.
+- **SSRF and webhook tests** keep alert hooks from reaching where they shouldn't.
+- The dashboard stays on this machine unless you bind it to the network with a password.
+
+## Install
+
+**Windows desktop.** Download `SVCS-Setup-3.4.0.exe` from the
+[v3.4.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0),
+or install from PowerShell in one line:
+
+```powershell
+irm https://raw.githubusercontent.com/Blood-Dawn/Video-compression_2026/main/installer/Install-SVCS.ps1 | iex
+```
+
+The installer is not code signed yet, so Windows SmartScreen will warn ("More
+info", then "Run anyway"). Check the download against `SHA256SUMS.txt` on the
+release page first. Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
+
+**Android.** Download `svcs-mobile-v3.4.0-showcase.apk` from the same release.
+It installs next to any older build. It is sideloaded, so allow installs from
+your browser or file manager when Android asks.
 
 ## For developers
 
-[DEV.md](DEV.md) is the developer guide: repo layout, setup for the desktop
-app (`uv sync`) and the Android app (JDK 17, Android SDK 35, Gradle), tests,
-packaging, releases and conventions. [CONTRIBUTING.md](CONTRIBUTING.md) covers
-how to send changes, and [docs/README.md](docs/README.md) maps the rest of the
-documentation.
+```bash
+uv sync --frozen
+uv run python run_gui.py        # then open http://localhost:5000
+```
+
+Needs FFmpeg on your PATH. Android builds need JDK 17 and Android SDK 35
+(`./gradlew testDebugUnitTest`, `./gradlew assembleRelease`). The 3.4 release
+passed 2,761 desktop tests and 172 Android unit tests.
+
+[DEV.md](DEV.md) is the developer guide (layout, setup, tests, packaging,
+releases). [CONTRIBUTING.md](CONTRIBUTING.md) covers how to send changes, and
+[docs/README.md](docs/README.md) maps the rest of the documentation.
+
+## Limits and what's next
+
+- Security camera mode was tested on an emulator with 1 minute clips. Long runs on real phones are next.
+- The Windows installer is unsigned for now. Code signing is planned.
+- The optional Real-ESRGAN upscaler comes from Tencent ARC Lab. Leave it off where sourcing rules matter.
+- Planned: benchmarks on low power boards (Raspberry Pi 5, Intel N100), a Home Assistant and Frigate add-on, better detection in dark footage, and local search by description.
 
 ## The team
 
 | Name | GitHub | What they built |
 |---|---|---|
-| Kheiven D'Haiti | [@Blood-Dawn](https://github.com/Blood-Dawn) | Pipeline orchestration, background subtraction tuning, dashboard, encryption, night-mode CLAHE, Android app, project lead |
-| Jorge Sanchez | [@sanchez-jorge](https://github.com/sanchez-jorge) | Video encoding (ROI encoder / FFmpeg integration), algorithm benchmarking, stress testing, storage extrapolation |
-| Ashleyn Montano | [@ashleyn07](https://github.com/ashleyn07) | SQLite metadata database, schema, pipeline integration, query system |
-| Riley Roberts | [@sRileyRoberts](https://github.com/sRileyRoberts) | Motion detection pipeline (Modes 2 and 3), object isolation |
-| Victor De Souza Teixeira | [@victort29](https://github.com/victort29) | Image enhancement module, Real-ESRGAN upscaler, CPU benchmark, security testing |
+| Kheiven D'Haiti | [@Blood-Dawn](https://github.com/Blood-Dawn) | Project lead. Framework scaffold, pipeline, YOLO gate, night mode CLAHE, dashboard, Android app, security, CI, installer, merges |
+| Riley Roberts | [@sRileyRoberts](https://github.com/sRileyRoberts) | Modes 0 to 3, split screen demo, zone editor |
+| Jorge Sanchez | [@sanchez-jorge](https://github.com/sanchez-jorge) | Dual CRF ROI encoder, watch folder, multi RTSP, MOG2 vs KNN study, 1 hour stress test, upload worker |
+| Victor De Souza Teixeira | [@victort29](https://github.com/victort29) | Quality metrics, Real-ESRGAN option, CBC to GCM encryption, SSRF and webhook tests |
+| Ashleyn Montano | [@ashleyn07](https://github.com/ashleyn07) | SQLite database, schema, queries, MOG2 tuning |
+
+Faculty advisor Dr. Kalva. Sponsor and project advisor Cody K. Hayashi,
+DIU / NIWC Pacific.
 
 ## License
 

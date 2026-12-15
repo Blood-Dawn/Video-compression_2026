@@ -40,7 +40,7 @@ the Defense Innovation Unit (DIU) / NIWC Pacific.
 
 | Product | What it is |
 |---|---|
-| **Desktop app** (Python, Flask) | A local web dashboard at `http://localhost:5000` (HTTPS on 5443) that compresses files, a watch folder or live RTSP cameras. Keeps moving people and vehicles at high quality and compresses the static background hard. Windows installer and winget. |
+| **Desktop app** (Python, Flask) | A local web dashboard at `http://localhost:5000` (HTTPS on 5443) that compresses files, a watch folder or live RTSP cameras. Keeps moving people and vehicles at high quality and compresses the static background hard. Windows installer. |
 | **Android app** (Kotlin, Compose) | Compresses video on the phone with its hardware encoder, runs Smart Compress on device, pairs with a desktop by QR code and sends clips to it. |
 | **Android Server Mode** | The same app turned into a camera: HLS live view, zones, line crossing and loitering alerts. |
 | **SVCS Web** ([`web/`](web/)) | An optional, separate multi-user cloud companion (React, Supabase). It never runs compression, and the desktop and Android apps work the same without it. See [`web/README.md`](web/README.md). |
@@ -50,8 +50,8 @@ the Defense Innovation Unit (DIU) / NIWC Pacific.
 1. **Ingest.** Files, a watch folder, RTSP cameras, or clips sent from the phone. Several streams can run at once.
 2. **Find motion.** OpenCV MOG2 background subtraction marks what changed. CLAHE lifts contrast at night.
 3. **Confirm it.** YOLOv8n on ONNX Runtime (CPU) checks that the motion is a person or vehicle and not leaves or rain. Detections carry over 5 frames to save CPU.
-4. **Encode by region.** FFmpeg gets raw frames on stdin plus a region map through the `addroi` filter. Objects get CRF 18, background gets CRF 40. Mode 0 uses a flat CRF 26. Region offset is capped at 0.30, and output bitrate never exceeds the source.
-5. **Index and check.** Every clip lands in a SQLite index with its events. PSNR, SSIM and VMAF report the quality you kept.
+4. **Encode by activity.** FFmpeg gets raw frames on stdin. Each segment with a detected person or vehicle is encoded at the mode's foreground CRF (Mode 0: 26, Mode 1: 18, Mode 2: 23, Mode 3: 38), and segments with nothing in them drop to CRF 40. For file inputs the output bitrate is capped at the source's own bitrate, so a file never grows. An optional ROI setting (x264 and x265 only) also lowers quality inside the frame for grid cells that have stayed static, through FFmpeg's `addroi` filter.
+5. **Index and check.** Every clip lands in a SQLite index with its events. PSNR, SSIM and VMAF are available for benchmarks (`src/utils/metrics.py`), and an optional VMAF target can pick the CRF for a file before it is encoded.
 
 The codec is picked per mode: H.264 for Modes 0 and 1, SVT-AV1 for Modes 2
 and 3, with NVENC when a supported GPU is present. Full detail:
@@ -102,7 +102,7 @@ Average Mode 0 saving by CDnet category:
 - **AES-256-GCM** for encrypted exports (12 byte nonce, 16 byte tag), key from PBKDF2-HMAC-SHA256 at 600,000 iterations.
 - **Certificate pinning** on the phone from the pairing QR code.
 - **SSRF and webhook tests** keep alert hooks from reaching where they shouldn't.
-- The dashboard stays on this machine unless you bind it to the network with a password.
+- The dashboard listens on your local network by default and refuses to start there without a login (`--username`/`--password`, or `--no-auth` to opt out). That login is HTTP Basic Auth over plain HTTP on port 5000, so on a network you don't trust run `--host 127.0.0.1` and reach it through a VPN such as WireGuard or Tailscale.
 
 ## Download
 
@@ -114,9 +114,10 @@ or install from PowerShell in one line:
 irm https://raw.githubusercontent.com/Blood-Dawn/Video-compression_2026/main/installer/Install-SVCS.ps1 | iex
 ```
 
-The installer is not code signed yet, so Windows SmartScreen will warn ("More
-info", then "Run anyway"). Check the download against `SHA256SUMS.txt` on the
-release page first. Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
+The installer is not code signed yet, so first check the download against
+`SHA256SUMS.txt` on the release page (the one-line installer prints the hash
+for you to compare). Windows SmartScreen will then warn ("More info", then
+"Run anyway"). Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
 
 **Android.** Download `svcs-mobile-v3.4.0-showcase.apk` from the same release.
 It installs next to any older build. It is sideloaded, so allow installs from
@@ -126,11 +127,12 @@ your browser or file manager when Android asks.
 
 ```bash
 uv sync --frozen
-uv run python run_gui.py        # then open http://localhost:5000
+uv run python run_gui.py --host 127.0.0.1   # then open http://localhost:5000
 ```
 
-Needs FFmpeg on your PATH. Android builds need JDK 17 and Android SDK 35
-(`./gradlew testDebugUnitTest`, `./gradlew assembleRelease`). The 3.4 release
+Needs FFmpeg on your PATH. Android builds need JDK 17 and Android SDK 35 and
+run from `mobile/android` (`cd mobile/android && ./gradlew testDebugUnitTest`,
+`./gradlew assembleRelease`). The 3.4 release
 passed 2,761 desktop tests and 172 Android unit tests.
 
 [DEV.md](DEV.md) is the developer guide (layout, setup, tests, packaging,

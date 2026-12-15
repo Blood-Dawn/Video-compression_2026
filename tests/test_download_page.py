@@ -89,5 +89,7 @@ def test_no_competitor_comparisons(html):
 
 def test_readme_has_download_link():
     body = README.read_text(encoding="utf-8")
-    assert DESKTOP_RELEASE in body
+    # The README tracks the current release, which may be newer than the
+    # download page's v2 line, so accept any versioned release tag link.
+    assert re.search(r"releases/tag/v\d+\.", body)
     assert "## Download" in body

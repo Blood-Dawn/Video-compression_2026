@@ -23,9 +23,13 @@ function _libStatus(msg) {
 
 function _enc(p) { return encodeURIComponent(p); }
 
+// Escapes for both element text and double or single quoted attribute values.
+// File names are attacker influenced (a paired phone chooses upload names, and
+// quotes are legal in names on Linux and macOS), so quotes must be escaped too.
 function _esc(s) {
   return String(s == null ? "" : s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 function _fmtSize(bytes) {
@@ -300,8 +304,14 @@ function _renderLibrary(list) {
 
     const chk = document.createElement("label");
     chk.className = "x-check";
-    chk.innerHTML = '<input type="checkbox" aria-label="Select ' + _esc(v.name) + '"/><span aria-hidden="true"></span>';
-    const cb = chk.querySelector("input");
+    // Built with DOM calls so the file name is never parsed as markup.
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.setAttribute("aria-label", "Select " + v.name);
+    chk.appendChild(cb);
+    const mark = document.createElement("span");
+    mark.setAttribute("aria-hidden", "true");
+    chk.appendChild(mark);
     cb.checked = sel.has(v.path);
     cb.addEventListener("click", (e) => e.stopPropagation());
     cb.addEventListener("change", () => {
@@ -748,18 +758,28 @@ function _trashRender() {
   _trashEl("library-trash-summary").textContent = t.items.length
     ? t.items.length + (t.items.length === 1 ? " video, " : " videos, ") + _fmtBytes(total) + " in the trash"
     : "The trash is empty.";
-  list.innerHTML = t.items.map((i) =>
-    '<label class="x-trash-row">' +
-    '<input type="checkbox" data-path="' + _esc(i.path) + '"' + (t.sel.has(i.path) ? " checked" : "") +
-    ' aria-label="Select ' + _esc(i.name) + '"/>' +
-    '<span class="x-trash-name">' + _esc(i.name) + '</span>' +
-    '<span class="x-trash-meta">' + _fmtBytes(i.size) + " &middot; deleted " + _esc(_trashDate(i.trashed_at)) + '</span>' +
-    '</label>').join("");
-  list.querySelectorAll("input[type=checkbox]").forEach((cb) => {
+  list.textContent = "";
+  t.items.forEach((i) => {
+    const row = document.createElement("label");
+    row.className = "x-trash-row";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = t.sel.has(i.path);
+    cb.setAttribute("aria-label", "Select " + i.name);
+    // The path stays in this closure; a data attribute would round-trip it
+    // through the HTML parser and mangle names that contain quotes.
     cb.addEventListener("change", () => {
-      if (cb.checked) t.sel.add(cb.dataset.path); else t.sel.delete(cb.dataset.path);
+      if (cb.checked) t.sel.add(i.path); else t.sel.delete(i.path);
       _trashSync();
     });
+    const name = document.createElement("span");
+    name.className = "x-trash-name";
+    name.textContent = i.name;
+    const meta = document.createElement("span");
+    meta.className = "x-trash-meta";
+    meta.textContent = _fmtBytes(i.size) + " \u00b7 deleted " + _trashDate(i.trashed_at);
+    row.append(cb, name, meta);
+    list.appendChild(row);
   });
   _trashSync();
 }

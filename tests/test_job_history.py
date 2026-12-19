@@ -249,7 +249,7 @@ def test_exception_escape_resets_batch_fields_and_records(iso, monkeypatch):
     """Review fix: an exception escaping the pass (e.g. OSError touching a
     sentinel on a yanked drive) must still reset the batch-progress fields (no
     phantom 'Compressing file N of M') and persist the pass as an error."""
-    def _no_touch(path):
+    def _no_touch(path, *args):
         raise OSError("drive unplugged")
     monkeypatch.setattr(ac.wf, "_mark_ingested", _no_touch)
     watch = iso / "watch"

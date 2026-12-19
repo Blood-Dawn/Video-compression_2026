@@ -29,6 +29,8 @@ import org.svcs.mobile.compress.SizePresets
 import org.svcs.mobile.compress.VideoCodecChoice
 import org.svcs.mobile.compress.AUDIO_RESERVE_BPS
 import org.svcs.mobile.compress.bitrateForTargetSize
+import org.svcs.mobile.compress.minimumReachableBytes
+import org.svcs.mobile.compress.targetSizeReachable
 import org.svcs.mobile.compress.CompressionHistoryStore
 import org.svcs.mobile.compress.estimateOutputBytes
 import org.svcs.mobile.compress.capToSourceBitrate
@@ -192,6 +194,18 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
         return estimateOutputBytes(videoBps, audioBps, s.durationMs)
     }
 
+    /** For a size limit this clip is too long to meet, the smallest size
+     *  that can be promised; null when the limit is reachable or unknown. */
+    fun unreachableLimitMinBytes(s: CompressState = _state.value): Long? {
+        val target = (s.mode as? CompressionMode.TargetSize)?.preset ?: return null
+        if (s.durationMs <= 0) return null
+        // Already under the limit: the source-bitrate cap keeps it there.
+        if (s.pickedSizeBytes in 1..target.maxBytes) return null
+        val audioBps = if (s.sourceHasAudio && !s.removeAudio) AUDIO_RESERVE_BPS else 0
+        if (targetSizeReachable(target, s.durationMs, audioBps)) return null
+        return minimumReachableBytes(s.durationMs, audioBps)
+    }
+
     private data class Plan(val videoBps: Int, val maxShortSidePx: Int?, val audioBps: Int)
 
     private fun plan(s: CompressState): Plan {
@@ -252,6 +266,9 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
     fun startCompress() {
         val s = _state.value
         val uri = s.pickedUri ?: return
+        // The limit would be broken, not met: the screen says so and keeps
+        // the button off, and this guards any other caller.
+        if (unreachableLimitMinBytes(s) != null) return
         val (bitrateBps, shortSidePx) = plan(s)
         val outputName = "SVCS_${s.pickedName?.substringBeforeLast('.') ?: "compressed"}_" +
             "${System.currentTimeMillis()}.mp4"

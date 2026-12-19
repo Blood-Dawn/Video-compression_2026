@@ -366,7 +366,12 @@ private fun ConfigureView(s: CompressState, vm: CompressViewModel, onPick: () ->
                 .background(Brush.verticalGradient(listOf(Color.Transparent, SvcsBg, SvcsBg)))
                 .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 14.dp),
         ) {
-            SvcsPrimaryButton("Compress", onClick = vm::startCompress, icon = SvcsIcons.Play)
+            SvcsPrimaryButton(
+                "Compress",
+                onClick = vm::startCompress,
+                icon = SvcsIcons.Play,
+                enabled = vm.unreachableLimitMinBytes(s) == null,
+            )
         }
     }
 }
@@ -423,7 +428,8 @@ private fun EstimatePanel(s: CompressState, vm: CompressViewModel) {
     val sourceBps = if (original > 0 && s.durationMs > 0) original * 8.0 / (s.durationMs / 1000.0) else null
     val requestedBps = est?.let { it * 8.0 / (s.durationMs / 1000.0) }
     val wontShrink = target == null && sourceBps != null && requestedBps != null && requestedBps >= sourceBps * 0.9
-    val warn = wontShrink || alreadyUnder
+    val minReachable = vm.unreachableLimitMinBytes(s)
+    val warn = wontShrink || alreadyUnder || minReachable != null
 
     SvcsPanel(
         modifier = Modifier.fillMaxWidth(),
@@ -452,6 +458,8 @@ private fun EstimatePanel(s: CompressState, vm: CompressViewModel) {
         }
         val mbps = { bps: Double -> "%.1f Mbps".format(bps / 1_000_000) }
         val note = when {
+            minReachable != null -> "This video is too long to fit under ${decimalMb(target!!.maxBytes)}. " +
+                "The smallest size possible is about ${decimalMb(minReachable)}. Trim it or pick a bigger limit."
             alreadyUnder -> "This video is already under ${decimalMb(target!!.maxBytes)}. It will still shrink, but you may not need to."
             wontShrink -> "The original is only about ${mbps(sourceBps!!)}, and this preset allows ${mbps(requestedBps!!)}. " +
                 "It may barely shrink. Try Low or a size limit."

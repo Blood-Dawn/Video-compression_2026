@@ -41,10 +41,8 @@ import hashlib
 import hmac
 import json
 import logging
-import ntpath
 import os
 import queue
-import re
 import threading
 import time
 import urllib.error
@@ -54,11 +52,11 @@ from pathlib import Path
 try:
     from utils import paths as _paths
     from utils.push_notify import (
-        _NoRedirect, is_safe_push_url, pin_resolution, validate_push_url)
+        _NoRedirect, is_safe_push_url, pin_resolution, strip_paths, validate_push_url)
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.utils import paths as _paths
     from src.utils.push_notify import (
-        _NoRedirect, is_safe_push_url, pin_resolution, validate_push_url)
+        _NoRedirect, is_safe_push_url, pin_resolution, strip_paths, validate_push_url)
 
 log = logging.getLogger(__name__)
 
@@ -339,15 +337,6 @@ def publish_events(events: list, camera_id: str = "") -> int:
 
 _JOB_FIELDS = ("kind", "status", "started_at", "ended_at", "elapsed_s",
                "bytes_in", "bytes_out", "counts")
-# A Windows drive path or a POSIX path with at least two segments.
-_PATH_RE = re.compile(r"(?:[A-Za-z]:[\\/]|\\\\|/)(?:[^\s\\/:*?\"<>|]+[\\/])+[^\s\\/:*?\"<>|]*")
-
-
-def _strip_paths(text: str) -> str:
-    """Replace every file path in text with its last segment."""
-    return _PATH_RE.sub(lambda m: ntpath.basename(m.group(0).rstrip("\\/")), text)
-
-
 def _job_payload(entry: dict) -> dict:
     """The fields of a job entry that may leave the machine.
 
@@ -358,7 +347,7 @@ def _job_payload(entry: dict) -> dict:
     for key in ("label", "error"):
         value = entry.get(key)
         if value:
-            payload[key] = _strip_paths(str(value))
+            payload[key] = strip_paths(str(value))
         elif key in entry:
             payload[key] = value
     return payload

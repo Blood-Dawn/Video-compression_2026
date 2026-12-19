@@ -459,6 +459,19 @@ def _frames_to_seconds(frame_count: int, fps) -> float:
     return (frame_count / fps) if fps and fps > 0 else 0.0
 
 
+def _submit_enhancement(executor, previous, frame, eligible, enhancer):
+    """Queue one enhancement job, never more than one at a time.
+
+    When the enhancer is slower than the frames, queuing a copy of every frame
+    grew memory without bound, so a frame that arrives while the previous job
+    is still running is skipped. Returns the future to track.
+    """
+    if previous is not None and not previous.done():
+        return previous
+    # Copy: the worker thread must not see this frame change.
+    return executor.submit(_enhance_patches, frame.copy(), eligible, enhancer)
+
+
 def _refreshed_background(clean_background, current_bg_frame, enhancer, upscale):
     """The new clean plate for an open segment, at the written frame size.
 
@@ -1164,10 +1177,8 @@ def run_pipeline(
                             except Exception as _e:  # noqa: BLE001 - any SR backend error; enhancement is optional
                                 log.debug("Enhancement error (ignored): %s", _e)
 
-                        # Copy: the worker thread must not see this frame change.
-                        _enhance_future = _enhance_executor.submit(
-                            _enhance_patches, frame.copy(), eligible, enhancer
-                        )
+                        _enhance_future = _submit_enhancement(
+                            _enhance_executor, _enhance_future, frame, eligible, enhancer)
 
                 # Paste the latest enhanced patches onto THIS frame, only where an
                 # object is still present and only while they are fresh.

@@ -8,7 +8,7 @@
 
 > **Status (2026-10-20): implemented, with differences from this spec.** The
 > code now exists: `src/utils/event_webhook.py`, `src/gui/routes/webhook_bp.py`
-> and `tests/test_event_webhook.py`. This document is the design record, so
+> and `tests/events/test_event_webhook.py`. This document is the design record, so
 > where it disagrees with the code, the code wins. The differences to know
 > about are listed in section 13.
 
@@ -84,7 +84,7 @@ the URL are not allowed, use the token field" and "topic host does not
 resolve". Left as is, a webhook URL with `user:pass@` in it would tell the
 operator to fill in a push token the webhook form does not have.
 
-**Acceptance for the refactor:** `tests/test_push_notify.py` passes
+**Acceptance for the refactor:** `tests/events/test_push_notify.py` passes
 unchanged. Every existing push error message stays byte-for-byte the same,
 because the parametrised tests match on fragments like `"no topic"`.
 
@@ -274,7 +274,7 @@ it should be on record.
 ## 11. Test plan (handed to 3.10 and 5.10)
 
 Harness: a throwaway `http.server.HTTPServer` on `127.0.0.1:0`, the same
-`_Recorder` pattern as `tests/test_push_notify.py`, with `config_path()`
+`_Recorder` pattern as `tests/events/test_push_notify.py`, with `config_path()`
 monkeypatched to a temp directory so a developer's real webhook is never hit.
 
 | # | Case | Expect |
@@ -294,7 +294,7 @@ monkeypatched to a temp directory so a developer's real webhook is never hit.
 | 12 | Allowed URLs | loopback, `192.168.x.x`, `10.x`, `172.16.x`, `[::1]`, and a URL with no path |
 | 13 | Refused URLs | `169.254.169.254`, `100.100.100.100`, `[fd00:ec2::254]`, `[::ffff:169.254.169.254]`, `metadata.google.internal`, `file:`, `ftp:`, `gopher:`, `user:pass@host`, empty |
 | 14 | Hostname resolving to metadata | Refused (monkeypatched `getaddrinfo`) |
-| 15 | Push refactor | `tests/test_push_notify.py` passes unchanged |
+| 15 | Push refactor | `tests/events/test_push_notify.py` passes unchanged |
 | 16 | Push and webhook both on | A webhook failure does not stop the push, and the reverse |
 
 ## 12. Out of scope

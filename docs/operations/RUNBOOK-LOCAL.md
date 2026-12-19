@@ -119,7 +119,7 @@ Or a targeted run. Always give a UNIQUE basetemp: two runs sharing one corrupt
 each other and invent failures.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/test_push_notify.py `
+.\.venv\Scripts\python.exe -m pytest tests/events/test_push_notify.py `
   --basetemp=.pytest_tmp_mine -p no:cacheprovider -q
 ```
 

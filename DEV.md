@@ -90,7 +90,9 @@ src/surveillance/     the installed Python package (one import path: surveillanc
   server/             Flask app: app.py, routes/ (one blueprint per area),
                       services/, security/, web/ (templates and static/js)
   demo/               demo rendering
-tests/                desktop tests (~100 files), tests/security/ for the security guards
+tests/                desktop tests, in folders that mirror src/surveillance (engine, media, storage,
+                      crypto, events, telemetry, server, demo), plus security/ (security guards),
+                      js/ (Node suites) and repo/ (release, docs and repo hygiene checks)
 installer/            PyInstaller spec, Inno Setup script, build.ps1, AppImage, winget, one-line installer
 mobile/android/       Android app (Gradle project) and its docs
 docs/                 documentation; docs/README.md is the map
@@ -209,7 +211,7 @@ about if SR ever silently stops working again:
 ```bash
 uv run pytest                            # full suite (~1,660 tests, a few minutes)
 uv run pytest tests/security             # auth, CSRF, SQLi, XSS, SSRF, traversal, crypto
-uv run pytest tests/test_encoder_r4.py -q   # one file
+uv run pytest tests/engine/test_encoder_r4.py -q   # one file
 uvx ruff check .                         # pyflakes rules, kept clean (config in pyproject)
 python scripts/check_doc_links.py        # after moving or renaming docs
 ```
@@ -220,7 +222,7 @@ on Linux and Windows for every push to `main` and `mobile` and every PR to
 `main`. More: [docs/TESTING.md](docs/TESTING.md).
 
 Some tests pin things you might want to move, so check before renaming:
-`tests/test_gui_state_reexports.py` pins the private names re-exported from
+`tests/server/test_gui_state_reexports.py` pins the private names re-exported from
 `gui.app`, the route-registration tests list every Flask route, and the
 release tests read `docs/RELEASE-CHECKLIST.md`, `docs/BLOCKERS.md` and
 `docs/releases/release-notes-v2.2.0-beta.md`. `installer/svcs.spec` has
@@ -298,7 +300,7 @@ Android keystore are in [docs/BLOCKERS.md](docs/BLOCKERS.md).
   and `app` branches no longer exist.
 - **Writing style.** ASCII hyphens only: no em or en dashes anywhere (code,
   comments, UI strings, docs, commit messages).
-  `tests/test_no_unicode_dashes.py` enforces it.
+  `tests/repo/test_no_unicode_dashes.py` enforces it.
 - **Comments explain why**, not what. Notable changes carry a short author
   line: `Author: Bloodawn (KheivenD), YYYY-MM-DD (context).` Keep existing
   author lines when editing.

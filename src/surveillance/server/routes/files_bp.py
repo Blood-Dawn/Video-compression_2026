@@ -24,7 +24,7 @@ from surveillance.storage.db import (get_connection)
 from surveillance.storage import upload_limits as _limits
 # _detect_cloud_root is deliberately in scope but never called here: M0.7 says
 # uploads must not fall into a detected OneDrive/Drive root on the app's own
-# initiative. tests/test_upload_dir_policy.py patches this name to a fake cloud
+# initiative. tests/server/test_upload_dir_policy.py patches this name to a fake cloud
 # root and proves _upload_dir() still picks the local folder.
 
 # Extensions /media/<path> may serve (SEC-004): media + a few preview image

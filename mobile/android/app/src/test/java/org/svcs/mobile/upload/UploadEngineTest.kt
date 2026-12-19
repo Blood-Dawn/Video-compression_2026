@@ -26,7 +26,7 @@ import org.svcs.mobile.net.UploadOffset
  * src/surveillance/server/routes/ingest_bp.py (409 with the true offset, 404 for an unknown
  * upload_id, finish checks size then SHA-256), so these exercise the same
  * resume paths a phone hits. The real server's side of the same protocol is
- * covered by tests/test_chunked_upload.py and scripts/check_upload_resume.py.
+ * covered by tests/server/test_chunked_upload.py and scripts/check_upload_resume.py.
  *
  * "Process death" here means: stop one engine run part way, then start a
  * brand new engine with only what would survive (the server's state and the

@@ -6,8 +6,8 @@ import kotlinx.serialization.Serializable
 /**
  * Payload shapes for the read-only M2 surfaces.
  *
- * Every field here is pinned server-side by tests/test_mobile_client_contract.py
- * and tests/test_library_cache.py. A rename on the server must fail in the
+ * Every field here is pinned server-side by tests/server/test_mobile_client_contract.py
+ * and tests/server/test_library_cache.py. A rename on the server must fail in the
  * Python suite, not on a user's phone where it cannot be hot-fixed.
  *
  * All fields carry defaults and unknown keys are ignored, so a NEWER server can

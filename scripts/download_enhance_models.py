@@ -118,18 +118,22 @@ def _fetch_to_temp(url: str, dest: Path, limit: int) -> Path:
     """
     fd, name = tempfile.mkstemp(prefix=dest.name + ".", suffix=".part", dir=dest.parent)
     tmp = Path(name)
+    # Own the descriptor first, so it is closed on every path. On Windows an
+    # open handle stops the cleanup unlink below.
+    out = os.fdopen(fd, "wb")
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "svcs-enhance-model-fetcher"})
-        with urllib.request.urlopen(req, timeout=60) as resp, os.fdopen(fd, "wb") as out:
-            sent = 0
-            while True:
-                chunk = resp.read(1 << 20)
-                if not chunk:
-                    break
-                sent += len(chunk)
-                if sent > limit:
-                    raise OSError(f"response is larger than the {limit:,} byte limit")
-                out.write(chunk)
+        with out:
+            req = urllib.request.Request(url, headers={"User-Agent": "svcs-enhance-model-fetcher"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                sent = 0
+                while True:
+                    chunk = resp.read(1 << 20)
+                    if not chunk:
+                        break
+                    sent += len(chunk)
+                    if sent > limit:
+                        raise OSError(f"response is larger than the {limit:,} byte limit")
+                    out.write(chunk)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise

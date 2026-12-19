@@ -50,9 +50,19 @@ def test_live_sources_are_never_searched(finder, live):
 
 def test_used_target_replaces_the_crf_and_forwards_the_arguments(finder):
     _, calls = finder
-    assert pl._apply_vmaf_target("clip.mp4", "libsvtav1", 23, 93.0, "ultrafast") == 26
-    assert calls == [("clip.mp4", {"codec": "libsvtav1", "fixed_crf": 23,
+    assert pl._apply_vmaf_target("clip.mp4", "libx264", 23, 93.0, "ultrafast") == 26
+    assert calls == [("clip.mp4", {"codec": "libx264", "fixed_crf": 23,
                                    "target_vmaf": 93.0, "preset": "ultrafast"})]
+
+
+@pytest.mark.parametrize("codec", ["libsvtav1", "libaom-av1", "av1_nvenc"])
+def test_av1_searched_crf_reaches_ffmpeg_unchanged(finder, codec):
+    # S03-006: the search returns an AV1-native CRF and ROIEncoder adds 5 to
+    # whatever it is given, so the hand-off must take the 5 back off.
+    fake, _ = finder
+    fake.result = _result(True, crf=35)
+    handed = pl._apply_vmaf_target("clip.mp4", codec, 23, 93.0, "ultrafast")
+    assert min(63, handed + 5) == 35
 
 
 def test_unused_target_keeps_the_fixed_crf(finder):

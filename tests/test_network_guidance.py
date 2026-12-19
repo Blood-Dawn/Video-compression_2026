@@ -74,7 +74,7 @@ def test_dev_docs_recommend_a_vpn_first():
 # ── the bind classifier ───────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("host", [
-    "127.0.0.1", "localhost", "::1", "",
+    "127.0.0.1", "localhost", "::1",
     "192.168.1.42", "10.0.0.5", "172.16.3.9",       # RFC1918
     "169.254.1.1",                                   # link-local
     "fd00::1",                                       # RFC4193 unique-local
@@ -100,6 +100,7 @@ def test_tailscale_addresses_are_not_warned_about():
 @pytest.mark.parametrize("host", [
     "0.0.0.0",          # every interface: public if the host has a public IP
     "::",
+    "",                 # a socket bound to "" listens on every interface too
     "8.8.8.8",
     "1.1.1.1",
 ])

@@ -261,7 +261,10 @@ function _hwSet(id, prop, val) {
 function switchTab(name) {
   // Update nav buttons
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === name);
+    const current = btn.dataset.tab === name;
+    btn.classList.toggle('active', current);
+    if (current) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
   // Show/hide pages
   document.querySelectorAll('.tab-page').forEach(page => {

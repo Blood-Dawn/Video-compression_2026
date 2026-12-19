@@ -225,8 +225,13 @@ if (Copy-AssetIfMissing (Join-Path "models" "realesr-general-x4v3.onnx")) {
 # is ~200 MB (and ~400 MB with ffprobe), which would blow the installer budget;
 # the shared build is small exes + shared av*.dll, ~120 MB total for everything,
 # and ffmpeg.exe loads its sibling DLLs from the same bin/ dir.
-$FFmpegVersion = "latest"   # BtbN tag; pin to a dated autobuild-* tag per release
-$FFmpegUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/$FFmpegVersion/ffmpeg-master-latest-win64-gpl-shared.zip"
+# Pinned to a BtbN month-end autobuild (kept for two years) on the 8.1 release
+# branch, and checked against the SHA-256 from that release's checksums.sha256.
+# Bump the tag, asset and hash together; installer/build.sh uses the same build.
+$FFmpegVersion = "autobuild-2026-11-30-12-45"
+$FFmpegAsset = "ffmpeg-n8.1.3-1018-g945159fc5b-win64-gpl-shared-8.1.zip"
+$FFmpegSha256 = "c857d67074b27ebbe31f22aaffea840dbf471d199c141b7fa89f1f18c28c4022"
+$FFmpegUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/$FFmpegVersion/$FFmpegAsset"
 $FFmpegDir = Join-Path $RepoRoot "tools\ffmpeg"
 $FFmpegBin = Join-Path $FFmpegDir "bin\ffmpeg.exe"
 Write-Host "[2.5] Vendoring FFmpeg (GPL win64 shared, $FFmpegVersion)..." -ForegroundColor Cyan
@@ -238,6 +243,11 @@ if (Test-Path $FFmpegBin) {
         $tmpExtract = Join-Path $env:TEMP "svcs-ffmpeg-extract"
         Write-Host "      downloading $FFmpegUrl"
         Invoke-WebRequest -Uri $FFmpegUrl -OutFile $tmpZip -UseBasicParsing
+        $zipSha = (Get-FileHash -Algorithm SHA256 -Path $tmpZip).Hash
+        if ($zipSha -ne $FFmpegSha256.ToUpperInvariant()) {
+            Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
+            throw "FFmpeg download SHA-256 $zipSha does not match the pinned $FFmpegSha256"
+        }
         if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force }
         # Windows PowerShell 5.1 can fail inside Expand-Archive (missing 3-argument
         # ExtractToDirectory overload), so prefer the tar that ships with Windows.

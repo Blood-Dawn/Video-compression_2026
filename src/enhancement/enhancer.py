@@ -653,33 +653,37 @@ class Enhancer:
 
         Args:
             frame: H × W × 3 BGR numpy array (as returned by cv2.VideoCapture).
-            scale: Upscale factor override. Only honoured for the bicubic
-                   fallback path; an active model always runs at the scale it
-                   was loaded for (self.active_scale) since dnn_superres and
-                   RRDBNet models are fixed-scale once loaded.
+            scale: Upscale factor override (default: the constructor scale).
 
         Returns:
-            Upscaled BGR numpy array.
+            Upscaled BGR numpy array, always exactly ``scale`` times the input.
+            A loaded model runs at its own fixed scale (self.active_scale);
+            when that differs from the requested one its output is resized to
+            the requested size, because callers place boxes and crop at the
+            scale they asked for.
         """
         if frame is None or frame.size == 0:
             raise ValueError("upscale_frame received an empty frame")
 
-        if self._using_nn and self._upsampler is not None:
-            return self._upsampler.upsample(frame)
-
-        if self._using_nn and self._rrdb_upsampler is not None:
-            return self._enhance_rrdbnet(frame)
-
-        if self._using_nn and self._onnx_session is not None:
-            return self._enhance_onnx(frame)
-
         target_scale = scale if scale is not None else self.scale
         h, w = frame.shape[:2]
-        return cv2.resize(
-            frame,
-            (w * target_scale, h * target_scale),
-            interpolation=cv2.INTER_CUBIC,
-        )
+        want = (w * target_scale, h * target_scale)
+
+        out = None
+        if self._using_nn and self._upsampler is not None:
+            out = self._upsampler.upsample(frame)
+        elif self._using_nn and self._rrdb_upsampler is not None:
+            out = self._enhance_rrdbnet(frame)
+        elif self._using_nn and self._onnx_session is not None:
+            out = self._enhance_onnx(frame)
+
+        if out is None:
+            return cv2.resize(frame, want, interpolation=cv2.INTER_CUBIC)
+        if (out.shape[1], out.shape[0]) != want:
+            shrinking = out.shape[1] > want[0]
+            out = cv2.resize(out, want, interpolation=(
+                cv2.INTER_AREA if shrinking else cv2.INTER_CUBIC))
+        return out
 
     def upscale_roi(
         self,

@@ -126,6 +126,9 @@ android {
         // Author: Bloodawn (KheivenD), 2026-09-22 (Fall 3.2).
         create("qa") {
             initWith(getByName("release"))
+            // A debuggable build must never carry the release key, so qa is
+            // always signed with the debug key (cleanup review S26-001).
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".qa"
             versionNameSuffix = "-qa"
             isDebuggable = true
@@ -150,6 +153,12 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Robolectric installs Conscrypt as the first security provider
+            // for the whole test JVM. On JDK 17 Conscrypt's sockets reflect
+            // into java.net.InetAddress, which the module system blocks
+            // unless java.net is opened; without this the TLS handshake
+            // tests failed with an EOF once a Robolectric test had run.
+            all { it.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED") }
         }
     }
     // Planner 6.1: test doubles that both the JVM unit tests (src/test) and

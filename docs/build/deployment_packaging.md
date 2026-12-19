@@ -202,7 +202,7 @@ svcs-1.0.tar.gz
   ├── pyproject.toml
   ├── uv.lock
   ├── bin/
-  │   └── ffmpeg          (static Linux amd64 binary from https://johnvansickle.com/ffmpeg/)
+  │   └── ffmpeg          (static Linux GPL build, BtbN FFmpeg-Builds, pinned and hash checked in installer/build.sh)
   ├── setup.sh            (uv sync && echo "Run: uv run python src/gui/app.py")
   └── README.md
 ```

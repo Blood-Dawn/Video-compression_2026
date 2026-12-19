@@ -27,7 +27,13 @@ DEFAULT_MODE="mode0"
 
 # ─── Parse optional overrides from CLI ────────────────────────────────────────
 
-INPUT="${1:-}"
+# A leading argument that is not an option is the input path. Anything else
+# starts with an option, so "--mode mode1" must not become the input.
+INPUT=""
+if [[ $# -gt 0 && "$1" != -* ]]; then
+  INPUT="$1"
+  shift
+fi
 CAMERA_ID="$DEFAULT_CAMERA_ID"
 OUTPUT="$DEFAULT_OUTPUT"
 SEGMENT="$DEFAULT_SEGMENT"

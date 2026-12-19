@@ -36,6 +36,7 @@ Author: Bloodawn (KheivenD), 2026-10-07 (planner 6.11 - YOLO pose).
 from __future__ import annotations
 
 import logging
+import sys
 from pathlib import Path
 from typing import NamedTuple, Sequence
 
@@ -65,6 +66,11 @@ def _default_model_path() -> Path:
 
     src/detection/pose_onnx_backend.py -> parents[2] == repo root.
     """
+    meipass = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and meipass:
+        # PyInstaller puts the model at the bundle root (svcs.spec datas
+        # dest "."), which is not parents[2] of this module when frozen.
+        return Path(meipass) / "yolov8n-pose.onnx"
     return Path(__file__).resolve().parents[2] / "yolov8n-pose.onnx"
 
 

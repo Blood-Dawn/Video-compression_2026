@@ -31,6 +31,7 @@ Updated:  Bloodawn (KheivenD), 2026-07-18 (M0.10 - Bearer device tokens).
 
 from __future__ import annotations
 
+import functools
 import hmac
 import ipaddress
 import logging
@@ -71,6 +72,24 @@ def current_auth_scheme() -> str:
     which is deliberately treated as fully privileged.
     """
     return getattr(g, "svcs_auth_scheme", SCHEME_NONE)
+
+
+def password_only(view):
+    """Refuse a route to device-token callers with 403.
+
+    A paired phone holds a long-lived token that is easier to lose than the
+    dashboard password, so routes that change where files go, install
+    software, push camera streams or change settings need the password.
+    """
+    @functools.wraps(view)
+    def wrapper(*args, **kwargs):
+        if current_auth_scheme() == SCHEME_BEARER:
+            return Response(
+                '{"error": "This action needs the dashboard password, '
+                'not a device token."}',
+                403, {"Content-Type": "application/json"})
+        return view(*args, **kwargs)
+    return wrapper
 
 # Hosts that mean "this machine only" - auth optional.
 # An empty host is NOT here: a socket bound to "" listens on every interface.

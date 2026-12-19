@@ -185,7 +185,31 @@ _LIB_CACHE_TTL_S = 10.0
 _LIB_CACHE_MAX_FOLDERS = 4      # ~1 MB per cached folder at the 5000 cap
 _LIB_CACHE_CAP = 5000           # max files listed per folder
 
-_lib_cache_lock = threading.Lock()
+_lib_cache_lock = threading.Lock()   # guards the table only, never held for a walk
+_lib_key_locks: dict = {}            # one lock per (folder, recursive) being built
+_LIB_MAX_DIRS = 20000                # folders visited per walk
+_LIB_MAX_WALK_S = 15.0               # wall time per walk
+
+
+class _WalkBudget:
+    """Caps one folder walk by folders visited and wall time.
+
+    Video files are capped separately, but a tree with few videos and many
+    folders (a drive, a NAS share) would otherwise walk without end.
+    """
+
+    def __init__(self, max_dirs: int | None = None, max_seconds: float | None = None):
+        self.left = _LIB_MAX_DIRS if max_dirs is None else max_dirs
+        self.deadline = time.monotonic() + (
+            _LIB_MAX_WALK_S if max_seconds is None else max_seconds)
+        self.exhausted = False
+
+    def spend(self) -> bool:
+        if self.left <= 0 or time.monotonic() > self.deadline:
+            self.exhausted = True
+            return False
+        self.left -= 1
+        return True
 _lib_cache: dict = {}           # key -> {"at": float, "items": [...], ...}
 
 
@@ -193,6 +217,7 @@ def _reset_library_cache() -> None:
     """Drop every cached listing. For tests, and for a factory reset."""
     with _lib_cache_lock:
         _lib_cache.clear()
+        _lib_key_locks.clear()
 
 
 def _suffix(name: str) -> str:
@@ -201,7 +226,7 @@ def _suffix(name: str) -> str:
     return name[dot:].lower() if 0 < dot < len(name) - 1 else ""
 
 
-def _iter_video_entries(folder: Path, recursive: bool):
+def _iter_video_entries(folder: Path, recursive: bool, budget: "_WalkBudget | None" = None):
     """Yield (DirEntry, posix path relative to folder, resolved folder or None).
 
     A folder's entries come in directory order, then each subfolder depth
@@ -215,6 +240,8 @@ def _iter_video_entries(folder: Path, recursive: bool):
     """
     stack = [(str(folder), "")]
     while stack:
+        if budget is not None and not budget.spend():
+            return
         dirpath, rel_prefix = stack.pop()
         try:
             with os.scandir(dirpath) as it:
@@ -254,8 +281,9 @@ def _walk_and_classify(folder: Path, recursive: bool) -> dict:
     """
     items = []
     truncated = False
+    budget = _WalkBudget()
     try:
-        for entry, rel, resolved_dir in _iter_video_entries(folder, recursive):
+        for entry, rel, resolved_dir in _iter_video_entries(folder, recursive, budget):
             try:
                 st = os.stat(entry.path)
             except OSError:
@@ -274,6 +302,7 @@ def _walk_and_classify(folder: Path, recursive: bool) -> dict:
                 break
     except OSError as exc:
         return {"items": [], "exts": [], "truncated": False, "error": str(exc)}
+    truncated = truncated or budget.exhausted
 
     # Load the compressed index once. out_to_src maps a recorded output back to
     # its source so a compressed clip can show where it came from.
@@ -307,25 +336,48 @@ def _walk_and_classify(folder: Path, recursive: bool) -> dict:
 def _cached_listing(folder: Path, recursive: bool, force: bool = False) -> dict:
     """Return the walked+classified listing for a folder, from cache if fresh.
 
-    The lock is held across the walk on purpose, so two clients asking for the
-    same cold folder do not both walk it.
+    Each folder has its own build lock, so two clients asking for the same
+    cold folder do not both walk it, while a slow walk of one folder never
+    blocks listings of another.
     """
     key = (str(folder), bool(recursive))
-    now = time.monotonic()
-    with _lib_cache_lock:
-        hit = _lib_cache.get(key)
-        if hit and not force and (now - hit["at"]) < _LIB_CACHE_TTL_S:
-            return hit
 
+    def _fresh():  # caller holds _lib_cache_lock
+        hit = _lib_cache.get(key)
+        if hit and not force and (time.monotonic() - hit["at"]) < _LIB_CACHE_TTL_S:
+            return hit
+        return None
+
+    asked = time.monotonic()
+    with _lib_cache_lock:
+        hit = _fresh()
+        if hit:
+            return hit
+        key_lock = _lib_key_locks.setdefault(key, threading.Lock())
+
+    with key_lock:
+        with _lib_cache_lock:
+            hit = _lib_cache.get(key)
+            # Built by another request while this one waited: use it, even
+            # for a forced refresh, since it started after this was asked.
+            if hit and hit["at"] >= asked:
+                return hit
+            hit = _fresh()
+            if hit:
+                return hit
+        now = time.monotonic()
         built = _walk_and_classify(folder, recursive)
         built["at"] = now
-        _lib_cache[key] = built
-
-        # Bound the table: drop the least recently built entries.
-        if len(_lib_cache) > _LIB_CACHE_MAX_FOLDERS:
-            for stale in sorted(_lib_cache, key=lambda k: _lib_cache[k]["at"])[
-                    :len(_lib_cache) - _LIB_CACHE_MAX_FOLDERS]:
-                _lib_cache.pop(stale, None)
+        with _lib_cache_lock:
+            _lib_cache[key] = built
+            # Bound the table: drop the least recently built entries.
+            if len(_lib_cache) > _LIB_CACHE_MAX_FOLDERS:
+                for stale in sorted(_lib_cache, key=lambda k: _lib_cache[k]["at"])[
+                        :len(_lib_cache) - _LIB_CACHE_MAX_FOLDERS]:
+                    _lib_cache.pop(stale, None)
+            for k in [k for k in _lib_key_locks if k not in _lib_cache and k != key]:
+                if not _lib_key_locks[k].locked():
+                    _lib_key_locks.pop(k, None)
         return built
 
 
@@ -388,16 +440,35 @@ def _sort_library_items(items, sort: str, order: str) -> None:
     items.sort(key=key, reverse=(order != "asc"))
 
 
-def _remember_folder(folder: Path) -> None:
-    """Store ``folder`` as the Library's last folder, unless a device token
-    asked or the folder is a filesystem root."""
-    if current_auth_scheme() == SCHEME_BEARER or _is_fs_root(folder):
-        return
+@library_bp.route("/api/library/folder", methods=["POST"])
+def api_library_set_folder():
+    """Remember the folder the Library reopens in.
+
+    This is a POST, not a side effect of listing, because the remembered
+    folder becomes a media root for every client: a GET must not change it,
+    and a GET is outside the CSRF guard (cleanup review S08-011). A device
+    token cannot move it and a filesystem root or the home folder is refused.
+    """
+    if current_auth_scheme() == SCHEME_BEARER:
+        return jsonify({"error": "only the dashboard can change the library folder"}), 403
+    data = request.get_json(silent=True)
+    raw = data.get("folder") if isinstance(data, dict) else None
+    if not isinstance(raw, str) or not raw.strip():
+        return jsonify({"error": "folder is required"}), 400
+    try:
+        folder = Path(raw.strip()).resolve()
+    except (OSError, ValueError):
+        return jsonify({"error": "folder is not valid"}), 400
+    if not folder.is_dir():
+        return jsonify({"error": "folder not found"}), 404
+    if _ps.is_too_broad_root(folder):
+        return jsonify({"error": "pick a media folder, not a drive or home folder"}), 400
     try:
         from gui.services.gui_state_persist import set_library_folder
     except ModuleNotFoundError:  # pragma: no cover - import path shim
         from src.gui.services.gui_state_persist import set_library_folder
     set_library_folder(str(folder))
+    return jsonify({"ok": True, "folder": str(folder)})
 
 
 @library_bp.route("/api/library/videos", methods=["GET"])
@@ -436,11 +507,6 @@ def api_library_videos():
     if not folder.is_dir():
         return jsonify({"folder": str(folder), "exists": False,
                         "total": 0, "videos": []})
-
-    # Remember the folder so the Library reopens there. The remembered folder
-    # becomes a media root for every client, so a phone browsing does not move
-    # it and a filesystem root is never remembered (cleanup review S08-011).
-    _remember_folder(folder)
 
     # Recurse by default so a parent folder finds nested clips (the walk is
     # capped). ``recursive=0`` lists the top level only.
@@ -837,12 +903,26 @@ def _safe_trashed(raw, context_folder: str = ""):
     return p
 
 
+_TRASH_MAX_DEPTH = 4
+
+
 def _find_trash_dirs(folder: Path):
-    """Every ``.svcs_trash`` folder at or below ``folder`` (hls folders skipped)."""
+    """Every ``.svcs_trash`` folder at or below ``folder`` (hls folders skipped).
+
+    Same depth limit as the encrypted clip list, plus the listing's folder
+    and time budget, so a broad folder cannot walk the whole disk.
+    """
     found = []
+    budget = _WalkBudget()
+    base_depth = len(folder.parts)
     for dirpath, dirnames, _files in os.walk(folder):
+        if not budget.spend():
+            break
         if TRASH_DIRNAME in dirnames:
             found.append(Path(dirpath) / TRASH_DIRNAME)
+        if len(Path(dirpath).parts) - base_depth >= _TRASH_MAX_DEPTH:
+            dirnames[:] = []
+            continue
         dirnames[:] = [d for d in dirnames
                        if d.lower() not in ("hls", TRASH_DIRNAME) and not d.startswith(".")]
     return found

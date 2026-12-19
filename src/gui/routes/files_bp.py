@@ -693,26 +693,18 @@ def api_upload():
     stem = Path(safe_name).stem[:_MAX_STEM_LEN] or "upload"
     safe_name = f"{stem}{suffix}"
 
-    dest = upload_dir / safe_name
+    head = f.stream.read(64)
+    f.stream.seek(0)
+    if _ps.looks_like_text_playlist(head):
+        return jsonify({"error": "That file is a playlist, not a video"}), 400
+
+    dest = None
     try:
-        # Claim the name with exclusive create ("xb"), appending a counter
-        # while it is taken. An exists() check followed by a save let two
-        # uploads with the same name (phone and browser) pick the same file.
-        counter = 1
-        while True:
-            try:
-                out = open(dest, "xb")
-                break
-            except FileExistsError:
-                dest = upload_dir / f"{stem}_{counter}{suffix}"
-                counter += 1
-        try:
-            with out:
-                f.save(out)
-        except BaseException:
-            dest.unlink(missing_ok=True)
-            raise
+        dest = _ps.claim_unique_path(upload_dir, stem, suffix)
+        f.save(str(dest))
     except OSError as exc:
+        if dest is not None:
+            dest.unlink(missing_ok=True)
         # Illegal characters on Windows, a path-length limit even after the
         # trim, or a full disk: a clean 400, not a 500 with a stack trace.
         log.warning("Upload rejected: could not save %r: %s", f.filename, exc)

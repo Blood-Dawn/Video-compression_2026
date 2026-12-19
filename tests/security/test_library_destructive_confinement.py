@@ -6,7 +6,7 @@ Cleanup review S08-010, S08-011, S34-026, S10-044:
     client's "folder" no longer widens that, and "/" never counts
   * a device token cannot delete, restore or purge
   * reads never accept a filesystem root as the browsing folder
-  * a phone listing a folder does not move the remembered library folder
+  * listing never moves the remembered library folder; a phone cannot move it
   * the HLS folder helper refuses camera ids that escape the hls folder
 """
 
@@ -113,20 +113,30 @@ def test_reads_never_take_the_filesystem_root_as_the_browsing_folder(env):
     assert client.get("/api/library/file", query_string={"path": str(v), "folder": str(outside)}).status_code == 200
 
 
-def test_a_phone_listing_a_folder_does_not_move_the_desktop_library(env):
+def test_listing_a_folder_never_moves_the_remembered_library(env):
     client, _, outside, scheme, remembered = env
+    for who in ("bearer", None):
+        scheme["value"] = who
+        client.get("/api/library/videos", query_string={"folder": str(outside)})
+    assert remembered == []
+
+
+def test_a_phone_cannot_move_the_desktop_library(env):
+    client, roots, _, scheme, remembered = env
     scheme["value"] = "bearer"
-    client.get("/api/library/videos", query_string={"folder": str(outside)})
+    r = _post(client, "/api/library/folder", {"folder": str(roots)})
+    assert r.status_code == 403
     assert remembered == []
     scheme["value"] = None
-    client.get("/api/library/videos", query_string={"folder": str(outside)})
-    assert remembered == [str(outside.resolve())]
+    r = _post(client, "/api/library/folder", {"folder": str(roots)})
+    assert r.status_code == 200
+    assert remembered == [str(roots.resolve())]
 
 
 def test_the_filesystem_root_is_never_remembered(env, tmp_path):
     client, _, _, _, remembered = env
-    # recursive=0 lists only the top level, so this stays fast.
-    client.get("/api/library/videos", query_string={"folder": tmp_path.anchor, "recursive": "0"})
+    r = _post(client, "/api/library/folder", {"folder": tmp_path.anchor})
+    assert r.status_code == 400
     assert remembered == []
 
 

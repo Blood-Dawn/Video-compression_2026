@@ -109,6 +109,62 @@ def is_path_allowed(path, allowed_roots) -> bool:
         return False
 
 
+def is_too_broad_root(path) -> bool:
+    """True for a folder that must never become a media root.
+
+    A drive or filesystem root, a top-level folder such as /home or C:\\Users,
+    and the user's home folder itself: serving everything below one of those
+    is what allowed_media_roots exists to prevent (cleanup review S11-027).
+    """
+    try:
+        p = Path(path).resolve()
+    except (OSError, ValueError):
+        return True
+    if p.parent == p or len(p.parts) <= 2:
+        return True
+    try:
+        if p == Path.home().resolve():
+            return True
+    except (OSError, RuntimeError):
+        pass
+    return False
+
+
+# Text formats FFmpeg recognises by content, not by extension. An upload named
+# .mp4 that is really one of these makes FFmpeg open the files or URLs it
+# lists, so uploads that start this way are refused (cleanup review S07-031).
+_TEXT_DEMUXER_PREFIXES = (b"#extm3u", b"ffconcat", b"[playlist]", b"<?xml",
+                          b"<smil", b"#ext-x-")
+
+
+def looks_like_text_playlist(head: bytes) -> bool:
+    """True when ``head`` (the first bytes of a file) is a playlist or list file."""
+    h = head.lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    return any(h.startswith(p) for p in _TEXT_DEMUXER_PREFIXES)
+
+
+def claim_unique_path(folder: Path, stem: str, suffix: str) -> Path:
+    """Create and return a new empty file ``stem[_N]suffix`` in ``folder``.
+
+    The name is claimed with O_EXCL, so two uploads with the same name can
+    never pick the same destination and overwrite each other.
+    """
+    import os
+    counter = 0
+    while True:
+        name = f"{stem}{suffix}" if counter == 0 else f"{stem}_{counter}{suffix}"
+        dest = Path(folder) / name
+        try:
+            fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        except FileExistsError:
+            counter += 1
+            if counter > 10000:
+                raise OSError(f"no free name for {stem}{suffix}")
+            continue
+        os.close(fd)
+        return dest
+
+
 def allowed_media_roots() -> list:
     """The folders a media/library path is allowed to be read or served from.
 
@@ -123,9 +179,13 @@ def allowed_media_roots() -> list:
     def _add(v):
         if v:
             try:
-                roots.append(Path(v).resolve())
+                r = Path(v).resolve()
             except (OSError, ValueError):
-                pass
+                return
+            # A setting that points at a drive or the home folder is ignored
+            # rather than trusted.
+            if not is_too_broad_root(r):
+                roots.append(r)
 
     # Configured + persisted folders.
     try:

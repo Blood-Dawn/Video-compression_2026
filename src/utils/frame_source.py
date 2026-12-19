@@ -30,6 +30,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+try:
+    from utils.redact import scrub_url_credentials
+except ModuleNotFoundError:  # pragma: no cover - import path shim
+    from src.utils.redact import scrub_url_credentials
+
 log = logging.getLogger(__name__)
 
 # Max seconds to wait for the FFmpeg fallback to produce a frame before giving
@@ -158,7 +163,7 @@ class FrameSource:
         self.input_path = url
         self._cap = cv2.VideoCapture(url)
         if not self._cap.isOpened():
-            raise RuntimeError(f"Cannot open stream: {url}")
+            raise RuntimeError(f"Cannot open stream: {scrub_url_credentials(url)}")
         fps = self._cap.get(cv2.CAP_PROP_FPS)
         self.fps = fps if (fps and 0 < fps <= 120) else 25.0
         w = self._cap.get(cv2.CAP_PROP_FRAME_WIDTH)

@@ -20,6 +20,7 @@ gui.logging_setup, and compression.roi_encoder.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - hls-runner extraction).
 """
 
+import re
 import subprocess
 import threading
 import time
@@ -56,8 +57,23 @@ _hls_thread: threading.Thread | None = None
 _hls_stop_event: threading.Event | None = None
 
 
+_CAMERA_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
 def _hls_dir_for(camera_id: str, output_dir: str) -> Path:
-    return Path(output_dir) / "hls" / camera_id
+    """The HLS folder for one camera. Raises ValueError for an unsafe id.
+
+    Callers mkdir this folder and delete *.ts and *.m3u8 in it, so an id like
+    "../../x" or an absolute path must never get through, whatever the route
+    already checked.
+    """
+    if not _CAMERA_ID_RE.match(str(camera_id or "")):
+        raise ValueError(f"invalid camera_id: {camera_id!r}")
+    base = (Path(output_dir).resolve() / "hls")
+    hls_dir = (base / camera_id).resolve()
+    if hls_dir.parent != base:
+        raise ValueError(f"invalid camera_id: {camera_id!r}")
+    return hls_dir
 
 
 def _watch_first_segment(hls_dir: Path, launch_time: float) -> None:

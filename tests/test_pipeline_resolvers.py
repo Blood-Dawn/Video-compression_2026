@@ -14,8 +14,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from config import default_codec_for_mode  # noqa: E402
-from pipeline.pipeline import (  # noqa: E402
+from surveillance.config import default_codec_for_mode  # noqa: E402
+from surveillance.engine.pipeline.pipeline import (  # noqa: E402
     _resolve_background_crf,
     _resolve_codec,
     _resolve_foreground_crf,

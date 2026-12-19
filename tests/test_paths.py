@@ -1,7 +1,7 @@
 """
 tests/test_paths.py
 
-Covers src/utils/paths.py: platform-aware data / config / cache dirs,
+Covers src/surveillance/storage/paths.py: platform-aware data / config / cache dirs,
 state_file() helper, default_videos_dir() picker, and the one-shot
 migration from repo-root state files.
 
@@ -28,7 +28,7 @@ import pytest
 
 def _reimport_paths(monkeypatch, tmp_data: Path, tmp_cache: Path,
                     tmp_config: Path, repo_root: Path):
-    """Re-import src.utils.paths with platformdirs pinned to tmp dirs.
+    """Re-import surveillance.storage.paths with platformdirs pinned to tmp dirs.
 
     Returns the freshly imported module. We re-import per test so the
     module-level migration step runs against the test fixture state.
@@ -51,12 +51,12 @@ def _reimport_paths(monkeypatch, tmp_data: Path, tmp_cache: Path,
     monkeypatch.setenv("_TEST_REPO_ROOT_OVERRIDE", str(repo_root))
 
     # Force a fresh import so module-level state runs again
-    if "utils.paths" in sys.modules:
-        del sys.modules["utils.paths"]
-    if "src.utils.paths" in sys.modules:
-        del sys.modules["src.utils.paths"]
+    if "surveillance.storage.paths" in sys.modules:
+        del sys.modules["surveillance.storage.paths"]
+    if "surveillance.storage.paths" in sys.modules:
+        del sys.modules["surveillance.storage.paths"]
 
-    import utils.paths as paths  # noqa: E402
+    import surveillance.storage.paths as paths  # noqa: E402
     # Pin _REPO_ROOT so the migration looks at our fixture, not the
     # actual repo on disk.
     paths._REPO_ROOT = repo_root  # type: ignore[attr-defined]

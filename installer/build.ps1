@@ -217,7 +217,7 @@ if (Copy-AssetIfMissing (Join-Path "models" "realesr-general-x4v3.onnx")) {
 # ── Step 2.5: vendor FFmpeg (M2 TASK 2.3) ─────────────────────────────
 # Download a pinned FFmpeg once into tools/ffmpeg/bin so the installer is
 # self-contained (the app resolves the bundled binary first; see
-# src/utils/ffmpeg.py and docs/ffmpeg-licensing.md). tools/ is gitignored.
+# src/surveillance/media/ffmpeg.py and docs/ffmpeg-licensing.md). tools/ is gitignored.
 # We ship a GPL win64 build because the per-mode codec policy uses libx264
 # (GPL) for Mode 0/1; that is licence-compatible with our AGPL app. A future
 # non-GPL fork would swap this for an LGPL build + libopenh264 (see the doc).

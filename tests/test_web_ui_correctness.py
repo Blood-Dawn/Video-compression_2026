@@ -20,10 +20,10 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.app as gui_module  # noqa: E402
-from gui import native_dialog  # noqa: E402
-from gui.services.nl_query import search  # noqa: E402
-from utils.db import get_connection, initialize_database  # noqa: E402
+import surveillance.server.app as gui_module  # noqa: E402
+from surveillance.server import native_dialog  # noqa: E402
+from surveillance.server.services.nl_query import search  # noqa: E402
+from surveillance.storage.db import get_connection, initialize_database  # noqa: E402
 
 
 # S12 / S13 / S14 (JS) --------------------------------------------------------
@@ -38,7 +38,7 @@ def test_node_suite_passes():
 
 
 def test_retention_panel_has_a_status_line():
-    html = (SRC / "gui" / "templates" / "index.html").read_text(encoding="utf-8")
+    html = (SRC / "surveillance" / "server" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
     assert 'id="ret-save-status"' in html
 
 

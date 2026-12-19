@@ -17,7 +17,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import tls_cert  # noqa: E402
+from surveillance.server.security import tls_cert  # noqa: E402
 
 
 def test_cert_is_created_and_fingerprint_is_stable(tmp_path):

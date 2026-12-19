@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from utils.version import is_newer
+from surveillance.telemetry.version import is_newer
 
 ROOT = Path(__file__).parent.parent
 _spec = importlib.util.spec_from_file_location(
@@ -18,7 +18,7 @@ _spec.loader.exec_module(stamp_mod)
 
 @pytest.fixture
 def tree(tmp_path):
-    for rel in ("pyproject.toml", "installer/svcs.iss", "src/utils/version.py"):
+    for rel in ("pyproject.toml", "installer/svcs.iss", "src/surveillance/telemetry/version.py"):
         dest = tmp_path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, dest)
@@ -44,11 +44,11 @@ def test_stamp_rewrites_all_three_files(tree):
     assert sorted(changed) == [
         "installer/svcs.iss",
         "pyproject.toml",
-        "src/utils/version.py",
+        "src/surveillance/telemetry/version.py",
     ]
     assert 'version = "9.8.7b0"' in (tree / "pyproject.toml").read_text(encoding="utf-8")
     assert '"9.8.7-beta"' in (tree / "installer/svcs.iss").read_text(encoding="utf-8")
-    assert 'APP_VERSION = "9.8.7-beta"' in (tree / "src/utils/version.py").read_text(encoding="utf-8")
+    assert 'APP_VERSION = "9.8.7-beta"' in (tree / "src/surveillance/telemetry/version.py").read_text(encoding="utf-8")
 
 
 def test_check_mode_changes_nothing(tree):

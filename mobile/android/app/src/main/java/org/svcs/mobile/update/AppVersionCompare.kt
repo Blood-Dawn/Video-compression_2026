@@ -2,7 +2,7 @@ package org.svcs.mobile.update
 
 /**
  * Fall 3.18: version-comparison logic ported 1:1 from the desktop's
- * src/utils/version.py (parse_version/is_newer) so both platforms agree on
+ * src/surveillance/telemetry/version.py (parse_version/is_newer) so both platforms agree on
  * "newer", including its specific defensive behavior: a tag that doesn't
  * look like this project's own version strings (major.minor.patch, plus an
  * optional dev/alpha/beta/rc stage) parses to the lowest possible value

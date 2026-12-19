@@ -1,7 +1,7 @@
 """
 tests/test_plate_reader.py
 
-Unit tests for src/enhancement/plate_reader.py.
+Unit tests for src/surveillance/engine/enhancement/plate_reader.py.
 
 Strategy:
   * Test the pure-logic helpers (text normalisation, scoring) directly.
@@ -31,7 +31,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from enhancement.plate_reader import (  # noqa: E402
+from surveillance.engine.enhancement.plate_reader import (  # noqa: E402
     PlateReader,
     PlateReadResult,
     _normalise_plate_text,

@@ -61,7 +61,7 @@ if _EDITION not in ("server", "field"):
     _EDITION = "server"
 _APP_NAME = "SVCS" if _EDITION == "server" else "SVCS-Field"
 
-# Write the edition marker that gui/edition.py reads at runtime (via _MEIPASS),
+# Write the edition marker that surveillance/server/edition.py reads at runtime (via _MEIPASS),
 # and bundle it at the frozen root so the build knows which edition it is.
 _marker_dir = REPO_ROOT / "build" / "edition_marker"
 _marker_dir.mkdir(parents=True, exist_ok=True)
@@ -75,47 +75,22 @@ for _p in (str(SRC), str(REPO_ROOT)):
         sys.path.insert(0, _p)
 
 # ── First-party submodule collection ──────────────────────────────────────
-# Our package layout (src/ on sys.path) plus the dual-import fallbacks
-# (`try: from gui... except ModuleNotFoundError: from src.gui...`) make the
-# frozen importer resolve some submodules under the canonical name (gui.app)
-# and others under a `src.`-prefixed name (src.gui.app). PyInstaller's static
-# analysis only collects whichever branch it happened to follow, so a module
-# like src.gui.app (imported by nothing) went missing and the frozen app died
-# at launch with "ModuleNotFoundError: No module named 'gui.app'". Rather than
-# whack-a-mole each missing submodule, collect EVERY submodule of each
-# first-party package under BOTH the canonical name and the full `src.*`
-# mirror, so the import resolves no matter which name the importer derives.
-# Author: Bloodawn (KheivenD), 2026-06-02 (frozen-import fix, M1 TASK 1.4).
-_FIRST_PARTY_PKGS = (
-    "gui", "utils", "pipeline", "detection", "enhancement",
-    "background_subtraction", "compression", "demo",
-)
-_firstparty_hidden = ["config", "src.config"]
-for _pkg in _FIRST_PARTY_PKGS:
-    _firstparty_hidden += collect_submodules(_pkg)
-# Full src.* mirror (src.gui.*, src.utils.*, …) for the prefixed resolutions.
-_firstparty_hidden += collect_submodules("src")
-_firstparty_hidden = sorted(set(_firstparty_hidden))
+# One installed package, `surveillance`, with a single import path. Collect
+# every submodule so modules reached only through lazy or dynamic imports
+# (the Flask blueprints, the optional enhancers) are still in the bundle.
+_firstparty_hidden = sorted(set(collect_submodules("surveillance")))
 
 
 # ── datas: non-Python files to bundle ─────────────────────────────────────
 # Each tuple is (src_on_disk, dest_in_bundle).
 datas = [
-    # Flask templates - required for the dashboard to render index.html.
-    # Bundled under BOTH gui/templates and src/gui/templates: the frozen app
-    # module resolves as `src.gui.app` (see the collect_submodules note above),
-    # so Flask derives its template root_path as <bundle>/src/gui and looks for
-    # templates there. Shipping both keeps it working whichever name wins.
-    # Author: Bloodawn (KheivenD), 2026-06-02 (frozen template-path fix).
-    (str(SRC / "gui" / "templates"), "gui/templates"),
-    (str(SRC / "gui" / "templates"), "src/gui/templates"),
-    # Static assets (the dashboard's JS modules + strings.js, split out of
-    # index.html in TASK 1.5). Same dual-path reasoning as templates: Flask's
-    # static_folder resolves relative to the app root_path (<bundle>/src/gui),
-    # so ship under both gui/static and src/gui/static or the frozen dashboard
-    # 404s on /static/js/*.js. Author: Bloodawn (KheivenD), 2026-06-02.
-    (str(SRC / "gui" / "static"), "gui/static"),
-    (str(SRC / "gui" / "static"), "src/gui/static"),
+    # Flask templates and static assets. Flask resolves both relative to
+    # the app's root_path (<bundle>/surveillance/server), so they ship under
+    # the same path they have in the source tree.
+    (str(SRC / "surveillance" / "server" / "web" / "templates"),
+     "surveillance/server/web/templates"),
+    (str(SRC / "surveillance" / "server" / "web" / "static"),
+     "surveillance/server/web/static"),
 ]
 
 # YOLOv8-nano weights for the ONNX detector (M2 TASK 2.2). The slim build runs
@@ -130,7 +105,7 @@ if _yolo_onnx.exists():
     datas.append((str(_yolo_onnx), "."))
 
 # Vendored FFmpeg (M2 TASK 2.3). build.ps1 fetches a pinned GPL win64 FFmpeg
-# into tools/ffmpeg/; bundle it to <app>/ffmpeg/ so src/utils/ffmpeg.py finds
+# into tools/ffmpeg/; bundle it to <app>/ffmpeg/ so src/surveillance/media/ffmpeg.py finds
 # <_MEIPASS>/ffmpeg/bin/ffmpeg.exe at runtime and the installed app never needs
 # a system FFmpeg on PATH. If tools/ffmpeg isn't present (no fetch yet), the
 # build still succeeds and the app falls back to PATH.
@@ -169,7 +144,7 @@ _license = REPO_ROOT / "LICENSE"
 if _license.exists():
     datas.append((str(_license), "."))
 
-# Edition marker (R4 Phase 4): gui/edition.py reads <bundle>/edition.txt to know
+# Edition marker (R4 Phase 4): surveillance/server/edition.py reads <bundle>/edition.txt to know
 # whether this is the "server" or "field" build. Bundled at the frozen root.
 datas.append((str(_marker_file), "."))
 
@@ -184,12 +159,8 @@ hiddenimports = [
     "werkzeug.middleware",
     "werkzeug.middleware.proxy_fix",
 
-    # Our own first-party packages - collected programmatically above via
-    # collect_submodules() under both the canonical (gui.app, utils.db.schema)
-    # and the full src.* mirror, because the frozen importer resolves some
-    # submodules under each name (see the comment at the top of this spec).
-    # This replaced an explicit hand-maintained list that kept missing one
-    # module at a time (gui.app, then utils.db.schema, …).
+    # Our own first-party package, collected programmatically above via
+    # collect_submodules("surveillance").
     *_firstparty_hidden,
 
     # M2 TASK 2.2: the SLIM default build runs object detection on ONNX
@@ -207,7 +178,7 @@ hiddenimports = [
     # removed in cryptography >= 42; the default backend is auto-loaded.)
     "cryptography",
 
-    # platformdirs (used by our new utils/paths.py).
+    # platformdirs (used by our new surveillance/storage/paths.py).
     "platformdirs",
     "platformdirs.windows",
     "platformdirs.macos",
@@ -316,7 +287,7 @@ excludes = [
 
 # ── cv2 / OpenCV explicit collection ──────────────────────────────────────
 # The opencv-contrib-python 4.x wheel loads its native extension through a
-# loader shim (cv2/__init__.py + config.py / config-3.py) rather than a plain
+# loader shim (cv2/__init__.py + surveillance/config.py / config-3.py) rather than a plain
 # top-level cv2.pyd. PyInstaller's static analysis followed our first-party
 # `import cv2` but did NOT collect the extension binary, the config shims, or
 # the cv2/data dir - so the slim build shipped with NO cv2 at all and the

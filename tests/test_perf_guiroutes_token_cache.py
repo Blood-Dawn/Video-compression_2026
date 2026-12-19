@@ -1,4 +1,4 @@
-"""Behavior guard for the parsed-store cache in gui.device_tokens.
+"""Behavior guard for the parsed-store cache in surveillance.server.security.device_tokens.
 
 verify_token runs on every authenticated request, so the store parse is cached
 by (path, mtime_ns, size). These tests prove the cache never serves stale data.
@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from src.gui import device_tokens as dt
+from surveillance.server.security import device_tokens as dt
 
 
 @pytest.fixture()

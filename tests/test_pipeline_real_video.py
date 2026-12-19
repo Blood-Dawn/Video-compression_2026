@@ -135,7 +135,7 @@ class TestPipelineOnRealVideo:
         pytest.skip("no clip available")
 
     def test_mode0_produces_at_least_one_segment(self, working_dir):
-        from pipeline.pipeline import run_pipeline
+        from surveillance.engine.pipeline.pipeline import run_pipeline
 
         clip = self._pick_clip()
         run_pipeline(
@@ -155,7 +155,7 @@ class TestPipelineOnRealVideo:
             assert f.stat().st_size > 0, f"empty segment {f}"
 
     def test_segment_is_playable_by_ffprobe(self, working_dir):
-        from pipeline.pipeline import run_pipeline
+        from surveillance.engine.pipeline.pipeline import run_pipeline
 
         clip = self._pick_clip()
         run_pipeline(
@@ -176,7 +176,7 @@ class TestPipelineOnRealVideo:
             assert dur > 0, f"unplayable segment: {f}"
 
     def test_metadata_db_row_written(self, working_dir):
-        from pipeline.pipeline import run_pipeline
+        from surveillance.engine.pipeline.pipeline import run_pipeline
 
         clip = self._pick_clip()
         run_pipeline(
@@ -216,7 +216,7 @@ class TestMode3OnRealVideo:
     should drop close to zero."""
 
     def test_mode3_produces_segments(self, tmp_path):
-        from pipeline.pipeline import run_pipeline
+        from surveillance.engine.pipeline.pipeline import run_pipeline
 
         clip = None
         for name in ("parking", "pedestrians"):
@@ -249,7 +249,7 @@ class TestCodecFallback:
     transparently fall back to libx264 (as wired in roi_encoder)."""
 
     def test_libx264_explicit_works(self, tmp_path):
-        from pipeline.pipeline import run_pipeline
+        from surveillance.engine.pipeline.pipeline import run_pipeline
 
         clip = None
         for name in ("pedestrians", "parking"):

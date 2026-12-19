@@ -24,7 +24,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.app as gui_module  # noqa: E402
+import surveillance.server.app as gui_module  # noqa: E402
 
 
 @pytest.fixture()
@@ -79,7 +79,7 @@ def test_encrypting_before_any_job_does_not_create_an_empty_db(client, tmp_path,
     Since #59 the route creates the database on purpose so Metrics and the
     Library count the encrypted clip, but always with the full schema. What
     must never appear is a bare file with no segments table."""
-    import gui.routes.encryption_bp as eb
+    import surveillance.server.routes.encryption_bp as eb
     if not eb._CRYPTO_AVAILABLE:
         pytest.skip("cryptography not installed")
     allowed = tmp_path / "allowed"

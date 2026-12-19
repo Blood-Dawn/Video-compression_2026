@@ -1,7 +1,7 @@
 """
 tests/security/test_main_entry_auth.py  (SEC-010)
 
-Running `python src/gui/app.py` / `python -m gui.app` must NOT expose the
+Running `python -m surveillance.server.app` must NOT expose the
 dashboard unauthenticated on the LAN. The module's serve path now funnels through
 `_resolve_serve_auth`, which mirrors run_gui's policy: a non-localhost bind with
 no credentials raises AuthConfigError (so the process refuses to start), and a
@@ -18,8 +18,8 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import _resolve_serve_auth  # noqa: E402
-from gui.auth import AuthConfigError  # noqa: E402
+from surveillance.server.app import _resolve_serve_auth  # noqa: E402
+from surveillance.server.security.auth import AuthConfigError  # noqa: E402
 
 
 def _throwaway_app():

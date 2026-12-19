@@ -17,7 +17,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import library_labels as ll  # noqa: E402
+from surveillance.server.services import library_labels as ll  # noqa: E402
 
 
 def _db(folder: Path, rows):
@@ -82,12 +82,9 @@ def test_cache_follows_the_db_file(tmp_path):
 
 
 def test_videos_route_attaches_and_filters_labels(tmp_path, monkeypatch):
-    import gui.routes.library_bp as lib
-    from gui.app import app
-    try:
-        from gui.services import gui_state_persist as gsp
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.services import gui_state_persist as gsp
+    import surveillance.server.routes.library_bp as lib
+    from surveillance.server.app import app
+    from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
     monkeypatch.setattr(lib._ps, "allowed_media_roots", lambda: [tmp_path])
     m2, m3 = tmp_path / "mode2", tmp_path / "mode3"

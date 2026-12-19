@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-JS_DIR = Path(__file__).resolve().parents[2] / "src" / "gui" / "static" / "js"
+JS_DIR = Path(__file__).resolve().parents[2] / "src" / "surveillance" / "server" / "web" / "static" / "js"
 HOSTILE = '<img src=x onerror="alert(1)">'
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")

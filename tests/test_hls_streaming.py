@@ -28,8 +28,8 @@ from unittest.mock import MagicMock, patch
 import cv2
 import pytest
 
-import src.gui.app as gui_module
-from src.gui.app import app
+import surveillance.server.app as gui_module
+from surveillance.server.app import app
 
 # ──────────────────────────────────────────────
 # CDnet clip resolution
@@ -60,7 +60,7 @@ def reset_hls_state(tmp_path, monkeypatch):
     /api/hls/start only accepts an output_dir inside the media folders, so
     tmp_path is declared one for the test.
     """
-    from gui.routes import hls_bp as _hls_bp_mod
+    from surveillance.server.routes import hls_bp as _hls_bp_mod
     monkeypatch.setattr(_hls_bp_mod, "allowed_media_roots", lambda: [tmp_path])
 
     def _reset():
@@ -141,9 +141,9 @@ def fake_ffmpeg(tmp_path):
     mock_cap.release.return_value = None
 
     # TASK 1.2: the HLS annotator (which calls subprocess.Popen / cv2.VideoCapture)
-    # moved from gui.app into gui.services.hls_runner, so patch it there.
-    with patch("src.gui.services.hls_runner.subprocess.Popen", return_value=mock_proc), \
-         patch("src.gui.services.hls_runner.cv2.VideoCapture", return_value=mock_cap):
+    # moved from surveillance.server.app into surveillance.server.services.hls_runner, so patch it there.
+    with patch("surveillance.server.services.hls_runner.subprocess.Popen", return_value=mock_proc), \
+         patch("surveillance.server.services.hls_runner.cv2.VideoCapture", return_value=mock_cap):
         yield mock_proc, tmp_path
         # Unblock the blocking read() so the thread can exit during teardown
         _read_block.set()
@@ -437,7 +437,7 @@ class TestPipelineModeComparison:
         """baseline_highway.mp4 is a busy traffic scene - after MOG2 warmup,
         Mode 1 should gate at least 30% of frames (moving vehicles present)."""
         clip = _require_clip(_HIGHWAY_CLIP)
-        from src.background_subtraction.background_subtraction import BackgroundSubtractor
+        from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
         cap = cv2.VideoCapture(clip)
         sub = BackgroundSubtractor()
@@ -477,7 +477,7 @@ class TestPipelineModeComparison:
         """baseline_office.mp4 is a near-static office scene - Mode 1 should
         gate most frames as background (low motion ratio = Mode 1 saves more)."""
         clip = _require_clip(_CDNET / "baseline" / "baseline_office.mp4")
-        from src.background_subtraction.background_subtraction import BackgroundSubtractor
+        from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
         cap = cv2.VideoCapture(clip)
         sub = BackgroundSubtractor()
@@ -520,7 +520,7 @@ class TestPipelineModeComparison:
         the CLAHE preprocessing isn't helping - which warrants investigation.
         """
         clip = _require_clip(_CDNET / "nightVideos" / "nightVideos_busyBoulvard.mp4")
-        from src.background_subtraction.background_subtraction import BackgroundSubtractor
+        from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
         cap_day = cv2.VideoCapture(clip)
         cap_night = cv2.VideoCapture(clip)
@@ -552,7 +552,7 @@ class TestPipelineModeComparison:
         """Verify that frames identified as having motion also produce non-empty
         bounding boxes - the data that drives dual-CRF ROI encoding."""
         clip = _require_clip(_PEDESTRIAN_CLIP)
-        from src.background_subtraction.background_subtraction import BackgroundSubtractor
+        from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
         cap = cv2.VideoCapture(clip)
         sub = BackgroundSubtractor()

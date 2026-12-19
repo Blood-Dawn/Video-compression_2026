@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from background_subtraction.background_subtraction import BackgroundSubtractor, ForegroundRegion
+from surveillance.engine.motion.background_subtraction import BackgroundSubtractor, ForegroundRegion
 
 
 # ---------------------------------------------------------------------------

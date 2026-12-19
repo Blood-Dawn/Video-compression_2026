@@ -23,8 +23,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from pipeline import presets as P  # noqa: E402
-from config import default_codec_for_mode  # noqa: E402
+from surveillance.engine.pipeline import presets as P  # noqa: E402
+from surveillance.config import default_codec_for_mode  # noqa: E402
 
 
 def test_registry_nonempty_and_includes_surveillance_family():

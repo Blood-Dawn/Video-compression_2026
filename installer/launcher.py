@@ -4,7 +4,7 @@ installer/launcher.py  -  PyInstaller entry point for SVCS desktop.
 This is the script PyInstaller bundles as the main executable. Keeping
 it tiny and dependency-free makes packaging more predictable: heavyweight
 imports (torch, opencv, ultralytics, flask, …) happen inside the regular
-``src/gui/run_gui`` flow, not here.
+``run_gui.py`` flow, not here.
 
 Why not point PyInstaller at run_gui.py directly?
 
@@ -15,7 +15,7 @@ Why not point PyInstaller at run_gui.py directly?
    ``SVCS_NO_AUTOSYNC=1`` here so the GUI skips that step.
 
 2. The frozen exe runs from a different cwd than the source tree, and
-   ``sys.path`` has to be primed before we try to import from ``src/``.
+   ``sys.path`` has to be primed before we try to import ``surveillance``.
    PyInstaller does this through ``_MEIPASS`` (the temp dir it unpacks
    into); we make that explicit so debugging is easier.
 
@@ -49,10 +49,10 @@ def _bundle_root() -> Path:
 def _prime_sys_path() -> None:
     """Make sure both the bundle root and the src/ dir are importable.
 
-    The frozen bundle ships ``src`` flattened into the root, so the
-    canonical ``from gui import app`` style imports already work. In
-    source mode we have to add ``src/`` ourselves because we're being
-    run from ``installer/`` instead of from the repo root.
+    The frozen bundle ships the ``surveillance`` package at its root, so
+    ``from surveillance.server import app`` already works. In source mode
+    we have to add ``src/`` ourselves because we're being run from
+    ``installer/`` instead of from the repo root.
     """
     root = _bundle_root()
     candidates = [root, root / "src"]
@@ -92,7 +92,7 @@ def main() -> int:
         # Delayed import: keeps PyInstaller's startup phase fast and
         # lets us catch import errors with a clean message instead of
         # the default Python traceback dialog. run_gui.py lives at the
-        # repo root (not under src/gui/) and re-exports main().
+        # repo root (not under src/surveillance/server/) and re-exports main().
         from run_gui import main as run_gui_main
     except Exception:  # noqa: BLE001  - top-level startup must not crash silently
         sys.stderr.write(

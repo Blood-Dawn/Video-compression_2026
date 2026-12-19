@@ -28,12 +28,13 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import device_tokens, native_dialog         # noqa: E402
-from gui.auth import install_basic_auth              # noqa: E402
-from gui.routes.files_bp import files_bp             # noqa: E402
-from gui.routes.tokens_bp import tokens_bp           # noqa: E402
+from surveillance.server.security import device_tokens         # noqa: E402
+from surveillance.server import native_dialog         # noqa: E402
+from surveillance.server.security.auth import install_basic_auth              # noqa: E402
+from surveillance.server.routes.files_bp import files_bp             # noqa: E402
+from surveillance.server.routes.tokens_bp import tokens_bp           # noqa: E402
 
-JS = SRC / "gui" / "static" / "js"
+JS = SRC / "surveillance" / "server" / "web" / "static" / "js"
 
 
 # ── native file dialog ───────────────────────────────────────────────────
@@ -176,7 +177,7 @@ def test_mac_fills_the_label_before_the_phone_reports_a_name(tmp_path, monkeypat
 
 
 def test_mac_lookup_parses_windows_arp(monkeypatch):
-    from gui import auth
+    from surveillance.server.security import auth
     auth._MAC_CACHE.clear()
     out = ("\nInterface: 192.168.1.10 --- 0x7\n  Internet Address      Physical Address      Type\n"
            "  192.168.1.42          a4-c3-f0-11-22-33     dynamic\n")
@@ -197,7 +198,7 @@ def test_old_records_keep_their_typed_names(tmp_path):
 
 def test_setup_reopened_from_change_can_be_cancelled():
     js = (JS / "setup.js").read_text(encoding="utf-8")
-    html = (SRC / "gui" / "templates" / "index.html").read_text(encoding="utf-8")
+    html = (SRC / "surveillance" / "server" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
     dialogs = (JS / "dialogs.js").read_text(encoding="utf-8")
     assert 'id="setup-cancel-btn" onclick="closeSetup()" hidden' in html
     assert "_showSetupOverlay(true, reopened !== false)" in js

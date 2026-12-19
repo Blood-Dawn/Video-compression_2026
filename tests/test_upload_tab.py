@@ -20,7 +20,7 @@ if str(SRC) not in sys.path:
 
 @pytest.fixture(scope="module")
 def html():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client().get("/").get_data(as_text=True)
 
 

@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from gui.services.nl_query import parse, search  # noqa: E402
-from utils.db.schema import get_connection, initialize_database  # noqa: E402
+from surveillance.server.services.nl_query import parse, search  # noqa: E402
+from surveillance.storage.db.schema import get_connection, initialize_database  # noqa: E402
 
 
 # ── parser: the ten-phrase acceptance table ──────────────────────────────────

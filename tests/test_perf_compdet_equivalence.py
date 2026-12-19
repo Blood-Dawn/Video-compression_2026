@@ -1,5 +1,5 @@
 """
-Behavior pins for the compdet performance pass (src/compression, src/detection).
+Behavior pins for the compdet performance pass (src/surveillance/engine/compression, src/surveillance/engine/detection).
 
 Each test compares an optimized hot-path routine against a straightforward
 reference version of what the code did before, so a later edit that changes
@@ -14,10 +14,10 @@ import cv2
 import numpy as np
 import pytest
 
-from compression import roi_encoder as roi_mod
-from compression.roi_encoder import ROIEncoder, draw_corner_overlay
-from detection.object_filter import ObjectFilter, detect_dominant_color
-from detection.onnx_backend import YoloOnnxDetector
+from surveillance.engine.compression import roi_encoder as roi_mod
+from surveillance.engine.compression.roi_encoder import ROIEncoder, draw_corner_overlay
+from surveillance.engine.detection.object_filter import ObjectFilter, detect_dominant_color
+from surveillance.engine.detection.onnx_backend import YoloOnnxDetector
 
 RNG = np.random.default_rng(1234)
 

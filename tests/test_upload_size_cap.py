@@ -2,9 +2,9 @@
 
 import io
 
-from gui.app import app
-from gui.routes.files_bp import _MULTIPART_OVERHEAD
-from utils import upload_limits
+from surveillance.server.app import app
+from surveillance.server.routes.files_bp import _MULTIPART_OVERHEAD
+from surveillance.storage import upload_limits
 
 
 def test_max_content_length_matches_the_chunked_cap():

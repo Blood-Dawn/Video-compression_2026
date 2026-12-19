@@ -41,7 +41,7 @@ The 3 skips are the real-webcam hardware tests (`SVCS_TEST_WEBCAM=1` to run) - i
 | Env | Windows 11, Python 3.11.9, `.venv` |
 
 R4 Phase 6 (universal multi-vendor format support, see docs/UNIVERSAL-FORMATS.md)
-added `src/utils/video_formats.py` (central standard/proprietary/all-ingest
+added `src/surveillance/media/video_formats.py` (central standard/proprietary/all-ingest
 sets), an FFmpeg-pipe decode fallback in `FrameSource` for vendor/DVR containers
 OpenCV cannot demux (forced via `SVCS_FORCE_FFMPEG_DECODE=1`), and widened the
 upload / watch-folder / library / browse gates to the shared set. The phase
@@ -84,7 +84,7 @@ caught a real bbox-parsing bug). Skips unchanged (3 webcam + 1 opt-in Docker).
 | Env | Windows 11, Python 3.11.9, `.venv` |
 
 R4 Phase 4 (server/field build split, see docs/BUILDS.md) added
-`src/gui/edition.py` (edition resolution), edition-aware
+`src/surveillance/server/edition.py` (edition resolution), edition-aware
 `register_blueprints` (the field build drops RTSP + HLS), template gating of
 the TOOLS tab, run_gui localhost/telemetry enforcement, a parameterized
 `installer/svcs.spec` (`SVCS_BUILD_EDITION`), and `test_edition.py` (14). The
@@ -104,11 +104,11 @@ holds. Skips unchanged (3 webcam + 1 opt-in Docker build).
 
 R4 Phase 3 (competitor gap analysis, see docs/research/RESEARCH-COMPETITORS.md) added
 retention / disk-budget / auto-purge (the #1 table-stakes NVR gap):
-`gui/services/retention.py`, two new routes on `autocompress_bp`
+`surveillance/server/services/retention.py`, two new routes on `autocompress_bp`
 (`/api/retention` GET+POST, `/api/retention/purge_now`; route guard 71 -> 73,
 blueprints stay 17), a daemon hook, and `test_retention.py` (mostly
 deletion-safety guards). The phase review added 5 more: an in-flight
-active-output registry (`utils/active_outputs.py`) so a clip being encoded is
+active-output registry (`surveillance/storage/active_outputs.py`) so a clip being encoded is
 never purged mid-write, inf/nan guards on the policy, and a locked
 `compressed_index.prune_missing`. Skips unchanged (3 webcam + 1 opt-in Docker).
 
@@ -193,7 +193,7 @@ What the proper provisioning changed vs the stale 2026-05-14 log (48 failed):
 
 ### Fixes applied this session (TASK 0.3, partial)
 
-1. **`src/utils/db/schema.py` - `get_connection()` now closes connections.** Converted to a `@contextmanager` that commits on success, rolls back on error, and closes in `finally`. Root-cause fix for all 6 `WinError 32` failures *and* a real production connection leak. All 22 call sites already use `with get_connection(...)`, so no caller changes needed. **Verify by re-running the suite.**
+1. **`src/surveillance/storage/db/schema.py` - `get_connection()` now closes connections.** Converted to a `@contextmanager` that commits on success, rolls back on error, and closes in `finally`. Root-cause fix for all 6 `WinError 32` failures *and* a real production connection leak. All 22 call sites already use `with get_connection(...)`, so no caller changes needed. **Verify by re-running the suite.**
 2. **`tests/test_object_type_queries.py`** - `temp_db` fixture now uses `tmp_path` (no system `%TEMP%`, no manual `os.remove`); dropped unused `os`/`tempfile` imports.
 3. **`tests/test_pipeline.py`** - the two mode2 mock encoders' `begin_segment` now absorb `**kwargs` (the `encrypt*` params).
 
@@ -201,7 +201,7 @@ Expected effect: the 6 WinError-32 issues and the 2 mode2 `encrypt` tests go gre
 
 ### Decisions
 
-- **D1 - mode2/mode3 encoder settings. RESOLVED (owner, 2026-05-31).** Design intent is **progressive compression mode0 → mode3**: foreground CRF mode0=18, mode1=18, **mode2=23**, **mode3=38**; preset `ultrafast` for mode2/mode3 (CPU). **This exposed a real code bug:** mode2 was wrongly left at CRF 18 (same as mode0/1), so it wasn't compressing as designed. **FIXED** in `src/pipeline/pipeline.py` (added `elif mode == "mode2": resolved_crf = 23`). The mode2 test (CRF 23) now passes against the corrected code; the mode3 test was updated to expect CRF 38 + `ultrafast`. *Follow-up:* `docs/research/mode_size_hierarchy.md` is now outdated (it documents mode2 as always-largest-at-CRF-18); update it to the progressive-CRF design (the doc itself anticipated this at its line 98).
+- **D1 - mode2/mode3 encoder settings. RESOLVED (owner, 2026-05-31).** Design intent is **progressive compression mode0 → mode3**: foreground CRF mode0=18, mode1=18, **mode2=23**, **mode3=38**; preset `ultrafast` for mode2/mode3 (CPU). **This exposed a real code bug:** mode2 was wrongly left at CRF 18 (same as mode0/1), so it wasn't compressing as designed. **FIXED** in `src/surveillance/engine/pipeline/pipeline.py` (added `elif mode == "mode2": resolved_crf = 23`). The mode2 test (CRF 23) now passes against the corrected code; the mode3 test was updated to expect CRF 38 + `ultrafast`. *Follow-up:* `docs/research/mode_size_hierarchy.md` is now outdated (it documents mode2 as always-largest-at-CRF-18); update it to the progressive-CRF design (the doc itself anticipated this at its line 98).
 - **D2 - mode3 per-object sparse output. OPEN.** The per-object `mode3_sparse/` rewrite isn't in `app` (only a stale `.pyc`; nothing imports it). Current `app` mode3 = single object-only mp4. Either recover the sparse rewrite from whatever branch has it (and keep the 3 `test_mode_size_hierarchy` tests), or ratify single-object-only mode3 as the truth (update the 3 tests). **Needs owner input.**
 
 ### Fixes applied this session - updated tally
@@ -267,8 +267,8 @@ Running `scripts/run_tests.ps1` with `--extra plates` (the first version of the 
 
 Second, latent issue found while diagnosing:
 
-- `src/background_subtraction/background_subtraction.py:180` calls **`cv2.bgsegm.createBackgroundSubtractorGMG`** - a **contrib-only** module - but `pyproject.toml:17` declares plain `opencv-python` (no contrib). It only ever worked because `opencv-contrib-python` was manually installed into the old `venv`. A clean install per `pyproject` would not have `bgsegm` at all (the GMG background-subtraction method would crash at runtime).
-- Also: `src/pipeline/pipeline.py:658` uses `cv2.imshow` (HighGUI) in a preview path - fine for a desktop build, but it means a pure-headless OpenCV would break that preview. The preview is optional; core processing doesn't need HighGUI.
+- `src/surveillance/engine/motion/background_subtraction.py:180` calls **`cv2.bgsegm.createBackgroundSubtractorGMG`** - a **contrib-only** module - but `pyproject.toml:17` declares plain `opencv-python` (no contrib). It only ever worked because `opencv-contrib-python` was manually installed into the old `venv`. A clean install per `pyproject` would not have `bgsegm` at all (the GMG background-subtraction method would crash at runtime).
+- Also: `src/surveillance/engine/pipeline/pipeline.py:658` uses `cv2.imshow` (HighGUI) in a preview path - fine for a desktop build, but it means a pure-headless OpenCV would break that preview. The preview is optional; core processing doesn't need HighGUI.
 
 **Fixes:**
 - **Immediate (done in the script):** `run_tests.ps1`/`.sh` no longer install `[plates]` by default; they sync `enhance + crash-reporting` only, then sanity-check that `cv2` is whole before running. Plate-reader tests get `importorskip` and are validated in a dedicated environment. → **TASK 0.3b** below.
@@ -294,7 +294,7 @@ Net: of 48 failures, **40 are a one-command env fix**, ~6 are mechanical test up
 
 ## Resolved decision - encoder preset
 
-**`ultrafast` is intentional; the test is stale.** The committed `src/pipeline/pipeline.py` sets the preset per mode with a documented rationale:
+**`ultrafast` is intentional; the test is stale.** The committed `src/surveillance/engine/pipeline/pipeline.py` sets the preset per mode with a documented rationale:
 
 ```python
 # Mode 2/3 do extra per-frame compositing work; ultrafast encoding keeps
@@ -310,7 +310,7 @@ So mode2/mode3 use `ultrafast` by design (CPU budget during compositing), mode0/
 
 While confirming the preset history, `git status` showed **109 files modified** in the working tree, and the diffs are **purely CRLF↔LF line-ending changes**, not content:
 
-- `git diff --ignore-all-space` on `src/pipeline/pipeline.py` is **empty** - the visible "836 insertions, 836 deletions" is 100% line-ending noise.
+- `git diff --ignore-all-space` on `src/surveillance/engine/pipeline/pipeline.py` is **empty** - the visible "836 insertions, 836 deletions" is 100% line-ending noise.
 - `git ls-files --eol` reports `i/lf  w/crlf` - the index has LF, the working tree has CRLF.
 - There is **no `.gitattributes`** in the repo, so nothing pins line endings; Git + the editor are silently rewriting them on Windows.
 

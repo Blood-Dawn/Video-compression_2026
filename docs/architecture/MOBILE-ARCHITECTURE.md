@@ -52,7 +52,7 @@ Why:
   Flutter and React Native wrap the same APIs; Flutter's `video_player` delegates
   to Media3 anyway.
 - The "the team already knows JS" argument does not survive contact with the
-  code. `src/gui/static/js/` is deliberately framework-free hand-written JS with
+  code. `src/surveillance/server/web/static/js/` is deliberately framework-free hand-written JS with
   zero imports across all 19 files, so React Native means learning React, JSX,
   hooks, Metro, and npm from scratch. There is no transferable React skill to
   reuse.
@@ -66,7 +66,7 @@ screen this week matters more than the two-year maintenance story, that argument
 wins and the answer is Flutter. It is a real trade, not a formality.
 
 **Why not a WebView or PWA wrapper** (the option that looks cheapest, and the one
-worth killing explicitly): the CSRF guard at `src/gui/csrf.py:41-52` runs as a
+worth killing explicitly): the CSRF guard at `src/surveillance/server/security/csrf.py:41-52` runs as a
 `before_request` hook **ahead of** the auth guard, and rejects any request whose
 `Origin` does not match the request host. A WebView page served from a foreign
 origin gets 403 on every state-changing POST *even with valid credentials*, and

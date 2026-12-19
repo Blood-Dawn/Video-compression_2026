@@ -1,7 +1,7 @@
 """
 tests/test_pose_onnx_backend.py
 
-Unit tests for src/detection/pose_onnx_backend.py (planner 6.11).
+Unit tests for src/surveillance/engine/detection/pose_onnx_backend.py (planner 6.11).
 
 Mirrors test_onnx_detection_parity.py's shape: cheap, always-run checks for
 the module's constants and its graceful-fallback behavior when the pose
@@ -25,7 +25,7 @@ SRC = REPO / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from detection.pose_onnx_backend import COCO_KEYPOINT_NAMES, YoloPoseOnnxDetector  # noqa: E402
+from surveillance.engine.detection.pose_onnx_backend import COCO_KEYPOINT_NAMES, YoloPoseOnnxDetector  # noqa: E402
 
 _POSE_MODEL = REPO / "yolov8n-pose.onnx"
 

@@ -1,7 +1,7 @@
 """
 tests/test_ffmpeg_resolver.py
 
-Tests src/utils/ffmpeg.py - the bundled-first FFmpeg resolver (M2 TASK 2.3).
+Tests src/surveillance/media/ffmpeg.py - the bundled-first FFmpeg resolver (M2 TASK 2.3).
 
 The key guarantee: the packaged app uses its VENDORED ffmpeg even when there is
 none on PATH, so an end user never has to "install FFmpeg first". Also verifies
@@ -23,7 +23,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import ffmpeg as ff  # noqa: E402
+from surveillance.media import ffmpeg as ff  # noqa: E402
 
 _IS_WIN = os.name == "nt"
 _BIN = "ffmpeg.exe" if _IS_WIN else "ffmpeg"
@@ -92,5 +92,5 @@ def test_ffprobe_resolves_independently(tmp_path, monkeypatch):
 
 def test_resolver_is_importable_from_callsites():
     """The callsites import ffmpeg_path; make sure the symbol is exported."""
-    from utils.ffmpeg import ffmpeg_path, ffprobe_path  # noqa: F401
+    from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path  # noqa: F401
     assert callable(ffmpeg_path) and callable(ffprobe_path)

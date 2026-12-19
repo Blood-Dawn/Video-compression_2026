@@ -20,7 +20,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import usage_stats as us  # noqa: E402
+from surveillance.telemetry import usage_stats as us  # noqa: E402
 
 
 @pytest.fixture()
@@ -142,7 +142,7 @@ def test_no_persistent_identifier_in_payload():
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 

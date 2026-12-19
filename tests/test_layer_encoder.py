@@ -5,7 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from compression.layer_encoder import LayerSegmentEncoder
+from surveillance.engine.compression.layer_encoder import LayerSegmentEncoder
 
 
 class DummyRegion:

@@ -9,7 +9,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.routes import pipeline_bp as bp  # noqa: E402
+from surveillance.server.routes import pipeline_bp as bp  # noqa: E402
 
 
 @pytest.mark.parametrize("raw,expected", [("0", 0), ("3", 3), ("  7  ", 7), (None, 0)])
@@ -98,8 +98,8 @@ def test_numeric_strings_and_numbers_still_convert():
 def test_start_answers_a_bad_number_with_400_not_500(payload, monkeypatch):
     from flask import Flask
 
-    from gui import state
-    from gui.services import pipeline_runner
+    from surveillance.server import state
+    from surveillance.server.services import pipeline_runner
 
     monkeypatch.setattr(bp, "_run_pipeline_thread", lambda *a, **k: None)
     monkeypatch.setitem(state._status, "running", False)

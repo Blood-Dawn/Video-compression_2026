@@ -1,7 +1,7 @@
 """
 tests/test_config.py
 
-Smoke + value tests for src/config.py. This module isn't logic, it's
+Smoke + value tests for src/surveillance/config.py. This module isn't logic, it's
 constants, so the test surface is small but important: any one of these
 defaults landing wrong silently changes pipeline behaviour.
 
@@ -15,7 +15,7 @@ from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-import config  # noqa: E402
+from surveillance import config  # noqa: E402
 
 
 # ── Compression defaults ──────────────────────────────────────────────────
@@ -74,13 +74,13 @@ class TestBgSubtractionReExports:
 
     def test_var_threshold_day(self):
         """The re-export should match the source class constant."""
-        from background_subtraction.background_subtraction import (
+        from surveillance.engine.motion.background_subtraction import (
             BackgroundSubtractor as BS,
         )
         assert config.VAR_THRESHOLD_DAY == BS.VAR_THRESHOLD_DAY
 
     def test_var_threshold_night(self):
-        from background_subtraction.background_subtraction import (
+        from surveillance.engine.motion.background_subtraction import (
             BackgroundSubtractor as BS,
         )
         assert config.VAR_THRESHOLD_NIGHT == BS.VAR_THRESHOLD_NIGHT
@@ -133,7 +133,7 @@ class TestEncryptionReExport:
         assert config.PBKDF2_ITERS >= 600_000
 
     def test_re_export_matches_encryption_module(self):
-        from utils import encryption
+        from surveillance.crypto import encryption
         assert config.PBKDF2_ITERS == encryption.PBKDF2_ITERS
 
 

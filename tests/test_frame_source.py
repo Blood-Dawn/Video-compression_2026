@@ -1,7 +1,7 @@
 """
 test_frame_source.py
 
-Tests for src/utils/frame_source.py.
+Tests for src/surveillance/media/frame_source.py.
 Covers: video file mode, CDnet image sequence mode, temporal_roi parsing,
         get_warmup_frames(), context manager, __repr__, error handling.
 
@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from pathlib import Path
 
-from utils.frame_source import FrameSource
+from surveillance.media.frame_source import FrameSource
 
 
 # ---------------------------------------------------------------------------
@@ -225,7 +225,7 @@ class TestRepr:
 def test_ffmpeg_fallback_refuses_an_absurd_frame_size(monkeypatch, tmp_path):
     import json
     import subprocess
-    from utils import frame_source as fs_mod
+    from surveillance.media import frame_source as fs_mod
 
     class Probe:
         stdout = json.dumps({"streams": [{"width": 100000, "height": 100000,
@@ -235,7 +235,7 @@ def test_ffmpeg_fallback_refuses_an_absurd_frame_size(monkeypatch, tmp_path):
     monkeypatch.setattr(fs_mod.subprocess, "run", lambda *a, **k: Probe())
     monkeypatch.setattr(fs_mod.subprocess, "Popen",
                         lambda *a, **k: spawned.append(a) or (_ for _ in ()).throw(OSError()))
-    import utils.ffmpeg as ff
+    import surveillance.media.ffmpeg as ff
     monkeypatch.setattr(ff, "ffmpeg_available", lambda: True)
     src = FrameSource.__new__(FrameSource)
     assert src._init_video_ffmpeg(tmp_path / "huge.mp4") is False
@@ -245,7 +245,7 @@ def test_ffmpeg_fallback_refuses_an_absurd_frame_size(monkeypatch, tmp_path):
 def test_ffmpeg_reader_crash_still_ends_the_stream():
     import queue
     import threading
-    from utils import frame_source as fs_mod
+    from surveillance.media import frame_source as fs_mod
 
     class Boom:
         def readinto(self, _view):

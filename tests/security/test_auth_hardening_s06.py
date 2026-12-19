@@ -17,8 +17,8 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import host_guard, tls_cert  # noqa: E402
-from gui.auth import AuthConfigError, decide_auth, is_localhost  # noqa: E402
+from surveillance.server.security import host_guard, tls_cert  # noqa: E402
+from surveillance.server.security.auth import AuthConfigError, decide_auth, is_localhost  # noqa: E402
 
 
 @pytest.mark.parametrize("host", ["", "127.example.com", "127.0.0.1.nip.io"])
@@ -34,7 +34,7 @@ def test_an_all_interface_bind_needs_a_password():
 @pytest.fixture()
 def client(monkeypatch):
     monkeypatch.delenv(host_guard.ENV_ALLOWED_HOSTS, raising=False)
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 

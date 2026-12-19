@@ -16,12 +16,12 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.services.path_safety as ps  # noqa: E402
+import surveillance.server.security.path_safety as ps  # noqa: E402
 
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 
@@ -94,7 +94,7 @@ def test_library_file_serves_inside_root(client, media_setup):
 
 def test_media_path_refuses_source_and_db(client):
     # These exist under the repo root but are NOT media -> must 404.
-    for rel in ("src/utils/encryption.py", "pyproject.toml", "uv.lock"):
+    for rel in ("src/surveillance/crypto/encryption.py", "pyproject.toml", "uv.lock"):
         assert client.get("/media/" + rel).status_code == 404
 
 

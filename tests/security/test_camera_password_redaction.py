@@ -16,7 +16,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils.redact import scrub_url_credentials  # noqa: E402
+from surveillance.telemetry.redact import scrub_url_credentials  # noqa: E402
 
 TRICKY = [
     ("rtsp://admin:hunter2@10.0.0.5:554/s", "hunter2"),
@@ -51,14 +51,14 @@ def test_text_without_a_password_is_unchanged(text):
 
 @pytest.mark.parametrize("url,secret", TRICKY)
 def test_redact_input_source_handles_tricky_passwords(url, secret):
-    from gui.services.path_safety import redact_input_source
+    from surveillance.server.security.path_safety import redact_input_source
     out = redact_input_source(url)
     assert secret not in out and "***" in out
 
 
 @pytest.mark.parametrize("url,secret", TRICKY)
 def test_job_history_never_stores_the_password(tmp_path, monkeypatch, url, secret):
-    from gui.services import job_history as jh
+    from surveillance.server.services import job_history as jh
     monkeypatch.setattr(jh._paths, "state_file", lambda name: tmp_path / name)
     jh.record_job("pipeline", label=url, error=f"Cannot open stream: {url}")
     raw = (tmp_path / "job_history.json").read_text(encoding="utf-8")
@@ -66,7 +66,7 @@ def test_job_history_never_stores_the_password(tmp_path, monkeypatch, url, secre
 
 
 def test_stream_open_error_does_not_carry_the_password():
-    from utils.frame_source import FrameSource
+    from surveillance.media.frame_source import FrameSource
     url = "rtsp://admin:p@ss/word@127.0.0.1:9/none"
     src = FrameSource.__new__(FrameSource)
     with pytest.raises(RuntimeError) as exc:
@@ -76,7 +76,7 @@ def test_stream_open_error_does_not_carry_the_password():
 
 
 def test_every_dashboard_log_handler_scrubs_passwords():
-    from gui import logging_setup as ls
+    from surveillance.server import logging_setup as ls
     secret = "s3cr@t/pw"
     url = f"rtsp://admin:{secret}@10.0.0.5:554/s"
     try:
@@ -84,7 +84,7 @@ def test_every_dashboard_log_handler_scrubs_passwords():
     except RuntimeError:
         exc_info = sys.exc_info()
     for handler in (ls._queue_handler, ls._file_handler, ls._console_handler):
-        rec = logging.LogRecord("gui.app", logging.ERROR, __file__, 1,
+        rec = logging.LogRecord("surveillance.server.app", logging.ERROR, __file__, 1,
                                 "Source: %s", (url,), exc_info)
         assert handler.filter(rec)
         text = handler.format(rec)

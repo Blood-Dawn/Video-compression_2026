@@ -20,9 +20,9 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import utils.rtsp_server as rs  # noqa: E402
-from utils.rtsp_server import RtspServerManager  # noqa: E402
-from utils import paths as paths_mod  # noqa: E402
+import surveillance.media.rtsp_server as rs  # noqa: E402
+from surveillance.media.rtsp_server import RtspServerManager  # noqa: E402
+from surveillance.storage import paths as paths_mod  # noqa: E402
 
 
 def _exe(mgr):
@@ -99,7 +99,7 @@ def test_tools_dir_under_data(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 

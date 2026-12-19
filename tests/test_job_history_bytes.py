@@ -5,8 +5,8 @@ Author: Bloodawn (KheivenD), 2026-11-24.
 import os
 import time
 
-from src.gui.services import job_history
-from src.gui.services import pipeline_runner as pr
+from surveillance.server.services import job_history
+from surveillance.server.services import pipeline_runner as pr
 
 
 def test_job_records_source_and_output_bytes(tmp_path, monkeypatch):
@@ -18,11 +18,6 @@ def test_job_records_source_and_output_bytes(tmp_path, monkeypatch):
     (out / "seg.mp4").write_bytes(b"y" * 300)
     seen = {}
     monkeypatch.setattr(job_history, "record_job", lambda *a, **k: seen.update(k))
-    try:
-        from gui.services import job_history as alt
-        monkeypatch.setattr(alt, "record_job", lambda *a, **k: seen.update(k))
-    except ModuleNotFoundError:
-        pass
     pr._record_job_history({"input_source": str(src), "output_dir": str(out), "mode": "mode1"},
                            None, started, None, 10, 1)
     assert seen["bytes_in"] == 1000

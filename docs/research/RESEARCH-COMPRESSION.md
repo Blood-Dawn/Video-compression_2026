@@ -67,7 +67,7 @@ plate/face detail - stays opt-in.
 Verified 3-0: NTIA/ITS found VMAF responds only to compression artifacts even
 when the reference has camera impairments, so it is valid for surveillance
 A/B testing. libvmaf is in the bundled FFmpeg.
-- Adopted: compute_vmaf() in utils/metrics.py shelling to ffmpeg libvmaf, for
+- Adopted: compute_vmaf() in surveillance/telemetry/metrics.py shelling to ffmpeg libvmaf, for
   offline validation of encoder-setting changes (not in the live pipeline).
 
 ### 7. NVENC emphasis maps (qpDeltaMap) - DEFER
@@ -93,7 +93,7 @@ CPU-first Windows audience. Revisit when a CPU/ONNX or FFmpeg path exists.
    denoise filter stage, opt-in activity-grid addroi ROI for x264/x265.
 2. config/pipeline/GUI plumbing for the new knobs (codec choices + advanced
    fields), defaults unchanged except long GOP.
-3. utils/metrics.py compute_vmaf.
+3. surveillance/telemetry/metrics.py compute_vmaf.
 4. Tests: arg-construction units (no real encodes), one real tiny encode
    smoke per new path where cheap, VMAF test guarded by filter presence.
 

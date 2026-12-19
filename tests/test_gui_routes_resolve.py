@@ -20,7 +20,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import app as flask_app  # noqa: E402
+from surveillance.server.app import app as flask_app  # noqa: E402
 
 # A concrete sample URL + method for every registered rule (params filled in).
 SAMPLES = [

@@ -19,14 +19,14 @@ if str(SRC) not in sys.path:
 
 
 def test_scan_videos_onclick_uses_quote_safe_escaper():
-    js = (SRC / "gui" / "static" / "js" / "pipeline.js").read_text(encoding="utf-8")
+    js = (SRC / "surveillance" / "server" / "web" / "static" / "js" / "pipeline.js").read_text(encoding="utf-8")
     # The onclick value= must use jsAttr (quote-safe), never escHtml.
     assert "value='${jsAttr(v)}'" in js, "SEC-014: scanVideos onclick lost its quote-safe escaper"
     assert "value='${escHtml(v)}'" not in js, "SEC-014: scanVideos onclick uses the quote-UNSAFE escHtml"
 
 
 def test_jsattr_escapes_single_quotes_and_backslashes():
-    js = (SRC / "gui" / "static" / "js" / "ui.js").read_text(encoding="utf-8")
+    js = (SRC / "surveillance" / "server" / "web" / "static" / "js" / "ui.js").read_text(encoding="utf-8")
     # jsAttr must neutralize the characters that allow a JS-string breakout.
     assert r".replace(/\\/g" in js, "jsAttr must escape backslashes"
     assert ".replace(/'/g" in js, "jsAttr must escape single quotes"

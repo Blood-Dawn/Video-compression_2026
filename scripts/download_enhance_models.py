@@ -20,8 +20,8 @@ Author: Bloodawn (KheivenD), 2026-09-24 (M0 TASK - real AI-enhance models).
 import argparse
 import hashlib
 import os
-import shutil
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -85,32 +85,89 @@ _FILES = {
 }
 
 
-def _sha256_of(path: Path) -> str:
+def _sha256_of(path: Path) -> str | None:
+    """SHA-256 of a file, or None when it cannot be read."""
     h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
+    try:
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+    except OSError:
+        return None
     return h.hexdigest()
 
 
-def _download(url: str, dest: Path, sha256: str, size_hint: str) -> bool:
-    """Download to a temp file, check the hash, then move it into place."""
-    print(f"  {dest.name:<24} ({size_hint}) ... ", end="", flush=True)
-    tmp = dest.with_name(dest.name + ".part")
+def _size_cap(size_hint: str) -> int:
+    """Most bytes worth reading for a model whose size is about ``size_hint``.
+
+    Twice the stated size plus 1 MB, so a response that is far larger than the
+    model can fill the disk only up to that point before it is refused.
+    """
+    number, unit = size_hint.split()
+    scale = {"B": 1, "KB": 1 << 10, "MB": 1 << 20}[unit]
+    return int(float(number) * scale * 2) + (1 << 20)
+
+
+def _fetch_to_temp(url: str, dest: Path, limit: int) -> Path:
+    """Stream ``url`` into a new private temp file beside ``dest``.
+
+    mkstemp creates the file exclusively with a random name, so a symlink
+    planted at a predictable ``.part`` path is never followed and two runs
+    cannot write the same file. Raises OSError (the temp file is removed) on a
+    network error or when the body is longer than ``limit``.
+    """
+    fd, name = tempfile.mkstemp(prefix=dest.name + ".", suffix=".part", dir=dest.parent)
+    tmp = Path(name)
+    # Own the descriptor first, so it is closed on every path. On Windows an
+    # open handle stops the cleanup unlink below.
+    out = os.fdopen(fd, "wb")
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "svcs-enhance-model-fetcher"})
-        with urllib.request.urlopen(req, timeout=60) as resp, open(tmp, "wb") as out:
-            shutil.copyfileobj(resp, out)
+        with out:
+            req = urllib.request.Request(url, headers={"User-Agent": "svcs-enhance-model-fetcher"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                sent = 0
+                while True:
+                    chunk = resp.read(1 << 20)
+                    if not chunk:
+                        break
+                    sent += len(chunk)
+                    if sent > limit:
+                        raise OSError(f"response is larger than the {limit:,} byte limit")
+                    out.write(chunk)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return tmp
+
+
+def _download(url: str, dest: Path, sha256: str, size_hint: str) -> bool:
+    """Download to a temp file, check the hash, then move it into place.
+
+    Any file already at ``dest`` that does not match the pinned hash is
+    removed, whatever happens next: a .pth is a pickle that torch.load runs as
+    code, so a refused or failed replacement must not leave the old file
+    loadable.
+    """
+    print(f"  {dest.name:<24} ({size_hint}) ... ", end="", flush=True)
+    if dest.exists() and _sha256_of(dest) != sha256:
+        dest.unlink(missing_ok=True)
+    try:
+        tmp = _fetch_to_temp(url, dest, _size_cap(size_hint))
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
         print(f"FAILED ({exc})")
-        tmp.unlink(missing_ok=True)  # don't leave a partial file behind
         return False
     got = _sha256_of(tmp)
     if got != sha256:
-        print(f"REFUSED (SHA-256 {got[:12]}... does not match the pinned {sha256[:12]}...)")
+        shown = "unreadable" if got is None else f"{got[:12]}..."
+        print(f"REFUSED (SHA-256 {shown} does not match the pinned {sha256[:12]}...)")
         tmp.unlink(missing_ok=True)
         return False
-    os.replace(tmp, dest)
+    try:
+        os.replace(tmp, dest)
+    except OSError as exc:
+        print(f"FAILED (could not move the file into place: {exc})")
+        tmp.unlink(missing_ok=True)
+        return False
     print(f"OK ({dest.stat().st_size:,} bytes, SHA-256 verified)")
     return True
 

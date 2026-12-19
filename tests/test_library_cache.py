@@ -181,6 +181,17 @@ def test_a_new_file_appears_after_a_forced_refresh(client, tmp_path):
     assert forced["total"] == 4
 
 
+def test_forced_refresh_survives_a_coarse_clock(client, tmp_path, monkeypatch):
+    """With a clock that does not tick between requests (Windows), a forced
+    refresh must still rebuild instead of reusing the build made in the same tick."""
+    root = _make_tree(tmp_path / "lib", 3)
+    monkeypatch.setattr(lib.time, "monotonic", lambda: 1000.0)
+    assert client.get(_url(root, page_size=200)).get_json()["total"] == 3
+    (root / "cam_00" / "brand_new.mp4").write_bytes(b"")
+    forced = client.get(_url(root, page_size=200, refresh=1)).get_json()
+    assert forced["total"] == 4
+
+
 def test_cache_expires_after_the_ttl(client, tmp_path, monkeypatch):
     root = _make_tree(tmp_path / "lib", 2)
     assert client.get(_url(root, page_size=200)).get_json()["total"] == 2

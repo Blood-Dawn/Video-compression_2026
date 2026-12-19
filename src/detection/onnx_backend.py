@@ -26,6 +26,7 @@ Author: Bloodawn (KheivenD), 2026-06-02 (TASK 2.1 - ONNX detection backend).
 from __future__ import annotations
 
 import logging
+import sys
 from pathlib import Path
 from typing import NamedTuple, Sequence
 
@@ -95,11 +96,20 @@ class Detection(NamedTuple):
     xyxy: tuple[int, int, int, int]   # (x1, y1, x2, y2) in original image coords
 
 
+class InferenceFailed(RuntimeError):
+    """The ONNX session raised, so "no detections" would be a guess."""
+
+
 def _default_model_path() -> Path:
     """Where to look for yolov8n.onnx (repo root by default).
 
     src/detection/onnx_backend.py -> parents[2] == repo root.
     """
+    meipass = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and meipass:
+        # PyInstaller puts the model at the bundle root (svcs.spec datas
+        # dest "."), which is not parents[2] of this module when frozen.
+        return Path(meipass) / "yolov8n.onnx"
     return Path(__file__).resolve().parents[2] / "yolov8n.onnx"
 
 
@@ -131,6 +141,7 @@ class YoloOnnxDetector:
         self._input_name: str | None = None
         self._available = False
         self._inference_error_logged = False
+        self.last_infer_failed = False
         self._load(device)
 
     # ------------------------------------------------------------------ load
@@ -231,9 +242,11 @@ class YoloOnnxDetector:
         np.divide(canvas[:, :, ::-1].transpose(2, 0, 1), 255.0, out=blob[0],
                   dtype=np.float32)
 
+        self.last_infer_failed = False
         try:
             out = self._session.run(None, {self._input_name: blob})[0]
         except Exception as exc:  # noqa: BLE001
+            self.last_infer_failed = True
             # A systemic failure (e.g. an input-shape mismatch) makes every
             # call return [] and leaves object_type/person_count unknown for
             # the whole video. Warn once per instance so it is visible, then
@@ -311,11 +324,16 @@ class YoloOnnxDetector:
         """Convenience: the set of class names detected in an image (>= conf).
 
         Mirrors what ObjectFilter._classify_box_labels collects from a crop.
+        Raises InferenceFailed when the session itself errored, so callers
+        can tell a failure apart from an empty crop.
         """
         prev = self.confidence
         if conf is not None:
             self.confidence = float(conf)
         try:
-            return {d.class_name for d in self.infer(image_bgr)}
+            names = {d.class_name for d in self.infer(image_bgr)}
+            if getattr(self, "last_infer_failed", False):
+                raise InferenceFailed("ONNX inference failed")
+            return names
         finally:
             self.confidence = prev

@@ -468,3 +468,20 @@ def test_a_raising_notifier_does_not_stop_the_other(monkeypatch, tmp_path, faili
     ev = [{"kind": "line_crossing", "label": "person"}]
     assert event_log.append_events(tmp_path, ev) == 1
     assert seen == [1]
+
+
+def test_job_payload_keeps_paths_on_this_machine(enabled):
+    # S17-040: the receiver is often a third party; output paths stay local.
+    event_webhook.publish_job({
+        "kind": "pipeline", "status": "error", "elapsed_s": 3.0,
+        "label": "C:\\Users\\kheiven\\Videos\\front_door.mp4",
+        "error": "cannot open /home/kheiven/footage/cam1/clip.mp4",
+        "outputs": ["C:\\Users\\kheiven\\SVCS\\out\\front_door_seg0.mp4"],
+    })
+    assert event_webhook.flush(3.0)
+    raw = _Recorder.received[-1]["body"]
+    body = json.loads(raw)["data"]
+    assert "outputs" not in body
+    assert body["label"] == "front_door.mp4"
+    assert body["error"] == "cannot open clip.mp4"
+    assert "kheiven" not in raw

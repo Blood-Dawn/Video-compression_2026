@@ -1,7 +1,7 @@
 // supabase/functions/ingest-job/index.ts
 //
 // Receives the exact webhook POST the SVCS desktop app already sends from
-// src/utils/event_webhook.py (Settings -> Webhook in the desktop app's UI —
+// src/utils/event_webhook.py (Settings -> Webhook in the desktop app's UI:
 // no changes to the desktop app needed). Body shape, from that module's own
 // _post(): {"event": "job", "sent_at": <unix seconds>, "data": <job_history
 // entry: kind, label, started_at, ended_at, elapsed_s, status, counts,
@@ -14,23 +14,25 @@
 // signature, and attributes the job to that row's user_id. The actual
 // verification, and the rate-limit bookkeeping below, live in logic.ts as
 // plain functions so they can be unit-tested without a deployed function
-// (see web/supabase/functions/ingest-job/logic.test.ts) — this file is
+// (see web/supabase/functions/ingest-job/logic.test.ts): this file is
 // just the I/O wiring around them: read the request, ask logic.ts what to
 // do, read/write Postgres, respond.
 //
 // Deploy: `supabase functions deploy ingest-job` (see web/README.md). Needs
 // the project's own SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, which
-// Supabase injects into every Edge Function automatically — nothing to
+// Supabase injects into every Edge Function automatically, nothing to
 // configure here beyond deploying it.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   checkLockout,
   emptyRateLimitRow,
+  interpretRateLimitRead,
   LOCKOUT_S,
   matchTokenAgainstBody,
   recordFailure,
   recordSuccess,
+  type RateLimitRead,
   type RateLimitRow,
 } from "./logic.ts";
 
@@ -45,7 +47,7 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 // src/gui/auth.py's _client_ip() in spirit but not in mechanism: auth.py
 // deliberately does NOT trust X-Forwarded-For because its Flask app is
 // reachable directly, with no proxy in front of it, so that header would
-// be entirely attacker-supplied. An Edge Function is the opposite case —
+// be entirely attacker-supplied. An Edge Function is the opposite case:
 // Supabase's edge network is the ONLY hop between the internet and this
 // code, and it is the one that sets/appends this header, not the caller.
 // The rightmost entry is the one the trusted edge itself appended (a
@@ -62,26 +64,28 @@ function clientIp(req: Request): string {
   return "unknown";
 }
 
-async function loadRateLimitRow(ip: string): Promise<RateLimitRow | null> {
+async function loadRateLimitRow(ip: string): Promise<RateLimitRead> {
   const { data, error } = await supabase
     .from("ingest_rate_limits")
     .select("fail_times, locked_until")
     .eq("client_ip", ip)
     .maybeSingle();
-  if (error || !data) return null;
-  return {
-    fail_times: Array.isArray(data.fail_times) ? data.fail_times : [],
-    locked_until: data.locked_until ? Date.parse(data.locked_until) / 1000 : null,
-  };
+  return interpretRateLimitRead(data, error);
 }
 
 async function saveRateLimitRow(ip: string, row: RateLimitRow): Promise<void> {
-  await supabase.from("ingest_rate_limits").upsert({
+  const { error } = await supabase.from("ingest_rate_limits").upsert({
     client_ip: ip,
     fail_times: row.fail_times,
     locked_until: row.locked_until != null ? new Date(row.locked_until * 1000).toISOString() : null,
     updated_at: new Date().toISOString(),
   });
+  if (error) {
+    console.error("could not save ingest_rate_limits row; the lockout is not being recorded", {
+      ip,
+      error: error.message,
+    });
+  }
 }
 
 Deno.serve(async (req) => {
@@ -92,7 +96,15 @@ Deno.serve(async (req) => {
   const ip = clientIp(req);
   const now = Date.now() / 1000;
 
-  const existingRow = await loadRateLimitRow(ip);
+  const read = await loadRateLimitRow(ip);
+  if (!read.ok) {
+    console.error("could not read ingest_rate_limits; refusing the request", {
+      ip,
+      error: read.reason,
+    });
+    return new Response("rate limiter unavailable, try again later", { status: 503 });
+  }
+  const existingRow = read.row;
   const lockout = checkLockout(existingRow, now);
   if (lockout.locked) {
     return new Response("too many failed signature attempts, try again later", {
@@ -140,7 +152,7 @@ Deno.serve(async (req) => {
   }
 
   if (payload.event !== "job") {
-    // Other event kinds (behavior/motion events) are out of scope for v1 —
+    // Other event kinds (behavior/motion events) are out of scope for v1:
     // see docs/plans/WEB-DASHBOARD-PLAN.md section 3 item 8. Accept and
     // no-op rather than making the desktop app's webhook retry forever.
     return new Response("ok (event kind not stored)", { status: 200 });

@@ -10,13 +10,17 @@ Usage:
     uv run python scripts/download_enhance_models.py espcn edsr # just these
     uv run python scripts/download_enhance_models.py --dest D:\\models
 
-Safe to re-run: an already-present file (matched by name) is skipped unless
---force is given.
+Safe to re-run: an already-present file whose SHA-256 matches is skipped
+unless --force is given. Every download is checked against a pinned SHA-256
+before it is kept.
 
 Author: Bloodawn (KheivenD), 2026-09-24 (M0 TASK - real AI-enhance models).
 """
 
 import argparse
+import hashlib
+import os
+import shutil
 import sys
 import urllib.error
 import urllib.request
@@ -24,52 +28,91 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent.parent
 
-# (filename, source URL, approx size for the progress message)
+# Pinned upstream commits: a "master" URL changes whenever that repo changes
+# (or changes hands). To update a model, bump the commit, download the file,
+# and replace its SHA-256 below.
+_RAW = "https://raw.githubusercontent.com"
+_ESPCN = f"{_RAW}/fannymonori/TF-ESPCN/5c628eca82028161a53e1265cc3a5b571ab8625f/export"
+_FSRCNN = f"{_RAW}/Saafke/FSRCNN_Tensorflow/6a4812c4ef1c4f5947d79beafa32a05a6eb4a94d/models"
+_EDSR = f"{_RAW}/Saafke/EDSR_Tensorflow/06c7bd65b0305c2955328f8f2721ea86c341f660/models"
+_LAPSRN = f"{_RAW}/fannymonori/TF-LapSRN/fc51c90af1b5801a357abc919160d7ff4f24b997/export"
+_RESRGAN = "https://github.com/xinntao/Real-ESRGAN/releases/download"
+
+# (filename, source URL, SHA-256, approx size for the progress message).
+# The .pth files are pickles that torch.load runs as code, so a file whose
+# hash does not match is never kept.
 _FILES = {
     "espcn": [
-        ("ESPCN_x2.pb", "https://github.com/fannymonori/TF-ESPCN/raw/master/export/ESPCN_x2.pb", "86 KB"),
-        ("ESPCN_x3.pb", "https://github.com/fannymonori/TF-ESPCN/raw/master/export/ESPCN_x3.pb", "92 KB"),
-        ("ESPCN_x4.pb", "https://github.com/fannymonori/TF-ESPCN/raw/master/export/ESPCN_x4.pb", "100 KB"),
+        ("ESPCN_x2.pb", f"{_ESPCN}/ESPCN_x2.pb",
+         "59f77351e1d7c0057bf6fe088b4a8a07e42c468c8c8aebb674a6b4ea1823221d", "86 KB"),
+        ("ESPCN_x3.pb", f"{_ESPCN}/ESPCN_x3.pb",
+         "0e667db7a431d14c32568ed79bf21701a64df8b1d162e48ca1f8800affe2c2b3", "92 KB"),
+        ("ESPCN_x4.pb", f"{_ESPCN}/ESPCN_x4.pb",
+         "e403f06309229cf36009cd8fb0da032ba7643fae9f15cf94fe562e8edf8fef47", "100 KB"),
     ],
     "fsrcnn": [
-        ("FSRCNN_x2.pb", "https://github.com/Saafke/FSRCNN_Tensorflow/raw/master/models/FSRCNN_x2.pb", "39 KB"),
-        ("FSRCNN_x3.pb", "https://github.com/Saafke/FSRCNN_Tensorflow/raw/master/models/FSRCNN_x3.pb", "40 KB"),
-        ("FSRCNN_x4.pb", "https://github.com/Saafke/FSRCNN_Tensorflow/raw/master/models/FSRCNN_x4.pb", "42 KB"),
+        ("FSRCNN_x2.pb", f"{_FSRCNN}/FSRCNN_x2.pb",
+         "366b33f0084c7b3f2bf6724f0a2c77bca94fcec9d7b6d72389d330073b380d5c", "39 KB"),
+        ("FSRCNN_x3.pb", f"{_FSRCNN}/FSRCNN_x3.pb",
+         "efd38655a815908c6c8954db6052f128e76a735f1de657894c477d0dc0b64481", "40 KB"),
+        ("FSRCNN_x4.pb", f"{_FSRCNN}/FSRCNN_x4.pb",
+         "5c68d18db561aed8ead4ffedf1b897ea615baaf60ebf6c35f8e641f8fa4a21bf", "42 KB"),
     ],
     "edsr": [
-        ("EDSR_x2.pb", "https://github.com/Saafke/EDSR_Tensorflow/raw/master/models/EDSR_x2.pb", "37 MB"),
-        ("EDSR_x3.pb", "https://github.com/Saafke/EDSR_Tensorflow/raw/master/models/EDSR_x3.pb", "37 MB"),
-        ("EDSR_x4.pb", "https://github.com/Saafke/EDSR_Tensorflow/raw/master/models/EDSR_x4.pb", "37 MB"),
+        ("EDSR_x2.pb", f"{_EDSR}/EDSR_x2.pb",
+         "585623221baa070279a0d1e7e113a4c3faba0f318ca7fdd9a65d9afc0763d9b4", "37 MB"),
+        ("EDSR_x3.pb", f"{_EDSR}/EDSR_x3.pb",
+         "3baa3740fdb8ee9c52f1a41d69fa74cb9feef0fa9bfeec24f0ee58b928068e9a", "37 MB"),
+        ("EDSR_x4.pb", f"{_EDSR}/EDSR_x4.pb",
+         "dd35ce3cae53ecee2d16045e08a932c3e7242d641bb65cb971d123e06904347f", "37 MB"),
     ],
     "lapsrn": [
-        ("LapSRN_x2.pb", "https://github.com/fannymonori/TF-LapSRN/raw/master/export/LapSRN_x2.pb", "1.3 MB"),
-        ("LapSRN_x4.pb", "https://github.com/fannymonori/TF-LapSRN/raw/master/export/LapSRN_x4.pb", "2.6 MB"),
-        ("LapSRN_x8.pb", "https://github.com/fannymonori/TF-LapSRN/raw/master/export/LapSRN_x8.pb", "3.9 MB"),
+        ("LapSRN_x2.pb", f"{_LAPSRN}/LapSRN_x2.pb",
+         "f59c86e6835bbca646dbd81588f07820dfe3bd09e3702976ae2d90b5fc0f0b21", "1.3 MB"),
+        ("LapSRN_x4.pb", f"{_LAPSRN}/LapSRN_x4.pb",
+         "d3e95c93cafae5ce5a8ed57ce9abf07f2de58da8c5d6d656b766774969835ee2", "2.6 MB"),
+        ("LapSRN_x8.pb", f"{_LAPSRN}/LapSRN_x8.pb",
+         "a00211938b2b4c7d23691525a9267d9d0bbb345cdb9f38a7fc917414a5a1884f", "3.9 MB"),
     ],
     "realesrgan": [
-        ("RealESRGAN_x4plus.pth",
-         "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth", "64 MB"),
+        ("RealESRGAN_x4plus.pth", f"{_RESRGAN}/v0.1.0/RealESRGAN_x4plus.pth",
+         "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1", "64 MB"),
     ],
     "realesrnet": [
-        ("RealESRNet_x4plus.pth",
-         "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.1/RealESRNet_x4plus.pth", "64 MB"),
+        ("RealESRNet_x4plus.pth", f"{_RESRGAN}/v0.1.1/RealESRNet_x4plus.pth",
+         "a820b9bde89a874d7599d545567308ce6c128fc8754a53208eda016d40aa81df", "64 MB"),
     ],
 }
 
 
-def _download(url: str, dest: Path, size_hint: str) -> bool:
+def _sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _download(url: str, dest: Path, sha256: str, size_hint: str) -> bool:
+    """Download to a temp file, check the hash, then move it into place."""
     print(f"  {dest.name:<24} ({size_hint}) ... ", end="", flush=True)
+    tmp = dest.with_name(dest.name + ".part")
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "svcs-enhance-model-fetcher"})
-        with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as out:
-            out.write(resp.read())
-        print(f"OK ({dest.stat().st_size:,} bytes)")
-        return True
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as exc:
+        with urllib.request.urlopen(req, timeout=60) as resp, open(tmp, "wb") as out:
+            shutil.copyfileobj(resp, out)
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
         print(f"FAILED ({exc})")
-        if dest.exists():
-            dest.unlink()  # don't leave a partial/empty file behind
+        tmp.unlink(missing_ok=True)  # don't leave a partial file behind
         return False
+    got = _sha256_of(tmp)
+    if got != sha256:
+        print(f"REFUSED (SHA-256 {got[:12]}... does not match the pinned {sha256[:12]}...)")
+        tmp.unlink(missing_ok=True)
+        return False
+    os.replace(tmp, dest)
+    print(f"OK ({dest.stat().st_size:,} bytes, SHA-256 verified)")
+    return True
 
 
 def main() -> int:
@@ -100,13 +143,15 @@ def main() -> int:
     fail_count = 0
     skip_count = 0
     for model in wanted:
-        for filename, url, size_hint in _FILES[model]:
+        for filename, url, sha256, size_hint in _FILES[model]:
             dest = dest_dir / filename
             if dest.exists() and not args.force:
-                print(f"  {filename:<24} already present, skipping (use --force to redo)")
-                skip_count += 1
-                continue
-            if _download(url, dest, size_hint):
+                if _sha256_of(dest) == sha256:
+                    print(f"  {filename:<24} already present and verified, skipping")
+                    skip_count += 1
+                    continue
+                print(f"  {filename:<24} present but its SHA-256 does not match; replacing")
+            if _download(url, dest, sha256, size_hint):
                 ok_count += 1
             else:
                 fail_count += 1
@@ -115,7 +160,8 @@ def main() -> int:
     if fail_count:
         print("A failed model falls back to bicubic honestly - see the SR ENHANCE chip "
               "in the dashboard - it just won't be the AI you picked. Re-run this script "
-              "to retry, or fetch the URL manually (see DEV.md -> 'Enhancement Module Setup').")
+              "to retry, or fetch the URL manually and compare its SHA-256 with the one in this "
+              "script (see DEV.md -> 'Enhancement Module Setup').")
     return 1 if fail_count else 0
 
 

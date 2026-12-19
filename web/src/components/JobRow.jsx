@@ -28,7 +28,7 @@ export default function JobRow({ job, ownerLabel }) {
         <td className="py-2 pr-4 text-sm text-slate-500">{ownerLabel}</td>
       )}
       <td className="py-2 pr-4 text-sm text-slate-500">
-        {job.ended_at ? new Date(job.ended_at).toLocaleString() : "—"}
+        {job.ended_at ? new Date(job.ended_at).toLocaleString() : "-"}
       </td>
       <td className="py-2 pr-4">
         <span
@@ -40,10 +40,10 @@ export default function JobRow({ job, ownerLabel }) {
       <td className="py-2 pr-4 text-sm text-slate-500">
         {formatBytes(job.bytes_in)} → {formatBytes(job.bytes_out)}
         {saved !== null && saved > 0 && (
-          <span className="ml-1 text-emerald-600">({Math.round(saved * 100)}% saved)</span>
+          <span className="ml-1 text-emerald-700">({Math.round(saved * 100)}% saved)</span>
         )}
       </td>
-      <td className="py-2 text-sm text-slate-400">{job.elapsed_s ? `${job.elapsed_s}s` : "—"}</td>
+      <td className="py-2 text-sm text-slate-600">{job.elapsed_s ? `${job.elapsed_s}s` : "-"}</td>
     </tr>
   );
 }

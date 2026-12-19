@@ -6,7 +6,7 @@ Postgres row-level security, not by trusting the browser), and a per-user
 job history synced up from the desktop app.
 
 **This does not replace the desktop app.** All the actual video compression
-still happens there — OpenCV, FFmpeg, the ROI encoder, all of it needs a
+still happens there: OpenCV, FFmpeg, the ROI encoder, all of it needs a
 real machine and a real filesystem, and none of that runs on Netlify or in
 a browser. This is purely a "here's what you've already compressed" view,
 plus accounts, so more than one person can each see only their own jobs.
@@ -21,7 +21,7 @@ Neither can run a long-lived compression pipeline. So the architecture is:
   history exactly as it does today;
 - it POSTs a small JSON summary of each finished job (not the video
   itself) to a Supabase Edge Function whenever one finishes, using the
-  webhook feature it already has (Settings → Webhook — no code changes
+  webhook feature it already has (Settings → Webhook; no code changes
   needed in the desktop app, just a URL and a secret);
 - that Edge Function verifies the request really came from a known
   desktop install and writes one row into a `jobs` table, tagged with
@@ -30,7 +30,7 @@ Neither can run a long-lived compression pipeline. So the architecture is:
   Supabase's client, and Postgres RLS (not this app's code) makes sure a
   signed-in user only ever sees their own rows unless they're an admin.
 
-## One-time setup (you, not Claude — account creation can't be automated)
+## One-time setup (you, not Claude: account creation can't be automated)
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. In the Supabase dashboard's SQL Editor, paste the entire contents of
@@ -50,7 +50,7 @@ Neither can run a long-lived compression pipeline. So the architecture is:
    session, since it's a background process with nobody logged in.
 4. In Supabase's Settings → API page, copy the Project URL and the
    `anon` `public` key into `web/.env` (copy `.env.example` first). Never
-   put the `service_role` key here — the Edge Function already has it
+   put the `service_role` key here: the Edge Function already has it
    automatically, and it must never reach the browser.
 5. To become an admin yourself: sign up once through the app, then in
    Supabase's SQL Editor run
@@ -83,7 +83,7 @@ Recorded here now that each has been deliberately decided:
 
 - **Guest role scope: guests see nothing at all, not even their own
   data, until an explicit share feature exists.** Not "the safe default
-  that happened to fall out of RLS" — the draft's policies didn't
+  that happened to fall out of RLS": the draft's policies didn't
   actually check role at all, so a guest with their own connected
   desktop app and synced jobs would have seen exactly what an operator
   sees. Fixed with an explicit `current_role() <> 'guest'` check on the
@@ -91,7 +91,7 @@ Recorded here now that each has been deliberately decided:
   adversarial tests in `supabase/tests/rls/01_adversarial.sql`), so a
   guest cannot read or create anything, full stop, in this MVP. A future
   "share this job/view with a guest" feature needs its own explicit
-  policy when it's built — never by loosening the operator policy to
+  policy when it's built, never by loosening the operator policy to
   quietly include guests.
 - **Non-job events (behavior/motion) are out of scope for v1, by
   decision, not by silent no-op.** `event_webhook.py` sends both `"job"`
@@ -103,10 +103,10 @@ Recorded here now that each has been deliberately decided:
   the way job summaries have, and the desktop app already has its own
   notification paths for those (`push_notify.py`, the in-app UI). If
   behavior-event history in the dashboard is wanted later, it needs its
-  own table, its own RLS policies, and its own adversarial test pass —
+  own table, its own RLS policies, and its own adversarial test pass:
   not a quiet addition to the jobs table.
 - **No media hosting.** Only text metadata ever reaches Supabase (name,
-  sizes, timing, status) — never the video itself, never a thumbnail.
+  sizes, timing, status), never the video itself, never a thumbnail.
   Supabase Storage has real per-GB storage and egress cost that scales
   with exactly the kind of usage this dashboard would otherwise
   encourage, and video/thumbnail bytes raise the same "who else can see
@@ -121,7 +121,7 @@ Promoting or demoting a user's role goes through the `admin_set_role(
 target_user uuid, new_role text)` Postgres function (see
 `supabase/schema.sql`), callable via
 `supabase.rpc('admin_set_role', {...})` from an admin's signed-in
-session — never a direct `UPDATE` of `profiles.role`, which is no longer
+session, never a direct `UPDATE` of `profiles.role`, which is no longer
 possible even for a user's own row (see `web/SECURITY.md`, SVCS-WEB-002).
 The Admin dashboard's user list has a role picker wired to this RPC (see
 `src/pages/AdminDashboard.jsx`), replacing the manual-SQL-editor-only

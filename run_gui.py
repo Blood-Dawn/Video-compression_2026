@@ -165,7 +165,9 @@ def _ensure_extras_installed(extras: list[str], skip: bool = False) -> None:
         print("         or install the 'enhance' extra yourself: uv sync --extra enhance")
         return
 
-    cmd = [uv, "sync"]
+    # --inexact: only add the extras. A plain sync removes every package not
+    # in uv.lock, which uninstalls the plate reader install_plates.ps1 adds.
+    cmd = [uv, "sync", "--inexact"]
     for ex in extras:
         cmd.extend(["--extra", ex])
     print(f"  [sync] {' '.join(cmd)}")
@@ -347,7 +349,14 @@ def main():
         Timer(1.2, _open_browser, args=[args.host, args.port]).start()
 
     try:
-        from src.gui import tls_cert
+        # Same import order as the routes (gui first): with src/ on sys.path,
+        # "src.gui.tls_cert" is a second module object, and the listener
+        # state set on it is invisible to /api/tokens, which then hands the
+        # phone a plain http URL with no fingerprint.
+        try:
+            from gui import tls_cert
+        except ModuleNotFoundError:
+            from src.gui import tls_cert
         _tls = tls_cert.start_https_listener(app, args.host)
         if _tls:
             print(f"  HTTPS for phones: port {_tls['port']}  fingerprint {_tls['fingerprint'][:16]}...")

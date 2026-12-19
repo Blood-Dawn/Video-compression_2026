@@ -60,33 +60,43 @@ function pushNotif(title, msg, type, actions, autoDismissMs) {
   const card = document.createElement('div');
   card.className = 'notif-card notif-' + (type || 'info');
 
-  let actionsHtml = '';
+  // Title, message and labels are text, never markup: callers pass server
+  // errors, file names and GitHub release notes straight through.
+  const body = document.createElement('div');
+  body.className = 'notif-body';
+  const titleEl = document.createElement('div');
+  titleEl.className = 'notif-title';
+  titleEl.textContent = title == null ? '' : String(title);
+  const msgEl = document.createElement('div');
+  msgEl.className = 'notif-msg';
+  msgEl.style.whiteSpace = 'pre-line';
+  msgEl.textContent = msg == null ? '' : String(msg);
+  body.appendChild(titleEl);
+  body.appendChild(msgEl);
+
   if (actions && actions.length) {
-    actionsHtml = '<div class="notif-actions">';
-    actions.forEach(function(a, i) {
-      actionsHtml += '<button class="notif-btn" data-ai="' + i + '">' + a.label + '</button>';
+    const actionsEl = document.createElement('div');
+    actionsEl.className = 'notif-actions';
+    actions.forEach(function(a) {
+      const btn = document.createElement('button');
+      btn.className = 'notif-btn';
+      btn.textContent = a.label == null ? '' : String(a.label);
+      btn.addEventListener('click', function() { a.fn(); });
+      actionsEl.appendChild(btn);
     });
-    actionsHtml += '</div>';
+    body.appendChild(actionsEl);
   }
 
-  card.innerHTML =
-    '<div class="notif-body">' +
-      '<div class="notif-title">' + title + '</div>' +
-      '<div class="notif-msg">' + msg + '</div>' +
-      actionsHtml +
-    '</div>' +
-    '<button class="notif-close" title="Dismiss">&times;</button>';
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'notif-close';
+  closeBtn.title = 'Dismiss';
+  closeBtn.textContent = '\u00d7';
+  card.appendChild(body);
+  card.appendChild(closeBtn);
 
   dock.appendChild(card);
 
-  // Wire action buttons
-  if (actions && actions.length) {
-    card.querySelectorAll('.notif-btn').forEach(function(btn) {
-      const idx = parseInt(btn.dataset.ai, 10);
-      btn.addEventListener('click', function() { actions[idx].fn(); });
-    });
-  }
-  card.querySelector('.notif-close').addEventListener('click', function() {
+  closeBtn.addEventListener('click', function() {
     card.style.opacity = '0';
     card.style.transition = 'opacity 0.2s';
     setTimeout(function() { card.remove(); }, 220);
@@ -279,14 +289,21 @@ function _demoRenderResults(result) {
     return;
   }
 
-  list.innerHTML = items.map(function(it) {
-    const safeUrl   = it.url.replace(/'/g, "\\'");
-    const safeLabel = it.label.replace(/'/g, "\\'");
-    return '<div style="display:flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size:0.75rem;">' +
-             '<span style="flex:1;color:var(--text);">' + it.label + '</span>' +
-             '<button class="btn-play-sm" onclick="_demoPlayResult(\'' + safeUrl + '\',\'' + safeLabel + '\')">&#9654; PLAY</button>' +
-           '</div>';
-  }).join('');
+  list.textContent = '';
+  items.forEach(function(it) {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size:0.75rem;';
+    const label = document.createElement('span');
+    label.style.cssText = 'flex:1;color:var(--text);';
+    label.textContent = it.label;
+    const btn = document.createElement('button');
+    btn.className = 'btn-play-sm';
+    btn.textContent = '\u25b6 PLAY';
+    btn.addEventListener('click', function() { _demoPlayResult(it.url, it.label); });
+    row.appendChild(label);
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
   panel.style.display = '';
 }
 
@@ -382,64 +399,6 @@ function showDemoPanel() {}
 function closeDemoPanel() { _demoHideProgress(); }
 function renderDemoResult(result) { _demoNotifyDone(result); }
 function loadDemoVideo() {}
-
-// ── Demo comparison videos in SEARCH tab ─────────────────────
-async function loadSearchDemoVideos() {
-  const body  = document.getElementById('search-demo-body');
-  const count = document.getElementById('search-demo-count');
-  if (!body) return;
-  try {
-    const res  = await fetch('/api/demo/history');
-    if (!res.ok) { body.innerHTML = '<div style="font-family:var(--mono);font-size:0.75rem;color:var(--text-dim);padding:0.5rem 0;">Could not load demo runs.</div>'; return; }
-    const runs = await res.json();
-
-    if (!runs.length) {
-      body.innerHTML = '<div style="font-family:var(--mono);font-size:0.75rem;color:var(--text-dim);padding:0.5rem 0;">No demo runs found. Run a demo from Home to generate comparison videos.</div>';
-      if (count) count.textContent = '';
-      return;
-    }
-
-    // Flatten all videos from all runs into a list
-    const allVids = [];
-    runs.forEach(r => {
-      const date = r.ts ? new Date(r.ts * 1000).toLocaleString() : ' - ';
-      if (r.split_screen) {
-        allVids.push({ label: 'Split Screen', run: r.dir, date, url: r.split_screen, modes: r.modes });
-      }
-      for (const [mode, views] of Object.entries(r.videos || {})) {
-        for (const [view, url] of Object.entries(views || {})) {
-          if (url) allVids.push({ label: `${mode.toUpperCase()} / ${view}`, run: r.dir, date, url, modes: r.modes });
-        }
-      }
-    });
-
-    if (count) count.textContent = allVids.length + ' video' + (allVids.length !== 1 ? 's' : '') + ' in ' + runs.length + ' run' + (runs.length !== 1 ? 's' : '');
-
-    const rows = allVids.map(v => `<tr>
-        <td style="color:var(--text-dim);font-size:0.75rem;">${v.run}</td>
-        <td>${(v.modes || []).map(m => m.toUpperCase()).join(', ')}</td>
-        <td style="color:var(--teal);">${v.label}</td>
-        <td style="color:var(--text-dim);font-size:0.75rem;">${v.date}</td>
-        <td><button class="btn-play-sm" onclick="playSearchDemoVid(${JSON.stringify(v.url)})">▶ PLAY</button></td>
-      </tr>`).join('');
-    body.innerHTML = '<table class="demo-history-table" style="width:100%;">' +
-      '<thead><tr><th>Run</th><th>Modes</th><th>Video</th><th>Date</th><th></th></tr></thead><tbody>' +
-      rows + '</tbody></table>';
-  } catch(e) {
-    body.innerHTML = '<div style="font-family:var(--mono);font-size:0.75rem;color:var(--text-dim);padding:0.5rem 0;">[!] Error loading demo videos: ' + e.message + '</div>';
-  }
-}
-
-function playSearchDemoVid(url) {
-  const wrap  = document.getElementById('search-preview-wrap');
-  const video = document.getElementById('search-preview-video');
-  if (!wrap || !video) return;
-  wrap.style.display = '';
-  _setVideoSrc(video, url);
-  video.load();
-  video.play().catch(() => {});
-  wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
 
 // ── Demo history (stubs - history UI removed, notifications used instead) ──
 async function loadDemoHistory() { /* no-op: history shown via notifications */ }

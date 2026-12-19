@@ -1,0 +1,3 @@
+3.3.0-dev:
+- Secure connection to the desktop: the app talks to the dashboard over HTTPS and trusts only the certificate it was paired with
+- Pairing takes a pairing code plus the certificate fingerprint

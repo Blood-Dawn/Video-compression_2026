@@ -172,10 +172,25 @@ async function generateKeyFile() {
   if (panelResult)   { panelResult.textContent = 'Generating…'; panelResult.style.color = 'var(--text-dim)'; }
 
   try {
-    const res  = await fetch('/api/keygen', { method: 'POST',
+    const post = (overwrite) => fetch('/api/keygen', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename }) });
-    const data = await res.json();
+      body: JSON.stringify({ filename, overwrite }) });
+    let res  = await post(false);
+    let data = await res.json();
+    // The server never replaces a key on its own. Ask first, because clips
+    // encrypted with the old key need it to decrypt.
+    if (res.status === 409 && data.exists) {
+      const ok = window.confirm(data.error + '\n\nReplace it? The old key is kept next to it as a '
+        + '.replaced backup so those clips can still be decrypted.');
+      if (!ok) {
+        const msg = 'Kept the existing key: ' + data.path;
+        if (sidebarResult) { sidebarResult.textContent = msg; sidebarResult.style.color = 'var(--text-dim)'; }
+        if (panelResult)   { panelResult.textContent = msg; panelResult.style.color = 'var(--text-dim)'; }
+        return;
+      }
+      res  = await post(true);
+      data = await res.json();
+    }
     if (!res.ok) throw new Error(data.error || res.statusText);
 
     // Update sidebar

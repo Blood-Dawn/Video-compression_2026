@@ -212,9 +212,18 @@ class EventEngine:
         prev_c, cur_c = tr.centers[-2], tr.centers[-1]
         out = []
         for ln in self.lines:
-            s1 = _side_of_line(prev_c, tuple(ln["line"]))
-            s2 = _side_of_line(cur_c, tuple(ln["line"]))
+            line = tuple(ln["line"])
+            s1 = _side_of_line(prev_c, line)
+            s2 = _side_of_line(cur_c, line)
             if s1 == 0 or s2 == 0 or (s1 > 0) == (s2 > 0):
+                continue
+            # The flip above only says the infinite line was crossed. The
+            # drawn segment was crossed only if its two ends also lie on
+            # opposite sides of the movement (or one end lies on it).
+            move = (prev_c[0], prev_c[1], cur_c[0], cur_c[1])
+            e1 = _side_of_line((line[0], line[1]), move)
+            e2 = _side_of_line((line[2], line[3]), move)
+            if e1 != 0 and e2 != 0 and (e1 > 0) == (e2 > 0):
                 continue
             if not self._debounced(tr, "line_crossing", str(ln["id"]), t):
                 continue

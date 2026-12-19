@@ -14,6 +14,15 @@ import org.svcs.mobile.ui.theme.SvcsBorder
 import org.svcs.mobile.ui.theme.SvcsSurface
 import org.svcs.mobile.ui.theme.SvcsTextDim
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import org.svcs.mobile.ui.theme.SvcsOrange
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -113,6 +122,15 @@ fun SvcsApp(
      */
     var sessionEpoch by remember { mutableStateOf(0) }
 
+    // Why the saved pairing could not be used, if it could not. The pairing
+    // itself stays saved: a probe that fails at launch (server asleep, phone
+    // off its network) is retried instead of silently becoming "unpaired".
+    var serverProblem by remember { mutableStateOf<ServerProblem?>(null) }
+    var probeAttempt by remember { mutableStateOf(0) }
+    var autoRetries by remember { mutableStateOf(0) }
+    var retryAfterSeconds by remember { mutableStateOf<Int?>(null) }
+    var probedEpoch by remember { mutableStateOf(-1) }
+
     // Same key as the COMPRESS tab below, so this is the same instance: a
     // video shared in from another app lands there even before the pairing
     // probe finishes.
@@ -128,23 +146,34 @@ fun SvcsApp(
     // Restore the saved pairing and ask the server what it can do. Re-runs on
     // re-pair so the new token is picked up in place. The previous session
     // stays on screen while this runs; only the RESULT swaps the UI.
-    LaunchedEffect(sessionEpoch) {
-        val isRepair = checked
+    LaunchedEffect(sessionEpoch, probeAttempt) {
+        // A re-pair is a new epoch; a retry of the same pairing is not.
+        val isRepair = checked && probedEpoch != sessionEpoch
+        if (probedEpoch != sessionEpoch) autoRetries = 0
+        probedEpoch = sessionEpoch
         val url = store.serverUrl()
         val token = store.token()
         val fingerprint = store.fingerprint()
         var newApi: SvcsApiClient? = null
         var newCaps: Capabilities? = null
+        var problem: ServerProblem? = null
+        var retryAfter: Int? = null
         if (!url.isNullOrBlank() && !token.isNullOrBlank()) {
             val client = SvcsApi(url, token, fingerprint)
             val probe = withContext(Dispatchers.IO) { client.probe() }
             if (probe is ProbeResult.Ok) {
                 newApi = client
                 newCaps = probe.capabilities
+            } else {
+                problem = serverProblemFor(probe)
+                retryAfter = (probe as? ProbeResult.RateLimited)?.retryAfterSeconds
             }
         }
         api = newApi
         caps = newCaps
+        serverProblem = problem
+        retryAfterSeconds = retryAfter
+        if (problem == null) autoRetries = 0
         checked = true
         if (newApi == null && tab == Tab.SERVER) tab = Tab.COMPRESS
         // Land in the app after a successful save; the pairing screen's
@@ -153,6 +182,19 @@ fun SvcsApp(
             tab = Tab.SERVER
             serverTab = ServerTab.HOME
         }
+    }
+
+    // Retry a failure that retrying can fix, backing off, and again whenever
+    // the app comes back to the foreground.
+    LaunchedEffect(serverProblem, probeAttempt) {
+        val problem = serverProblem ?: return@LaunchedEffect
+        if (problem.needsRepair) return@LaunchedEffect
+        delay(retryDelaySeconds(autoRetries, retryAfterSeconds) * 1000)
+        autoRetries++
+        probeAttempt++
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (serverProblem?.needsRepair == false) probeAttempt++
     }
 
     // M5 slice: notify when a server job finishes. Polls /api/jobs/recent
@@ -231,6 +273,15 @@ fun SvcsApp(
     }
 
     Scaffold(
+        topBar = {
+            serverProblem?.let { problem ->
+                ServerProblemBanner(
+                    problem = problem,
+                    onRetry = { autoRetries = 0; probeAttempt++ },
+                    onOpenSettings = { tab = Tab.MORE },
+                )
+            }
+        },
         bottomBar = {
             // Icons from the design mockup's bottom bar (SvcsIcons). Before the
             // 2026-09-23 UI pass this passed icon = {} and showed an empty
@@ -288,6 +339,33 @@ fun SvcsApp(
                     }
                 }
             }
+        }
+    }
+}
+
+/** One line over every tab while a saved pairing cannot be used. */
+@Composable
+private fun ServerProblemBanner(problem: ServerProblem, onRetry: () -> Unit, onOpenSettings: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(SvcsSurface)
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            problem.message,
+            style = MaterialTheme.typography.bodySmall,
+            color = SvcsOrange,
+            modifier = Modifier.weight(1f),
+        )
+        if (problem.needsRepair) {
+            TextButton(onClick = onOpenSettings) { Text("Open MORE", color = SvcsAmber) }
+        } else {
+            TextButton(onClick = onRetry) { Text("Retry now", color = SvcsAmber) }
         }
     }
 }

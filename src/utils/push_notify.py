@@ -53,8 +53,10 @@ import contextlib
 import ipaddress
 import json
 import logging
+import ntpath
 import os
 import queue
+import re
 import socket
 import threading
 import time
@@ -555,9 +557,15 @@ def send_test(topic_url: str = None, token: str = None) -> "tuple[bool, str]":
     cfg = load_config()
     if topic_url is not None:
         cfg = dict(cfg)
+        saved_url = str(cfg.get("topic_url") or "").strip()
         cfg["topic_url"] = str(topic_url or "").strip()
         if token is not None:
             cfg["token"] = str(token or "").strip()
+        elif cfg["topic_url"] != saved_url:
+            # The saved token is never shown to the dashboard, so it must not
+            # be sent to a URL that was never saved either: that would let a
+            # test button read it back from a server the caller controls.
+            cfg["token"] = ""
     if not cfg.get("topic_url"):
         return False, "no topic URL is configured"
     return _post(cfg, "SVCS test", "Push is wired up. This is a test message "
@@ -599,18 +607,33 @@ def _human_bytes(n: int) -> str:
     return f"{n:.1f} TB"
 
 
+# A Windows drive or UNC path with any depth, or a POSIX path with at least
+# two segments (so "and/or" in prose is left alone).
+_SEG = r"[^\s\\/:*?\"<>|]"
+_PATH_RE = re.compile(
+    r"(?:[A-Za-z]:[\\/]|\\\\)(?:" + _SEG + r"+[\\/])*" + _SEG + r"*"
+    r"|/(?:" + _SEG + r"+/)+" + _SEG + r"*")
+
+
+def strip_paths(text: str) -> str:
+    """Replace every file path in text with its last segment."""
+    return _PATH_RE.sub(lambda m: ntpath.basename(m.group(0).rstrip("\\/")), text)
+
+
 def _job_message(entry: dict) -> "tuple[str, str, str]":
     """(title, message, tags) for one finished job."""
     status = str(entry.get("status") or "completed").lower()
-    label = str(entry.get("label") or "").strip() or "a run"
+    # Labels are often folder paths and errors often quote FFmpeg's paths;
+    # only the last segment leaves the machine.
+    label = strip_paths(str(entry.get("label") or "").strip()) or "a run"
     elapsed = entry.get("elapsed_s")
     took = f" in {elapsed}s" if elapsed else ""
     if status == "error":
-        err = str(entry.get("error") or "").strip()
+        err = strip_paths(str(entry.get("error") or "").strip())
         detail = f": {err}" if err else ""
         return ("SVCS: compression failed", f"{label} failed{took}{detail}", "x")
     if str(entry.get("kind") or "") == "cap":
-        return ("SVCS: storage cap reached", f"{label}", "warning")
+        return ("SVCS: storage cap reached", label, "warning")
     if status == "stopped":
         return ("SVCS: compression stopped", f"{label} was stopped{took}.", "warning")
     bin_, bout = int(entry.get("bytes_in") or 0), int(entry.get("bytes_out") or 0)

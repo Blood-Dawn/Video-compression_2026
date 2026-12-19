@@ -99,15 +99,17 @@ def _generate(cert_path: Path, key_path: Path) -> None:
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
         .sign(key, hashes.SHA256())
     )
-    key_path.write_bytes(key.private_bytes(
+    try:
+        from gui.secret_key import _replace_atomically
+    except ModuleNotFoundError:  # pragma: no cover - import path shim
+        from src.gui.secret_key import _replace_atomically
+    # Created 0600 from the first byte, then moved into place, so the
+    # unencrypted key is never readable by other local users.
+    _replace_atomically(Path(key_path), key.private_bytes(
         serialization.Encoding.PEM,
         serialization.PrivateFormat.PKCS8,
         serialization.NoEncryption(),
     ))
-    try:
-        os.chmod(key_path, 0o600)
-    except OSError:
-        pass
     cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
 
 

@@ -173,6 +173,12 @@ All redistributed under their original permissive licenses with attribution
 kept in this table; `scripts/download_enhance_models.py` fetches directly
 from these same upstream URLs, it does not re-host anything.
 
+The script pins each source to a commit or release tag and refuses any file
+whose SHA-256 differs from the one it lists (the `.pth` files are pickles,
+so a swapped file would run code). To move to a newer upstream file, change
+the pinned commit, download it once, and replace its hash in `_FILES`. A
+file fetched by hand should be checked against that same hash.
+
 Two real bugs found and fixed 2026-09-24 while wiring this up, worth knowing
 about if SR ever silently stops working again:
 

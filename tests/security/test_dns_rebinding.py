@@ -153,24 +153,33 @@ def test_pin_resolution_ignores_a_rebound_answer_for_the_pinned_host(monkeypatch
     assert after[0][4][0] == "169.254.169.254"
 
 
+def _rebinding_resolver(host, real_getaddrinfo):
+    """A hostile DNS answer: the first lookup of ``host`` (the one
+    validate_push_url makes) returns the test listener on 127.0.0.1. Every
+    later lookup returns 127.0.0.2, where nothing listens, so the request
+    only reaches the listener if the client reuses the validated address
+    instead of resolving again. Returns the resolver and its call log.
+    """
+    calls = []
+
+    def rebinding_getaddrinfo(node, *a, **kw):
+        if node != host:
+            return real_getaddrinfo(node, *a, **kw)
+        calls.append(node)
+        ip = "127.0.0.1" if len(calls) == 1 else "127.0.0.2"
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0))]
+
+    return rebinding_getaddrinfo, calls
+
+
 def test_push_notify_post_reaches_only_the_validated_address(monkeypatch, listener):
     """End-to-end: even when the "live" resolver would rebind a hostname to
     a different address for the connection, _post() still only ever talks
     to the address validate_push_url approved.
     """
     host = "rebind.example.test"
-    real_getaddrinfo = socket.getaddrinfo
-
-    def rebinding_getaddrinfo(node, *a, **kw):
-        if node != host:
-            return real_getaddrinfo(node, *a, **kw)
-        # Always answers with the real test listener - pin_resolution only
-        # ever consults this once per request (at validate_push_url time),
-        # so a call reaching here a second time for the connection itself
-        # would be the bug reopening.
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))]
-
-    monkeypatch.setattr(socket, "getaddrinfo", rebinding_getaddrinfo)
+    resolver, calls = _rebinding_resolver(host, socket.getaddrinfo)
+    monkeypatch.setattr(socket, "getaddrinfo", resolver)
 
     ok, detail = push_notify._post(
         {"topic_url": f"http://{host}:{listener}/svcs-alerts", "token": ""},
@@ -178,20 +187,16 @@ def test_push_notify_post_reaches_only_the_validated_address(monkeypatch, listen
     )
     assert ok is True, detail
     assert _Recorder.received == ["/svcs-alerts"]
+    # One real lookup (validation). The connection used the pinned answer.
+    assert calls == [host]
 
 
 def test_event_webhook_post_reuses_the_same_pinned_guard(monkeypatch, listener):
     """event_webhook._post shares push_notify's guard and pinning, not a
     re-derived copy of it (see the module's own docstring)."""
     host = "rebind.example.test"
-    real_getaddrinfo = socket.getaddrinfo
-
-    def rebinding_getaddrinfo(node, *a, **kw):
-        if node != host:
-            return real_getaddrinfo(node, *a, **kw)
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))]
-
-    monkeypatch.setattr(socket, "getaddrinfo", rebinding_getaddrinfo)
+    resolver, calls = _rebinding_resolver(host, socket.getaddrinfo)
+    monkeypatch.setattr(socket, "getaddrinfo", resolver)
 
     ok, detail = event_webhook._post(
         {"url": f"http://{host}:{listener}/hook", "secret": ""},
@@ -199,6 +204,7 @@ def test_event_webhook_post_reuses_the_same_pinned_guard(monkeypatch, listener):
     )
     assert ok is True, detail
     assert _Recorder.received == ["/hook"]
+    assert calls == [host]
 
 
 def test_pin_resolution_fails_closed_when_family_does_not_match():

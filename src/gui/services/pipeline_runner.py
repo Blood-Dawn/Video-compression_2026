@@ -26,6 +26,10 @@ import time
 from pathlib import Path
 
 try:
+    from utils.redact import scrub_url_credentials
+except ModuleNotFoundError:  # pragma: no cover - import path shim
+    from src.utils.redact import scrub_url_credentials
+try:
     from gui.state import _state_lock, _status
     from gui.logging_setup import log
     from gui.services.gui_state_persist import _save_gui_state
@@ -186,7 +190,7 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
 
     log.info("━" * 60)
     log.info("GUI PIPELINE START")
-    log.info(f"  Input:   {config.get('input_source', '0')}")
+    log.info(f"  Input:   {scrub_url_credentials(config.get('input_source', '0'))}")
     log.info(f"  Mode:    {config.get('mode', 'mode0')}")
     log.info(f"  Output:  {config.get('output_dir', 'outputs/')}")
     log.info("━" * 60)
@@ -355,10 +359,10 @@ def _record_compressed_outputs(config: dict) -> None:
             started = float(_status.get("start_time") or 0.0)
         try:
             from utils import compressed_index as cidx
-            from utils.ffmpeg import ffprobe_path
+            from utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
         except ModuleNotFoundError:  # pragma: no cover - import path shim
             from src.utils import compressed_index as cidx
-            from src.utils.ffmpeg import ffprobe_path
+            from src.utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
         vid_exts = {".mp4", ".mkv", ".avi", ".mov", ".webm"}
         candidates = []  # (mtime, path)
         for p in out_dir.glob(f"{cam}_*"):
@@ -389,7 +393,7 @@ def _record_compressed_outputs(config: dict) -> None:
             return "larger"
         output = max(candidates, key=lambda c: c[0])[1]
         probe = subprocess.run(
-            [ffprobe_path(), "-v", "error", "-select_streams", "v:0",
+            [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-select_streams", "v:0",
              "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(output)],
             capture_output=True, text=True, timeout=30,
         )

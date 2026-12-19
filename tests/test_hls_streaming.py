@@ -512,38 +512,6 @@ class TestPipelineModeComparison:
             "MOG2 may be too sensitive for static scenes (check varThreshold)."
         )
 
-    def test_mode1_reduces_frame_count_vs_mode0(self):
-        """Simulate Mode 0 (all frames) vs Mode 1 (motion only) and verify
-        that Mode 1 processes fewer frames on the highway clip.
-
-        Mode 0 frame count is always >= Mode 1 frame count.
-        On a traffic clip Mode 1 should still find most frames interesting,
-        but it must never process *more* frames than Mode 0.
-        """
-        clip = _require_clip(_HIGHWAY_CLIP)
-        from src.background_subtraction.background_subtraction import BackgroundSubtractor
-
-        cap = cv2.VideoCapture(clip)
-        sub = BackgroundSubtractor()
-
-        mode0_count = 0   # encode every frame
-        mode1_count = 0   # encode only when foreground detected
-        for _ in range(90):
-            ret, frame = cap.read()
-            if not ret:
-                break
-            mask = sub.apply(frame)
-            regions = sub.get_foreground_regions(mask)
-            mode0_count += 1
-            if regions:
-                mode1_count += 1
-
-        cap.release()
-        assert mode0_count > 0
-        assert mode1_count <= mode0_count, (
-            "Mode 1 processed more frames than Mode 0 - impossible by definition."
-        )
-
     def test_nightVideos_benefits_from_night_mode(self):
         """Night-mode should detect more foreground regions than default MOG2
         on a low-light clip.

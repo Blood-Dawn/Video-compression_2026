@@ -19,6 +19,8 @@ Typical flow:
 Author: EGN 4950C Group 16
 """
 
+import hashlib
+import os
 import platform
 import shutil
 import subprocess
@@ -41,6 +43,24 @@ MEDIAMTX_VERSION = "1.9.3"
 _GITHUB_BASE = (
     f"https://github.com/bluenviron/mediamtx/releases/download/v{MEDIAMTX_VERSION}"
 )
+# SHA-256 of each v1.9.3 release archive, recorded from the GitHub release.
+# Bump these together with MEDIAMTX_VERSION or the download is refused.
+MEDIAMTX_SHA256 = {
+    f"mediamtx_v{MEDIAMTX_VERSION}_windows_amd64.zip":
+        "af2ce0dce3201e10c39dae4e6d8e52c983d6940b1fa0fdd7f3d16c87ac764626",
+    f"mediamtx_v{MEDIAMTX_VERSION}_darwin_amd64.tar.gz":
+        "935ed174245004b425a93f6b7c1eac52310d833d4ebbca041d0f19195291eaf6",
+    f"mediamtx_v{MEDIAMTX_VERSION}_darwin_arm64.tar.gz":
+        "562b7f8fe24d9005510efe1d15589119a2bf4e77e6a4d3fe35b1d3f55c75263c",
+    f"mediamtx_v{MEDIAMTX_VERSION}_linux_amd64.tar.gz":
+        "0b885dbfa4ef9c14cd00191c57d90d804255ff50403a28b85ceee7988c535b60",
+    f"mediamtx_v{MEDIAMTX_VERSION}_linux_arm64v8.tar.gz":
+        "f2f02109dd3d88773d7de5ae84385d41041bc9d60d0459eb6c61462cb2da0d1e",
+    f"mediamtx_v{MEDIAMTX_VERSION}_linux_armv7.tar.gz":
+        "387a84bf47a0c3066d0159f84c8b9ea1da73a0233b4fc67f22731bc8001a6f74",
+}
+_DOWNLOAD_TIMEOUT_S = 30
+_CHUNK = 1 << 16
 RTSP_PORT = 8554
 DEFAULT_STREAM = "live"
 
@@ -60,11 +80,54 @@ def _platform_asset() -> tuple[str, str]:
         arch = "amd64"  # safest fallback
 
     if system == "windows":
-        return f"mediamtx_v{MEDIAMTX_VERSION}_windows_{arch}.zip", "mediamtx.exe"
+        # No Windows arm64 build is published; Windows on ARM runs amd64.
+        return f"mediamtx_v{MEDIAMTX_VERSION}_windows_amd64.zip", "mediamtx.exe"
     elif system == "darwin":
+        if arch == "armv7":
+            arch = "amd64"
         return f"mediamtx_v{MEDIAMTX_VERSION}_darwin_{arch}.tar.gz", "mediamtx"
     else:  # linux and everything else
+        if arch == "arm64":
+            arch = "arm64v8"  # the release names its 64-bit ARM Linux build this way
         return f"mediamtx_v{MEDIAMTX_VERSION}_linux_{arch}.tar.gz", "mediamtx"
+
+
+class DownloadIntegrityError(RuntimeError):
+    """The downloaded archive is not the one pinned in MEDIAMTX_SHA256."""
+
+
+def _fetch_verified(url: str, dest: Path, expected_sha256: str,
+                    progress: Callable[[int], None] | None = None) -> None:
+    """Download ``url`` to ``dest`` only if its SHA-256 matches.
+
+    Streams to ``dest.part`` with a socket timeout, so a stalled server
+    raises instead of hanging the worker forever; the part file is removed
+    on any failure and ``dest`` appears only after the hash matched.
+    """
+    part = dest.with_name(dest.name + ".part")
+    digest = hashlib.sha256()
+    try:
+        with urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_S) as resp, \
+                open(part, "wb") as out:
+            total = int(resp.headers.get("Content-Length") or 0)
+            done = 0
+            while True:
+                chunk = resp.read(_CHUNK)
+                if not chunk:
+                    break
+                out.write(chunk)
+                digest.update(chunk)
+                done += len(chunk)
+                if progress and total > 0:
+                    progress(min(100, done * 100 // total))
+        actual = digest.hexdigest()
+        if actual != expected_sha256:
+            raise DownloadIntegrityError(
+                f"{dest.name}: SHA-256 {actual} does not match the pinned value"
+            )
+        os.replace(part, dest)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 # ── Manager ───────────────────────────────────────────────────────────────────
@@ -231,16 +294,19 @@ class RtspServerManager:
         dest_dir = self.tools_dir / "mediamtx"
         dest_dir.mkdir(parents=True, exist_ok=True)
         archive = dest_dir / fname
+        expected = MEDIAMTX_SHA256.get(fname)
+        if expected is None:
+            raise DownloadIntegrityError(
+                f"No pinned checksum for {fname}; this platform is not supported"
+            )
 
-        def _reporthook(block_num: int, block_size: int, total_size: int):
-            if total_size > 0:
-                pct = min(100, int(block_num * block_size * 100 / total_size))
-                with self._lock:
-                    self._download_progress = f"{pct}%"
-                if progress_cb:
-                    progress_cb(f"{pct}%")
+        def _report(pct: int) -> None:
+            with self._lock:
+                self._download_progress = f"{pct}%"
+            if progress_cb:
+                progress_cb(f"{pct}%")
 
-        urllib.request.urlretrieve(url, archive, _reporthook)
+        _fetch_verified(url, archive, expected, _report)
 
         with self._lock:
             self._download_progress = "extracting"

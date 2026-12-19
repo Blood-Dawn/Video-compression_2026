@@ -420,6 +420,10 @@ def media_file(rel_path: str):
     abs_path = (root / rel_path).resolve()
     if root not in abs_path.parents and abs_path != root:
         abort(404)
+    # Same policy as /api/media: the user's media folders, never the repo
+    # source tree (test fixtures, docs screenshots).
+    if not _ps.is_path_allowed(abs_path, _ps.allowed_media_roots()):
+        abort(404)
     if not abs_path.exists() or not abs_path.is_file():
         abort(404)
     # SEC-004: only serve media/preview files - never source, the metadata DB,
@@ -480,16 +484,18 @@ def api_media():
         log.warning("api_media: rejected non-absolute path: %s", p)
         abort(403)
 
-    if not p.exists() or not p.is_file():
-        abort(404)
-    suffix = p.suffix.lower()
-    if suffix not in _VIDEO_MIME:
-        abort(403)
     # SEC-002: confine to the operator's media folders. The dashboard binds
     # 0.0.0.0, so the old "localhost only, already trusted" assumption is false;
     # without this a LAN/CSRF client could read ANY video file on the host.
+    # The confinement and suffix checks run before exists(), so a path outside
+    # the roots gets 403 whether or not it exists (no existence oracle).
     if not _ps.is_path_allowed(p, _ps.allowed_media_roots()):
         abort(403)
+    suffix = p.suffix.lower()
+    if suffix not in _VIDEO_MIME:
+        abort(403)
+    if not p.exists() or not p.is_file():
+        abort(404)
 
     mime = _VIDEO_MIME[suffix]
     file_size = p.stat().st_size
@@ -545,9 +551,15 @@ def api_media():
 def api_browse():
     """Open a native OS file-picker dialog on the HOST machine.
 
-    Only useful when the browser is on the same machine as the server.
-    Remote users should use /api/upload instead.
+    Only useful when the browser is on the same machine as the server, so a
+    request from any other address (a paired phone, another LAN computer) gets
+    403: it would pop a dialog on someone else's screen and hold a request
+    thread for up to five minutes. Remote users should use /api/upload instead.
     """
+    addr = request.remote_addr or ""
+    if not (addr == "::1" or addr.startswith(("127.", "::ffff:127."))):
+        return jsonify({"error": "Browse opens a file picker on the server's own "
+                                 "screen; use Upload from this device."}), 403
     try:
         from gui.native_dialog import pick_file
     except ModuleNotFoundError:  # pragma: no cover - import path shim
@@ -683,12 +695,23 @@ def api_upload():
 
     dest = upload_dir / safe_name
     try:
-        # Avoid clobbering existing files by appending a counter.
+        # Claim the name with exclusive create ("xb"), appending a counter
+        # while it is taken. An exists() check followed by a save let two
+        # uploads with the same name (phone and browser) pick the same file.
         counter = 1
-        while dest.exists():
-            dest = upload_dir / f"{stem}_{counter}{suffix}"
-            counter += 1
-        f.save(str(dest))
+        while True:
+            try:
+                out = open(dest, "xb")
+                break
+            except FileExistsError:
+                dest = upload_dir / f"{stem}_{counter}{suffix}"
+                counter += 1
+        try:
+            with out:
+                f.save(out)
+        except BaseException:
+            dest.unlink(missing_ok=True)
+            raise
     except OSError as exc:
         # Illegal characters on Windows, a path-length limit even after the
         # trim, or a full disk: a clean 400, not a 500 with a stack trace.

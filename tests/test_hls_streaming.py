@@ -52,12 +52,16 @@ def _require_clip(p: Path) -> str:
 # ──────────────────────────────────────────────
 
 @pytest.fixture(autouse=True)
-def reset_hls_state(tmp_path):
+def reset_hls_state(tmp_path, monkeypatch):
     """Reset all HLS global state before and after each test.
 
     Points the default output_dir at a fresh tmp_path so tests never read or
     write to a real outputs/hls/ directory on the developer's machine.
+    /api/hls/start only accepts an output_dir inside the media folders, so
+    tmp_path is declared one for the test.
     """
+    from gui.routes import hls_bp as _hls_bp_mod
+    monkeypatch.setattr(_hls_bp_mod, "allowed_media_roots", lambda: [tmp_path])
 
     def _reset():
         # Signal the annotator thread to stop

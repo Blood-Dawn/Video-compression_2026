@@ -130,7 +130,7 @@ def api_mint_token():
     log.info("Device token minted: label=%r id=%s expires=%s",
              rec.label, rec.id, rec.expires_at or "never")
     https_url, fingerprint = _https_info()
-    return jsonify({
+    resp = jsonify({
         "token": secret,          # shown once; the client must store it now
         "id": rec.id,
         "label": rec.label,
@@ -140,7 +140,10 @@ def api_mint_token():
         "http_url": _server_url(),
         "fingerprint": fingerprint,
         "warning": "Copy this token now. It cannot be shown again.",
-    }), 201
+    })
+    # The one-time secret must not stay in a browser or proxy cache.
+    resp.headers["Cache-Control"] = "no-store"
+    return resp, 201
 
 
 @tokens_bp.route("/api/auth/tokens/<token_id>", methods=["DELETE"])

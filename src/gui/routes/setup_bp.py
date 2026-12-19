@@ -36,6 +36,7 @@ try:
     from gui.routes.tokens_bp import _require_password_auth
     # Re-exported for tests/test_setup.py.
     from utils.version import APP_VERSION  # noqa: F401
+    from gui.auth import password_only
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.logging_setup import log
     from src.gui.services.cloud_detection import list_destinations, _default_output_dir
@@ -47,6 +48,7 @@ except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.utils.paths import reset_state
     from src.gui.routes.tokens_bp import _require_password_auth
     from src.utils.version import APP_VERSION  # noqa: F401
+    from src.gui.auth import password_only
 
 setup_bp = Blueprint("setup", __name__)
 
@@ -80,6 +82,7 @@ def api_setup_destinations():
 
 
 @setup_bp.route("/api/setup/choose", methods=["POST"])
+@password_only
 def api_setup_choose():
     """Persist the user's explicit destination choice and finish Setup.
 

@@ -297,16 +297,16 @@ class FrameSource:
         Universal for any container FFmpeg can demux (R4 Phase 6).
         """
         try:
-            from utils.ffmpeg import ffmpeg_path, ffprobe_path, ffmpeg_available
+            from utils.ffmpeg import ffmpeg_path, ffprobe_path, ffmpeg_available, LOCAL_INPUT_PROTOCOLS
         except ModuleNotFoundError:  # pragma: no cover - import path shim
-            from src.utils.ffmpeg import ffmpeg_path, ffprobe_path, ffmpeg_available
+            from src.utils.ffmpeg import ffmpeg_path, ffprobe_path, ffmpeg_available, LOCAL_INPUT_PROTOCOLS
         if not ffmpeg_available():
             return False
 
         # 1) Probe stream geometry (width/height/fps/frame count).
         try:
             probe = subprocess.run(
-                [ffprobe_path(), "-v", "error", "-select_streams", "v:0",
+                [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-select_streams", "v:0",
                  "-show_entries", "stream=width,height,r_frame_rate,nb_frames",
                  "-of", "json", str(path)],
                 capture_output=True, text=True, timeout=30,
@@ -327,7 +327,7 @@ class FrameSource:
         # 2) Spawn FFmpeg to emit raw BGR24 frames on stdout.
         try:
             proc = subprocess.Popen(
-                [ffmpeg_path(), "-v", "error", "-nostdin", "-i", str(path),
+                [ffmpeg_path(), "-v", "error", "-nostdin", *LOCAL_INPUT_PROTOCOLS, "-i", str(path),
                  "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             )

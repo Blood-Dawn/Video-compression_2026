@@ -45,12 +45,13 @@ def _require_password_auth():
 @webhook_bp.route("/api/webhook/config", methods=["GET", "POST"])
 def api_webhook_config():
     """Read or replace the webhook settings."""
-    if request.method == "GET":
-        return jsonify({"config": event_webhook.public_config()})
-
+    # GET too: the stored URL can carry a token in its path or query.
     denied = _require_password_auth()
     if denied is not None:
         return denied
+    if request.method == "GET":
+        return jsonify({"config": event_webhook.public_config()})
+
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object"}), 400

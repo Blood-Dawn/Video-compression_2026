@@ -210,7 +210,10 @@ async function checkDependencies() {
       const mark = d.present ? "[ok]" : "[missing]";
       return mark + " " + k + (d.present && d.path ? " - " + d.path : "");
     });
-    if (out) out.innerHTML = lines.join("<br>");
+    if (out) {
+      out.style.whiteSpace = "pre-line";
+      out.textContent = lines.join("\n");
+    }
   } catch (e) {
     if (out) out.textContent = "Could not check dependencies.";
   }

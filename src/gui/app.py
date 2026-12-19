@@ -231,6 +231,14 @@ def register_blueprints(flask_app: Flask, edition: str | None = None) -> None:
 
 register_blueprints(app)
 
+# Host allow-list (S06-009): blocks DNS rebinding, which the Origin check in
+# the CSRF guard cannot see because Origin and Host then name the same site.
+try:
+    from gui.host_guard import install_host_guard
+except ModuleNotFoundError:  # pragma: no cover - import path shim
+    from src.gui.host_guard import install_host_guard
+install_host_guard(app)
+
 # CSRF guard (SEC-001): same-origin check on state-changing requests, installed
 # on the module app so the test client and every entry point are protected.
 # Non-browser clients (no Origin/Referer) are allowed.

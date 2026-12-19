@@ -40,6 +40,7 @@ import org.svcs.mobile.ui.theme.SvcsSurface2
 import org.svcs.mobile.ui.theme.SvcsTextDim
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.lifecycle.compose.LifecycleStartEffect
 
 /**
  * EVENTS tab (R6 Track A): behavior events + the zone/line editor.
@@ -54,6 +55,12 @@ import androidx.compose.material3.minimumInteractiveComponentSize
  */
 @Composable
 fun EventsScreen(vm: EventsViewModel) {
+    // Poll only while this screen is started: leaving the tab or putting the
+    // app in the background stops the traffic.
+    LifecycleStartEffect(vm) {
+        vm.start()
+        onStopOrDispose { vm.stop() }
+    }
     val state by vm.state.collectAsState()
     var editing by remember { mutableStateOf(false) }
 

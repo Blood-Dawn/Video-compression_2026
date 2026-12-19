@@ -35,12 +35,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 try:
-    from utils.ffmpeg import ffmpeg_path, ffmpeg_available
+    from utils.ffmpeg import ffmpeg_path, ffmpeg_available, LOCAL_INPUT_PROTOCOLS
     from utils.metrics import compute_vmaf
     from utils import paths as _paths
     from utils.compressed_index import signature as _source_signature
 except ModuleNotFoundError:  # pragma: no cover - import path shim
-    from src.utils.ffmpeg import ffmpeg_path, ffmpeg_available
+    from src.utils.ffmpeg import ffmpeg_path, ffmpeg_available, LOCAL_INPUT_PROTOCOLS
     from src.utils.metrics import compute_vmaf
     from src.utils import paths as _paths
     from src.utils.compressed_index import signature as _source_signature
@@ -182,12 +182,12 @@ def cache_put(source, codec: str, preset: str, target: float,
 def _probe_duration(source) -> float | None:
     """Source duration in seconds via ffprobe, or None."""
     try:
-        from utils.ffmpeg import ffprobe_path
+        from utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
     except ModuleNotFoundError:  # pragma: no cover - import path shim
-        from src.utils.ffmpeg import ffprobe_path
+        from src.utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
     try:
         proc = subprocess.run(
-            [ffprobe_path(), "-v", "error", "-show_entries", "format=duration",
+            [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-show_entries", "format=duration",
              "-of", "default=nw=1:nk=1", str(source)],
             capture_output=True, text=True, timeout=30,
         )
@@ -219,7 +219,7 @@ def _extract_sample(source, start: float, seconds: float, dest: Path) -> bool:
     """Cut one sample out of ``source``. Stream-copy first (exact source bits),
     fall back to a near-transparent re-encode for containers copy cannot cut."""
     base = [ffmpeg_path(), "-v", "error", "-nostdin", "-ss", str(start),
-            "-t", str(seconds), "-i", str(source)]
+            "-t", str(seconds), *LOCAL_INPUT_PROTOCOLS, "-i", str(source)]
     for tail in (["-c:v", "copy", "-an"],
                  ["-c:v", "libx264", "-crf", "10", "-preset", "veryfast", "-an"]):
         try:
@@ -238,7 +238,7 @@ def _extract_sample(source, start: float, seconds: float, dest: Path) -> bool:
 
 def _encode_sample(sample: Path, crf: int, codec: str, preset: str, dest: Path) -> bool:
     """Encode one sample at ``crf`` with the codec/preset the real encode uses."""
-    args = [ffmpeg_path(), "-v", "error", "-nostdin", "-i", str(sample),
+    args = [ffmpeg_path(), "-v", "error", "-nostdin", *LOCAL_INPUT_PROTOCOLS, "-i", str(sample),
             "-c:v", codec, "-crf", str(crf), "-an"]
     if (codec or "").lower() == "libsvtav1":
         args += ["-preset", "10"]

@@ -850,7 +850,7 @@ model's license must be verified before bundling it in the installer.
 
 The dashboard can auto-route demo output to a shared Google Drive folder so the sponsor can view
 compressed clips without anyone sending files manually. Shared folder:
-https://drive.google.com/drive/folders/1r032XVGXJeUYDZrw4eDdyXwZYCsbiH99
+(the team folder link was shared privately and is not kept in the repository)
 
 One-time setup per team machine: install Google Drive for Desktop, open the shared folder link while
 signed in to the FAU Google account, use Organize then Add shortcut to Drive with My Drive as the

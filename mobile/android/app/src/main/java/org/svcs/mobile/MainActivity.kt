@@ -10,7 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
+import org.svcs.mobile.security.InputSafety
 import org.svcs.mobile.ui.SvcsApp
+import org.svcs.mobile.ui.server.library.wipeClipCache
 import org.svcs.mobile.ui.theme.SvcsTheme
 
 /**
@@ -44,7 +46,11 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && !JobNotifier.canNotify(this)) {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) {
+            // A decrypted clip left by a killed process goes on a cold start.
+            wipeClipCache(this)
+            handleShare(intent)
+        }
         setContent {
             SvcsTheme {
                 SvcsApp(
@@ -70,6 +76,9 @@ class MainActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(Intent.EXTRA_STREAM)
         }
-        if (uri != null) sharedVideo.value = uri
+        if (uri == null) return
+        val own = setOf("$packageName.fileprovider")
+        if (!InputSafety.isAcceptableSharedUri(uri.scheme, uri.authority, own)) return
+        sharedVideo.value = uri
     }
 }

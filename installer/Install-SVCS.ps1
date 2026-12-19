@@ -77,6 +77,9 @@ $Theme = @{
 $Repo = 'Blood-Dawn/Video-compression_2026'
 $WingetId = 'Blood-Dawn.SVCS'
 $MediaMtxVersion = '1.9.3'
+# SHA-256 of mediamtx_v1.9.3_windows_amd64.zip, taken from the upstream release
+# over HTTPS. Bump this together with $MediaMtxVersion.
+$MediaMtxSha256 = 'af2ce0dce3201e10c39dae4e6d8e52c983d6940b1fa0fdd7f3d16c87ac764626'
 
 $AllComponents = @(
     [pscustomobject]@{ Key = 'core'; Name = 'SVCS core app';
@@ -139,6 +142,17 @@ function New-DirIfMissing {
     }
 }
 
+function Get-ExpectedSha256 {
+    # Reads "<hex>  <name>" (or "<hex> *<name>") lines from a SHA256SUMS.txt body.
+    param([string]$SumsText, [string]$FileName)
+    foreach ($line in ($SumsText -split "`r?`n")) {
+        if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?(.+?)\s*$' -and $Matches[2] -eq $FileName) {
+            return $Matches[1].ToUpperInvariant()
+        }
+    }
+    return $null
+}
+
 # ── component installers ──────────────────────────────────────────────────────
 
 function Install-Core {
@@ -154,6 +168,11 @@ function Install-Core {
         Write-Status "  winget install --id $WingetId" $Theme.Fg
         & winget install --id $WingetId -e --accept-package-agreements --accept-source-agreements
         if ($LASTEXITCODE -eq 0) { Write-Status '  installed via winget.' 'Green'; return }
+        # 0x8A150011 (-1978335215) is winget's installer hash mismatch. Falling back
+        # to a download would skip the very check that just failed.
+        if ($LASTEXITCODE -eq -1978335215) {
+            throw 'winget reported an installer hash mismatch. Not falling back to a direct download.'
+        }
         Write-Status '  winget could not install it (manifest may not be public yet); using the GitHub Release.' 'Yellow'
     }
     else {
@@ -170,15 +189,27 @@ function Install-Core {
     $tmp = Join-Path $env:TEMP "SVCS-Setup-$Version.exe"
     Write-Status "  downloading $installerUrl" $Theme.Fg
     Invoke-WebRequest -Uri $installerUrl -OutFile $tmp -UseBasicParsing
-    # SEC-016: the download is over HTTPS from the official repo, but this path
-    # (unlike winget, which pins InstallerSha256) cannot pin a per-release hash.
-    # Surface the SHA256 so the operator can compare it against SHA256SUMS.txt on
-    # the Release page before trusting the binary.
+    # SEC-016: verify against the release's own SHA256SUMS.txt BEFORE running
+    # anything. The installer is per-machine and runs elevated, so a tampered
+    # asset would get admin rights. A missing checksum entry is a failure too.
+    $sumsUrl = "https://github.com/$Repo/releases/download/$Tag/SHA256SUMS.txt"
+    $sums = (Invoke-WebRequest -Uri $sumsUrl -UseBasicParsing).Content
+    $expected = Get-ExpectedSha256 -SumsText $sums -FileName "SVCS-Setup-$Version.exe"
     $sha = (Get-FileHash -Algorithm SHA256 -Path $tmp).Hash
-    Write-Status "  SHA256: $sha" $Theme.Dim
-    Write-Status "  Verify this against SHA256SUMS.txt on the GitHub Release before trusting it." $Theme.Dim
+    if (-not $expected) {
+        Remove-Item -Force $tmp -ErrorAction SilentlyContinue
+        throw "SHA256SUMS.txt has no entry for SVCS-Setup-$Version.exe. Not running the installer."
+    }
+    if ($sha -ne $expected) {
+        Remove-Item -Force $tmp -ErrorAction SilentlyContinue
+        throw "SHA-256 mismatch for SVCS-Setup-$Version.exe (got $sha, expected $expected). Not running the installer."
+    }
+    Write-Status "  SHA256 verified: $sha" $Theme.Dim
     Write-Status '  running installer silently...' $Theme.Fg
-    Start-Process -FilePath $tmp -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+    $proc = Start-Process -FilePath $tmp -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+    if ($proc.ExitCode -ne 0) {
+        throw "The SVCS installer exited with code $($proc.ExitCode)."
+    }
     Write-Status '  core install finished.' 'Green'
 }
 
@@ -213,6 +244,11 @@ function Install-MediaMtx {
     $zip = Join-Path $env:TEMP $asset
     Write-Status "  downloading $url" $Theme.Fg
     Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+    $zipSha = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash
+    if ($zipSha -ne $MediaMtxSha256.ToUpperInvariant()) {
+        Remove-Item -Force $zip -ErrorAction SilentlyContinue
+        throw "SHA-256 mismatch for $asset (got $zipSha). Not extracting it."
+    }
     Write-Status "  extracting into $tools" $Theme.Fg
     Expand-Archive -Path $zip -DestinationPath $tools -Force
     Write-Status '  MediaMTX ready.' 'Green'

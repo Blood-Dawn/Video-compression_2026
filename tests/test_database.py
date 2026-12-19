@@ -19,6 +19,12 @@ from utils.db import (
     get_connection,
 )
 
+# The rows below carry fixed 2026 timestamps and query_recent_targets counts
+# back from the real clock. 9999 hours (about 417 days) used to be enough,
+# but the 2026-01-01 rows would have fallen out of that window on
+# 2027-02-21. A million hours is about 114 years.
+ALL_TIME_HOURS = 10**6
+
 
 # ---------------------------------------------------------------------------
 # Schema creation
@@ -69,7 +75,7 @@ class TestInsertSegment:
             file_path="out.mp4",
             db_path=tmp_db,
         )
-        rows = query_recent_targets("cam_01", hours=9999, db_path=tmp_db)
+        rows = query_recent_targets("cam_01", hours=ALL_TIME_HOURS, db_path=tmp_db)
         assert len(rows) == 1
 
     def test_multiple_inserts_no_duplicates(self, tmp_db):
@@ -85,7 +91,7 @@ class TestInsertSegment:
                 file_path=f"seg_{i}.mp4",
                 db_path=tmp_db,
             )
-        rows = query_recent_targets("cam_01", hours=9999, db_path=tmp_db)
+        rows = query_recent_targets("cam_01", hours=ALL_TIME_HOURS, db_path=tmp_db)
         assert len(rows) == 3
 
     def test_row_values_stored_correctly(self, tmp_db):
@@ -99,7 +105,7 @@ class TestInsertSegment:
             file_path="/abs/path/seg.mp4",
             db_path=tmp_db,
         )
-        rows = query_recent_targets("cam_02", hours=9999, db_path=tmp_db)
+        rows = query_recent_targets("cam_02", hours=ALL_TIME_HOURS, db_path=tmp_db)
         assert len(rows) == 1
         row = rows[0]
         # (id, timestamp, camera_id, target_detected, roi_count, file_size, duration, file_path)
@@ -134,7 +140,7 @@ class TestInsertSegment:
 class TestQueryRecentTargets:
     def test_excludes_other_cameras(self, seeded_db):
         """Only rows for the requested camera_id should be returned."""
-        rows = query_recent_targets("cam_a", hours=9999, db_path=seeded_db)
+        rows = query_recent_targets("cam_a", hours=ALL_TIME_HOURS, db_path=seeded_db)
         assert all(r[2] == "cam_a" for r in rows)
 
     def test_excludes_background_only_segments(self, seeded_db):
@@ -142,7 +148,7 @@ class TestQueryRecentTargets:
         cam_b has one segment with target_detected=False.
         query_recent_targets must exclude it.
         """
-        rows = query_recent_targets("cam_b", hours=9999, db_path=seeded_db)
+        rows = query_recent_targets("cam_b", hours=ALL_TIME_HOURS, db_path=seeded_db)
         assert len(rows) == 0
 
     def test_empty_db_returns_empty_list(self, tmp_db):
@@ -166,7 +172,7 @@ class TestQueryRecentTargets:
 
     def test_results_ordered_newest_first(self, seeded_db):
         """Results must be ordered by timestamp DESC."""
-        rows = query_recent_targets("cam_a", hours=9999, db_path=seeded_db)
+        rows = query_recent_targets("cam_a", hours=ALL_TIME_HOURS, db_path=seeded_db)
         assert len(rows) == 2
         assert rows[0][1] > rows[1][1]   # first row is more recent
 

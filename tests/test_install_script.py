@@ -12,6 +12,7 @@ PowerShell is available the script is also parse-checked (skipped otherwise).
 Author: Bloodawn (KheivenD), 2026-06-21 (R3.2b - terminal installer).
 """
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -77,3 +78,79 @@ def test_powershell_parses_the_script():
     r = subprocess.run([exe, "-NoProfile", "-NonInteractive", "-Command", code],
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, f"PowerShell parse errors:\n{r.stdout}\n{r.stderr}"
+
+
+# ── Download verification (audit S28-001, S28-002) ───────────────────────────
+
+
+def _core_body(t):
+    return t[t.index("function Install-Core"):t.index("function Install-Plates")]
+
+
+def test_installer_is_checked_against_sha256sums_before_it_runs(text):
+    core = _core_body(text)
+    assert "SHA256SUMS.txt" in core
+    assert core.index("SHA256SUMS.txt") < core.index("Start-Process")
+    # A mismatch and a missing entry both throw before Start-Process.
+    assert core.index("throw", core.index("-ne $expected")) < core.index("Start-Process")
+    assert "if (-not $expected)" in core
+    # The old "compare it by eye after it already ran" message is gone.
+    assert "Verify this against SHA256SUMS.txt" not in core
+
+
+def test_installer_exit_code_decides_success(text):
+    core = _core_body(text)
+    assert "-PassThru" in core and "$proc.ExitCode -ne 0" in core
+    assert core.index("$proc.ExitCode") < core.index("core install finished")
+
+
+def test_a_winget_hash_mismatch_does_not_fall_back_to_a_download(text):
+    core = _core_body(text)
+    assert "-1978335215" in core
+    assert core.index("-1978335215") < core.index("using the GitHub Release")
+
+
+def test_mediamtx_zip_is_hash_checked_before_it_is_extracted(text):
+    assert re.search(r"\$MediaMtxSha256 = '[0-9a-f]{64}'", text)
+    body = text[text.index("function Install-MediaMtx"):text.index("function Install-Samples")]
+    assert body.index("-ne $MediaMtxSha256") < body.index("Expand-Archive")
+
+
+def _pwsh():
+    import os
+    extra = os.environ.get("SVCS_TEST_PWSH_DIR", "")
+    return shutil.which("pwsh") or shutil.which("pwsh", path=extra or None)
+
+
+@pytest.mark.skipif(_pwsh() is None, reason="pwsh not available")
+@pytest.mark.parametrize("sums,name,want", [
+    ("%s  SVCS-Setup-1.exe\n%s  other.zip\n" % ("a" * 64, "b" * 64), "SVCS-Setup-1.exe", "A" * 64),
+    ("%s *SVCS-Setup-1.exe\r\n" % ("c" * 64), "SVCS-Setup-1.exe", "C" * 64),
+    ("%s  SVCS-Setup-1.exe.sig\n" % ("d" * 64), "SVCS-Setup-1.exe", ""),
+    ("not a checksum line\n", "SVCS-Setup-1.exe", ""),
+])
+def test_get_expected_sha256_reads_sums_files(text, sums, name, want):
+    fn = text[text.index("function Get-ExpectedSha256"):text.index("# ── component installers")]
+    script = fn + "\n$r = Get-ExpectedSha256 -SumsText @'\n" + sums + "'@ -FileName '" + name + "'\nWrite-Output \"[$r]\"\n"
+    r = subprocess.run([_pwsh(), "-NoProfile", "-NonInteractive", "-Command", script],
+                       capture_output=True, text=True, timeout=120)
+    assert r.stdout.strip() == f"[{want}]", r.stderr
+
+
+# ── Inno Setup script (audit S28-018, S28-019) ───────────────────────────────
+
+ISS = ROOT / "installer" / "svcs.iss"
+
+
+def test_post_install_launch_drops_the_installers_admin_token():
+    iss = ISS.read_text(encoding="utf-8")
+    run = iss[iss.index("[Run]"):iss.index("[Code]")]
+    assert "runasoriginaluser" in run
+
+
+def test_silent_uninstall_never_deletes_app_data_and_default_answer_is_no():
+    iss = ISS.read_text(encoding="utf-8")
+    code = iss[iss.index("[Code]"):]
+    assert "not UninstallSilent" in code
+    assert "MB_YESNO or MB_DEFBUTTON2" in code
+    assert code.index("UninstallSilent") < code.index("DelTree")

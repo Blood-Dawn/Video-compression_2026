@@ -1,8 +1,8 @@
-// src/context/AuthContext.jsx — signed-in user + their profile (role),
+// src/context/AuthContext.jsx: signed-in user + their profile (role),
 // available everywhere via useAuth(). Loads the profiles row once a
 // session exists, and keeps both in sync with Supabase's own auth state
 // changes (sign-in, sign-out, token refresh).
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 
 const AuthContext = createContext(null);
@@ -11,6 +11,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const loadedUserId = useRef(undefined);
 
   async function loadProfile(userId) {
     if (!userId) {
@@ -35,14 +36,23 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
+      loadedUserId.current = session?.user?.id ?? null;
       await loadProfile(session?.user?.id);
       setLoading(false);
     });
 
+    // Supabase also fires this for token refreshes and tab focus. Those
+    // keep the same user, so they must not touch loading: RequireAuth
+    // shows a spinner while loading, which unmounts the page and loses its
+    // state (the one time secret on Settings, half typed fields). Only a
+    // change of user reloads the profile.
     const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setSession(session);
+      const userId = session?.user?.id ?? null;
+      if (userId === loadedUserId.current) return;
+      loadedUserId.current = userId;
       setLoading(true);
-      await loadProfile(session?.user?.id);
+      await loadProfile(userId);
       setLoading(false);
     });
 

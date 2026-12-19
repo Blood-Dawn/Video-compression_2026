@@ -101,8 +101,30 @@ const val AUDIO_RESERVE_BPS = 128_000
 fun bitrateForTargetSize(preset: SizePreset, durationMs: Long, audioBps: Int = AUDIO_RESERVE_BPS): Int {
     val durationSec = (durationMs / 1000.0).coerceAtLeast(1.0)
     val totalBps = (preset.maxBytes * 8.0 / durationSec).toInt()
-    val videoBps = (totalBps - audioBps).coerceAtLeast(300_000)
+    val videoBps = (totalBps - audioBps).coerceAtLeast(MIN_VIDEO_BPS)
     return (videoBps * 0.95).toInt()
+}
+
+/** The lowest video bitrate a size-limited job asks for. Hardware encoders
+ *  refuse or produce unwatchable frames below this, so a limit that would
+ *  need less cannot be met at this length. */
+const val MIN_VIDEO_BPS = 300_000
+
+/**
+ * False when [preset]'s limit cannot be met for a clip this long: the budget
+ * left for video would fall under [MIN_VIDEO_BPS], so [bitrateForTargetSize]
+ * returns the floor and the file comes out larger than the limit (a 10 MB
+ * limit on a 10 minute clip gives about 31 MB).
+ */
+fun targetSizeReachable(preset: SizePreset, durationMs: Long, audioBps: Int = AUDIO_RESERVE_BPS): Boolean {
+    val durationSec = (durationMs / 1000.0).coerceAtLeast(1.0)
+    return preset.maxBytes * 8.0 / durationSec - audioBps >= MIN_VIDEO_BPS
+}
+
+/** The smallest file a size-limited job can promise for a clip this long. */
+fun minimumReachableBytes(durationMs: Long, audioBps: Int = AUDIO_RESERVE_BPS): Long {
+    val durationSec = (durationMs / 1000.0).coerceAtLeast(1.0)
+    return ((MIN_VIDEO_BPS + audioBps) * durationSec / 8.0).toLong()
 }
 
 /**

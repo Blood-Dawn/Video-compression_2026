@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from utils.db import initialize_database
 from utils.frame_source import FrameSource
+from utils.redact import scrub_url_credentials
 from background_subtraction.background_subtraction import BackgroundSubtractor
 from compression.roi_encoder import ROIEncoder, _MODE_LABELS
 from enhancement.enhancer import Enhancer
@@ -223,6 +224,11 @@ def _sanitize_camera_id(camera_id: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "_", camera_id)
 
 
+# Must match ROIEncoder's H.264 to AV1 CRF translation.
+_AV1_CRF_CODECS = {"libaom-av1", "libsvtav1", "av1", "av1_nvenc"}
+_AV1_CRF_OFFSET = 5
+
+
 def _apply_vmaf_target(input_source, codec, resolved_crf: int, target_vmaf,
                        encode_preset: str) -> int:
     """VMAF-targeted rate control (R5 TASK 5.1). Opt-in.
@@ -249,6 +255,11 @@ def _apply_vmaf_target(input_source, codec, resolved_crf: int, target_vmaf,
                  "%d probe(s)%s)", _tv.target_vmaf, resolved_crf, _tv.crf,
                  _tv.measured_vmaf if _tv.measured_vmaf is not None else -1.0,
                  _tv.probes, ", cached" if _tv.cached else "")
+        # The search ran on the codec's own CRF scale, but ROIEncoder treats
+        # its CRF as H.264-style and adds 5 for AV1. Undo that here so the
+        # encode uses exactly the CRF that met the target.
+        if (codec or "").lower() in _AV1_CRF_CODECS:
+            return max(0, _tv.crf - _AV1_CRF_OFFSET)
         return _tv.crf
     log.info("VMAF target requested but not used (%s); keeping fixed CRF %d.",
              _tv.fallback_reason, resolved_crf)
@@ -614,7 +625,7 @@ def run_pipeline(
     # The encoder writes to the same file, so segments and metadata share one DB.
     db_path = str(Path(output_dir) / "metadata.db")
 
-    log.info(f"Source: {input_source} | {frame_w}x{frame_h} @ {fps:.1f}fps")
+    log.info(f"Source: {scrub_url_credentials(input_source)} | {frame_w}x{frame_h} @ {fps:.1f}fps")
 
     # ── R5 TASKS 5.6/5.7: zone masks + behavior events ───────────────────────
     _zone_cfg, _event_engine, _zone_filter, _append_events = _load_zone_event_setup(camera_id)

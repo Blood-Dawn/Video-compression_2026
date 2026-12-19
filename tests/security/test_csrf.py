@@ -67,10 +67,11 @@ def _contain_the_side_effects(tmp_path, monkeypatch):
     from gui import state as gui_state
 
     d = tmp_path / "state"
-    # exist_ok: the pipeline and HLS threads that /api/start and
-    # /api/hls/start leave running from earlier parametrized cases can race
-    # this setup on Windows (WinError 183 seen on CI). The folder is still a
-    # fresh one inside this test's own tmp_path.
+    # exist_ok: conftest's _isolate_state_files sends paths.state_file() to
+    # this same tmp_path/"state" and creates it on first use. Pipeline and
+    # HLS threads started by earlier /api/start cases are still running and
+    # call state_file() as they fail, so the folder can already exist by the
+    # time this line runs (WinError 183 on Windows CI).
     d.mkdir(exist_ok=True)
     monkeypatch.setattr(paths_mod, "data_dir", lambda: d)
 

@@ -73,7 +73,8 @@ def current_auth_scheme() -> str:
     return getattr(g, "svcs_auth_scheme", SCHEME_NONE)
 
 # Hosts that mean "this machine only" - auth optional.
-_LOCALHOST_HOSTS = {"127.0.0.1", "localhost", "::1", "0:0:0:0:0:0:0:1", ""}
+# An empty host is NOT here: a socket bound to "" listens on every interface.
+_LOCALHOST_HOSTS = {"127.0.0.1", "localhost", "::1", "0:0:0:0:0:0:0:1"}
 
 ENV_USER = "SVCS_DASHBOARD_USER"
 ENV_PASSWORD = "SVCS_DASHBOARD_PASSWORD"
@@ -86,7 +87,14 @@ class AuthConfigError(RuntimeError):
 def is_localhost(host: str | None) -> bool:
     """True if ``host`` binds only the loopback interface."""
     h = (host or "").strip().lower()
-    return h in _LOCALHOST_HOSTS or h.startswith("127.")  # 127.0.0.0/8 is loopback
+    if h == "localhost":
+        return True
+    try:
+        # Only a loopback IP literal counts; a name like 127.example.com can
+        # resolve anywhere.
+        return ipaddress.ip_address(h.strip("[]")).is_loopback
+    except ValueError:
+        return False
 
 
 def resolve_credentials(

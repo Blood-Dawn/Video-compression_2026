@@ -18,6 +18,9 @@ services:
       # Dashboard Basic-Auth credentials (required for the 0.0.0.0 bind).
       SVCS_DASHBOARD_USER: "${SVCS_DASHBOARD_USER:-operator}"
       SVCS_DASHBOARD_PASSWORD: "${SVCS_DASHBOARD_PASSWORD:-changeme}"
+      # Host names (besides IP addresses and localhost) the dashboard answers
+      # to, comma separated. Add the name you browse to, such as nas.local.
+      SVCS_ALLOWED_HOSTS: "${SVCS_ALLOWED_HOSTS:-}"
     volumes:
       # Compressed output (mount your own storage / NAS path here).
       - ./outputs:/app/outputs

@@ -88,7 +88,7 @@ MIN_AREA_FLOOR = 100
 MIN_AREA_CEILING = 2000
 
 # Re-export the day / night varThreshold values from the BG subtractor
-# module so callers can `from src.config import VAR_THRESHOLD_DAY`.
+# module so callers can `from surveillance.config import VAR_THRESHOLD_DAY`.
 try:
     from surveillance.engine.motion.background_subtraction import (
         BackgroundSubtractor as _BS,

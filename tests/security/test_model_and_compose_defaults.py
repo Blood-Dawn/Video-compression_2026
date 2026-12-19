@@ -84,3 +84,69 @@ def test_compose_has_no_default_dashboard_password():
     assert ":-" not in line, "a default password would defeat the auth guard"
     assert ":?" in line
     assert "changeme" not in text
+
+
+def test_a_refused_replacement_removes_the_old_wrong_file(tmp_path, monkeypatch):
+    # A .pth is a pickle torch.load runs as code: after a refused or failed
+    # replacement the old unverified file must not stay loadable.
+    monkeypatch.setattr(dem.urllib.request, "urlopen", _fake_urlopen(b"also evil"))
+    dest = tmp_path / "RealESRGAN_x4plus.pth"
+    dest.write_bytes(b"swapped on disk")
+    assert dem._download("https://example.invalid/x.pth", dest, "0" * 64, "1 KB") is False
+    assert not dest.exists()
+
+
+def test_a_network_failure_removes_the_old_wrong_file(tmp_path, monkeypatch):
+    def boom(req, timeout=60):
+        raise dem.urllib.error.URLError("down")
+    monkeypatch.setattr(dem.urllib.request, "urlopen", boom)
+    dest = tmp_path / "RealESRGAN_x4plus.pth"
+    dest.write_bytes(b"swapped on disk")
+    assert dem._download("https://example.invalid/x.pth", dest, "0" * 64, "1 KB") is False
+    assert not dest.exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_verified_file_is_kept_when_the_download_fails(tmp_path, monkeypatch):
+    good = b"real weights"
+    def boom(req, timeout=60):
+        raise dem.urllib.error.URLError("down")
+    monkeypatch.setattr(dem.urllib.request, "urlopen", boom)
+    dest = tmp_path / "ESPCN_x2.pb"
+    dest.write_bytes(good)
+    assert dem._download("https://example.invalid/x.pb", dest,
+                         hashlib.sha256(good).hexdigest(), "1 KB") is False
+    assert dest.read_bytes() == good
+
+
+def test_an_oversized_response_is_cut_off_and_cleaned_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(dem.urllib.request, "urlopen", _fake_urlopen(b"x" * (3 << 20)))
+    dest = tmp_path / "ESPCN_x2.pb"
+    assert dem._download("https://example.invalid/x.pb", dest, "0" * 64, "1 KB") is False
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_symlink_at_the_old_part_path_is_not_followed(tmp_path, monkeypatch):
+    target = tmp_path / "victim.txt"
+    target.write_text("keep me")
+    dest = tmp_path / "ESPCN_x2.pb"
+    (tmp_path / "ESPCN_x2.pb.part").symlink_to(target)
+    monkeypatch.setattr(dem.urllib.request, "urlopen", _fake_urlopen(b"payload"))
+    assert dem._download("https://example.invalid/x.pb", dest,
+                         hashlib.sha256(b"payload").hexdigest(), "1 KB") is True
+    assert target.read_text() == "keep me"
+
+
+def test_a_failed_move_into_place_is_reported_and_cleaned_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(dem.urllib.request, "urlopen", _fake_urlopen(b"payload"))
+    def refuse(src, dst):
+        raise PermissionError("denied")
+    monkeypatch.setattr(dem.os, "replace", refuse)
+    dest = tmp_path / "ESPCN_x2.pb"
+    assert dem._download("https://example.invalid/x.pb", dest,
+                         hashlib.sha256(b"payload").hexdigest(), "1 KB") is False
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_an_unreadable_existing_file_counts_as_not_matching(tmp_path):
+    assert dem._sha256_of(tmp_path / "missing.pb") is None

@@ -73,4 +73,25 @@ class SecurityCamTest {
         assertEquals("cam_a.mp4: 212.4 MB to 81.3 MB (62% saved)", clipLine(c))
         assertEquals("cam_b.mp4: pending", clipLine(SecurityCamClip("cam_b.mp4", "pending")))
     }
+
+    @Test
+    fun aFailedEnqueueIsLoggedAndShown() {
+        // S21-027: the failure used to vanish inside runCatching.
+        SecurityCamBus.reset(60)
+        val logged = mutableListOf<String>()
+        val ok = runQueueTask("cam_20261123_140000.mp4", { msg, _ -> logged += msg }) {
+            throw IllegalStateException("WorkManager is not initialized")
+        }
+        assertFalse(ok)
+        assertEquals(listOf("Could not queue cam_20261123_140000.mp4"), logged)
+        assertEquals(QUEUE_FAILED_MESSAGE, SecurityCamBus.status.value.error)
+        assertTrue(SecurityCamBus.status.value.running)
+    }
+
+    @Test
+    fun aSuccessfulEnqueueLeavesTheStatusAlone() {
+        SecurityCamBus.reset(60)
+        assertTrue(runQueueTask("clip", { _, _ -> error("not called") }) {})
+        assertEquals(null, SecurityCamBus.status.value.error)
+    }
 }

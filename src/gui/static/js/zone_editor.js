@@ -10,8 +10,10 @@
  * is sent, matching zones_config.py exactly, so nothing server-side needed
  * to change for this panel to work.
  *
- * This is a draft: one camera at a time, click-drag to draw, no drag-to-move
- * or resize of an existing shape yet (that is Week 4 TASK 4.7 in the plan).
+ * One camera at a time. Shapes are drawn by dragging with a mouse, pen or
+ * finger (pointer events), or added by typing coordinates, and each one can
+ * be deleted from the list under the canvas, so the panel works without a
+ * pointer. There is no drag-to-move or resize of an existing shape yet.
  *
  * Author: Bloodawn (KheivenD), Week 3 (3.8).
  */
@@ -100,6 +102,44 @@ function _zoneRedraw() {
     }
     ctx.setLineDash([]);
   }
+  _zoneRenderList(canvas);
+}
+
+function _zoneDescribe(kind, item) {
+  const pct = (v) => Math.round(v * 1000) / 10;
+  const [x1, y1, x2, y2] = kind === "exclude" ? item : (kind === "line" ? item.line : item.rect);
+  const name = kind === "exclude" ? "Exclude region"
+             : (kind === "line" ? "Crossing line " : "Loiter zone ") + item.id;
+  return `${name} from ${pct(x1)}%, ${pct(y1)}% to ${pct(x2)}%, ${pct(y2)}%`;
+}
+
+function _zoneRenderList(canvas) {
+  const total = _zoneState.exclude.length + _zoneState.lines.length + _zoneState.zones.length;
+  if (canvas) {
+    canvas.setAttribute("aria-label", total
+      ? `Zone drawing area. ${_zoneState.exclude.length} exclude regions, ${_zoneState.lines.length} crossing lines, ${_zoneState.zones.length} loiter zones.`
+      : "Zone drawing area. No shapes yet.");
+  }
+  const list = document.getElementById("zone-shape-list");
+  if (!list) return;
+  list.replaceChildren();
+  const groups = [["exclude", _zoneState.exclude], ["line", _zoneState.lines], ["zone", _zoneState.zones]];
+  for (const [kind, items] of groups) {
+    items.forEach((item, idx) => {
+      const li = document.createElement("li");
+      li.style.cssText = "display:flex;gap:0.4rem;align-items:center;margin:0.15rem 0;";
+      const label = document.createElement("span");
+      label.textContent = _zoneDescribe(kind, item);
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "btn btn-ghost";
+      del.textContent = "Delete";
+      del.setAttribute("aria-label", "Delete " + label.textContent);
+      del.addEventListener("click", () => zoneEditorDelete(kind, idx));
+      li.append(label, del);
+      list.appendChild(li);
+    });
+  }
 }
 
 function _zoneCanvasPoint(evt, canvas) {
@@ -110,6 +150,10 @@ function _zoneCanvasPoint(evt, canvas) {
 
 function _zoneOnDown(evt) {
   const canvas = _zoneCanvas();
+  if (evt.pointerId !== undefined && canvas.setPointerCapture) {
+    canvas.setPointerCapture(evt.pointerId);
+  }
+  evt.preventDefault();
   const p = _zoneCanvasPoint(evt, canvas);
   _zoneDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
 }
@@ -131,7 +175,16 @@ function _zoneOnUp() {
   _zoneDrag = null;
   if (moved < 4) { _zoneRedraw(); return; }   // a click, not a drag: ignore
 
-  const norm = _zoneToNorm([drag.x0, drag.y0, drag.x1, drag.y1], canvas);
+  _zoneAddShape(mode, _zoneToNorm([drag.x0, drag.y0, drag.x1, drag.y1], canvas));
+}
+
+function _zoneOnCancel() {
+  _zoneDrag = null;
+  _zoneRedraw();
+}
+
+// Shared by drawing and typed coordinates. norm is [x1,y1,x2,y2] in 0..1.
+function _zoneAddShape(mode, norm) {
   if (mode === "exclude") {
     _zoneState.exclude.push(norm);
     _zoneHistory.push({ kind: "exclude" });
@@ -140,7 +193,7 @@ function _zoneOnUp() {
     if (!id) {
       _zoneSay("Type an id for this " + (mode === "line" ? "line" : "zone") + " first.", "error");
       _zoneRedraw();
-      return;
+      return false;
     }
     if (mode === "line") {
       _zoneState.lines.push({ id, line: norm });
@@ -151,7 +204,40 @@ function _zoneOnUp() {
     }
   }
   _zoneRedraw();
+  return true;
 }
+
+function zoneEditorAddFromInputs() {
+  const ids = ["zone-x1", "zone-y1", "zone-x2", "zone-y2"];
+  const vals = ids.map((id) => Number.parseFloat(document.getElementById(id)?.value));
+  if (vals.some((v) => !Number.isFinite(v) || v < 0 || v > 100)) {
+    _zoneSay("Enter all four coordinates as percents from 0 to 100.", "error");
+    return;
+  }
+  if (vals[0] === vals[2] && vals[1] === vals[3]) {
+    _zoneSay("The start and end points are the same. Move one of them.", "error");
+    return;
+  }
+  const mode = document.getElementById("zone-draw-mode")?.value || "exclude";
+  if (_zoneAddShape(mode, vals.map((v) => v / 100))) {
+    _zoneSay("Shape added. Nothing is saved until you click Save.", "ok");
+  }
+}
+window.zoneEditorAddFromInputs = zoneEditorAddFromInputs;
+
+function zoneEditorDelete(kind, idx) {
+  const items = kind === "exclude" ? _zoneState.exclude
+              : kind === "line" ? _zoneState.lines : _zoneState.zones;
+  if (idx < 0 || idx >= items.length) return;
+  items.splice(idx, 1);
+  // Undo walks _zoneHistory by kind, so drop one entry of the same kind.
+  for (let i = _zoneHistory.length - 1; i >= 0; i--) {
+    if (_zoneHistory[i].kind === kind) { _zoneHistory.splice(i, 1); break; }
+  }
+  _zoneRedraw();
+  _zoneSay("Shape deleted. Nothing is saved until you click Save.");
+}
+window.zoneEditorDelete = zoneEditorDelete;
 
 function zoneEditorUndo() {
   const last = _zoneHistory.pop();
@@ -197,9 +283,10 @@ async function zoneEditorLoad() {
   img.src = "/api/zones/frame?camera_id=" + encodeURIComponent(cam) + "&_=" + Date.now();
 
   if (canvas && !canvas.dataset.wired) {
-    canvas.addEventListener("mousedown", _zoneOnDown);
-    canvas.addEventListener("mousemove", _zoneOnMove);
-    window.addEventListener("mouseup", _zoneOnUp);
+    canvas.addEventListener("pointerdown", _zoneOnDown);
+    canvas.addEventListener("pointermove", _zoneOnMove);
+    canvas.addEventListener("pointerup", _zoneOnUp);
+    canvas.addEventListener("pointercancel", _zoneOnCancel);
     canvas.dataset.wired = "1";
   }
   _zoneRedraw();

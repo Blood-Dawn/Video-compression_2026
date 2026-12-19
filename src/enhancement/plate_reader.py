@@ -660,6 +660,22 @@ class PlateReader:
             "device_request": self._device or "auto",
         }
 
+    def _sr_backend_after_run(self, warnings: list) -> str:
+        """The SR backend to report for a finished run.
+
+        Adds a warning when SR fell back to bicubic on some crops, and names
+        bicubic when it never ran at all.
+        """
+        sr_backend = self._sr_backend_name()
+        if self._sr_fallbacks:
+            warnings.append(f"Super-resolution failed on {self._sr_fallbacks} of "
+                            f"{self._sr_attempts} crops; bicubic was used for those.")
+            log.warning("Plate SR failed on %d of %d crops (bicubic used).",
+                        self._sr_fallbacks, self._sr_attempts)
+            if self._sr_fallbacks == self._sr_attempts:
+                sr_backend = "bicubic"
+        return sr_backend
+
     def _sr_backend_name(self) -> str:
         if self._enhancer is None and self._enhancer_lazy:
             return "lazy"
@@ -794,14 +810,7 @@ class PlateReader:
         candidates.sort(key=lambda p: (p.confidence, p.votes), reverse=True)
         best = candidates[0].text if candidates else None
 
-        sr_backend = self._sr_backend_name()
-        if self._sr_fallbacks:
-            warnings.append(f"Super-resolution failed on {self._sr_fallbacks} of "
-                            f"{self._sr_attempts} crops; bicubic was used for those.")
-            log.warning("Plate SR failed on %d of %d crops (bicubic used).",
-                        self._sr_fallbacks, self._sr_attempts)
-            if self._sr_fallbacks == self._sr_attempts:
-                sr_backend = "bicubic"
+        sr_backend = self._sr_backend_after_run(warnings)
 
         if examined == 0:
             warnings.append("No frames could be read from the video.")

@@ -32,6 +32,28 @@ from pathlib import Path
 
 _IS_WINDOWS = os.name == "nt"
 
+# Put before every "-i <local file>" and in every ffprobe call on a local file.
+# A playlist or concat file renamed to .mp4 can otherwise make FFmpeg open
+# network URLs or other protocols (cleanup review S17-051).
+LOCAL_INPUT_PROTOCOLS = ("-protocol_whitelist", "file,pipe")
+
+# OpenCV's bundled FFmpeg reads this for every VideoCapture. Files and the
+# stream protocols cameras use stay allowed; data:, subfile:, concat:, ftp:
+# and the rest are refused. A value the user already set is kept and extended.
+_OPENCV_ENV = "OPENCV_FFMPEG_CAPTURE_OPTIONS"
+_OPENCV_PROTOCOLS = ("protocol_whitelist;file,pipe,rtp,rtsp,rtsps,srtp,udp,tcp,tls,"
+                     "http,https,httpproxy,crypto,rtmp,rtmps")
+
+
+def restrict_opencv_protocols() -> None:
+    current = os.environ.get(_OPENCV_ENV, "")
+    if "protocol_whitelist" in current:
+        return
+    os.environ[_OPENCV_ENV] = f"{current}|{_OPENCV_PROTOCOLS}" if current else _OPENCV_PROTOCOLS
+
+
+restrict_opencv_protocols()
+
 
 def _exe(name: str) -> str:
     return name + ".exe" if _IS_WINDOWS else name

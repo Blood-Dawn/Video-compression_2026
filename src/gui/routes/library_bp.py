@@ -273,6 +273,34 @@ def _iter_video_entries(folder: Path, recursive: bool, budget: "_WalkBudget | No
         stack.extend(reversed(subdirs))
 
 
+def _classify_items(items) -> None:
+    """Mark each walked item original or compressed, in place."""
+    # Load the compressed index once. out_to_src maps a recorded output back to
+    # its source so a compressed clip can show where it came from.
+    _idx = _cidx._load()
+    _entries = _idx.get("entries", {})
+    out_to_src = {e.get("output", ""): e.get("source", "") for e in _entries.values()}
+    _comp_dirname = _cidx.COMPRESSED_DIRNAME
+
+    for i in items:
+        path_str = i["path"]
+        rp = i.pop("_resolved")
+        if rp is None:
+            try:
+                rp = str(Path(path_str).resolve())
+            except (OSError, ValueError):
+                rp = path_str
+        in_comp_loc = _comp_dirname in {p.lower() for p in Path(rp).parts}
+        if in_comp_loc or rp in out_to_src:
+            i["kind"] = "compressed"
+            i["source"] = out_to_src.get(rp)
+        else:
+            entry = _entries.get(_cidx.signature(path_str))
+            i["kind"] = "original"
+            i["compressed"] = bool(
+                entry and entry.get("output") and Path(entry["output"]).is_file())
+
+
 def _walk_and_classify(folder: Path, recursive: bool) -> dict:
     """Walk one folder and classify every video in it. The expensive half.
 
@@ -304,30 +332,7 @@ def _walk_and_classify(folder: Path, recursive: bool) -> dict:
         return {"items": [], "exts": [], "truncated": False, "error": str(exc)}
     truncated = truncated or budget.exhausted
 
-    # Load the compressed index once. out_to_src maps a recorded output back to
-    # its source so a compressed clip can show where it came from.
-    _idx = _cidx._load()
-    _entries = _idx.get("entries", {})
-    out_to_src = {e.get("output", ""): e.get("source", "") for e in _entries.values()}
-    _comp_dirname = _cidx.COMPRESSED_DIRNAME
-
-    for i in items:
-        path_str = i["path"]
-        rp = i.pop("_resolved")
-        if rp is None:
-            try:
-                rp = str(Path(path_str).resolve())
-            except (OSError, ValueError):
-                rp = path_str
-        in_comp_loc = _comp_dirname in {p.lower() for p in Path(rp).parts}
-        if in_comp_loc or rp in out_to_src:
-            i["kind"] = "compressed"
-            i["source"] = out_to_src.get(rp)
-        else:
-            entry = _entries.get(_cidx.signature(path_str))
-            i["kind"] = "original"
-            i["compressed"] = bool(
-                entry and entry.get("output") and Path(entry["output"]).is_file())
+    _classify_items(items)
 
     exts = sorted({i["_ext"].lstrip(".") for i in items})
     return {"items": items, "exts": exts, "truncated": truncated, "error": None}

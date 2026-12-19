@@ -49,12 +49,6 @@ def api_hls_start():
     Returns:
         {"ok": true, "playlist_url": "/api/hls/<camera_id>/playlist.m3u8"}
     """
-    # _hls_thread / _hls_stop_event live in hls_runner; assign through that
-    # module so the forwarder, the annotator, and stop() agree.
-    with _hls_lock:
-        if _hls_state["running"]:
-            return jsonify({"error": "HLS stream already running"}), 409
-
     data = request.get_json(force=True) or {}
     input_source = str(data.get("input_source", "0")).strip()
     # SEC-013: reject file:// and cloud-metadata/link-local SSRF targets.
@@ -66,23 +60,19 @@ def api_hls_start():
     # Author: Bloodawn (KheivenD), 2026-05-02.
     output_dir = str(data.get("output_dir", "")).strip() or _default_output_dir()
     mode_label = str(data.get("mode", "Mode 0")).strip()
-
     hls_dir = _hls_dir_for(camera_id, output_dir)
-    hls_dir.mkdir(parents=True, exist_ok=True)
-
-    # Clear segments from any previous session so hls.js cannot serve old video.
-    for _stale in list(hls_dir.glob("*.ts")) + list(hls_dir.glob("*.m3u8")):
-        try:
-            _stale.unlink()
-        except OSError:
-            pass
-    log.debug("HLS: cleared stale segments from %s", hls_dir)
 
     # Cache-bust so a reused camera_id never gets a stale playlist.
     _session_ts = int(time.time())
     playlist_url = f"/api/hls/{camera_id}/playlist.m3u8?t={_session_ts}"
 
+    # Check and claim the slot in one lock hold: two starts (a double tap, or
+    # the browser and the phone) must not both pass the check and launch two
+    # annotators. _hls_thread / _hls_stop_event live in hls_runner; assign
+    # through that module so the forwarder, the annotator, and stop() agree.
     with _hls_lock:
+        if _hls_state["running"]:
+            return jsonify({"error": "HLS stream already running"}), 409
         _hls_state.update(
             running=True,
             camera_id=camera_id,
@@ -105,15 +95,32 @@ def api_hls_start():
         # applies while it is None).
         # Author: Bloodawn (KheivenD), 2026-07-19 (M3).
         _hls_state["last_segment_fetch"] = None
+        stop_event = threading.Event()
+        thread = threading.Thread(
+            target=_hls_annotator_thread,
+            args=(input_source, hls_dir, mode_label, stop_event),
+            daemon=True,
+            name="hls-annotator",
+        )
+        _hls_runner._hls_stop_event = stop_event
+        _hls_runner._hls_thread = thread
 
-    _hls_runner._hls_stop_event = threading.Event()
-    _hls_runner._hls_thread = threading.Thread(
-        target=_hls_annotator_thread,
-        args=(input_source, hls_dir, mode_label, _hls_runner._hls_stop_event),
-        daemon=True,
-        name="hls-annotator",
-    )
-    _hls_runner._hls_thread.start()
+    try:
+        hls_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        with _hls_lock:
+            _hls_state.update(running=False, error=f"cannot create {hls_dir}: {exc}")
+        return jsonify({"error": f"cannot create the HLS folder: {exc}"}), 500
+
+    # Clear segments from any previous session so hls.js cannot serve old video.
+    for _stale in list(hls_dir.glob("*.ts")) + list(hls_dir.glob("*.m3u8")):
+        try:
+            _stale.unlink()
+        except OSError:
+            pass
+    log.debug("HLS: cleared stale segments from %s", hls_dir)
+
+    thread.start()
 
     log.info("HLS annotator started: %s -> %s/playlist.m3u8", input_source, hls_dir)
     return jsonify({"ok": True, "playlist_url": playlist_url})

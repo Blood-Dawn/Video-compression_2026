@@ -21,6 +21,7 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - hls-runner extraction).
 """
 
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -317,7 +318,39 @@ def _hls_annotator_thread(
     Pipeline:
         cv2.VideoCapture  →  BackgroundSubtractor  →  green ROI rectangles
         + corner overlay  →  proc.stdin (rawvideo bgr24)  →  FFmpeg HLS muxer
+
+    Whatever happens inside, the slot is released and the reason recorded:
+    the route set running=True before this thread started, and a crash that
+    skipped the reset would make every later start return 409.
     """
+    try:
+        _hls_annotator_body(input_source, hls_dir, mode_label, stop_event)
+    except Exception as exc:  # noqa: BLE001 - any setup or loop failure ends the stream
+        log.error("HLS annotator failed: %s", exc, exc_info=True)
+        with _hls_lock:
+            _hls_state["error"] = _hls_state.get("error") or str(exc)
+    finally:
+        stop_event.set()
+        with _hls_lock:
+            _hls_state["running"] = False
+
+
+def _ffmpeg_stderr_tail(err_file) -> str:
+    """Last non-empty line FFmpeg wrote, for the UI's error message."""
+    try:
+        err_file.seek(0)
+        lines = err_file.read().decode("utf-8", "replace").strip().splitlines()
+    except (OSError, ValueError):
+        return ""
+    return lines[-1].strip() if lines else ""
+
+
+def _hls_annotator_body(
+    input_source: str,
+    hls_dir: Path,
+    mode_label: str,
+    stop_event: threading.Event,
+) -> None:
     try:
         from background_subtraction.background_subtraction import BackgroundSubtractor
     except ModuleNotFoundError:
@@ -350,6 +383,13 @@ def _hls_annotator_thread(
 
     log.info(f"HLS: stream dimensions {w}x{h} @ {fps:.1f} fps")
 
+    # Built before FFmpeg starts, so a failure here leaves no orphan process.
+    try:
+        subtractor = BackgroundSubtractor(var_threshold=50)
+    except Exception:
+        cap.release()
+        raise
+
     # ── start FFmpeg receiving rawvideo from stdin ────────────────────────────
     # Keyframe cadence must match the segment length: HLS can only cut a segment
     # at an IDR. Without an explicit -g, x264's default keyint of 250 governs,
@@ -359,17 +399,28 @@ def _hls_annotator_thread(
     playlist = hls_dir / "playlist.m3u8"
     cmd = _build_hls_ffmpeg_cmd(w, h, fps, gop, playlist)
 
+    # FFmpeg's stderr goes to a temp file (an undrained pipe could stall it)
+    # so a failure can be shown instead of the stream silently stopping.
+    err_file = tempfile.TemporaryFile()
     try:
         proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=err_file,
         )
     except FileNotFoundError:
         cap.release()
+        err_file.close()
         with _hls_lock:
             _hls_state["error"] = "ffmpeg not found on PATH"
+            _hls_state["running"] = False
+        return
+    except OSError as exc:
+        cap.release()
+        err_file.close()
+        with _hls_lock:
+            _hls_state["error"] = f"could not start ffmpeg: {exc}"
             _hls_state["running"] = False
         return
 
@@ -417,8 +468,8 @@ def _hls_annotator_thread(
     ).start()
 
     # ── frame loop ────────────────────────────────────────────────────────────
-    subtractor = BackgroundSubtractor(var_threshold=50)
     start_time = time.time()
+    pipe_broke = False
     WARMUP_FRAMES = 30
     frame_num = 0
 
@@ -464,6 +515,7 @@ def _hls_annotator_thread(
                 # whole frame first. cap.read() frames are C-contiguous.
                 proc.stdin.write(frame)
             except (BrokenPipeError, OSError):
+                pipe_broke = True
                 break
 
     except Exception as exc:
@@ -481,6 +533,17 @@ def _hls_annotator_thread(
             proc.wait(timeout=6)
         except subprocess.TimeoutExpired:
             proc.kill()
+            proc.wait()
+        code = proc.returncode
+        # A stop we asked for ends FFmpeg normally; anything else is a failure
+        # the operator should see, with FFmpeg's own last word on why.
+        if (code not in (0, None) or pipe_broke) and not stop_event.is_set():
+            tail = _ffmpeg_stderr_tail(err_file)
+            msg = f"ffmpeg exited with code {code}" + (f": {tail}" if tail else "")
+            log.error("HLS: %s", msg)
+            with _hls_lock:
+                _hls_state["error"] = _hls_state.get("error") or msg
+        err_file.close()
         with _hls_lock:
             _hls_state["running"] = False
         log.info("HLS annotator thread finished.")

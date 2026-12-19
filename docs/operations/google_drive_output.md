@@ -6,7 +6,7 @@ manually.
 
 ## Shared folder
 
-https://drive.google.com/drive/folders/1r032XVGXJeUYDZrw4eDdyXwZYCsbiH99
+(the team folder link was shared privately and is not kept in the repository)
 
 ## One-time setup (each team machine)
 

@@ -332,3 +332,16 @@ def test_config_file_is_json_and_holds_no_surprises(listener):
 def test_a_bad_priority_is_refused():
     ok, err, _ = push_notify.save_config({"priority": "screaming"})
     assert not ok and "priority must be" in err
+
+
+def test_job_push_keeps_paths_on_this_machine(enabled):
+    # S18-045: labels are often folder paths and errors quote FFmpeg's paths.
+    push_notify.publish_job({
+        "kind": "autocompress", "status": "error",
+        "label": "D:\\Users\\kheiven\\Cameras",
+        "error": "cannot open /home/kheiven/footage/cam1/clip.mp4",
+    })
+    assert push_notify.flush(3.0)
+    got = _Recorder.received[-1]
+    assert "kheiven" not in got["body"]
+    assert "Cameras failed" in got["body"] and "clip.mp4" in got["body"]

@@ -214,6 +214,14 @@ def _number(data: dict, key: str, cast, default=None):
         raise ValueError(f"{key} must be a number") from None
 
 
+def _number_at_least(data: dict, key: str, cast, default, minimum):
+    """Like _number, but a value below ``minimum`` is a 400 too."""
+    value = _number(data, key, cast, default)
+    if value < minimum:
+        raise ValueError(f"{key} must be at least {minimum}")
+    return value
+
+
 def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: str,
                         encrypt_key_file):
     """The pipeline config dict for a validated start request."""
@@ -236,7 +244,7 @@ def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: 
         "enhance": bool(data.get("enhance", False)),
         "enhance_model": data.get("enhance_model", "bicubic"),
         "enhance_scale": data.get("enhance_scale", 4),
-        "enhance_every_n": _number(data, "enhance_every_n", int, 5),
+        "enhance_every_n": _number_at_least(data, "enhance_every_n", int, 5, 1),
         "enhance_max_roi_px": _number(data, "enhance_max_roi_px", int, 200),
         "enhance_device": data.get("enhance_device", "auto"),
         "upscale_output": bool(data.get("upscale_output", False)),

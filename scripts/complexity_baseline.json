@@ -9,7 +9,6 @@
   "src/enhancement/plate_reader.py::PlateReader.read_plates_from_video": 21,
   "src/gui/device_tokens.py::note_device": 17,
   "src/gui/routes/demo_bp.py::api_demo_history": 17,
-  "src/gui/routes/library_bp.py::_walk_and_classify": 17,
   "src/gui/routes/library_bp.py::api_library_delete": 17,
   "src/gui/routes/library_bp.py::api_library_list_dirs": 17,
   "src/gui/routes/library_bp.py::api_library_videos": 25,

@@ -421,24 +421,25 @@ class FrameSource:
         if self._ff_proc is not None:
             proc = self._ff_proc
             self._ff_proc = None
-            # Signal the reader thread to stop, then tear down FFmpeg. Closing
-            # stdout unblocks any in-flight read; terminate/kill ends FFmpeg.
+            # End FFmpeg before closing its pipe. The reader thread holds the
+            # pipe's buffer lock while blocked in a read, so close() first
+            # would hang until a wedged FFmpeg wrote again.
             if self._ff_stop is not None:
                 self._ff_stop.set()
             try:
-                if proc.stdout is not None:
-                    proc.stdout.close()
-            except OSError:
-                pass
-            try:
                 proc.terminate()
-                proc.wait(timeout=5)
+                proc.wait(timeout=2)
             except (OSError, subprocess.SubprocessError):
                 try:
                     proc.kill()
                     proc.wait(timeout=5)
                 except (OSError, subprocess.SubprocessError):
                     pass
+            try:
+                if proc.stdout is not None:
+                    proc.stdout.close()
+            except OSError:
+                pass
             if self._ff_reader is not None:
                 self._ff_reader.join(timeout=5)
                 self._ff_reader = None

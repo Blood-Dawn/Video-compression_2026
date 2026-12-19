@@ -226,7 +226,8 @@ def encrypt_file(
     finally:
         part_path.unlink(missing_ok=True)
 
-    if delete_original:
+    # In place, the input path now holds the only copy of the ciphertext.
+    if delete_original and out_path.resolve() != path.resolve():
         path.unlink()
 
     return out_path

@@ -41,8 +41,10 @@ import hashlib
 import hmac
 import json
 import logging
+import ntpath
 import os
 import queue
+import re
 import threading
 import time
 import urllib.error
@@ -335,6 +337,33 @@ def publish_events(events: list, camera_id: str = "") -> int:
         return 0
 
 
+_JOB_FIELDS = ("kind", "status", "started_at", "ended_at", "elapsed_s",
+               "bytes_in", "bytes_out", "counts")
+# A Windows drive path or a POSIX path with at least two segments.
+_PATH_RE = re.compile(r"(?:[A-Za-z]:[\\/]|\\\\|/)(?:[^\s\\/:*?\"<>|]+[\\/])+[^\s\\/:*?\"<>|]*")
+
+
+def _strip_paths(text: str) -> str:
+    """Replace every file path in text with its last segment."""
+    return _PATH_RE.sub(lambda m: ntpath.basename(m.group(0).rstrip("\\/")), text)
+
+
+def _job_payload(entry: dict) -> dict:
+    """The fields of a job entry that may leave the machine.
+
+    Output paths stay local: they carry the Windows user name and folder
+    layout, and the receiver is often a third party service.
+    """
+    payload = {k: entry[k] for k in _JOB_FIELDS if k in entry}
+    for key in ("label", "error"):
+        value = entry.get(key)
+        if value:
+            payload[key] = _strip_paths(str(value))
+        elif key in entry:
+            payload[key] = value
+    return payload
+
+
 def publish_job(entry: dict) -> bool:
     """Deliver one finished job entry. Best effort, never raises."""
     if not isinstance(entry, dict):
@@ -343,7 +372,7 @@ def publish_job(entry: dict) -> bool:
         cfg = load_config()
         if not cfg.get("enabled") or not cfg.get("on_jobs"):
             return False
-        return publish("job", dict(entry), cfg=cfg)
+        return publish("job", _job_payload(entry), cfg=cfg)
     except Exception as exc:  # noqa: BLE001
         log.debug("Job webhook skipped: %s", exc)
         return False

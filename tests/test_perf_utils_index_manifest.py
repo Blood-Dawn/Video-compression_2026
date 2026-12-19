@@ -85,8 +85,23 @@ def test_lookup_returns_a_copy(tmp_path):
 
 
 def test_lookup_tolerates_non_dict_entries(tmp_path):
+    """A hand-edited or damaged index can hold non-dict values. A real entry
+    next to them still works, and a junk value stored under a source's own
+    signature reads as "not recorded" instead of crashing is_compressed."""
     index = tmp_path / "idx.json"
-    index.write_text(json.dumps({"entries": {"x": "junk", "y": None, "z": ["a"]}}),
-                     encoding="utf-8")
-    assert cidx.lookup(index, "x") == "junk" or cidx.lookup(index, "x") is None
-    assert cidx.is_compressed(tmp_path / "a.mp4", index_path=index) in (True, False)
+    good, damaged = tmp_path / "good.mp4", tmp_path / "damaged.mp4"
+    good.write_bytes(b"good")
+    damaged.write_bytes(b"damaged")
+    out = tmp_path / "good_out.mp4"
+    out.write_bytes(b"o")
+    cidx.record(good, out, preset="p", index_path=index)
+
+    data = json.loads(index.read_text(encoding="utf-8"))
+    data["entries"].update({cidx.signature(damaged): "junk", "y": None, "z": ["a"]})
+    index.write_text(json.dumps(data), encoding="utf-8")
+
+    entry = cidx.lookup(good, index_path=index)
+    assert isinstance(entry, dict) and entry["preset"] == "p"
+    assert cidx.is_compressed(good, index_path=index) is True
+    assert cidx.lookup(damaged, index_path=index) is None
+    assert cidx.is_compressed(damaged, index_path=index) is False

@@ -73,15 +73,15 @@ _PRESET_LIST: list[Preset] = [
     Preset(
         key="continuous_cctv",
         label="Continuous CCTV (max savings)",
-        description="24/7 static camera. Records only when targets are present and "
-                    "drops idle background entirely - the biggest storage win.",
+        description="24/7 static camera. Keeps every frame but encodes the idle "
+                    "background very hard, so quiet hours cost almost nothing.",
         mode="mode2", foreground_crf=23, background_crf=51, codec="auto",
     ),
     Preset(
         key="motion_event",
         label="Motion-event cam",
-        description="Mostly-idle camera with occasional motion. Keeps every frame but "
-                    "encodes the background hard and the moving foreground sharp (dual-CRF).",
+        description="Mostly-idle camera with occasional motion. Records only the frames "
+                    "with motion, foreground sharp and background hard (dual-CRF).",
         mode="mode1", foreground_crf=18, background_crf=45, codec="auto",
     ),
     Preset(
@@ -94,15 +94,15 @@ _PRESET_LIST: list[Preset] = [
     Preset(
         key="multi_camera_nvr",
         label="Multi-camera / NVR",
-        description="Many static feeds into one box. Event-recording per camera keeps the "
-                    "aggregate storage and CPU manageable.",
+        description="Many static feeds into one box. Every frame is kept, with the idle "
+                    "background squeezed hard to keep total storage manageable.",
         mode="mode2", foreground_crf=23, background_crf=50, codec="auto",
     ),
     Preset(
         key="active_scene",
         label="Active scene",
-        description="Busy view (street, lobby, parking) with near-constant motion. Dual-CRF "
-                    "keeps moving subjects sharp without exploding size on the steady background.",
+        description="Busy view (street, lobby, parking) with near-constant motion. Records "
+                    "the frames with motion and keeps moving subjects sharp (dual-CRF).",
         mode="mode1", foreground_crf=18, background_crf=40, codec="auto",
     ),
     Preset(
@@ -120,7 +120,7 @@ _PRESET_LIST: list[Preset] = [
         key="indoor_cam",
         label="Indoor cam (pets / home)",
         description="An indoor room camera - pets, kids, general home monitoring. "
-                    "Keeps every frame (dual-CRF) with a conservative foreground so "
+                    "Records the frames with motion, with a conservative foreground so "
                     "faces and pets stay legible on a noisy indoor sensor.",
         mode="mode1", foreground_crf=20, background_crf=44, codec="auto",
     ),
@@ -128,8 +128,8 @@ _PRESET_LIST: list[Preset] = [
         key="outdoor_yard",
         label="Outdoor yard cam",
         description="A yard / driveway camera with sparse events (a person, a car, "
-                    "a delivery). Event-recording for big idle savings, conservative "
-                    "foreground so plates and faces survive at distance.",
+                    "a delivery). Every frame is kept with a hard idle background, and a "
+                    "conservative foreground so plates and faces survive at distance.",
         mode="mode2", foreground_crf=23, background_crf=48, codec="auto",
     ),
     Preset(
@@ -138,7 +138,9 @@ _PRESET_LIST: list[Preset] = [
         description="Long stretches of stillness with rare movement. Keeps every "
                     "frame and does NOT gate on object detection, so a still baby or "
                     "a curled-up pet is never dropped as 'background'.",
-        mode="mode1", foreground_crf=20, background_crf=42, codec="auto",
+        # mode2, not mode1: mode1 drops frames with no motion, which is
+        # exactly a sleeping baby, the footage this preset exists to keep.
+        mode="mode2", foreground_crf=20, background_crf=42, codec="auto",
         object_filter=False,
     ),
     # ── General (non-surveillance) ──────────────────────────────────────────
@@ -153,7 +155,8 @@ _PRESET_LIST: list[Preset] = [
     Preset(
         key="generic",
         label="Generic",
-        description="Balanced default when you're not sure - dual-CRF with standard settings.",
+        description="Balanced default when you're not sure. Records the frames with motion "
+                    "(dual-CRF, standard settings).",
         mode="mode1", foreground_crf=18, background_crf=45, surveillance=False,
     ),
 ]

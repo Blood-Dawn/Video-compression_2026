@@ -1,6 +1,6 @@
 import pytest
 
-from pipeline.modes import get_mode_decision, validate_mode
+from surveillance.engine.pipeline.modes import get_mode_decision, validate_mode
 
 
 class DummyRegion:

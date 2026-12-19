@@ -1,7 +1,7 @@
 """
 test_database.py
 
-Tests for src/utils/db.py.
+Tests for src/surveillance/storage/db.py.
 Covers: initialize_database, insert_segment, query_recent_targets,
         query_segments_by_target_count, query_daily_storage_summary.
 
@@ -10,14 +10,8 @@ create isolated SQLite databases in pytest's tmp_path - no side effects
 on outputs/metadata.db.
 """
 
-from utils.db import (
-    initialize_database,
-    insert_segment,
-    query_recent_targets,
-    query_segments_by_target_count,
-    query_daily_storage_summary,
-    get_connection,
-)
+from surveillance.storage.db import (
+    initialize_database, insert_segment, query_recent_targets, query_segments_by_target_count, query_daily_storage_summary, get_connection)
 
 # The rows below carry fixed 2026 timestamps and query_recent_targets counts
 # back from the real clock. 9999 hours (about 417 days) used to be enough,

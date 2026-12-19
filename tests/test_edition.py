@@ -3,7 +3,7 @@ tests/test_edition.py
 
 R4 Phase 4: the server/field build split.
 
-  * gui.edition resolution (env > bundled marker > default "server");
+  * surveillance.server.edition resolution (env > bundled marker > default "server");
   * register_blueprints drops the server-making blueprints (RTSP + HLS) in the
     field edition and keeps everything local (compression, retention, library);
   * the default module app is unchanged (server, all 73 routes);
@@ -22,8 +22,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import edition                     # noqa: E402
-import gui.app as app_mod                   # noqa: E402
+from surveillance.server import edition                     # noqa: E402
+import surveillance.server.app as app_mod                   # noqa: E402
 
 
 # ── edition resolution ────────────────────────────────────────────────────────
@@ -68,8 +68,8 @@ def _routes(flask_app):
     return {r.rule for r in flask_app.url_map.iter_rules() if r.endpoint != "static"}
 
 
-_TEMPLATES = SRC / "gui" / "templates"
-_STATIC = SRC / "gui" / "static"
+_TEMPLATES = SRC / "surveillance" / "server" / "web" / "templates"
+_STATIC = SRC / "surveillance" / "server" / "web" / "static"
 
 
 def _make_app(edition_name):
@@ -159,9 +159,9 @@ def test_field_forces_localhost_and_optout(monkeypatch):
 
     def _fake_create_app():
         return _FakeApp()
-    # gui.app.create_app is imported inside main(); patch it there.
-    import gui.app
-    monkeypatch.setattr(gui.app, "create_app", _fake_create_app)
+    # surveillance.server.app.create_app is imported inside main(); patch it there.
+    import surveillance.server.app
+    monkeypatch.setattr(surveillance.server.app, "create_app", _fake_create_app)
 
     run_gui.main()
     assert captured["host"] == "127.0.0.1"
@@ -169,10 +169,10 @@ def test_field_forces_localhost_and_optout(monkeypatch):
     assert os.environ.get("SVCS_DISABLE_USAGE_STATS") == "1"
 
 
-# ── the python -m gui.app entry must ALSO honor field (review fix) ─────────────
+# ── the python -m surveillance.server.app entry must ALSO honor field (review fix) ─────────────
 
 def test_field_safe_host_forces_loopback_field(monkeypatch):
-    """Review fix: the `python -m gui.app` entry reads SVCS_DASHBOARD_HOST and
+    """Review fix: the `python -m surveillance.server.app` entry reads SVCS_DASHBOARD_HOST and
     bypasses run_gui, so its host resolution must independently force loopback
     in the field build - even with a LAN host and credentials set."""
     monkeypatch.setenv("SVCS_EDITION", "field")

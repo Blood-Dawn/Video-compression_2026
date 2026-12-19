@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from gui.routes import library_bp as lib  # noqa: E402
+from surveillance.server.routes import library_bp as lib  # noqa: E402
 
 LAYOUT = [
     "a.mp4", "B.MKV", ".mp4", "x.", "notes.txt",

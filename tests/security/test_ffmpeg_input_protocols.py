@@ -21,7 +21,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import ffmpeg as ff  # noqa: E402
+from surveillance.media import ffmpeg as ff  # noqa: E402
 
 # Inputs that are not files: a pipe we write to and an FFmpeg test source.
 _NOT_FILE_INPUTS = ('"-i", "pipe:0"', '"-f", "lavfi", "-i"')
@@ -54,7 +54,7 @@ def test_every_ffprobe_call_carries_the_protocol_whitelist():
 
 
 def test_ffmpeg_python_encodes_use_the_bundled_binary():
-    src = (SRC / "compression" / "roi_encoder.py").read_text(encoding="utf-8")
+    src = (SRC / "surveillance" / "engine" / "compression" / "roi_encoder.py").read_text(encoding="utf-8")
     assert ".compile()" not in src
     assert ".run(quiet=True)" not in src
     assert src.count(".compile(cmd=ffmpeg_path())") == 2
@@ -77,7 +77,7 @@ def test_a_users_own_opencv_options_are_kept(monkeypatch):
 
 
 def test_timelapse_command_is_whitelisted(tmp_path, monkeypatch):
-    from utils import timelapse
+    from surveillance.media import timelapse
     seen = {}
 
     def fake_run(cmd, **kw):

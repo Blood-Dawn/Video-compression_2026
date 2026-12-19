@@ -18,7 +18,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-enc = pytest.importorskip("utils.encryption")
+enc = pytest.importorskip("surveillance.crypto.encryption")
 if not getattr(enc, "_CRYPTO_AVAILABLE", False):
     pytest.skip("cryptography not installed", allow_module_level=True)
 

@@ -37,13 +37,13 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from compression.roi_encoder import (             # noqa: E402
+from surveillance.engine.compression.roi_encoder import (             # noqa: E402
     ROIEncoder,
     _STATIC_SCENE_MAX_ACTIVE_FRAC, _STATIC_SCENE_MIN_FRAMES,
     _ROI_GRID_W, _ROI_GRID_H,
 )
-from utils.ffmpeg import ffmpeg_available, ffmpeg_path   # noqa: E402
-from utils.metrics import compute_vmaf                   # noqa: E402
+from surveillance.media.ffmpeg import ffmpeg_available, ffmpeg_path   # noqa: E402
+from surveillance.telemetry.metrics import compute_vmaf                   # noqa: E402
 
 
 def _enc(tmp_path, **kw):

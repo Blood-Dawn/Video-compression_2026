@@ -27,8 +27,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import register_blueprints                          # noqa: E402
-from gui.routes.capabilities_bp import CAPABILITIES_VERSION      # noqa: E402
+from surveillance.server.app import register_blueprints                          # noqa: E402
+from surveillance.server.routes.capabilities_bp import CAPABILITIES_VERSION      # noqa: E402
 
 
 def _client(edition=None):
@@ -164,7 +164,7 @@ def test_probe_does_no_disk_or_subprocess_work():
     whole file and tripped on the word "subprocess" inside a comment saying the
     module must not use one.
     """
-    src = (SRC / "gui" / "routes" / "capabilities_bp.py").read_text(encoding="utf-8")
+    src = (SRC / "surveillance" / "server" / "routes" / "capabilities_bp.py").read_text(encoding="utf-8")
     code = "\n".join(
         line.split("#", 1)[0]
         for line in src.splitlines()
@@ -182,7 +182,7 @@ def test_probe_never_500s_when_version_lookup_fails(server_client, monkeypatch):
     A 500 here reads to the user as a wrong server address or a bad token,
     which sends them debugging the wrong thing entirely.
     """
-    import gui.routes.capabilities_bp as cap
+    import surveillance.server.routes.capabilities_bp as cap
 
     def boom():
         raise RuntimeError("no package metadata")
@@ -202,7 +202,7 @@ def test_frozen_exe_scenario_still_reports_real_version(server_client, monkeypat
     installer/svcs.spec never bundles pyproject.toml as a data file - so the
     real shipped exe fell through both on every release and reported
     "unknown" here, which is exactly what the mobile app shows as the paired
-    server's version during pairing. utils.version.APP_VERSION is a plain
+    server's version during pairing. surveillance.telemetry.version.APP_VERSION is a plain
     constant compiled into the exe's bytecode, so it survives the freeze; with
     the other two sources forced to fail the way they would in a real frozen
     build, the probe must still report the real version through it.
@@ -215,7 +215,7 @@ def test_frozen_exe_scenario_still_reports_real_version(server_client, monkeypat
     def boom_open(*args, **kwargs):
         raise FileNotFoundError("pyproject.toml not bundled in a frozen exe")
 
-    import gui.routes.capabilities_bp as cap
+    import surveillance.server.routes.capabilities_bp as cap
     monkeypatch.setattr(cap, "open", boom_open, raising=False)
     monkeypatch.setattr(importlib.metadata, "version", boom_metadata)
 
@@ -236,7 +236,7 @@ def test_version_prefers_app_version_constant(server_client, monkeypatch):
     swallowed exception - which would silently reopen the frozen-exe bug this
     fix closes.
     """
-    from utils.version import APP_VERSION
+    from surveillance.telemetry.version import APP_VERSION
 
     import importlib.metadata
     monkeypatch.setattr(

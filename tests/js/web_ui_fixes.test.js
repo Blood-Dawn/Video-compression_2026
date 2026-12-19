@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const JS = path.join(__dirname, '..', '..', 'src', 'gui', 'static', 'js');
+const JS = path.join(__dirname, '..', '..', 'src', 'surveillance', 'server', 'web', 'static', 'js');
 
 function el(id) {
   return {

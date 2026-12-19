@@ -13,9 +13,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from background_subtraction.background_subtraction import ForegroundRegion
-from detection import onnx_backend, pose_onnx_backend
-from detection.object_filter import ObjectFilter
+from surveillance.engine.motion.background_subtraction import ForegroundRegion
+from surveillance.engine.detection import onnx_backend, pose_onnx_backend
+from surveillance.engine.detection.object_filter import ObjectFilter
 
 
 class _ScriptedOnnx:
@@ -135,5 +135,5 @@ def test_frozen_build_resolves_model_inside_bundle(monkeypatch, tmp_path, module
 @pytest.mark.parametrize("module,name", _MODELS)
 def test_source_tree_resolves_model_at_repo_root(monkeypatch, module, name):
     monkeypatch.delattr(sys, "frozen", raising=False)
-    repo = Path(module.__file__).resolve().parents[2]
+    repo = Path(module.__file__).resolve().parents[4]
     assert module._default_model_path() == repo / name

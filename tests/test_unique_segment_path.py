@@ -7,7 +7,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from compression.roi_encoder import _unique_segment_path  # noqa: E402
+from surveillance.engine.compression.roi_encoder import _unique_segment_path  # noqa: E402
 
 
 def test_first_segment_of_a_second_keeps_the_plain_name(tmp_path):

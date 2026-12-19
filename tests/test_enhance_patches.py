@@ -2,7 +2,7 @@
 import numpy as np
 from types import SimpleNamespace as R
 
-from src.pipeline.pipeline import _enhance_patches, _iou, _paste_patches
+from surveillance.engine.pipeline.pipeline import _enhance_patches, _iou, _paste_patches
 
 
 class _FakeEnhancer:

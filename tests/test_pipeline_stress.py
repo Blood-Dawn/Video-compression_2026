@@ -40,7 +40,7 @@ import numpy as np
 import pytest
 from pathlib import Path
 
-from compression.roi_encoder import ROIEncoder
+from surveillance.engine.compression.roi_encoder import ROIEncoder
 
 
 # ---------------------------------------------------------------------------

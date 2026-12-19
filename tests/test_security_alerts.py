@@ -16,7 +16,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import security_alerts as sa  # noqa: E402
+from surveillance.server.services import security_alerts as sa  # noqa: E402
 
 
 @pytest.fixture()
@@ -24,7 +24,7 @@ def state(tmp_path, monkeypatch):
     f = tmp_path / "alerts.json"
     monkeypatch.setattr(sa, "_file", lambda: f)
     sent = []
-    from utils import push_notify
+    from surveillance.events import push_notify
     monkeypatch.setattr(push_notify, "publish",
                         lambda title, message, tags="", priority="", cfg=None: sent.append((title, message, tags)) or True)
     return f, sent

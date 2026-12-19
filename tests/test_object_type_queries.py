@@ -1,11 +1,6 @@
 import pytest
-from src.utils.db import (
-    initialize_database,
-    insert_segment,
-    query_by_type,
-    query_segments_by_target_count,
-    query_daily_storage_summary,
-)
+from surveillance.storage.db import (
+    initialize_database, insert_segment, query_by_type, query_segments_by_target_count, query_daily_storage_summary)
 
 @pytest.fixture
 def temp_db(tmp_path):
@@ -98,7 +93,7 @@ def test_sql_injection_protection(temp_db):
 
 # ── Planner 6.11: combo-label search gap ──────────────────────────────────
 # A segment tagged "person+vehicle" (both classes seen in the same segment -
-# see detection/object_filter.py's _label_from_classes()) used to be
+# see surveillance/engine/detection/object_filter.py's _label_from_classes()) used to be
 # invisible to a single-class "Person" or "Vehicle" filter pick, because
 # query_by_type() did a strict object_type == ? equality check. That is
 # exactly the "search only people or vehicles" gap the user flagged.

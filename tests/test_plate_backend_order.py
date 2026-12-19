@@ -1,7 +1,7 @@
 """
 tests/test_plate_backend_order.py
 
-Validates _select_backend() in src/enhancement/plate_reader.py.
+Validates _select_backend() in src/surveillance/engine/enhancement/plate_reader.py.
 
 The 2026-05-14 license-cleanup change reordered the OCR backend
 preference so EasyOCR is tried before PaddleOCR ("EasyOCR-first").
@@ -22,7 +22,7 @@ from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from enhancement import plate_reader  # noqa: E402
+from surveillance.engine.enhancement import plate_reader  # noqa: E402
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────

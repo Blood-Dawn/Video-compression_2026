@@ -2,7 +2,7 @@
 
 
 a = Analysis(
-    ['../src/utils/svcs_unlock.py'],
+    ['../src/surveillance/crypto/svcs_unlock.py'],
     pathex=['../src'],
     binaries=[],
     datas=[('svcs_unlock.ico', '.')],

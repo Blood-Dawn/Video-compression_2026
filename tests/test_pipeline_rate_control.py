@@ -10,8 +10,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from compression import vmaf_target  # noqa: E402
-from pipeline import pipeline as pl  # noqa: E402
+from surveillance.engine.compression import vmaf_target  # noqa: E402
+from surveillance.engine.pipeline import pipeline as pl  # noqa: E402
 
 
 def _result(used, crf=26, reason="no libvmaf"):

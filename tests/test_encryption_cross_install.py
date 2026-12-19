@@ -14,7 +14,7 @@ Two levels of "somewhere else" are exercised here:
      for "encrypt here, decrypt on a different machine."
 
   2. An independent, from-scratch AES-256-GCM decrypt that never imports
-     utils.encryption at all - it reimplements the documented .enc header
+     surveillance.crypto.encryption at all - it reimplements the documented .enc header
      layout (see that module's docstring: nonce[12] + salt[16] + tag[16] +
      ciphertext) directly against the cryptography library's low-level
      primitives. This is the honest version of "decrypt it with other
@@ -39,7 +39,7 @@ from pathlib import Path
 
 import pytest
 
-from src.utils.encryption import (
+from surveillance.crypto.encryption import (
     HEADER_SIZE,
     NONCE_SIZE,
     SALT_SIZE,
@@ -63,10 +63,10 @@ def _sha256(path: Path) -> str:
 
 def _run_in_fresh_process(script: str) -> subprocess.CompletedProcess:
     """ Runs `script` in a brand-new interpreter process with this repo on
-    sys.path, so it can `from src.utils.encryption import ...` exactly like
+    sys.path, so it can `from surveillance.crypto.encryption import ...` exactly like
     a totally separate program would, sharing nothing with the test process
     but the arguments baked into the script text. """
-    preamble = f"import sys; sys.path.insert(0, {str(_REPO_ROOT)!r})\n"
+    preamble = f"import sys; sys.path.insert(0, {str(_REPO_ROOT / 'src')!r})\n"
     return subprocess.run(
         [sys.executable, "-c", preamble + script],
         capture_output=True, text=True, timeout=60,
@@ -94,7 +94,7 @@ def test_password_roundtrip_survives_a_fresh_process(tmp_path):
 
     out_path = tmp_path / "clip_decrypted.mp4"
     result = _run_in_fresh_process(
-        "from src.utils.encryption import decrypt_file\n"
+        "from surveillance.crypto.encryption import decrypt_file\n"
         f"decrypt_file({str(enc_path)!r}, password={_PASSWORD!r}, output_path={str(out_path)!r})\n"
     )
     assert result.returncode == 0, result.stderr
@@ -120,7 +120,7 @@ def test_raw_key_roundtrip_survives_a_fresh_process(tmp_path):
     enc_path = encrypt_file(src, key=key)
     out_path = tmp_path / "clip_decrypted.mp4"
     result = _run_in_fresh_process(
-        "from src.utils.encryption import decrypt_file\n"
+        "from surveillance.crypto.encryption import decrypt_file\n"
         f"key = open({str(key_path)!r}, 'rb').read()\n"
         f"decrypt_file({str(enc_path)!r}, key=key, output_path={str(out_path)!r})\n"
     )
@@ -137,7 +137,7 @@ def test_wrong_password_fails_loudly_in_a_fresh_process(tmp_path):
     enc_path = encrypt_file(src, password=_PASSWORD, delete_original=False)
 
     result = _run_in_fresh_process(
-        "from src.utils.encryption import decrypt_file\n"
+        "from surveillance.crypto.encryption import decrypt_file\n"
         f"decrypt_file({str(enc_path)!r}, password='definitely the wrong password')\n"
     )
     assert result.returncode != 0
@@ -156,7 +156,7 @@ def test_tampered_ciphertext_is_rejected_in_a_fresh_process(tmp_path):
     enc_path.write_bytes(bytes(data))
 
     result = _run_in_fresh_process(
-        "from src.utils.encryption import decrypt_file\n"
+        "from surveillance.crypto.encryption import decrypt_file\n"
         f"decrypt_file({str(enc_path)!r}, password={_PASSWORD!r})\n"
     )
     assert result.returncode != 0
@@ -170,7 +170,7 @@ def test_tampered_ciphertext_is_rejected_in_a_fresh_process(tmp_path):
 def test_format_decrypts_with_independent_aes_gcm_primitives(tmp_path):
     """ The honest version of "can other software decrypt this": reimplement
     the documented .enc layout directly against cryptography's low-level
-    AESGCM primitive, never importing utils.encryption. If this passes, the
+    AESGCM primitive, never importing surveillance.crypto.encryption. If this passes, the
     file is provably plain AES-256-GCM with a PBKDF2-HMAC-SHA256 derived
     key and the documented byte layout - any compliant implementation
     (OpenSSL, another language's crypto library, ...) that parses that same

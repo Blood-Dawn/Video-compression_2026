@@ -4,7 +4,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.demo.demo import (
+from surveillance.demo.demo import (
     load_sparse_mode3_metadata,
     make_metrics_card,
     render_sparse_mode3_frame,

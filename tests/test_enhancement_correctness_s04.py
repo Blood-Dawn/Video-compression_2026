@@ -15,9 +15,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from enhancement import enhancement_benchmark as eb
-from enhancement.enhancer import Enhancer
-from enhancement.plate_reader import PlateReader
+from surveillance.engine.enhancement import enhancement_benchmark as eb
+from surveillance.engine.enhancement.enhancer import Enhancer
+from surveillance.engine.enhancement.plate_reader import PlateReader
 
 
 class _FixedX4Model:
@@ -150,7 +150,7 @@ def test_missing_ocr_hint_names_the_onnx_recipe(tmp_path, monkeypatch):
 
 
 def test_benchmark_ocr_hint_has_no_missing_extra(monkeypatch):
-    from enhancement import plate_reader
+    from surveillance.engine.enhancement import plate_reader
 
     monkeypatch.setattr(plate_reader, "_select_backend", lambda *a, **k: _NoOcr())
     warnings = []

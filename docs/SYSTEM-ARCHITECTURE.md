@@ -13,7 +13,7 @@ For the research behind the compression and detection algorithms, see
 
 ## 1. The system at a glance
 
-SVCS is a Python and Flask desktop application (`src/gui/`) that runs on
+SVCS is a Python and Flask desktop application (`src/surveillance/server/`) that runs on
 Windows, macOS, and Linux. It watches surveillance footage, whether from a
 live camera or an existing file, and compresses it with a background
 subtractor and an object detector deciding which pixels are worth keeping at

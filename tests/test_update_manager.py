@@ -1,7 +1,7 @@
 """
 tests/test_update_manager.py
 
-Fall 3.18 - the desktop auto-update pipeline (gui.services.update_manager):
+Fall 3.18 - the desktop auto-update pipeline (surveillance.server.services.update_manager):
 download the latest installer, verify it against the release's own
 SHA256SUMS.txt, and (Windows only) hand off to a detached helper that
 installs it and restarts the app.
@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-import gui.services.update_manager as um
+import surveillance.server.services.update_manager as um
 
 
 class _FakeHTTPResponse:
@@ -486,7 +486,7 @@ def test_download_refuses_an_untrusted_url_without_any_network_call(monkeypatch,
 
 
 def test_release_notes_are_plain_short_lines():
-    from gui.services.update_manager import release_notes
+    from surveillance.server.services.update_manager import release_notes
 
     body = "## What's new\n- **HTTPS** pairing with a [QR code](http://x)\n* Search shows the moment\n\nFull Changelog: v1...v2\n```\ncode\n```\n"
     assert release_notes(body) == ["HTTPS pairing with a QR code", "Search shows the moment"]

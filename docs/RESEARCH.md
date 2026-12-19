@@ -784,7 +784,7 @@ archives footage to disk in real time.
 1. The browser POSTs to `/api/start` with the full config.
 2. Flask starts `_run_pipeline_thread` as a daemon thread, patching `FrameSource.read()` and
    `ROIEncoder.encode_segment()` to increment the live frame and segment counters in the sidebar.
-3. The thread calls `run_pipeline(...)` from `src/pipeline/pipeline.py`, which opens the source with
+3. The thread calls `run_pipeline(...)` from `src/surveillance/engine/pipeline/pipeline.py`, which opens the source with
    `FrameSource`, runs `BackgroundSubtractor` on every frame to build the background model, and
    accumulates frames into a segment buffer (`segment_seconds`, default 60s).
 4. **Mode 0:** every frame goes into the buffer; at the end of each 60-second window
@@ -838,12 +838,12 @@ Camera/File -> VideoCapture (single) -> frame fan-out
                  |-> pipeline segment buffer -> ROIEncoder -> disk
 ```
 
-**What would change.** A new module `src/pipeline/live_pipeline.py` with a `LivePipeline` class
+**What would change.** A new module `src/surveillance/engine/pipeline/live_pipeline.py` with a `LivePipeline` class
 replacing both `_hls_annotator_thread` and `_run_pipeline_thread` in live-integrated mode: it owns a
 single `FrameSource`, runs `BackgroundSubtractor` per frame to get ROI regions, writes the annotated
 frame to the HLS FFmpeg stdin pipe, feeds the frame into the mode-gated segment buffer, and hands
 completed segments to `ROIEncoder` (potentially on a second thread so it does not block the frame
-loop). In `src/gui/app.py`, `api_hls_start` would accept an optional `compress=True` flag and start
+loop). In `src/surveillance/server/app.py`, `api_hls_start` would accept an optional `compress=True` flag and start
 `LivePipeline` instead of `_hls_annotator_thread`, with the status endpoint returning unified state.
 In `index.html`, an "Also compress to disk" checkbox in the HLS section, with the segment counter
 and output dir config appearing inline when checked, and the existing segments table updating in
@@ -854,7 +854,7 @@ real time.
 all existing tests (the new module would get its own test file).
 
 **Estimated scope:** about 2 to 3 days of focused work for one person.
-`src/pipeline/live_pipeline.py` around 150 lines, `app.py` updates around 80 lines, `index.html`
+`src/surveillance/engine/pipeline/live_pipeline.py` around 150 lines, `app.py` updates around 80 lines, `index.html`
 updates around 40 lines, and `tests/test_live_pipeline.py` with around 20 tests following the same
 dummy-injection pattern as `test_pipeline.py`. The hardest part is making the `ROIEncoder` segment
 write non-blocking so it does not drop frames in the HLS stream; the recommended approach is a
@@ -869,7 +869,7 @@ dequeues and calls `encode_segment()`. Natural owners are Riley (ROIEncoder/pipe
 *(consolidated from plate_reader.md)*
 
 Added 2026-05-02 as a post-process AI enhancement upgrade for ROADMAP 5.4 / 6.x. Module:
-`src/enhancement/plate_reader.py`. API: `POST /api/enhance/plates`,
+`src/surveillance/engine/enhancement/plate_reader.py`. API: `POST /api/enhance/plates`,
 `GET /api/enhance/plates/status`. GUI: the "READ PLATES" button on the inline preview player. This
 is the document to read when a sponsor or operator asks "how reliable is this?"
 
@@ -1200,7 +1200,7 @@ static-camera friendly). Off by default.
 
 **6. VMAF validation - ADOPT (tooling only).** Verified 3-0: NTIA/ITS found VMAF responds only to
 compression artifacts even when the reference has camera impairments, so it is valid for surveillance
-A/B testing, and libvmaf is in the bundled FFmpeg. Adopted: `compute_vmaf()` in `utils/metrics.py`
+A/B testing, and libvmaf is in the bundled FFmpeg. Adopted: `compute_vmaf()` in `surveillance/telemetry/metrics.py`
 shelling to ffmpeg libvmaf, for offline validation of encoder-setting changes, not in the live
 pipeline.
 
@@ -1228,7 +1228,7 @@ FFmpeg path exists.
    activity-grid addroi ROI for x264/x265.
 2. Config, pipeline, and GUI plumbing for the new knobs (codec choices plus advanced fields), with
    defaults unchanged except long GOP.
-3. `utils/metrics.py` `compute_vmaf`.
+3. `surveillance/telemetry/metrics.py` `compute_vmaf`.
 4. Tests: arg-construction units (no real encodes), one real tiny encode smoke per new path where
    cheap, and a VMAF test guarded by filter presence.
 
@@ -1363,7 +1363,7 @@ in-process backend ships enabled by default or stays behind the documented recip
 ### 9.4 Decision
 
 - **Add an in-process ONNX ALPR backend** (`_FastPlateOcrBackend`) to
-  `src/enhancement/plate_reader.py`, conforming to the existing `_OcrBackend` interface, lazy imported
+  `src/surveillance/engine/enhancement/plate_reader.py`, conforming to the existing `_OcrBackend` interface, lazy imported
   and fully optional. Auto-selected FIRST in "auto" mode because it is torch free and coexists, falling
   back to easyocr / paddle / tesseract / none exactly as today. Optionally uses `open-image-models` to
   detect and crop plates in a frame before OCR; without it, it OCRs the ROI or frame it is given, which

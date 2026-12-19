@@ -109,7 +109,7 @@ def _bytes_for_mode(out_dir: Path, mode: str) -> int:
 
 def _run_mode(src_path: Path, out_dir: Path, mode: str) -> dict:
     """Run the real pipeline once and return measurements."""
-    from pipeline.pipeline import run_pipeline  # lazy: skips cleanly when missing
+    from surveillance.engine.pipeline.pipeline import run_pipeline  # lazy: skips cleanly when missing
     out_dir.mkdir(parents=True, exist_ok=True)
     run_pipeline(
         input_source=str(src_path),

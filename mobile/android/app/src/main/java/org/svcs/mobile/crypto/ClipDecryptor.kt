@@ -11,7 +11,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Opens the .enc clips the desktop writes (src/utils/encryption.py).
+ * Opens the .enc clips the desktop writes (src/surveillance/crypto/encryption.py).
  *
  * Layout: nonce (12) | salt (16) | GCM tag (16) | ciphertext. Password mode
  * derives the key with PBKDF2-HMAC-SHA256, 600,000 iterations. Raw-key mode

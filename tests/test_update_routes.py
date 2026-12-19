@@ -3,8 +3,8 @@ tests/test_update_routes.py
 
 Route-level tests for the Fall 3.18 auto-update pipeline
 (/api/update/status, /api/update/download, /api/update/install), which sits
-behind gui.routes.update_bp and delegates all real work to
-gui.services.update_manager (unit-tested in test_update_manager.py). These
+behind surveillance.server.routes.update_bp and delegates all real work to
+surveillance.server.services.update_manager (unit-tested in test_update_manager.py). These
 tests only check the wiring: status shape, that download/install call
 through to update_manager, that install refuses (400) when update_manager
 says it can't, and that no client-supplied download URL can reach it.
@@ -14,12 +14,12 @@ import inspect
 
 import pytest
 
-import gui.services.update_manager as um
+import surveillance.server.services.update_manager as um
 
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 

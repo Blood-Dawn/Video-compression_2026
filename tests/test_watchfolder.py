@@ -1,7 +1,7 @@
 """
 test_watchfolder.py
 
-Unit tests for the watchfolder daemon (src/utils/watchfolder.py).
+Unit tests for the watchfolder daemon (src/surveillance/media/watchfolder.py).
 
 Tests use temporary directories and dummy video files so no real
 FFmpeg encoding or pipeline execution is required.
@@ -17,8 +17,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import utils.watchfolder as wf
-from utils.watchfolder import (
+import surveillance.media.watchfolder as wf
+from surveillance.media.watchfolder import (
     DEFAULT_PROFILE,
     INGESTED_SUFFIX,
     PROCESSING_SUFFIX,
@@ -138,7 +138,7 @@ class TestCrashResume:
         assert not _processing_path(p).exists()
     def test_successful_ingest_clears_marker_and_marks_ingested(self, tmp_path):
         p = _make_video(tmp_path, "clip.mp4")
-        with patch("pipeline.pipeline.run_pipeline") as mock_run:
+        with patch("surveillance.engine.pipeline.pipeline.run_pipeline") as mock_run:
             count = scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path),
                                     settle_seconds=0.01, stable_checks=1)
         assert count == 1
@@ -147,7 +147,7 @@ class TestCrashResume:
         assert not _processing_path(p).exists()  # cleared on success
     def test_failed_ingest_leaves_processing_marker_for_retry(self, tmp_path):
         p = _make_video(tmp_path, "clip.mp4")
-        with patch("pipeline.pipeline.run_pipeline", side_effect=RuntimeError("boom")):
+        with patch("surveillance.engine.pipeline.pipeline.run_pipeline", side_effect=RuntimeError("boom")):
             count = scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path),
                                     settle_seconds=0.01, stable_checks=1)
         assert count == 0
@@ -156,7 +156,7 @@ class TestCrashResume:
     def test_interrupted_file_is_retried_and_succeeds(self, tmp_path):
         p = _make_video(tmp_path, "clip.mp4")
         _mark_processing(p)  # simulate a crash mid-encode on a previous run
-        with patch("pipeline.pipeline.run_pipeline") as mock_run:
+        with patch("surveillance.engine.pipeline.pipeline.run_pipeline") as mock_run:
             count = scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path),
                                     settle_seconds=0.01, stable_checks=1)
         assert count == 1
@@ -180,21 +180,21 @@ class TestAutoPreset:
 
     def test_auto_detect_failure_degrades_to_defaults(self, tmp_path):
         p = _make_video(tmp_path, "clip.mp4")
-        with patch("pipeline.content_detect.detect_content",
+        with patch("surveillance.engine.pipeline.content_detect.detect_content",
                    side_effect=ValueError("unreadable")):
             kwargs, key = _resolve_encode_config(p, auto_preset=True, preset=None)
         assert kwargs == {} and key is None  # never blocks ingestion
 
     def test_scan_passes_autodetected_preset_to_pipeline(self, tmp_path):
-        from pipeline.content_detect import PresetRecommendation, ContentSignals
+        from surveillance.engine.pipeline.content_detect import PresetRecommendation, ContentSignals
         _make_video(tmp_path, "clip.mp4")
 
         rec = PresetRecommendation(
             preset="continuous_cctv", label="Continuous CCTV", reason="static",
             signals=ContentSignals(640, 480, 30.0, 10, 10.0, 0.0, 0.0, 0.0, 0.0, False),
         )
-        with patch("pipeline.content_detect.detect_content", return_value=rec), \
-             patch("pipeline.pipeline.run_pipeline") as mock_run:
+        with patch("surveillance.engine.pipeline.content_detect.detect_content", return_value=rec), \
+             patch("surveillance.engine.pipeline.pipeline.run_pipeline") as mock_run:
             count = scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path),
                                     settle_seconds=0.01, stable_checks=1,
                                     auto_preset=True)
@@ -216,7 +216,7 @@ class TestWatchProfiles:
                 "nas_sync", "nvr_export"} <= keys
 
     def test_every_profile_resolves_and_has_valid_preset(self):
-        from pipeline.presets import PRESETS
+        from surveillance.engine.pipeline.presets import PRESETS
         for key in WATCHFOLDER_PROFILES:
             prof = get_profile(key)
             assert isinstance(prof, WatchProfile)
@@ -258,7 +258,7 @@ class TestRecursiveScan:
         sub = tmp_path / "cam7"
         sub.mkdir()
         _make_video(sub, "clip.mp4")
-        with patch("pipeline.pipeline.run_pipeline") as mock_run:
+        with patch("surveillance.engine.pipeline.pipeline.run_pipeline") as mock_run:
             scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path),
                             settle_seconds=0.01, stable_checks=1, recursive=True,
                             camera_prefix="nvr")

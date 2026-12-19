@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from src.utils import svcs_unlock as u
-from src.utils.encryption import encrypt_file, generate_key
+from surveillance.crypto import svcs_unlock as u
+from surveillance.crypto.encryption import encrypt_file, generate_key
 
 
 def _enc(tmp_path, **kw):

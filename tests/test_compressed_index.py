@@ -21,7 +21,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import compressed_index as ci  # noqa: E402
+from surveillance.storage import compressed_index as ci  # noqa: E402
 
 
 @pytest.fixture()

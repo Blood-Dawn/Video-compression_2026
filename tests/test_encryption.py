@@ -1,7 +1,7 @@
 """
 tests/test_encryption.py
 
-Round-trip and security tests for AES-256-GCM encryption in src/utils/encryption.py.
+Round-trip and security tests for AES-256-GCM encryption in src/surveillance/crypto/encryption.py.
 
 Covers:
 - Password and raw-key encrypt/decrypt round-trips
@@ -16,7 +16,7 @@ import os
 import pytest
 from pathlib import Path
 
-from src.utils.encryption import (
+from surveillance.crypto.encryption import (
     encrypt_file,
     decrypt_file,
     generate_key,

@@ -6,7 +6,7 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils.result_numbers import (MIB, clip_count, fmt_length, format_result, plan_segments,
+from surveillance.telemetry.result_numbers import (MIB, clip_count, fmt_length, format_result, plan_segments,
                           summarize_result)
 
 

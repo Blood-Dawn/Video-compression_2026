@@ -22,10 +22,10 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import device_tokens                       # noqa: E402
-from gui.auth import install_basic_auth             # noqa: E402
-from gui.routes.push_bp import push_bp              # noqa: E402
-from gui.routes.tokens_bp import tokens_bp          # noqa: E402
+from surveillance.server.security import device_tokens                       # noqa: E402
+from surveillance.server.security.auth import install_basic_auth             # noqa: E402
+from surveillance.server.routes.push_bp import push_bp              # noqa: E402
+from surveillance.server.routes.tokens_bp import tokens_bp          # noqa: E402
 
 ENDPOINT = "https://ntfy.example.org/upAbC123?up=1"
 LAN_ENDPOINT = "http://192.168.1.50:8080/upXyZ789?up=1"
@@ -42,7 +42,7 @@ def isolated_store(tmp_path, monkeypatch):
 def fake_dns(monkeypatch):
     """No test may depend on real DNS. example.org names get a public address;
     anything else fails to resolve, which the guard reports and refuses."""
-    from utils import push_notify
+    from surveillance.events import push_notify
 
     def fake_getaddrinfo(host, *_a, **_k):
         if str(host).endswith("example.org"):

@@ -43,7 +43,9 @@ EN = chr(0x2013)  # en dash
 # Text extensions to scan. Binary assets are skipped by extension.
 EXTS = {".py", ".js", ".html", ".css", ".md", ".txt", ".iss",
         ".ps1", ".sh", ".yml", ".yaml", ".toml", ".kt", ".kts", ".xml",
-        ".pro", ".cfg", ".ini", ".spec", ".dockerfile", ".properties", ".bat"}
+        ".pro", ".cfg", ".ini", ".spec", ".dockerfile", ".properties", ".bat",
+        # web/ (the cloud dashboard) is React, TypeScript, JSON and SQL.
+        ".jsx", ".ts", ".tsx", ".json", ".sql"}
 
 # Text files that carry NO extension, matched by exact name. Dockerfile is
 # shipped code and the dot-files carry comments, so the rule applies to them
@@ -58,7 +60,8 @@ EXTENSIONLESS_NAMES = {
 # Directories that are scanned for the guard.
 # "mobile" carries the Android module and the imported design tokens; both are
 # product surface and both are covered.
-SCAN_DIRS = ["src", "tests", "docs", "installer", "scripts", ".github", "mobile"]
+SCAN_DIRS = ["src", "tests", "docs", "installer", "scripts", ".github", "mobile",
+             "web"]
 
 # Directories never descended into. ".gradle", ".idea" and ".cxx" are Android
 # build caches: adding "mobile" to SCAN_DIRS without them made this test walk
@@ -168,6 +171,24 @@ def test_mobile_module_is_scanned():
         if rel not in scanned:
             missing.append(rel)
     assert not missing, f"Android sources not guarded: {missing}"
+
+
+def test_web_dashboard_is_scanned():
+    """web/ (React, TypeScript, JSON, SQL) is product surface too (S27-008)."""
+    web = ROOT / "web"
+    if not web.is_dir():
+        return
+    scanned = _scanned()
+    missing = []
+    for pattern in ("*.jsx", "*.ts", "*.sql", "package.json"):
+        for p in web.rglob(pattern):
+            parts = p.relative_to(ROOT).parts
+            if "node_modules" in parts or "dist" in parts:
+                continue
+            rel = str(p.relative_to(ROOT)).replace("\\", "/")
+            if rel not in scanned:
+                missing.append(rel)
+    assert not missing, f"web/ sources not guarded: {missing}"
 
 
 def test_src_tree_is_clean():

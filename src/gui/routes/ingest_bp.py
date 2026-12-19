@@ -39,6 +39,7 @@ try:
     from gui import device_tokens as _device_tokens
     from gui.auth import SCHEME_BEARER, current_auth_scheme, current_device_id
     from gui.logging_setup import log
+    from gui.services import path_safety as _ps
     from gui.services import upload_sources as _upload_sources
     from gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
     from utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
@@ -48,6 +49,7 @@ except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui import device_tokens as _device_tokens
     from src.gui.auth import SCHEME_BEARER, current_auth_scheme, current_device_id
     from src.gui.logging_setup import log
+    from src.gui.services import path_safety as _ps
     from src.gui.services import upload_sources as _upload_sources
     from src.gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
     from src.utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
@@ -289,14 +291,15 @@ def api_upload_finish():
     if not _verify_video(part):
         _discard(upload_id, part)
         return jsonify({"error": "not a decodable video; upload discarded"}), 400
+    with open(part, "rb") as fh:
+        head = fh.read(64)
+    if _ps.looks_like_text_playlist(head):
+        _discard(upload_id, part)
+        return jsonify({"error": "that file is a playlist, not a video; upload discarded"}), 400
     upload_dir = _upload_dir()
     safe_name = _safe_leaf_name(meta.get("name", "upload.mp4"))
     stem, suffix = Path(safe_name).stem, Path(safe_name).suffix
-    dest = upload_dir / safe_name
-    counter = 1
-    while dest.exists():
-        dest = upload_dir / f"{stem}_{counter}{suffix}"
-        counter += 1
+    dest = _ps.claim_unique_path(upload_dir, stem, suffix)
     part.replace(dest)
     _paths(upload_id)[1].unlink(missing_ok=True)
     _forget_lock(upload_id)

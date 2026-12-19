@@ -135,6 +135,10 @@ class TokenStore(
      * Keystore failure writes nothing at all.
      */
     suspend fun setPairing(url: String, token: String, fingerprint: String? = null) {
+        // A mistyped pin must fail the save, not quietly save "no pin".
+        require(fingerprint.isNullOrBlank() || org.svcs.mobile.net.PinnedTls.normalize(fingerprint) != null) {
+            "The certificate fingerprint must be 64 hex characters."
+        }
         val blob = cipher.encrypt(token)
         context.settingsStore.edit {
             it[SERVER_URL] = url.trim()

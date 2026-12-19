@@ -1,6 +1,7 @@
 package org.svcs.mobile.compress
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +34,24 @@ class CompressionPresetsTest {
         // at something an encoder can produce watchable frames with.
         val bps = bitrateForTargetSize(SizePresets.DISCORD_FREE, durationMs = 3_600_000)
         assertEquals((300_000 * 0.95).toInt(), bps)
+    }
+
+    @Test
+    fun targetSize_tenMinutesCannotFitDiscordsTenMegabytes() {
+        // S20-014: the floor would make this about 31 MB, three times the limit.
+        assertFalse(targetSizeReachable(SizePresets.DISCORD_FREE, durationMs = 600_000))
+        val min = minimumReachableBytes(durationMs = 600_000)
+        assertTrue(min > SizePresets.DISCORD_FREE.maxBytes)
+        assertEquals(((300_000 + 128_000) * 600.0 / 8.0).toLong(), min)
+    }
+
+    @Test
+    fun targetSize_shortClipFitsAndSilentClipsFitLonger() {
+        assertTrue(targetSizeReachable(SizePresets.DISCORD_FREE, durationMs = 107_267))
+        // 10 MB over 4 minutes: 333 kbps total. Audio's 128 kbps breaks it,
+        // with no audio track the video budget clears the floor.
+        assertFalse(targetSizeReachable(SizePresets.DISCORD_FREE, durationMs = 240_000))
+        assertTrue(targetSizeReachable(SizePresets.DISCORD_FREE, durationMs = 240_000, audioBps = 0))
     }
 
     @Test

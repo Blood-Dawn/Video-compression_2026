@@ -389,8 +389,14 @@ def _accumulate_frame(frame, roi_box, enhancer, sr_scale: int, ocr, variants: di
     if full_up is not None:
         sums["full_frame_sr"]["sharp_full"] += measure_sharpness(full_up)
 
-    # PSNR / SSIM of the SR variants against the bicubic baseline; all
-    # three are the same ROI at the same scaled size.
+    _add_fidelity(sums, baseline_roi, full_sr_roi, roi_sr_roi)
+    if ocr is not None:
+        _add_ocr(ocr, variants, sums, baseline_roi, full_sr_roi, roi_sr_roi)
+
+
+def _add_fidelity(sums: dict, baseline_roi, full_sr_roi, roi_sr_roi) -> None:
+    """PSNR / SSIM of the SR variants against the bicubic baseline; all
+    three are the same ROI at the same scaled size."""
     for key, candidate in (("full_frame_sr", full_sr_roi),
                            ("roi_only_sr", roi_sr_roi)):
         if candidate is None:
@@ -404,19 +410,20 @@ def _accumulate_frame(frame, roi_box, enhancer, sr_scale: int, ocr, variants: di
             sums[key]["ssim"] += ssim
             sums[key]["ssim_n"] += 1
 
-    # Optional OCR pass on each variant.
-    if ocr is not None:
-        for key, image in (("no_enhancement", baseline_roi),
-                           ("full_frame_sr", full_sr_roi),
-                           ("roi_only_sr",   roi_sr_roi)):
-            if image is None:
-                continue
-            conf, text = _safe_ocr(ocr, image)
-            if conf is not None:
-                sums[key]["ocr_conf"] += conf
-                sums[key]["ocr_n"]    += 1
-                if text and len(variants[key].sample_texts) < 5:
-                    variants[key].sample_texts.append(text)
+
+def _add_ocr(ocr, variants: dict, sums: dict, baseline_roi, full_sr_roi, roi_sr_roi) -> None:
+    """Optional OCR pass on each variant."""
+    for key, image in (("no_enhancement", baseline_roi),
+                       ("full_frame_sr", full_sr_roi),
+                       ("roi_only_sr",   roi_sr_roi)):
+        if image is None:
+            continue
+        conf, text = _safe_ocr(ocr, image)
+        if conf is not None:
+            sums[key]["ocr_conf"] += conf
+            sums[key]["ocr_n"]    += 1
+            if text and len(variants[key].sample_texts) < 5:
+                variants[key].sample_texts.append(text)
 
 
 def _summarize_variants(variants: dict, sums: dict, examined: int) -> None:

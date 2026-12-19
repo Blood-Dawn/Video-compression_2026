@@ -5,7 +5,7 @@ import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 
 function randomSecret() {
-  // 32 bytes of crypto-quality randomness, hex-encoded — same entropy class
+  // 32 bytes of crypto-quality randomness, hex-encoded: same entropy class
   // as SVCS's own device tokens (src/gui/device_tokens.py: 256-bit).
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return Array.from(bytes)
@@ -29,15 +29,24 @@ export default function Settings() {
 
   const [tokens, setTokens] = useState([]);
   const [loadingTokens, setLoadingTokens] = useState(true);
+  const [tokensLoadError, setTokensLoadError] = useState("");
   const [newSecret, setNewSecret] = useState(""); // shown once, right after generating
   const [label, setLabel] = useState("My desktop app");
+  const [generating, setGenerating] = useState(false);
+  const [tokenError, setTokenError] = useState("");
+  const [revokingId, setRevokingId] = useState(null);
 
   async function loadTokens() {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("ingest_tokens")
       .select("id, label, created_at, last_used_at")
       .order("created_at", { ascending: false });
-    setTokens(data || []);
+    if (error) {
+      setTokensLoadError(error.message || "Could not load your connected apps.");
+    } else {
+      setTokensLoadError("");
+      setTokens(data || []);
+    }
     setLoadingTokens(false);
   }
 
@@ -58,22 +67,39 @@ export default function Settings() {
 
   async function handleGenerateToken(e) {
     e.preventDefault();
+    if (generating) return;
+    setGenerating(true);
+    setTokenError("");
     const secret = randomSecret();
     const { error } = await supabase.from("ingest_tokens").insert({
       user_id: user.id,
       label,
       secret,
     });
+    setGenerating(false);
     if (error) {
       setNewSecret("");
+      setTokenError(`No secret was created: ${error.message || "the request failed"}`);
       return;
     }
     setNewSecret(secret);
     loadTokens();
   }
 
-  async function handleDeleteToken(id) {
-    await supabase.from("ingest_tokens").delete().eq("id", id);
+  async function handleDeleteToken(token) {
+    const ok = window.confirm(
+      `Revoke "${token.label}"? The desktop app using this secret stops syncing jobs ` +
+        "until you paste a new secret into it. This cannot be undone.",
+    );
+    if (!ok) return;
+    setRevokingId(token.id);
+    setTokenError("");
+    const { error } = await supabase.from("ingest_tokens").delete().eq("id", token.id);
+    setRevokingId(null);
+    if (error) {
+      setTokenError(`"${token.label}" was not revoked: ${error.message || "the request failed"}`);
+      return;
+    }
     loadTokens();
   }
 
@@ -110,7 +136,7 @@ export default function Settings() {
         <p className="mb-4 text-sm text-slate-500">
           In the SVCS desktop app: Settings → Webhook. Turn it on, paste the URL below into
           &quot;Webhook URL&quot;, and paste the generated secret into &quot;Secret&quot;. Every
-          finished job then syncs here automatically — nothing else in the desktop app changes.
+          finished job then syncs here automatically. Nothing else in the desktop app changes.
         </p>
         <Card className="p-4">
           <div className="mb-4 rounded-md bg-slate-50 p-3 font-mono text-sm text-slate-700">
@@ -132,13 +158,21 @@ export default function Settings() {
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
               />
             </div>
-            <Button type="submit">Generate a new secret</Button>
+            <Button type="submit" disabled={generating}>
+              {generating ? "Generating..." : "Generate a new secret"}
+            </Button>
           </form>
+
+          {tokenError && (
+            <p role="alert" className="mb-4 text-sm text-red-600">
+              {tokenError}
+            </p>
+          )}
 
           {newSecret && (
             <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3">
               <p className="mb-1 text-sm font-medium text-amber-800">
-                Copy this now — paste it into the desktop app&apos;s Webhook secret field.
+                Copy this now and paste it into the desktop app&apos;s Webhook secret field.
               </p>
               <code className="break-all text-sm text-amber-900">{newSecret}</code>
             </div>
@@ -146,10 +180,25 @@ export default function Settings() {
 
           {loadingTokens ? (
             <p className="text-sm text-slate-500">Loading…</p>
+          ) : tokensLoadError ? (
+            <div role="alert" className="flex items-center gap-3">
+              <p className="text-sm text-red-600">
+                Could not load your connected apps: {tokensLoadError}
+              </p>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setLoadingTokens(true);
+                  loadTokens();
+                }}
+              >
+                Retry
+              </Button>
+            </div>
           ) : (
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
+                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-600">
                   <th className="pb-2 pr-4 font-medium">Label</th>
                   <th className="pb-2 pr-4 font-medium">Created</th>
                   <th className="pb-2 pr-4 font-medium">Last used</th>
@@ -167,8 +216,12 @@ export default function Settings() {
                       {t.last_used_at ? new Date(t.last_used_at).toLocaleString() : "never"}
                     </td>
                     <td className="py-2">
-                      <Button variant="danger" onClick={() => handleDeleteToken(t.id)}>
-                        Revoke
+                      <Button
+                        variant="danger"
+                        disabled={revokingId === t.id}
+                        onClick={() => handleDeleteToken(t)}
+                      >
+                        {revokingId === t.id ? "Revoking..." : "Revoke"}
                       </Button>
                     </td>
                   </tr>

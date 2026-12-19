@@ -31,12 +31,12 @@ import cv2
 try:  # one-way import shim used throughout the repo
     from background_subtraction.background_subtraction import BackgroundSubtractor
     from pipeline.presets import DEFAULT_PRESET, PRESETS, get_preset
-    from utils.ffmpeg import ffprobe_path
+    from utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
     from utils.frame_source import FrameSource
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.background_subtraction.background_subtraction import BackgroundSubtractor
     from src.pipeline.presets import DEFAULT_PRESET, PRESETS, get_preset
-    from src.utils.ffmpeg import ffprobe_path
+    from src.utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
     from src.utils.frame_source import FrameSource
 
 
@@ -109,7 +109,7 @@ def _probe_has_audio(path: Path) -> bool:
     try:
         out = subprocess.run(
             [
-                ffprobe_path(), "-v", "error",
+                ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error",
                 "-select_streams", "a",
                 "-show_entries", "stream=index",
                 "-of", "csv=p=0",

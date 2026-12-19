@@ -31,9 +31,9 @@ from pathlib import Path
 from typing import Callable
 
 try:                                       # bundled-first ffmpeg resolution (TASK 2.3)
-    from utils.ffmpeg import ffmpeg_path
+    from utils.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS
 except ImportError:                        # pragma: no cover - import path shim
-    from src.utils.ffmpeg import ffmpeg_path
+    from src.utils.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS
 
 # ── MediaMTX release config ───────────────────────────────────────────────────
 
@@ -326,7 +326,7 @@ class RtspServerManager:
             ffmpeg_path(), "-y",
             "-re",               # real-time pacing (simulate live camera)
             "-stream_loop", "-1",  # loop indefinitely
-            "-i", video_path,
+            *LOCAL_INPUT_PROTOCOLS, "-i", video_path,
             "-vcodec", "copy",   # passthrough (no re-encode needed)
             "-an",               # drop audio
             "-f", "rtsp",

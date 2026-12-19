@@ -526,13 +526,23 @@ def api_library_browse_folder():
     Windows uses a PowerShell ``FolderBrowserDialog`` because the frozen app's
     ``sys.executable`` cannot run ``python -c``; other platforms use tkinter.
     The dialog runs in a separate process so it never blocks the Flask worker.
-    Returns {"path": "..."} (empty if cancelled).
+    Returns {"path": "..."} (empty if cancelled), or {"path": "", "error":
+    "not_local" | "no_dialog"} when no dialog could be shown, so the page
+    opens its in-app folder browser instead of treating it as a cancel.
     """
     try:
-        from gui.native_dialog import pick_folder
+        from gui.native_dialog import pick_folder_strict, DialogUnavailable
     except ModuleNotFoundError:  # pragma: no cover - import path shim
-        from src.gui.native_dialog import pick_folder
-    return jsonify({"path": pick_folder("Select a folder of videos")})
+        from src.gui.native_dialog import pick_folder_strict, DialogUnavailable
+    # The dialog opens on the host's screen, which a phone or another PC on
+    # the LAN cannot see.
+    if (request.remote_addr or "") not in ("127.0.0.1", "::1", "localhost"):
+        return jsonify({"path": "", "error": "not_local"})
+    try:
+        return jsonify({"path": pick_folder_strict("Select a folder of videos")})
+    except DialogUnavailable as exc:
+        log.warning("Native folder picker unavailable: %s", exc)
+        return jsonify({"path": "", "error": "no_dialog"})
 
 
 @library_bp.route("/api/library/meta", methods=["GET"])

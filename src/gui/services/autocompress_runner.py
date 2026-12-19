@@ -48,11 +48,11 @@ except ModuleNotFoundError:  # pragma: no cover - import path shim
 try:
     from utils import watchfolder as wf
     from utils import compressed_index as cidx
-    from utils.ffmpeg import ffprobe_path
+    from utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.utils import watchfolder as wf
     from src.utils import compressed_index as cidx
-    from src.utils.ffmpeg import ffprobe_path
+    from src.utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 
 try:
     from pipeline.pipeline import run_pipeline
@@ -151,7 +151,7 @@ def _verify_output(path: Path) -> bool:
         return False
     try:
         proc = subprocess.run(
-            [ffprobe_path(), "-v", "error", "-select_streams", "v:0",
+            [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-select_streams", "v:0",
              "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],
             capture_output=True, text=True, timeout=30,
         )
@@ -295,7 +295,7 @@ def _process_one(
     # This file has now been attempted; mark it ingested so it is not retried in
     # a loop regardless of whether it produced output (e.g. an ROI mode on a
     # motionless clip can legitimately produce nothing).
-    wf._mark_ingested(src)
+    wf._mark_ingested(src, comp_dir)
     wf._clear_processing(src)
 
     if not new_files:
@@ -424,7 +424,7 @@ def _find_candidates(watch_root: Path, recursive: bool, comp_resolved: Path) -> 
                 continue
         except OSError:
             continue
-        if wf._already_ingested(f):
+        if wf._already_ingested(f, comp_resolved):
             continue
         if _is_within(f, comp_resolved, parent_resolved=True) or cidx.classify(f) == "compressed":
             continue

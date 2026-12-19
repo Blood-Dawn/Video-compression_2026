@@ -10,10 +10,12 @@ Only this file, utils/encryption.py and the `cryptography` package are required.
 """
 from __future__ import annotations
 
+import atexit
 import os
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 try:
@@ -56,6 +58,46 @@ def cleanup(video_path) -> bool:
     return not folder.exists()
 
 
+def cleanup_all(video_paths) -> list:
+    """Delete every unlocked copy in ``video_paths``; return the folders left."""
+    left = []
+    for video in list(video_paths):
+        if not cleanup(video):
+            folder = Path(video).parent
+            if folder.name.startswith("svcs_unlock_") and folder.exists():
+                left.append(folder)
+    return left
+
+
+STALE_AFTER_S = 24 * 3600
+
+
+def remove_stale(tmp_root=None, max_age_s: float = STALE_AFTER_S) -> int:
+    """Remove svcs_unlock_* folders older than ``max_age_s`` left by a crash.
+
+    Returns how many were removed. Only folders this tool names are touched.
+    """
+    root = Path(tmp_root or tempfile.gettempdir())
+    cutoff = time.time() - max_age_s
+    removed = 0
+    try:
+        entries = list(root.glob("svcs_unlock_*"))
+    except OSError:
+        return 0
+    for folder in entries:
+        try:
+            if folder.is_symlink() or not folder.is_dir():
+                continue
+            if folder.stat().st_mtime > cutoff:
+                continue
+        except OSError:
+            continue
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            removed += 1
+    return removed
+
+
 def open_video(video) -> None:
     """Open ``video`` in the system's default player.
 
@@ -86,7 +128,11 @@ def _run_gui(initial: str | None) -> int:
         pass
     root.title("SVCS Unlock")
     root.resizable(False, False)
-    state = {"video": None}
+    remove_stale()
+    # Every unlocked copy is tracked, not only the latest, and removed again
+    # at exit even when the window is not closed normally.
+    state = {"videos": []}
+    atexit.register(cleanup_all, state["videos"])
     pad = {"padx": 14, "pady": 6}
 
     file_var = tk.StringVar(value=initial or "")
@@ -119,7 +165,7 @@ def _run_gui(initial: str | None) -> int:
         except Exception:
             msg_var.set("That password or key did not unlock this video.")
             return
-        state["video"] = video
+        state["videos"].append(video)
         pw_var.set("")
         try:
             open_video(video)
@@ -131,12 +177,15 @@ def _run_gui(initial: str | None) -> int:
                     "The unlocked copy is deleted when you close it.")
 
     def done():
-        if state["video"] is not None and not cleanup(state["video"]):
+        left = cleanup_all(state["videos"])
+        # Keep what is still locked by the player so the exit hook retries it.
+        state["videos"][:] = [v for v in state["videos"] if Path(v).parent in left]
+        if left:
             messagebox.showwarning(
                 "SVCS Unlock",
-                "The unlocked copy is still in use by your video player, so it could not be "
-                "deleted yet. Close the player, then delete this folder:\n"
-                + str(Path(state["video"]).parent))
+                "An unlocked copy is still in use by your video player, so it could not be "
+                "deleted yet. Close the player, then delete:\n"
+                + "\n".join(str(f) for f in left))
         root.destroy()
 
     tk.Button(root, text="Unlock and play", command=go, default="active").grid(

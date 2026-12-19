@@ -24,8 +24,10 @@ from flask import Blueprint, jsonify
 
 try:
     from gui.services import update_manager
+    from gui.auth import password_only
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.services import update_manager
+    from src.gui.auth import password_only
 
 update_bp = Blueprint("update", __name__)
 
@@ -37,6 +39,7 @@ def api_update_status():
 
 
 @update_bp.route("/api/update/download", methods=["POST"])
+@password_only
 def api_update_download():
     """Start (or report the status of) a background installer download.
 
@@ -47,6 +50,7 @@ def api_update_download():
 
 
 @update_bp.route("/api/update/install", methods=["POST"])
+@password_only
 def api_update_install():
     """Launch the verified installer and start shutting this process down.
 

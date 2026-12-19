@@ -29,14 +29,14 @@ from flask import Blueprint, jsonify, request
 try:
     from utils import compressed_index as _cidx
     from utils.db.schema import get_connection
-    from utils.ffmpeg import ffprobe_path
+    from utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
     from utils.result_numbers import format_result, plan_segments, summarize_result
     from gui.services import path_safety as _ps
     from gui.services.db_helpers import _get_db_path
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.utils import compressed_index as _cidx
     from src.utils.db.schema import get_connection
-    from src.utils.ffmpeg import ffprobe_path
+    from src.utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
     from src.utils.result_numbers import format_result, plan_segments, summarize_result
     from src.gui.services import path_safety as _ps
     from src.gui.services.db_helpers import _get_db_path
@@ -191,7 +191,7 @@ def _probe_duration(path: Path):
     """Length of a video in seconds from ffprobe, or None if it cannot be read."""
     try:
         out = subprocess.run(
-            [ffprobe_path(), "-v", "error", "-show_entries", "format=duration",
+            [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-show_entries", "format=duration",
              "-of", "default=nw=1:nk=1", str(path)],
             capture_output=True, text=True, timeout=20,
         )

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -127,6 +128,20 @@ class LibraryViewModel(
     /** Guards against the scroll listener firing a second load mid-flight. */
     private var inFlight = false
 
+    /** The page request in flight, and a counter bumped whenever the listing
+     *  is reset (refresh, filter, OUTPUTS), so an older request's answer is
+     *  dropped instead of merged into the new list. */
+    private var fetchJob: Job? = null
+    private var generation = 0
+
+    private fun resetListing(next: LibraryState) {
+        fetchJob?.cancel()
+        fetchJob = null
+        inFlight = false
+        generation++
+        _state.value = next
+    }
+
     fun thumbUrl(item: LibraryItem): String? =
         api?.thumbUrl(item.path, _state.value.folderPath)
 
@@ -155,14 +170,14 @@ class LibraryViewModel(
     }
 
     fun refresh() {
-        _state.value = LibraryState(kind = _state.value.kind)
+        resetListing(LibraryState(kind = _state.value.kind))
         fetch(1)
     }
 
     /** Switch between all | original | compressed, like the desktop views. */
     fun setKind(kind: String) {
         if (kind == _state.value.kind) return
-        _state.value = LibraryState(kind = kind, folderPath = _state.value.folderPath)
+        resetListing(LibraryState(kind = kind, folderPath = _state.value.folderPath))
         fetch(1)
     }
 
@@ -175,8 +190,11 @@ class LibraryViewModel(
     fun showOutputs() {
         val client = api ?: return
         _state.update { it.copy(loading = true, error = null, actionMessage = null) }
+        val asked = generation
         viewModelScope.launch {
             val setup = withContext(ioDispatcher) { client.setupState() }
+            // A refresh or filter change since the tap wins over this answer.
+            if (asked != generation) return@launch
             when (setup) {
                 is Fetched.Ok -> {
                     val dir = setup.value.effectiveOutputDir()
@@ -186,7 +204,7 @@ class LibraryViewModel(
                                 error = "The server has no save folder configured yet.")
                         }
                     } else {
-                        _state.value = LibraryState(folderPath = dir)
+                        resetListing(LibraryState(folderPath = dir))
                         fetch(1)
                     }
                 }
@@ -278,11 +296,17 @@ class LibraryViewModel(
         }
         inFlight = true
         _state.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
+        val mine = generation
+        val folder = _state.value.folderPath
+        val kind = _state.value.kind
+        fetchJob = viewModelScope.launch {
             val result = withContext(ioDispatcher) {
-                client.libraryPage(folder = _state.value.folderPath, page = page,
-                    pageSize = PAGE_SIZE, kind = _state.value.kind)
+                client.libraryPage(folder = folder, page = page,
+                    pageSize = PAGE_SIZE, kind = kind)
             }
+            // The listing was reset while this was in flight: drop it, and
+            // leave inFlight to the request that owns the new listing.
+            if (mine != generation) return@launch
             _state.update { s ->
                 when (result) {
                     is Fetched.Ok -> {

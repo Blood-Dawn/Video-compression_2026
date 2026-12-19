@@ -151,3 +151,25 @@ export function recordFailure(
 export function recordSuccess(): RateLimitRow {
   return emptyRateLimitRow();
 }
+
+// Turns the result of reading this IP's ingest_rate_limits row into a
+// decision. "No row" is a normal first visit. A read ERROR is not: if it
+// were treated as "no row", a missing table, a revoked grant or a database
+// blip would switch the lockout off without anyone noticing. The caller
+// answers 503 instead (fail closed).
+export type RateLimitRead = { ok: true; row: RateLimitRow | null } | { ok: false; reason: string };
+
+export function interpretRateLimitRead(
+  data: { fail_times?: unknown; locked_until?: string | null } | null,
+  error: { message?: string } | null,
+): RateLimitRead {
+  if (error) return { ok: false, reason: error.message || "unknown database error" };
+  if (!data) return { ok: true, row: null };
+  return {
+    ok: true,
+    row: {
+      fail_times: Array.isArray(data.fail_times) ? (data.fail_times as number[]) : [],
+      locked_until: data.locked_until ? Date.parse(data.locked_until) / 1000 : null,
+    },
+  };
+}

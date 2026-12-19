@@ -410,7 +410,16 @@ class ServerSettingsViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val url = _state.value.serverUrl.trim()
             val tok = _state.value.token.trim()
-            val fp = org.svcs.mobile.net.PinnedTls.normalize(_state.value.fingerprint).orEmpty()
+            val rawFp = _state.value.fingerprint.trim()
+            val fp = org.svcs.mobile.net.PinnedTls.normalize(rawFp).orEmpty()
+            if (rawFp.isNotEmpty() && fp.isEmpty()) {
+                _state.update {
+                    it.copy(busy = false, ok = false,
+                        message = "The certificate fingerprint must be 64 hex characters. " +
+                            "Clear it to pair without a pin.")
+                }
+                return@launch
+            }
             try {
                 store.setPairing(url, tok, fp.ifEmpty { null })
             } catch (e: kotlinx.coroutines.CancellationException) {

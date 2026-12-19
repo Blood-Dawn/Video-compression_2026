@@ -16,8 +16,10 @@ from urllib.parse import urlparse
 
 try:
     from gui.state import _SAFE_FILENAME_RE
+    from utils.redact import scrub_url_credentials
 except ModuleNotFoundError:                # pragma: no cover - import path shim
     from src.gui.state import _SAFE_FILENAME_RE
+    from src.utils.redact import scrub_url_credentials
 
 
 def _safe_output_dir(raw: str) -> Path:
@@ -230,24 +232,9 @@ def redact_input_source(src) -> str:
 
     Author: Bloodawn (KheivenD), 2026-07-19 (M3 pre-work).
     """
-    if src is None:
-        return ""
-    s = str(src)
-    # No "@" means no userinfo to strip. Cheap bail-out that also keeps
-    # Windows drive paths away from urlparse.
-    if "@" not in s:
-        return s
-    try:
-        parsed = urlparse(s)
-    except ValueError:
-        # Unparseable but contains "@": redact the whole thing rather than
-        # risk passing a credential through on a parser edge case.
-        return "***"
-    if not parsed.scheme or parsed.password is None:
-        return s
-    userinfo = f"{parsed.username}:***@" if parsed.username else "***@"
-    port = f":{parsed.port}" if parsed.port else ""
-    return f"{parsed.scheme}://{userinfo}{parsed.hostname or ''}{port}{parsed.path}"
+    # One shared scrubber (utils.redact) so a password holding '@' or '/' is
+    # handled the same here, in the logs and in job history.
+    return scrub_url_credentials(src)
 
 
 def is_safe_input_source(src) -> "tuple[bool, str]":

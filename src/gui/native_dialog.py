@@ -50,6 +50,10 @@ def _ps_quote(text: str) -> str:
     return "'" + str(text).replace("'", "''") + "'"
 
 
+class DialogUnavailable(RuntimeError):
+    """No dialog could be shown (no display, frozen build, or it crashed)."""
+
+
 def _run_powershell(body: str, timeout: int) -> str:
     """Run a WinForms dialog script and return what it printed (UTF-8)."""
     ps = (
@@ -65,6 +69,9 @@ def _run_powershell(body: str, timeout: int) -> str:
     result = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-STA", "-Command", ps],
         **kwargs)
+    code = getattr(result, "returncode", 0)
+    if code != 0:
+        raise DialogUnavailable(f"powershell exited {code}")
     out = result.stdout or b""
     if isinstance(out, bytes):
         out = out.decode("utf-8", errors="replace")
@@ -75,9 +82,13 @@ def _run_tk(script: str, timeout: int) -> str:
     if getattr(sys, "frozen", False):
         # A frozen exe cannot run "-c"; report instead of launching a second app.
         log.warning("Native file dialog is not available in this build on %s.", sys.platform)
-        return ""
+        raise DialogUnavailable("not available in this build")
     result = subprocess.run([sys.executable, "-c", script],
                             capture_output=True, text=True, timeout=timeout)
+    code = getattr(result, "returncode", 0)
+    if code != 0:
+        # tkinter exits nonzero with no display (headless server, SSH session).
+        raise DialogUnavailable(f"tk dialog exited {code}")
     return (result.stdout or "").strip()
 
 
@@ -99,13 +110,24 @@ def pick_file(kind: str = "video", timeout: int = 300) -> str:
             f"path = filedialog.askopenfilename(title={title!r}, filetypes={tk_types!r}); "
             "root.destroy(); print(path or '', end='')")
         return _run_tk(script, timeout)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, subprocess.SubprocessError, DialogUnavailable) as exc:
         log.warning("File picker failed: %s", exc)
         return ""
 
 
 def pick_folder(title: str = "Select a folder", timeout: int = 300) -> str:
-    """Show a pick-folder dialog. Returns the chosen folder, or "" if cancelled."""
+    """Show a pick-folder dialog. Returns the chosen folder, or "" if cancelled
+    or no dialog could be shown (use pick_folder_strict to tell those apart)."""
+    try:
+        return pick_folder_strict(title, timeout)
+    except DialogUnavailable as exc:
+        log.warning("Folder picker failed: %s", exc)
+        return ""
+
+
+def pick_folder_strict(title: str = "Select a folder", timeout: int = 300) -> str:
+    """Like pick_folder, but raises DialogUnavailable when no dialog appeared,
+    so a caller can offer its own browser instead of treating it as a cancel."""
     try:
         if sys.platform == "win32":
             return _run_powershell(
@@ -121,5 +143,4 @@ def pick_folder(title: str = "Select a folder", timeout: int = 300) -> str:
             "root.destroy(); print(path or '', end='')")
         return _run_tk(script, timeout)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        log.warning("Folder picker failed: %s", exc)
-        return ""
+        raise DialogUnavailable(str(exc)) from exc

@@ -5,6 +5,7 @@ AES-256 key generation and per-segment encrypt / decrypt.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """
 
+import os
 import time
 import uuid
 from pathlib import Path
@@ -64,16 +65,24 @@ def api_keygen():
     """Generate a fresh 32-byte AES-256 key and save it as <output_dir>/camera.key.
 
     POST body (JSON, optional):
-      { "filename": "camera.key" }   - override the output filename
+      { "filename": "camera.key", "overwrite": false }
+
+    An existing key file is never replaced by default: the route answers 409
+    with ``exists: true`` and the dashboard asks the user to confirm. Only a
+    request with ``"overwrite": true`` (the JSON boolean, sent after that
+    confirmation) replaces it, and the old key is first renamed to
+    ``<name>.replaced-<timestamp>`` so clips encrypted with it stay
+    recoverable. A lost AES-GCM key cannot be rebuilt.
 
     Returns:
-      { "path": "C:/...outputs/camera.key", "size": 32 }
+      { "path": "C:/...outputs/camera.key", "size": 32, "backup": null }
     """
     if not _CRYPTO_AVAILABLE:
         return jsonify({"error": "cryptography package not installed"}), 503
 
-    body     = request.get_json(silent=True) or {}
-    raw_name = body.get("filename") or "camera.key"
+    body      = request.get_json(silent=True) or {}
+    raw_name  = body.get("filename") or "camera.key"
+    overwrite = body.get("overwrite") is True
 
     # Sanitize filename - strip directories, allow only safe characters
     try:
@@ -89,14 +98,45 @@ def api_keygen():
     out_dir.mkdir(parents=True, exist_ok=True)
     key_path = out_dir / safe_name
 
+    backup = None
+    if overwrite and key_path.exists():
+        backup = key_path.with_name(
+            f"{key_path.name}.replaced-{time.strftime('%Y%m%d-%H%M%S')}")
+        os.replace(key_path, backup)
+        log.warning("Replacing key file %s at the user's request; old key kept as %s",
+                    key_path, backup)
+
     key = _generate_key()
-    key_path.write_bytes(key)
     try:
-        key_path.chmod(0o600)   # owner-only; a no-op on Windows
-    except OSError:
-        pass
+        _write_new_key_file(key_path, key)
+    except FileExistsError:
+        return jsonify({
+            "error": f"A key named {safe_name} already exists. Replacing it makes "
+                     "clips encrypted with it unreadable unless you keep the old key.",
+            "exists": True,
+            "path": str(key_path),
+        }), 409
     log.info("Generated new AES-256 key file: %s", key_path)
-    return jsonify({"path": str(key_path), "size": len(key)})
+    return jsonify({"path": str(key_path), "size": len(key),
+                    "backup": str(backup) if backup else None})
+
+
+def _write_new_key_file(key_path: Path, key: bytes) -> None:
+    """Create ``key_path`` holding ``key``; raise FileExistsError if it exists.
+
+    O_EXCL makes the existence check and the create one step, so two clicks
+    cannot both write. Mode 0o600 applies at creation, so the raw key is
+    never readable by other local users, even briefly (POSIX; Windows ignores
+    the mode). O_BINARY stops the Windows CRT from rewriting 0x0A bytes.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    fd = os.open(key_path, flags, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(key)
+    except BaseException:
+        key_path.unlink(missing_ok=True)
+        raise
 
 
 def _safe_segment_roots() -> list[Path]:

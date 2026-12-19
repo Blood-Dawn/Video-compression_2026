@@ -18,10 +18,12 @@ try:
     from gui.state import (_state_lock, _status)
     from gui.logging_setup import log
     from gui.services.rtsp import _rtsp_mgr
+    from gui.auth import password_only
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.state import (_state_lock, _status)
     from src.gui.logging_setup import log
     from src.gui.services.rtsp import _rtsp_mgr
+    from src.gui.auth import password_only
 
 # Repo root (.../src/gui/routes/<bp>_bp.py -> parents[3]).
 _ROOT = Path(__file__).resolve().parents[3]
@@ -38,6 +40,7 @@ def api_rtsp_status():
 
 
 @rtsp_bp.route("/api/rtsp/download", methods=["POST"])
+@password_only
 def api_rtsp_download():
     """Start downloading the MediaMTX binary in the background.
 
@@ -57,6 +60,7 @@ def api_rtsp_download():
 
 
 @rtsp_bp.route("/api/rtsp/start", methods=["POST"])
+@password_only
 def api_rtsp_start():
     """Start the local MediaMTX RTSP server."""
     try:
@@ -70,6 +74,7 @@ def api_rtsp_start():
 
 
 @rtsp_bp.route("/api/rtsp/stop", methods=["POST"])
+@password_only
 def api_rtsp_stop():
     """Stop the local RTSP server (and any active push)."""
     _rtsp_mgr.stop()
@@ -78,6 +83,7 @@ def api_rtsp_stop():
 
 
 @rtsp_bp.route("/api/rtsp/push", methods=["POST"])
+@password_only
 def api_rtsp_push():
     """Start FFmpeg looping a local video file into the RTSP server.
 
@@ -124,6 +130,7 @@ def api_rtsp_push():
 
 
 @rtsp_bp.route("/api/rtsp/stop_push", methods=["POST"])
+@password_only
 def api_rtsp_stop_push():
     """Stop the active FFmpeg push."""
     _rtsp_mgr.stop_push()

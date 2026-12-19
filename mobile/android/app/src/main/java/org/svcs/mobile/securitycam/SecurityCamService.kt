@@ -98,7 +98,7 @@ class SecurityCamService : LifecycleService() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "svcs:securitycam").apply { acquire() }
 
-        io.execute { runCatching { ClipQueue.requeueLeftovers(applicationContext) } }
+        io.execute { runQueueTask("leftover clips", ::logQueueFailure) { ClipQueue.requeueLeftovers(applicationContext) } }
 
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
@@ -152,7 +152,7 @@ class SecurityCamService : LifecycleService() {
         val usable = file.isFile && file.length() >= ClipQueue.MIN_CLIP_BYTES
         if (usable) {
             SecurityCamBus.update { it.copy(clipsRecorded = it.clipsRecorded + 1) }
-            io.execute { runCatching { ClipQueue.enqueue(applicationContext, file) } }
+            io.execute { runQueueTask(file.name, ::logQueueFailure) { ClipQueue.enqueue(applicationContext, file) } }
         } else {
             file.delete()
         }
@@ -168,6 +168,10 @@ class SecurityCamService : LifecycleService() {
         stopping = true
         val active = recording
         if (active != null) active.stop() else finish()
+    }
+
+    private fun logQueueFailure(message: String, e: Throwable) {
+        Log.w(TAG, message, e)
     }
 
     private fun fail(message: String) {

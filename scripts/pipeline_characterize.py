@@ -50,9 +50,15 @@ def _sha256(path: str) -> str:
 
 
 def _frames_md5(path: str) -> str:
+    # An ffmpeg failure must not become "" for every file: "" == "" would
+    # then read as "frames identical" in both runs.
     out = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "md5", "-"],
                          capture_output=True, text=True, check=False)
-    return out.stdout.strip()
+    digest = out.stdout.strip()
+    if out.returncode != 0 or not digest:
+        raise RuntimeError(f"ffmpeg could not decode {path} (exit {out.returncode}): "
+                           f"{out.stderr.strip()[-500:]}")
+    return digest
 
 
 def _db_totals(db_path: str) -> dict:
@@ -104,6 +110,13 @@ def compare(before_dir: str, after_dir: str) -> int:
     with open(os.path.join(after_dir, "result.json"), encoding="utf-8") as fh:
         after = json.load(fh)
     ok = True
+    if not before:
+        print("before has no modes")
+        ok = False
+    for mode in after:
+        if mode not in before:
+            print(f"{mode}: missing from before")
+            ok = False
     for mode in before:
         if mode not in after:
             print(f"{mode}: missing from after")
@@ -111,6 +124,23 @@ def compare(before_dir: str, after_dir: str) -> int:
             continue
         fb, fa = before[mode]["files"], after[mode]["files"]
         db_b, db_a = before[mode]["db"], after[mode]["db"]
+        # A run that wrote nothing matches another run that wrote nothing.
+        # That is the worst regression this check exists to catch, so empty
+        # output always fails.
+        problems = []
+        for side, files, db in (("before", fb, db_b), ("after", fa, db_a)):
+            if not files:
+                problems.append(f"no output files in {side}")
+            if not db:
+                problems.append(f"no metadata database in {side}")
+            if any(not f[3] for f in files):
+                problems.append(f"missing decoded-frames md5 in {side}")
+        if [f[0] for f in fb] != [f[0] for f in fa]:
+            problems.append(f"file names differ: {[f[0] for f in fb]} -> {[f[0] for f in fa]}")
+        if problems:
+            print(f"{mode}: FAIL, " + "; ".join(problems))
+            ok = False
+            continue
         same_bytes = [f[2] for f in fb] == [f[2] for f in fa]
         same_frames = [f[3] for f in fb] == [f[3] for f in fa]
         print(f"{mode}: sizes {[f[1] for f in fb]} -> {[f[1] for f in fa]}, "

@@ -341,7 +341,7 @@ function xBuildToolsNav() {
   const names = {
     "update-panel": "App updates", "models-panel": "AI models", "push-panel": "Phone alerts", "webhook-panel": "Webhook",
     "events-panel": "Recent events", "zone-editor-panel": "Zone editor", "devices-panel": "Paired devices",
-    "danger-zone": "Danger zone",
+    "privacy-panel": "Privacy", "danger-zone": "Danger zone",
   };
   const streaming = body.querySelector('[data-sec="streaming"]');
   Array.prototype.forEach.call(body.children, (el) => {

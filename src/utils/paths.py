@@ -167,14 +167,33 @@ STATE_FILE_NAMES = [
     # factory reset revokes every paired phone, which is the behavior an
     # operator resetting a machine expects.
     "device_tokens.json",
+    # Settings that may hold a secret or point at someone's server: the ntfy
+    # access token, the webhook signing secret, camera and upload settings.
+    "push_config.json",
+    "webhook_config.json",
+    "upload_limits.json",
+    "upload_sources.json",
+    "security_cam.json",
+    "security_alerts.json",
+    "zones_config.json",
+    "vmaf_target_cache.json",
+    # Kept on purpose: compressed_index.json records which source files were
+    # already compressed into the output folders, and a reset leaves those
+    # folders alone, so forgetting it would only re-encode the same clips.
 ]
+
+# Folders under data_dir() that a reset removes whole: the TLS private key
+# and certificate, and partial phone uploads. tools/ (downloaded FFmpeg and
+# MediaMTX) is kept because it holds no state about this install.
+STATE_DIR_NAMES = ["tls", "upload_tmp"]
 
 
 def reset_state() -> list:
     """Delete the per-install state files, returning the names removed.
 
     Factory reset (FIX 2): removes the persisted CPU averages, saved
-    destination prefs, usage-consent record, and Flask secret from data_dir()
+    destination prefs, usage-consent record, Flask secret, paired device
+    tokens, alert and webhook secrets, and the TLS key from data_dir()
     so the next launch behaves like a fresh install (Setup re-triggers, the CPU
     panel starts empty). Best effort and never raises; missing files are
     skipped. The output folders the user created are NOT touched.
@@ -189,6 +208,14 @@ def reset_state() -> list:
         try:
             if p.exists():
                 p.unlink()
+                removed.append(name)
+        except OSError:
+            continue
+    for name in STATE_DIR_NAMES:
+        p = d / name
+        try:
+            if p.is_dir() and not p.is_symlink():
+                shutil.rmtree(p)
                 removed.append(name)
         except OSError:
             continue

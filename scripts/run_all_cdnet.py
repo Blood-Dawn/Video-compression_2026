@@ -61,12 +61,17 @@ class _Tee:
     def write(self, data):
         self._orig.write(data)
         self._orig.flush()
-        self._file.write(data)
-        self._file.flush()
+        if not self._file.closed:
+            self._file.write(data)
+            self._file.flush()
 
     def flush(self):
         self._orig.flush()
-        self._file.flush()
+        # Python flushes sys.stdout once more at shutdown. If that is still
+        # this tee after close(), a flush on the closed file raises and the
+        # exit status becomes 120.
+        if not self._file.closed:
+            self._file.flush()
 
     def close(self):
         self._file.close()
@@ -292,6 +297,7 @@ def main():
     # Tee stdout + stderr → log file so nothing is lost to scroll buffer
     # ------------------------------------------------------------------
     log_path = Path(args.log_file)
+    orig_stdout, orig_stderr = sys.stdout, sys.stderr
     tee = _setup_tee_logging(log_path)
     # Re-configure logging NOW so the new stderr (the tee) is used
     logging.basicConfig(
@@ -301,6 +307,17 @@ def main():
         force=True,  # override the basicConfig called at module level
     )
 
+    try:
+        failed_scenes = _run_batch(args)
+        print(f"\nFull output saved to: {log_path.resolve()}")
+    finally:
+        sys.stdout, sys.stderr = orig_stdout, orig_stderr
+        tee.close()
+    return 1 if failed_scenes else 0
+
+
+def _run_batch(args) -> list:
+    """Run every scene. Returns the scenes that failed or were not found."""
     dataset_root = Path(args.dataset_root)
     skipped = set(args.skip or [])
 
@@ -385,12 +402,8 @@ def main():
     else:
         log.warning("No results to summarize.")
 
-    # ------------------------------------------------------------------
-    # Close the tee and tell the user where the full log landed
-    # ------------------------------------------------------------------
-    print(f"\nFull output saved to: {log_path.resolve()}")
-    tee.close()
+    return failed_scenes
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -71,10 +71,19 @@ if ($K -ne "") { $pytestArgs += @("-k", $K) }
 # --tb=short -ra and basetemp=.pytest_tmp come from pyproject.toml.
 # --no-sync so the run doesn't re-resolve and undo the verified cv2 install.
 uv run --no-sync pytest @pytestArgs 2>&1 | Tee-Object -FilePath $logFile
+# Read the exit code before any other command replaces it. This script
+# defines green, so a failing suite must end it with a failing status.
+$testExit = $LASTEXITCODE
 
 $summary = Select-String -Path $logFile -Pattern "passed|failed|error" | Select-Object -Last 1
 Write-Host ""
 Write-Host "==> Summary:" -ForegroundColor Green
-Write-Host $summary.Line
+if ($null -ne $summary) {
+    Write-Host $summary.Line
+}
+else {
+    Write-Host "pytest printed no summary line (it may have crashed). Check the log." -ForegroundColor Red
+}
 Write-Host "==> Full log: $logFile"
 Write-Host "==> Record the counts in docs/test-baseline.md (date, commit SHA, OS, Python)."
+exit $testExit

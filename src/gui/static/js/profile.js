@@ -74,7 +74,10 @@
   }
   // Apply a normalised profile to the form, in an order that lets explicit
   // values win over what a preset sets.
-  function apply(cfg) {
+  // `raw` is the file as uploaded. The server fills in background_crf=45
+  // when the key is missing, so only the raw file says whether the profile
+  // really pins it.
+  function apply(cfg, raw) {
     if (cfg.preset && window._svcsPresetConfigs && window._svcsPresetConfigs[cfg.preset]) {
       applyPreset(cfg.preset, true);
     } else if (cfg.mode) {
@@ -100,7 +103,8 @@
     if (typeof updateEncryptFields === "function") updateEncryptFields();
     set("codec-select", cfg.codec);
     set("crf-input", cfg.crf === null || cfg.crf === undefined ? "" : cfg.crf);
-    if (cfg.background_crf !== null && cfg.background_crf !== undefined) {
+    var rawBg = raw ? raw.background_crf : cfg.background_crf;
+    if (rawBg !== null && rawBg !== undefined && cfg.background_crf != null) {
       window._svcsPreset = { key: cfg.preset || (window._svcsPreset && window._svcsPreset.key) || "",
                              background_crf: cfg.background_crf };
     }
@@ -173,7 +177,7 @@
       });
       var data = await resp.json();
       if (!resp.ok || data.error) { note("Could not load: " + (data.error || resp.statusText), true); return; }
-      apply(data.config);
+      apply(data.config, parsed);
       note("Profile loaded.", false);
       showSummary(f.name);
     } catch (e) { note("Could not load: " + e.message, true); }

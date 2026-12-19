@@ -88,6 +88,22 @@ def ssim_color(a: np.ndarray, b: np.ndarray) -> float:
 # Main
 # ---------------------------------------------------------------------------
 
+def sr_unavailable_reason(enhancer) -> str | None:
+    """Why this run cannot measure SR, or None when a real SR backend loaded.
+
+    Enhancer falls back to plain bicubic when the model or its weights are
+    missing, without raising. A report written from that run compares
+    bicubic with bicubic and reads as "SR gives no benefit", so it must not
+    be written at all.
+    """
+    if enhancer is None:
+        return "the Enhancer could not be loaded"
+    backend = getattr(enhancer, "backend", None)
+    if not backend or backend == "bicubic":
+        return f"the Enhancer fell back to {backend or 'no backend'} (model or weights missing)"
+    return None
+
+
 def main():
     RESULTS_DIR.mkdir(exist_ok=True)
     ts = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
@@ -114,9 +130,13 @@ def main():
         enhancer = Enhancer(scale=SCALE, device="cpu", model=SR_MODEL)
         print(f"Enhancer loaded: {enhancer.backend} backend on {enhancer.device}")
     except Exception as e:
-        print(f"[WARN] Could not load Enhancer: {e}")
-        print("       Bicubic fallback will be used for both paths - SR result will match baseline.")
+        print(f"[ERROR] Could not load Enhancer: {e}")
         enhancer = None
+    reason = sr_unavailable_reason(enhancer)
+    if reason:
+        print(f"[ERROR] SR did not run: {reason}. No report written, because it would")
+        print("        compare bicubic with bicubic and say SR has no benefit.")
+        sys.exit(2)
 
     cap = cv2.VideoCapture(str(TEST_CLIP))
     if not cap.isOpened():
@@ -172,16 +192,12 @@ def main():
             t_bicubic_total += time.perf_counter() - t0
 
             # SR upscale
-            if enhancer is not None:
-                t0 = time.perf_counter()
-                sr_up = enhancer.upscale_frame(small)
-                t_sr_total += time.perf_counter() - t0
-                # Resize SR output to match ground truth dimensions (scale may differ)
-                if sr_up.shape[:2] != (h, w):
-                    sr_up = cv2.resize(sr_up, (w, h), interpolation=cv2.INTER_AREA)
-            else:
-                sr_up = bicubic_up.copy()
-                t_sr_total += 0.0
+            t0 = time.perf_counter()
+            sr_up = enhancer.upscale_frame(small)
+            t_sr_total += time.perf_counter() - t0
+            # Resize SR output to match ground truth dimensions (scale may differ)
+            if sr_up.shape[:2] != (h, w):
+                sr_up = cv2.resize(sr_up, (w, h), interpolation=cv2.INTER_AREA)
 
             psnr_bicubic = psnr(ground_truth, bicubic_up)
             psnr_sr = psnr(ground_truth, sr_up)
@@ -222,6 +238,8 @@ def main():
         "timestamp": ts,
         "clip": str(TEST_CLIP),
         "model": SR_MODEL,
+        "backend": enhancer.backend,
+        "device": str(enhancer.device),
         "scale": SCALE,
         "n_crops": n,
         "avg_psnr_bicubic_dB": round(float(avg_psnr_bicubic), 2),
@@ -252,7 +270,7 @@ def main():
         "# SR Honest Test Results",
         "",
         f"**Clip:** `{TEST_CLIP}`",
-        f"**SR model:** {SR_MODEL} (x{SCALE})",
+        f"**SR model:** {SR_MODEL} (x{SCALE}), {enhancer.backend} backend on {enhancer.device}",
         f"**Crops evaluated:** {n}",
         f"**Timestamp:** {ts}",
         "",

@@ -6,7 +6,7 @@ import JobRow from "../components/JobRow";
 
 // The operator's own view: every job THEY synced, newest first. RLS (see
 // supabase/schema.sql, policy "jobs: read own") already guarantees this
-// query can only ever return this user's own rows — there is no separate
+// query can only ever return this user's own rows; there is no separate
 // client-side filter to get wrong.
 export default function Dashboard() {
   const { profile } = useAuth();
@@ -39,7 +39,7 @@ export default function Dashboard() {
       <p className="mb-6 text-sm text-slate-500">
         Synced automatically from the SVCS desktop app on{" "}
         {profile?.display_name ? `${profile.display_name}'s` : "your"} machine(s), once you point
-        its Webhook settings at your ingest link — see Settings.
+        its Webhook settings at your ingest link. See Settings.
       </p>
       <Card className="p-4">
         {loading && <p className="text-sm text-slate-500">Loading…</p>}
@@ -52,7 +52,7 @@ export default function Dashboard() {
         {jobs.length > 0 && (
           <table className="w-full text-left">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
+              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-600">
                 <th className="pb-2 pr-4 font-medium">Job</th>
                 <th className="pb-2 pr-4 font-medium">Finished</th>
                 <th className="pb-2 pr-4 font-medium">Status</th>

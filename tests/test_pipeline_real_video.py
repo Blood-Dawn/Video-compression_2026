@@ -261,18 +261,14 @@ class TestCodecFallback:
 
         out = tmp_path / "x264"
         out.mkdir()
-        try:
-            run_pipeline(
-                input_source=str(clip),
-                camera_id="codec_cam",
-                output_dir=str(out),
-                mode="mode0",
-                codec="libx264",
-                segment_seconds=2,
-                warmup_frames=10,
-            )
-        except TypeError:
-            # Older pipeline.py may not accept a `codec` kwarg.
-            pytest.skip("pipeline.run_pipeline does not accept codec kwarg")
+        run_pipeline(
+            input_source=str(clip),
+            camera_id="codec_cam",
+            output_dir=str(out),
+            mode="mode0",
+            codec="libx264",
+            segment_seconds=2,
+            warmup_frames=10,
+        )
 
         assert list(out.rglob("*.mp4")), "libx264 path produced no segments"

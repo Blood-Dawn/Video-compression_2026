@@ -77,6 +77,9 @@ def api_events_recent():
         limit = int(request.args.get("limit", 100))
     except (TypeError, ValueError):
         limit = 100
+    # events.jsonl grows without bound; cap one response like the other
+    # bounded query parameters.
+    limit = max(1, min(limit, 1000))
     out_dir = _default_output_dir()
     return jsonify({
         "events": event_log.read_recent(out_dir, limit=limit),

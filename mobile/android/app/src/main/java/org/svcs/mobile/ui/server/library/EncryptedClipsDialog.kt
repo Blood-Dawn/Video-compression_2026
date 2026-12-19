@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,12 @@ fun EncryptedClipsDialog(api: SvcsApiClient, folder: String?, onDismiss: () -> U
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
+    // The dialog can leave the screen without CLOSE (another tab, back), so the
+    // plaintext is wiped whenever it is disposed. A player that already opened
+    // the clip keeps its own handle.
+    DisposableEffect(Unit) {
+        onDispose { wipeClipCache(context) }
+    }
     LaunchedEffect(Unit) {
         wipeClipCache(context)
         when (val r = withContext(Dispatchers.IO) { api.encryptedClips(folder) }) {
@@ -173,7 +180,8 @@ private fun humanBytes(b: Long): String = when {
 
 private fun clipDir(context: Context) = File(context.cacheDir, "clips")
 
-private fun wipeClipCache(context: Context) {
+/** Deletes every decrypted clip this dialog left in the app cache. */
+internal fun wipeClipCache(context: Context) {
     clipDir(context).listFiles()?.forEach { it.delete() }
 }
 

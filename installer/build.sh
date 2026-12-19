@@ -21,6 +21,43 @@ PYVER="${PYVER:-3.11}"
 APPDIR="${HERE}/dist/SVCS.AppDir"
 OUT="${HERE}/dist/SVCS-${ARCH}.AppImage"
 
+# Pinned third-party downloads. Each one is checked against its SHA-256 before
+# use; bump the URL and the hash together. FFmpeg comes from a BtbN month-end
+# autobuild (kept for two years) on the 8.1 release branch; the hashes match the
+# checksums.sha256 published with that release.
+FFMPEG_TAG="autobuild-2026-11-30-12-45"
+FFMPEG_BUILD="ffmpeg-n8.1.3-1018-g945159fc5b"
+case "${ARCH}" in
+    x86_64)
+        FFMPEG_ASSET="${FFMPEG_BUILD}-linux64-gpl-8.1.tar.xz"
+        FFMPEG_SHA256="3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da"
+        APPIMAGETOOL_SHA256="b90f4a8b18967545fda78a445b27680a1642f1ef9488ced28b65398f2be7add2" ;;
+    aarch64)
+        FFMPEG_ASSET="${FFMPEG_BUILD}-linuxarm64-gpl-8.1.tar.xz"
+        FFMPEG_SHA256="ecc3b94e08441bbb1d1ed4e1d27c6000d8f8e7069a74661db639b8228fce6fdd"
+        APPIMAGETOOL_SHA256="a48972e5ae91c944c5a7c80214e7e0a42dd6aa3ae979d8756203512a74ff574d" ;;
+    *) echo "ERROR: unsupported ARCH ${ARCH} (x86_64 or aarch64)"; exit 1 ;;
+esac
+FFMPEG_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/${FFMPEG_TAG}/${FFMPEG_ASSET}"
+# AppImageKit is archived, so its "continuous" release no longer changes.
+APPIMAGETOOL_URL="https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${ARCH}.AppImage"
+
+# Private scratch folder: fixed names in /tmp could be planted by another user.
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+
+# fetch_verified URL DEST SHA256: download, then refuse anything but the pinned file.
+fetch_verified() {
+    curl -fsSL "$1" -o "$2"
+    local got
+    got="$(sha256sum "$2" | cut -d' ' -f1)"
+    if [ "${got}" != "$3" ]; then
+        echo "ERROR: $(basename "$2") SHA-256 ${got} does not match the pinned $3"
+        rm -f "$2"
+        exit 1
+    fi
+}
+
 echo "==> Building SVCS AppImage (arch=${ARCH}, python=${PYVER})"
 
 command -v uv >/dev/null 2>&1 || { echo "ERROR: uv is required (https://astral.sh/uv)"; exit 1; }
@@ -52,9 +89,10 @@ cp "${HERE}/yolov8n.onnx" "${APPDIR}/usr/share/svcs/yolov8n.onnx"
 
 # 4. Static FFmpeg (LGPL/GPL static build, on PATH inside the AppImage).
 echo "==> [4/6] Bundling static FFmpeg"
-curl -fsSL "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-${ARCH/x86_64/amd64}-static.tar.xz" -o /tmp/ffmpeg.tar.xz
-mkdir -p /tmp/ffmpeg && tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg --strip-components=1
-cp /tmp/ffmpeg/ffmpeg /tmp/ffmpeg/ffprobe "${APPDIR}/usr/bin/"
+fetch_verified "${FFMPEG_URL}" "${WORK}/ffmpeg.tar.xz" "${FFMPEG_SHA256}"
+mkdir -p "${WORK}/ffmpeg" && tar -xf "${WORK}/ffmpeg.tar.xz" -C "${WORK}/ffmpeg" --strip-components=1
+cp "${WORK}/ffmpeg/bin/ffmpeg" "${WORK}/ffmpeg/bin/ffprobe" "${APPDIR}/usr/bin/"
+cp "${WORK}/ffmpeg/LICENSE.txt" "${APPDIR}/usr/share/svcs/FFMPEG-LICENSE.txt"
 
 # 5. AppRun, desktop entry, icon.
 echo "==> [5/6] Adding AppRun + desktop + icon"
@@ -70,11 +108,9 @@ cp "${APPDIR}/svcs.png" "${APPDIR}/.DirIcon"
 
 # 6. Package with appimagetool.
 echo "==> [6/6] Packaging with appimagetool"
-TOOL="/tmp/appimagetool-${ARCH}.AppImage"
-if [ ! -x "${TOOL}" ]; then
-    curl -fsSL "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${ARCH}.AppImage" -o "${TOOL}"
-    chmod +x "${TOOL}"
-fi
+TOOL="${WORK}/appimagetool-${ARCH}.AppImage"
+fetch_verified "${APPIMAGETOOL_URL}" "${TOOL}" "${APPIMAGETOOL_SHA256}"
+chmod +x "${TOOL}"
 # --appimage-extract-and-run lets appimagetool run without FUSE (CI has no FUSE).
 ARCH="${ARCH}" "${TOOL}" --appimage-extract-and-run "${APPDIR}" "${OUT}"
 

@@ -20,6 +20,7 @@ gui.logging_setup, and compression.roi_encoder.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - hls-runner extraction).
 """
 
+import re
 import subprocess
 import tempfile
 import threading
@@ -33,11 +34,13 @@ try:
         _hls_lock, _hls_state, _hls_frame_ts_dq, _hls_segment_latencies,
     )
     from gui.logging_setup import log
+    from gui.services.path_safety import redact_input_source
 except ModuleNotFoundError:                # pragma: no cover - import path shim
     from src.gui.state import (
         _hls_lock, _hls_state, _hls_frame_ts_dq, _hls_segment_latencies,
     )
     from src.gui.logging_setup import log
+    from src.gui.services.path_safety import redact_input_source
 
 try:
     from compression.roi_encoder import draw_corner_overlay
@@ -57,8 +60,23 @@ _hls_thread: threading.Thread | None = None
 _hls_stop_event: threading.Event | None = None
 
 
+_CAMERA_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
 def _hls_dir_for(camera_id: str, output_dir: str) -> Path:
-    return Path(output_dir) / "hls" / camera_id
+    """The HLS folder for one camera. Raises ValueError for an unsafe id.
+
+    Callers mkdir this folder and delete *.ts and *.m3u8 in it, so an id like
+    "../../x" or an absolute path must never get through, whatever the route
+    already checked.
+    """
+    if not _CAMERA_ID_RE.match(str(camera_id or "")):
+        raise ValueError(f"invalid camera_id: {camera_id!r}")
+    base = (Path(output_dir).resolve() / "hls")
+    hls_dir = (base / camera_id).resolve()
+    if hls_dir.parent != base:
+        raise ValueError(f"invalid camera_id: {camera_id!r}")
+    return hls_dir
 
 
 def _watch_first_segment(hls_dir: Path, launch_time: float) -> None:
@@ -259,7 +277,7 @@ def _open_capture(input_source: str):
             # in the OS network stack and we cannot kill it; it will
             # self-terminate when the 30s OS timeout fires in the background.
             err = (f"RTSP connection timed out after {CONNECT_TIMEOUT}s "
-                   f"server unreachable or stream not found: {input_source}")
+                   f"server unreachable or stream not found: {redact_input_source(input_source)}")
             log.error(f"HLS: {err}")
             return None, err
     else:
@@ -267,7 +285,7 @@ def _open_capture(input_source: str):
 
     cap = _cap_holder[0]
     if cap is None or not _cap_opened[0] or not cap.isOpened():
-        err = f"Could not open input: {input_source}"
+        err = f"Could not open input: {redact_input_source(input_source)}"
         log.error(f"HLS: {err}")
         return None, err
     return cap, None
@@ -349,7 +367,7 @@ def _end_before_stream(outcome: str, input_source: str) -> None:
     """Release the slot when the size probe stopped or failed."""
     with _hls_lock:
         if outcome == "failed":
-            _hls_state["error"] = f"Could not determine frame size from: {input_source}"
+            _hls_state["error"] = f"Could not determine frame size from: {redact_input_source(input_source)}"
         _hls_state["running"] = False
     if outcome == "failed":
         log.error("HLS: failed to read first frame for dimension detection")
@@ -434,7 +452,7 @@ def _hls_annotator_body(
             _hls_state["running"] = False
         return
 
-    log.info(f"HLS: connected to {input_source}")
+    log.info(f"HLS: connected to {redact_input_source(input_source)}")
 
     # ── resolve frame dimensions ──────────────────────────────────────────────
     # VideoCapture.get() returns 0x0 for RTSP streams until the first frame

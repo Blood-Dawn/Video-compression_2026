@@ -660,6 +660,22 @@ class PlateReader:
             "device_request": self._device or "auto",
         }
 
+    def _sr_backend_after_run(self, warnings: list) -> str:
+        """The SR backend to report for a finished run.
+
+        Adds a warning when SR fell back to bicubic on some crops, and names
+        bicubic when it never ran at all.
+        """
+        sr_backend = self._sr_backend_name()
+        if self._sr_fallbacks:
+            warnings.append(f"Super-resolution failed on {self._sr_fallbacks} of "
+                            f"{self._sr_attempts} crops; bicubic was used for those.")
+            log.warning("Plate SR failed on %d of %d crops (bicubic used).",
+                        self._sr_fallbacks, self._sr_attempts)
+            if self._sr_fallbacks == self._sr_attempts:
+                sr_backend = "bicubic"
+        return sr_backend
+
     def _sr_backend_name(self) -> str:
         if self._enhancer is None and self._enhancer_lazy:
             return "lazy"
@@ -723,8 +739,10 @@ class PlateReader:
         frames_total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
         if not self._ocr.available:
             warnings.append(
-                "No OCR backend installed (paddleocr / easyocr). "
-                "Run: pip install paddleocr   OR   pip install easyocr"
+                "No OCR backend installed. Install the ONNX plate reader with "
+                "scripts/install_plates.ps1 (or `pip install --no-deps "
+                "fast-plate-ocr open-image-models`). EasyOCR needs its own "
+                "environment: it replaces opencv-contrib-python in this one."
             )
 
         # Lazy-load the enhancer the first time we actually need it.
@@ -740,6 +758,8 @@ class PlateReader:
         examined = 0
         stride = max(1, int(sample_every_n_frames))
         cap_max = max(1, int(max_frames))
+        self._sr_attempts = 0
+        self._sr_fallbacks = 0
 
         while examined < cap_max:
             if frame_idx % stride != 0:
@@ -790,6 +810,8 @@ class PlateReader:
         candidates.sort(key=lambda p: (p.confidence, p.votes), reverse=True)
         best = candidates[0].text if candidates else None
 
+        sr_backend = self._sr_backend_after_run(warnings)
+
         if examined == 0:
             warnings.append("No frames could be read from the video.")
         elif not candidates:
@@ -803,7 +825,7 @@ class PlateReader:
             frames_examined=examined,
             frames_total=frames_total,
             backend=self._ocr.name,
-            sr_backend=self._sr_backend_name(),
+            sr_backend=sr_backend,
             candidate_plates=candidates,
             best_read=best,
             warnings=warnings,
@@ -856,9 +878,13 @@ class PlateReader:
         """Upscale via the Enhancer (bicubic when SR is unavailable)."""
         if self._enhancer is None:
             return self._bicubic(image)
+        self._sr_attempts = getattr(self, "_sr_attempts", 0) + 1
         try:
             return self._enhancer.upscale_frame(image, scale=self._sr_scale)
         except Exception as exc:  # noqa: BLE001 - any SR backend failure degrades to bicubic
+            # Counted so read_plates_from_video can warn and stop naming the
+            # SR backend when it never actually ran.
+            self._sr_fallbacks = getattr(self, "_sr_fallbacks", 0) + 1
             log.debug("Enhancer.upscale_frame failed (%s); falling back to bicubic.", exc)
             return self._bicubic(image)
 

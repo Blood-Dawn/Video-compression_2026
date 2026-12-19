@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,16 +51,17 @@ class HomeViewModel(
 
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state.asStateFlow()
-    private var started = false
+    private var pollJob: Job? = null
 
+    /** Polls while the screen is started; [stop] ends it. A rejected token
+     *  ends it too, since every retry counts toward the server's lockout. */
     fun start() {
-        if (started) return
-        started = true
+        if (pollJob?.isActive == true) return
         val client = api ?: run {
             _state.update { it.copy(error = "Not paired with a server yet.") }
             return
         }
-        viewModelScope.launch {
+        pollJob = viewModelScope.launch {
             while (isActive) {
                 val status = withContext(ioDispatcher) { client.pipelineStatus() }
                 val savings = withContext(ioDispatcher) { client.savings() }
@@ -93,8 +95,14 @@ class HomeViewModel(
                     }
                     next
                 }
+                if (status == Fetched.Unauthorized) break
                 delay(POLL_MS)
             }
         }
+    }
+
+    fun stop() {
+        pollJob?.cancel()
+        pollJob = null
     }
 }

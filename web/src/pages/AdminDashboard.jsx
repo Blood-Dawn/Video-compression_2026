@@ -9,7 +9,7 @@ const ROLES = ["admin", "operator", "guest"];
 
 // Admin-only view: every user's jobs, and a role picker per user. Reachable
 // only through <RequireRole roles={["admin"]}> in App.jsx, but the real
-// guarantee is server-side — RLS policy "jobs: admin reads all" lets this
+// guarantee is server-side: RLS policy "jobs: admin reads all" lets this
 // query see other users' rows, and admin_set_role() (supabase/schema.sql)
 // is the only way the role change below can actually take effect: it is a
 // SECURITY DEFINER function that re-checks the CALLER is an admin itself,
@@ -82,7 +82,7 @@ export default function AdminDashboard() {
           {!loading && (
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
+                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-600">
                   <th className="pb-2 pr-4 font-medium">User</th>
                   <th className="pb-2 pr-4 font-medium">Role</th>
                   <th className="pb-2 font-medium">Joined</th>
@@ -94,7 +94,7 @@ export default function AdminDashboard() {
                     <td className="py-2 pr-4 text-sm text-slate-700">
                       {u.display_name}
                       {u.id === currentUser?.id && (
-                        <span className="ml-1 text-xs text-slate-400">(you)</span>
+                        <span className="ml-1 text-xs text-slate-600">(you)</span>
                       )}
                     </td>
                     <td className="py-2 pr-4">
@@ -114,11 +114,11 @@ export default function AdminDashboard() {
                           ))}
                         </select>
                         {savingRoleFor === u.id && (
-                          <span className="text-xs text-slate-400">saving…</span>
+                          <span className="text-xs text-slate-600">saving…</span>
                         )}
                       </div>
                     </td>
-                    <td className="py-2 text-sm text-slate-400">
+                    <td className="py-2 text-sm text-slate-600">
                       {new Date(u.created_at).toLocaleDateString()}
                     </td>
                   </tr>
@@ -136,7 +136,7 @@ export default function AdminDashboard() {
           {!loading && !error && (
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
+                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-600">
                   <th className="pb-2 pr-4 font-medium">Job</th>
                   <th className="pb-2 pr-4 font-medium">Owner</th>
                   <th className="pb-2 pr-4 font-medium">Finished</th>

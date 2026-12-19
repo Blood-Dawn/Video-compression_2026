@@ -88,7 +88,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from background_subtraction.background_subtraction import ForegroundRegion
 from utils.db import initialize_database, insert_segment, get_connection
-from utils.ffmpeg import ffmpeg_path   # bundled-first ffmpeg resolution (TASK 2.3)
+from utils.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
 
 
 # ── Corner overlay ────────────────────────────────────────────────────────────
@@ -858,7 +858,7 @@ class ROIEncoder:
                 **self._build_output_kwargs(crf, fps, codec="libx264"),
             )
             .overwrite_output()
-            .compile()
+            .compile(cmd=ffmpeg_path())
         )
         process = _ffmpeg_pipe_process(_ffmpeg_args)
         # Guard the output from retention while it is written. Cleared in the
@@ -1008,7 +1008,7 @@ class ROIEncoder:
             )
             .output(str(output_path), **out_kwargs)
             .overwrite_output()
-            .compile()
+            .compile(cmd=ffmpeg_path())
         )
         process = _ffmpeg_pipe_process(_ffmpeg_args)
 
@@ -1345,7 +1345,7 @@ class ROIEncoder:
             .input(input_path)
             .output(str(output_path), **output_kwargs)
             .overwrite_output()
-            .run(quiet=True)
+            .run(cmd=ffmpeg_path(), quiet=True)
         )
 
         if not output_path.exists() or output_path.stat().st_size == 0:
@@ -1400,8 +1400,8 @@ class ROIEncoder:
         try:
             mux_args = [
                 ffmpeg_path(), "-y",
-                "-i", str(video_path),
-                "-i", str(source_path),
+                *LOCAL_INPUT_PROTOCOLS, "-i", str(video_path),
+                *LOCAL_INPUT_PROTOCOLS, "-i", str(source_path),
                 "-map", "0:v:0", "-map", "1:a:0",
                 "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
                 "-shortest",

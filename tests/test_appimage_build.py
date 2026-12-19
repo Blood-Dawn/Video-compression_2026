@@ -68,3 +68,37 @@ def test_build_script_has_no_crlf():
     # A shell script with CRLF line endings won't run on Linux.
     assert b"\r\n" not in BUILD_SH.read_bytes(), "build.sh must use LF line endings"
     assert b"\r\n" not in APPRUN.read_bytes(), "AppRun must use LF line endings"
+
+
+# -- pinned, verified downloads (cleanup review S28-014 and FFmpeg pinning) --
+
+BUILD_PS1 = ROOT / "installer" / "build.ps1"
+
+
+def test_every_build_sh_download_is_hash_checked():
+    import re
+    body = BUILD_SH.read_text(encoding="utf-8")
+    curls = [ln for ln in body.splitlines() if "curl " in ln and not ln.lstrip().startswith("#")
+             and "command -v curl" not in ln]
+    # The only curl left is the one inside fetch_verified.
+    assert len(curls) == 1 and '"$1"' in curls[0], curls
+    assert body.count("fetch_verified \"${") == 2
+    for name in ("FFMPEG_SHA256", "APPIMAGETOOL_SHA256"):
+        values = re.findall(name + r'="([0-9a-f]+)"', body)
+        assert values and all(len(v) == 64 for v in values), name
+
+
+def test_build_sh_uses_a_private_temp_folder():
+    body = BUILD_SH.read_text(encoding="utf-8")
+    assert 'WORK="$(mktemp -d)"' in body
+    assert "/tmp/" not in body
+
+
+def test_build_ps1_pins_and_checks_ffmpeg():
+    import re
+    body = BUILD_PS1.read_text(encoding="utf-8")
+    assert '$FFmpegVersion = "latest"' not in body
+    assert "master-latest" not in body
+    m = re.search(r'\$FFmpegSha256 = "([0-9a-f]{64})"', body)
+    assert m, "FFmpeg hash is not pinned"
+    assert "Get-FileHash -Algorithm SHA256 -Path $tmpZip" in body

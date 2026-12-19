@@ -36,6 +36,9 @@ import org.svcs.mobile.ui.theme.SvcsTextDim
 import org.svcs.mobile.ui.theme.SvcsYellow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.launch
 import org.svcs.mobile.update.UpdateChecker
 import org.svcs.mobile.update.UpdateManager
@@ -465,9 +468,14 @@ private fun SettingSwitchRow(
     checked: Boolean,
     onToggle: () -> Unit,
 ) {
+    // The whole row is the switch, so TalkBack reads the title with the state
+    // and the touch target is the full row, not just the thumb.
     androidx.compose.foundation.layout.Row(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = { onToggle() }),
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
@@ -476,8 +484,7 @@ private fun SettingSwitchRow(
                     color = SvcsTextDim)
             }
         }
-        androidx.compose.material3.Switch(checked = checked,
-            onCheckedChange = { onToggle() })
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = null)
     }
 }
 

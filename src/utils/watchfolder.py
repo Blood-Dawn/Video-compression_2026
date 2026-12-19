@@ -211,15 +211,67 @@ def _is_fully_written(
         return False
 
 
-def _already_ingested(video_path: Path) -> bool:
-    """Return True if a sentinel file exists for this video."""
-    return video_path.with_suffix(video_path.suffix + INGESTED_SUFFIX).exists()
+# Fallback record of ingested sources, kept in the output folder when the
+# watch folder is read-only (an SD card dump, a read-only NAS export) and a
+# sentinel cannot be written beside the video.
+DONE_LIST_NAME = ".svcs_ingested_sources.txt"
 
 
-def _mark_ingested(video_path: Path) -> None:
-    """Write a sentinel file next to the video so it is never processed again."""
+def _done_list_path(output_dir) -> Path | None:
+    return Path(output_dir) / DONE_LIST_NAME if output_dir else None
+
+
+def _source_key(video_path: Path) -> str:
+    try:
+        return str(Path(video_path).resolve())
+    except OSError:
+        return str(video_path)
+
+
+def _load_done_list(output_dir) -> set:
+    path = _done_list_path(output_dir)
+    if path is None:
+        return set()
+    try:
+        return {ln for ln in path.read_text(encoding="utf-8").splitlines() if ln}
+    except OSError:
+        return set()
+
+
+def _already_ingested(video_path: Path, output_dir=None) -> bool:
+    """True if this video has a sentinel, or is on the output folder's done-list."""
+    if video_path.with_suffix(video_path.suffix + INGESTED_SUFFIX).exists():
+        return True
+    return output_dir is not None and _source_key(video_path) in _load_done_list(output_dir)
+
+
+def _mark_ingested(video_path: Path, output_dir=None) -> bool:
+    """Record that a video is done so it is never processed again.
+
+    Writes a sentinel next to the video. When the watch folder is read-only,
+    falls back to the done-list in output_dir. Never raises; returns False
+    only when neither record could be written.
+    """
     sentinel = video_path.with_suffix(video_path.suffix + INGESTED_SUFFIX)
-    sentinel.touch()
+    try:
+        sentinel.touch()
+        return True
+    except OSError as exc:
+        sentinel_error = exc
+    path = _done_list_path(output_dir)
+    if path is not None:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(_source_key(video_path) + "\n")
+            log.info("Watch folder is not writable (%s); recorded %s in %s instead.",
+                     sentinel_error, video_path.name, path)
+            return True
+        except OSError as exc:
+            log.warning("Could not record %s as done in %s: %s", video_path.name, path, exc)
+    log.warning("Could not mark %s as done (%s); it will be offered again.",
+                video_path.name, sentinel_error)
+    return False
 
 
 def _processing_path(video_path: Path) -> Path:
@@ -228,8 +280,15 @@ def _processing_path(video_path: Path) -> Path:
 
 
 def _mark_processing(video_path: Path) -> None:
-    """Write the in-progress marker (encode about to start)."""
-    _processing_path(video_path).touch()
+    """Write the in-progress marker (encode about to start).
+
+    Best effort: on a read-only folder there is no resume marker, and an
+    interrupted encode is simply retried as a new file.
+    """
+    try:
+        _processing_path(video_path).touch()
+    except OSError as exc:
+        log.debug("No resume marker for %s: %s", video_path.name, exc)
 
 
 def _clear_processing(video_path: Path) -> None:
@@ -281,7 +340,7 @@ def _resolve_encode_config(video_path: Path, auto_preset: bool, preset):
     }, key
 
 
-def _find_candidates(watch_dir: Path, recursive: bool) -> list[Path]:
+def _find_candidates(watch_dir: Path, recursive: bool, output_dir=None) -> list[Path]:
     """Supported video files under ``watch_dir`` that have no ``.ingested`` sentinel.
 
     The sentinels sit next to their videos, so one directory walk already
@@ -292,11 +351,13 @@ def _find_candidates(watch_dir: Path, recursive: bool) -> list[Path]:
     walker = watch_dir.rglob("*") if recursive else watch_dir.iterdir()
     entries = list(walker)
     present = set(entries)
+    done = _load_done_list(output_dir)
     return [
         f for f in entries
         if f.suffix.lower() in SUPPORTED_EXTENSIONS
         and f.with_suffix(f.suffix + INGESTED_SUFFIX) not in present
         and f.is_file()
+        and (not done or _source_key(f) not in done)
     ]
 
 
@@ -364,7 +425,7 @@ def scan_and_ingest(
         Number of files ingested in this scan.
     """
     ingested_count = 0
-    candidates = _find_candidates(watch_dir, recursive)
+    candidates = _find_candidates(watch_dir, recursive, output_dir)
     if not candidates:
         return 0
 
@@ -389,7 +450,7 @@ def scan_and_ingest(
 
         if dry_run:
             log.info(f"[DRY RUN] Would encode {video_path.name} as {camera_id}")
-            _mark_ingested(video_path)
+            _mark_ingested(video_path, output_dir)
             ingested_count += 1
             continue
 
@@ -409,7 +470,7 @@ def scan_and_ingest(
                 warmup_frames=warmup_frames,
                 **encode_kwargs,
             )
-            _mark_ingested(video_path)
+            _mark_ingested(video_path, output_dir)
             _clear_processing(video_path)
             ingested_count += 1
             log.info(f"Done: {video_path.name}")

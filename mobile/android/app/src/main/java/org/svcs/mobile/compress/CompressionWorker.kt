@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.Data
@@ -68,6 +69,7 @@ class CompressionWorker(
 ) : CoroutineWorker(appContext, params) {
 
     companion object {
+        private const val TAG = "CompressionWorker"
         const val KEY_INPUT_URI = "input_uri"
         const val KEY_OUTPUT_DISPLAY_NAME = "output_display_name"
         const val KEY_TARGET_BITRATE_BPS = "target_bitrate_bps"
@@ -502,9 +504,15 @@ class CompressionWorker(
                 }
                 handler.post(poll)
 
+                // Cancellation runs on whichever thread cancelled the job
+                // (WorkManager's executor for a Cancel tap), but Transformer
+                // only accepts calls on its own Looper thread, so hop back.
                 cont.invokeOnCancellation {
-                    handler.removeCallbacks(poll)
-                    transformer.cancel()
+                    handler.post {
+                        handler.removeCallbacks(poll)
+                        runCatching { transformer.cancel() }
+                            .onFailure { Log.w(TAG, "Transformer cancel failed", it) }
+                    }
                 }
             }
         }

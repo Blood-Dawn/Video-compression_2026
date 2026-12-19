@@ -11,6 +11,7 @@ import {
   FAIL_MAX,
   FAIL_WINDOW_S,
   hmacSha256Hex,
+  interpretRateLimitRead,
   LOCKOUT_S,
   matchTokenAgainstBody,
   recordFailure,
@@ -219,5 +220,32 @@ describe("rate limiting (mirrors src/gui/auth.py's lockout constants)", () => {
     row = recordFailure(row, 2).row;
     expect(row.fail_times.length).toBe(2);
     expect(recordSuccess()).toEqual(emptyRateLimitRow());
+  });
+});
+
+describe("interpretRateLimitRead (S27-039)", () => {
+  it("fails closed on a database error instead of reading it as 'no row'", () => {
+    const out = interpretRateLimitRead(null, { message: "relation does not exist" });
+    expect(out.ok).toBe(false);
+    if (!out.ok) expect(out.reason).toContain("relation does not exist");
+    // The old code turned this into null, which checkLockout reads as
+    // "not locked out".
+  });
+
+  it("treats a missing row as a first visit", () => {
+    expect(interpretRateLimitRead(null, null)).toEqual({ ok: true, row: null });
+  });
+
+  it("parses an existing lockout so checkLockout still enforces it", () => {
+    const out = interpretRateLimitRead(
+      { fail_times: [1, 2], locked_until: "2030-01-01T00:00:00.000Z" },
+      null,
+    );
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.row?.fail_times).toEqual([1, 2]);
+    const lockedUntil = Date.parse("2030-01-01T00:00:00.000Z") / 1000;
+    expect(out.row?.locked_until).toBe(lockedUntil);
+    expect(checkLockout(out.row, lockedUntil - 1).locked).toBe(true);
   });
 });

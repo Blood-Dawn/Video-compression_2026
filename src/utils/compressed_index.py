@@ -176,7 +176,9 @@ def lookup(source, index_path: Path | None = None):
     entries, _outputs = _entries_for_read(index_path)
     entry = entries.get(signature(source))
     # A copy, so a caller editing the entry cannot change the shared cache.
-    return dict(entry) if isinstance(entry, dict) else entry
+    # A non-dict value (a damaged or hand-edited index) counts as no entry;
+    # passing it through made is_compressed call .get on a string.
+    return dict(entry) if isinstance(entry, dict) else None
 
 
 def is_compressed(source, index_path: Path | None = None) -> bool:

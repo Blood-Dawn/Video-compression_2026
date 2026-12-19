@@ -104,7 +104,7 @@ Name: "{autodesktop}\SVCS Dashboard"; Filename: "{app}\{#MyAppExeName}"; Tasks: 
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,SVCS Dashboard}"; \
-    Flags: nowait postinstall skipifsilent
+    Flags: nowait postinstall skipifsilent runasoriginaluser
 
 ; App data under %LOCALAPPDATA%\SVCS (Flask secret, CPU benchmarks, saved
 ; destination prefs) is preserved by default across uninstall/reinstall. As of
@@ -120,12 +120,15 @@ begin
   if CurUninstallStep = usPostUninstall then
   begin
     AppDataDir := ExpandConstant('{localappdata}\SVCS');
-    if DirExists(AppDataDir) then
+    // A silent uninstall (winget uninstall, upgrade scripts) must never delete the
+    // encryption key: without it every .enc clip is unrecoverable. Only an
+    // interactive, explicit Yes removes app data.
+    if (not UninstallSilent) and DirExists(AppDataDir) then
     begin
       if MsgBox('Also remove SVCS app data (settings, CPU benchmarks, encryption' + #13#10 +
                 'key, and the saved output destination) from:' + #13#10 + AppDataDir + #13#10 + #13#10 +
                 'Your compressed video files are stored separately and will NOT be' + #13#10 +
-                'deleted. Remove app data?', mbConfirmation, MB_YESNO) = IDYES then
+                'deleted. Remove app data?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       begin
         DelTree(AppDataDir, True, True, True);
       end;

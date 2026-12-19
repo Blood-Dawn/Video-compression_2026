@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from utils.db import initialize_database
 from utils.frame_source import FrameSource
+from utils.redact import scrub_url_credentials
 from background_subtraction.background_subtraction import BackgroundSubtractor
 from compression.roi_encoder import ROIEncoder, _MODE_LABELS
 from enhancement.enhancer import Enhancer
@@ -579,7 +580,7 @@ def run_pipeline(
     # The encoder writes to the same file, so segments and metadata share one DB.
     db_path = str(Path(output_dir) / "metadata.db")
 
-    log.info(f"Source: {input_source} | {frame_w}x{frame_h} @ {fps:.1f}fps")
+    log.info(f"Source: {scrub_url_credentials(input_source)} | {frame_w}x{frame_h} @ {fps:.1f}fps")
 
     # ── R5 TASKS 5.6/5.7: zone masks + behavior events ───────────────────────
     _zone_cfg, _event_engine, _zone_filter, _append_events = _load_zone_event_setup(camera_id)

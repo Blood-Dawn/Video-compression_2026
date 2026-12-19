@@ -297,9 +297,14 @@ def send_test(url: str = None, secret: str = None) -> "tuple[bool, str]":
     cfg = load_config()
     if url is not None:
         cfg = dict(cfg)
+        saved_url = str(cfg.get("url") or "").strip()
         cfg["url"] = str(url or "").strip()
         if secret is not None:
             cfg["secret"] = str(secret or "").strip()
+        elif cfg["url"] != saved_url:
+            # Same rule as push_notify.send_test: the saved secret only signs
+            # deliveries to the saved URL.
+            cfg["secret"] = ""
     if not cfg.get("url"):
         return False, "no webhook URL is configured"
     return _post(cfg, "test", {"message": "Webhook is wired up. This is a test "

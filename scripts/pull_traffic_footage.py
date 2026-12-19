@@ -23,6 +23,7 @@ Each clip is saved as: <camera_id>_<timestamp>.mp4
 import subprocess
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 import requests
 from bs4 import BeautifulSoup
@@ -30,6 +31,15 @@ from bs4 import BeautifulSoup
 OUTPUT_DIR = Path("data/samples/traffic")
 RECORD_SECONDS = 120    # how many seconds to record per clip (2 min default)
 TIMEOUT_S = 10          # HTTP request timeout
+PAGE_URL = "https://www.goakamai.org"
+# ffmpeg may follow an HLS playlist only over the web, never to file: or concat:.
+STREAM_INPUT_PROTOCOLS = ("-protocol_whitelist", "https,http,tcp,tls,crypto")
+
+
+def is_web_url(url: str) -> bool:
+    """True for an absolute http or https URL with a host."""
+    parts = urlsplit(url)
+    return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
 # ---------------------------------------------------------------------------
@@ -68,7 +78,7 @@ def scrape_gookami_streams(n: int = 3) -> list[dict]:
     back to FALLBACK_STREAMS.
     """
     try:
-        resp = requests.get("https://www.goakamai.org", timeout=TIMEOUT_S, verify=False)
+        resp = requests.get(PAGE_URL, timeout=TIMEOUT_S)
         resp.raise_for_status()
     except Exception as e:
         print(f"[goakamai] Could not reach site: {e}")
@@ -81,12 +91,15 @@ def scrape_gookami_streams(n: int = 3) -> list[dict]:
     for tag in soup.find_all("source"):
         src = tag.get("src", "")
         if ".m3u8" in src:
-            m3u8_urls.add(src)
+            m3u8_urls.add(urljoin(PAGE_URL, src))
 
     # Look in raw HTML text (JS variables, data attributes, etc.)
     import re
     for match in re.findall(r'https?://[^\s\'"<>]+\.m3u8[^\s\'"<>]*', resp.text):
         m3u8_urls.add(match)
+
+    # The page decides what ffmpeg opens, so only web URLs are kept.
+    m3u8_urls = {u for u in m3u8_urls if is_web_url(u)}
 
     results = []
     for i, url in enumerate(sorted(m3u8_urls)[:n]):
@@ -120,6 +133,7 @@ def record_stream(stream: dict, output_dir: Path, duration_s: int) -> Path | Non
     cmd = [
         "ffmpeg",
         "-y",
+        *STREAM_INPUT_PROTOCOLS,
         "-i", stream["url"],
         "-t", str(duration_s),
         "-c", "copy",               # stream copy, no re-encode

@@ -403,8 +403,20 @@ class ObjectFilter:
             )
             return
 
+        # A .pt file is a pickle, so it is only loaded from the app's own
+        # folder, never from the working directory, and never downloaded
+        # at run time.
         try:
-            self._model = YOLO("yolov8n.pt")   # downloads ~6 MB on first run
+            from detection.onnx_backend import _default_model_path
+        except ImportError:  # pragma: no cover - import path shim
+            from src.detection.onnx_backend import _default_model_path  # type: ignore
+        weights = _default_model_path().with_suffix(".pt")
+        if not weights.is_file():
+            log.warning("ObjectFilter: %s not found (pass-through mode). "
+                        "Place yolov8n.pt there to use the PyTorch backend.", weights)
+            return
+        try:
+            self._model = YOLO(str(weights))
             # Run on the right device
             if self._device == "cuda":
                 self._model.to("cuda")

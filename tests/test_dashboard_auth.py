@@ -36,12 +36,13 @@ from gui.auth import (  # noqa: E402
 
 # ── is_localhost ─────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1", "127.0.0.5", ""])
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1", "127.0.0.5"])
 def test_is_localhost_true(host):
     assert is_localhost(host)
 
 
-@pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.10", "10.0.0.2", "myhost"])
+@pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.10", "10.0.0.2", "myhost",
+                                  "", "127.example.com"])
 def test_is_localhost_false(host):
     assert not is_localhost(host)
 

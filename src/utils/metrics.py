@@ -73,9 +73,9 @@ def compute_vmaf(reference_path: str, distorted_path: str,
     import tempfile
 
     try:
-        from utils.ffmpeg import ffmpeg_path
+        from utils.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS
     except ModuleNotFoundError:  # pragma: no cover - import path shim
-        from src.utils.ffmpeg import ffmpeg_path
+        from src.utils.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS
 
     ref = Path(reference_path).resolve()
     dist = Path(distorted_path).resolve()
@@ -97,7 +97,7 @@ def compute_vmaf(reference_path: str, distorted_path: str,
         filtergraph = f"[0:v][1:v]libvmaf={opts}"
         cmd = [
             ffmpeg_path(), "-hide_banner", "-nostdin",
-            "-i", str(dist), "-i", str(ref),
+            *LOCAL_INPUT_PROTOCOLS, "-i", str(dist), *LOCAL_INPUT_PROTOCOLS, "-i", str(ref),
             "-lavfi", filtergraph, "-f", "null", "-",
         ]
         proc = subprocess.run(cmd, capture_output=True, text=True,

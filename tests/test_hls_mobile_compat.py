@@ -240,6 +240,12 @@ def test_start_clears_the_previous_streams_liveness_stamp(client, monkeypatch,
     from src.gui.services import hls_runner as hls_runner_mod
     monkeypatch.setattr(hls_bp_mod, "_hls_annotator_thread",
                         lambda *a, **k: None)
+    # tmp_path must count as a media folder for this test.
+    # The app serves the gui.* copy of the module, which is a different object
+    # from src.gui.* (the dual import path), so patch both.
+    from gui.routes import hls_bp as live_hls_bp
+    for mod in (hls_bp_mod, live_hls_bp):
+        monkeypatch.setattr(mod, "allowed_media_roots", lambda: [tmp_path])
 
     with gui_module._hls_lock:
         # A previous stream ran, was watched, and ended long ago.

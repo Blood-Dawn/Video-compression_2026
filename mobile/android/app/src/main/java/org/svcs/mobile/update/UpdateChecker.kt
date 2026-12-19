@@ -117,5 +117,7 @@ object UpdateChecker {
     fun newHttpClient(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
+        // Never follow a redirect from https down to plain http.
+        .followSslRedirects(false)
         .build()
 }

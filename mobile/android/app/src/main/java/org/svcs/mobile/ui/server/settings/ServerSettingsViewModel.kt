@@ -31,6 +31,8 @@ data class ServerSettingsState(
     /** Pinned certificate fingerprint (64 hex), blank for plain http. */
     val fingerprint: String = "",
     val savedFingerprint: String = "",
+    /** Why the fingerprint on screen cannot be used, or null when it can. */
+    val fingerprintError: String? = null,
     /**
      * The pairing that is actually saved, as opposed to [serverUrl] and
      * [token], which are the editable draft. Everything that talks to the
@@ -148,7 +150,10 @@ class ServerSettingsViewModel @JvmOverloads constructor(
     }
 
     fun onFingerprintChanged(v: String) {
-        _state.update { it.copy(fingerprint = v, message = null, ok = false, capabilities = null) }
+        _state.update {
+            it.copy(fingerprint = v, fingerprintError = null, message = null, ok = false,
+                capabilities = null)
+        }
     }
 
     /**
@@ -159,7 +164,7 @@ class ServerSettingsViewModel @JvmOverloads constructor(
         val p = org.svcs.mobile.net.PairingCode.parse(code) ?: return false
         publicAddressAccepted = false
         _state.update {
-            it.copy(serverUrl = p.url, token = p.token, fingerprint = p.fingerprint.orEmpty(),
+            it.copy(serverUrl = p.url, token = p.token, fingerprint = p.fingerprint.orEmpty(), fingerprintError = null,
                 message = null, ok = false, urlError = null, capabilities = null,
                 needsPublicConsent = false)
         }
@@ -178,7 +183,7 @@ class ServerSettingsViewModel @JvmOverloads constructor(
         publicAddressAccepted = false
         _state.update {
             it.copy(serverUrl = it.savedUrl, token = it.savedToken,
-                fingerprint = it.savedFingerprint, ok = false,
+                fingerprint = it.savedFingerprint, fingerprintError = null, ok = false,
                 message = null, urlError = null, capabilities = null,
                 needsPublicConsent = false)
         }
@@ -201,6 +206,12 @@ class ServerSettingsViewModel @JvmOverloads constructor(
         val host = hostOf(normalized)
         if (host == null) {
             _state.update { it.copy(urlError = "Could not read a host from that address.") }
+            return
+        }
+
+        val fpProblem = fingerprintProblem(normalized, _state.value.fingerprint)
+        if (fpProblem != null) {
+            _state.update { it.copy(fingerprintError = fpProblem, message = null, ok = false) }
             return
         }
 
@@ -404,6 +415,14 @@ class ServerSettingsViewModel @JvmOverloads constructor(
     }
 
     fun save() {
+        // A typo here used to be normalized to blank and saved, which stored the
+        // pairing unpinned and told the user nothing.
+        val fpProblem = fingerprintProblem(
+            normalizeUrl(_state.value.serverUrl.trim()).orEmpty(), _state.value.fingerprint)
+        if (fpProblem != null) {
+            _state.update { it.copy(fingerprintError = fpProblem, ok = false, message = null) }
+            return
+        }
         // Busy for the whole write, so DISCARD CHANGES (disabled while busy)
         // cannot race it and leave a pairing the user meant to drop.
         _state.update { it.copy(busy = true) }
@@ -479,4 +498,22 @@ class ServerSettingsViewModel @JvmOverloads constructor(
     } catch (e: Exception) {
         null
     }
+}
+
+/**
+ * Why [fingerprint] cannot be used with [url], or null when it can.
+ *
+ * PinnedTls treats a malformed fingerprint as "no pin" and falls back to system
+ * trust, so an unchecked typo silently removes the protection the field
+ * promises. A fingerprint with a plain http address pins nothing either.
+ */
+internal fun fingerprintProblem(url: String, fingerprint: String): String? {
+    if (fingerprint.isBlank()) return null
+    if (org.svcs.mobile.net.PinnedTls.normalize(fingerprint) == null) {
+        return "That is not a certificate fingerprint. It is 64 hex characters (0 to 9, a to f)."
+    }
+    if (!url.startsWith("https://")) {
+        return "A fingerprint only works with an https:// address. Change the address or clear the fingerprint."
+    }
+    return null
 }

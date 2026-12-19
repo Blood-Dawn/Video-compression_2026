@@ -51,9 +51,15 @@ class PinnedTlsHandshakeTest {
                 val sock = runCatching { server.accept() }.getOrNull() ?: break
                 runCatching {
                     sock.use {
-                        it.getInputStream().bufferedReader().readLine()
-                        it.getOutputStream().write(
+                        // Read the whole request head before answering: closing
+                        // with unread request bytes can reset the connection,
+                        // and the client then sees EOF instead of the reply.
+                        val reader = it.getInputStream().bufferedReader()
+                        while (!reader.readLine().isNullOrEmpty()) { /* headers */ }
+                        val out = it.getOutputStream()
+                        out.write(
                             "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".toByteArray())
+                        out.flush()
                     }
                 }
             }

@@ -1,11 +1,11 @@
 # SVCS dashboard - server scenario (M4 TASK 4.2).
 #
+#   echo "SVCS_DASHBOARD_PASSWORD=<a long password>" > .env
 #   docker compose up --build
 #
-# Then open http://localhost:5000 and log in with the credentials below.
-# CHANGE THE DEFAULT PASSWORD before exposing this beyond localhost. Basic Auth
-# is plaintext on the wire - terminate TLS at a reverse proxy for real networks
-# (see docs/deployment_packaging.md).
+# Then open http://localhost:5000 and log in as "operator" with that password.
+# Basic Auth is plaintext on the wire - terminate TLS at a reverse proxy for
+# real networks (see docs/deployment_packaging.md).
 
 services:
   svcs:
@@ -17,7 +17,9 @@ services:
     environment:
       # Dashboard Basic-Auth credentials (required for the 0.0.0.0 bind).
       SVCS_DASHBOARD_USER: "${SVCS_DASHBOARD_USER:-operator}"
-      SVCS_DASHBOARD_PASSWORD: "${SVCS_DASHBOARD_PASSWORD:-changeme}"
+      # No default: compose refuses to start until you set one in .env, so
+      # the dashboard never comes up on the network with a known password.
+      SVCS_DASHBOARD_PASSWORD: "${SVCS_DASHBOARD_PASSWORD:?set SVCS_DASHBOARD_PASSWORD in .env}"
       # Host names (besides IP addresses and localhost) the dashboard answers
       # to, comma separated. Add the name you browse to, such as nas.local.
       SVCS_ALLOWED_HOSTS: "${SVCS_ALLOWED_HOSTS:-}"

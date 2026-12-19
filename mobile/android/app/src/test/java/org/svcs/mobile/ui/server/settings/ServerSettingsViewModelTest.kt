@@ -550,7 +550,7 @@ class ServerSettingsViewModelTest {
         assertEquals("http://[fe80::1]:5000", vm.normalizeUrl("http://[fe80::1]"))
         assertEquals("http://192.168.1.42:5000", vm.normalizeUrl("http://user:pw@192.168.1.42"))
         assertEquals(null, vm.normalizeUrl("   "))
-        assertEquals(null, vm.normalizeUrl("http://"))
+        assertEquals(null, vm.normalizeUrl("http://[bad"))
         assertEquals(null, vm.normalizeUrl("ht tp://bad host"))
     }
 }

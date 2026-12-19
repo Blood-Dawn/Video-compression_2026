@@ -6,7 +6,7 @@ import Button from "../components/ui/Button";
 
 function randomSecret() {
   // 32 bytes of crypto-quality randomness, hex-encoded: same entropy class
-  // as SVCS's own device tokens (src/surveillance/server/security/device_tokens.py: 256-bit).
+  // as SVCS's own device tokens (src/gui/device_tokens.py: 256-bit).
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, "0"))

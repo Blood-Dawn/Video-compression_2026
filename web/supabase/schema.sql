@@ -146,7 +146,7 @@ create trigger on_auth_user_created
 -- desktop app before attributing a job to them.
 --
 -- Storing the raw secret (not a hash of it) is unavoidable here, unlike
--- src/surveillance/server/security/device_tokens.py's SHA-256-only storage: verifying an HMAC
+-- src/gui/device_tokens.py's SHA-256-only storage: verifying an HMAC
 -- signature requires the actual key that produced it, not a one-way hash
 -- of it. See web/SECURITY.md for that residual-risk note (a compromised
 -- database/service-role key exposes every stored secret) and why the fix
@@ -228,7 +228,7 @@ create policy "jobs: admin reads all" on public.jobs
 
 -- ── ingest_rate_limits ───────────────────────────────────────────────────
 -- Backs the ingest-job Edge Function's rate limiting (plan section 3 item
--- 7). Mirrors src/surveillance/server/security/auth.py's lockout scheme exactly (10 failures per
+-- 7). Mirrors src/gui/auth.py's lockout scheme exactly (10 failures per
 -- 300s window per client IP trips a 300s lockout; see
 -- web/supabase/functions/ingest-job/logic.ts for the actual decision
 -- logic and why it needs a Postgres-backed table at all: an Edge Function

@@ -1,7 +1,7 @@
 // supabase/functions/ingest-job/index.ts
 //
 // Receives the exact webhook POST the SVCS desktop app already sends from
-// src/surveillance/events/event_webhook.py (Settings -> Webhook in the desktop app's UI:
+// src/utils/event_webhook.py (Settings -> Webhook in the desktop app's UI:
 // no changes to the desktop app needed). Body shape, from that module's own
 // _post(): {"event": "job", "sent_at": <unix seconds>, "data": <job_history
 // entry: kind, label, started_at, ended_at, elapsed_s, status, counts,
@@ -44,7 +44,7 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 });
 
 // Best-effort client identity for rate limiting, mirroring
-// src/surveillance/server/security/auth.py's _client_ip() in spirit but not in mechanism: auth.py
+// src/gui/auth.py's _client_ip() in spirit but not in mechanism: auth.py
 // deliberately does NOT trust X-Forwarded-For because its Flask app is
 // reachable directly, with no proxy in front of it, so that header would
 // be entirely attacker-supplied. An Edge Function is the opposite case:

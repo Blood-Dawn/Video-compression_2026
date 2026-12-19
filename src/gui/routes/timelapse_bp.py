@@ -8,21 +8,29 @@ pipeline.
 
 Author: Bloodawn (KheivenD), 2026-10-01.
 """
+import threading
+
 from flask import Blueprint, jsonify, request
 
 try:
     from gui.logging_setup import log
     from gui.services.path_safety import confine_to_allowed, allowed_media_roots
     from utils.timelapse import make_timelapse, clamp_speed, DEFAULT_SPEED
+    from gui.auth import password_only
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.logging_setup import log
     from src.gui.services.path_safety import confine_to_allowed, allowed_media_roots
     from src.utils.timelapse import make_timelapse, clamp_speed, DEFAULT_SPEED
+    from src.gui.auth import password_only
 
 timelapse_bp = Blueprint("timelapse", __name__)
 
+# ffmpeg runs in the request thread for up to ten minutes; one at a time.
+_TIMELAPSE_SLOT = threading.Lock()
+
 
 @timelapse_bp.route("/api/timelapse", methods=["POST"])
+@password_only
 def api_timelapse():
     """Generate a sped-up timelapse of an existing segment.
 
@@ -52,7 +60,12 @@ def api_timelapse():
     speed = clamp_speed(data.get("speed", DEFAULT_SPEED))
     out_path = src.with_name(f"{src.stem}_timelapse_{int(speed)}x{src.suffix}")
 
-    ok, result = make_timelapse(src, out_path, speed=speed)
+    if not _TIMELAPSE_SLOT.acquire(blocking=False):
+        return jsonify({"error": "A timelapse is already being made; try again when it finishes."}), 409
+    try:
+        ok, result = make_timelapse(src, out_path, speed=speed)
+    finally:
+        _TIMELAPSE_SLOT.release()
     if not ok:
         return jsonify({"error": result}), 500
 

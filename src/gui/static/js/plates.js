@@ -97,9 +97,9 @@ function _renderPlateResults(data, busy) {
 
   const parts = [];
   parts.push('<div style="font-family:var(--mono);font-size:0.75rem;color:var(--text-dim);margin-bottom:0.4rem;">' +
-             'OCR backend: <strong style="color:var(--teal);">' + (data.backend || 'unknown') + '</strong>' +
-             '  ·  SR: <strong style="color:var(--teal);">' + (data.sr_backend || 'unknown') + '</strong>' +
-             '  ·  frames: ' + (data.frames_examined || 0) + (data.frames_total ? (' / ' + data.frames_total) : '') +
+             'OCR backend: <strong style="color:var(--teal);">' + escHtml(data.backend || 'unknown') + '</strong>' +
+             '  ·  SR: <strong style="color:var(--teal);">' + escHtml(data.sr_backend || 'unknown') + '</strong>' +
+             '  ·  frames: ' + (Number(data.frames_examined) || 0) + (data.frames_total ? (' / ' + (Number(data.frames_total) || 0)) : '') +
              '</div>');
 
   if (busy) {
@@ -111,13 +111,15 @@ function _renderPlateResults(data, busy) {
             '<thead><tr><th style="text-align:left;">Plate</th><th>Verdict</th><th>Confidence</th><th>Votes</th><th>Frames</th></tr></thead><tbody>');
     list.forEach(p => {
       const vc = _verdictColor(p.verdict);
-      const framesShort = (p.frames || []).slice(0, 6).join(', ') + (p.frames && p.frames.length > 6 ? ' …' : '');
+      const framesShort = (p.frames || []).slice(0, 6).map(Number).join(', ') + (p.frames && p.frames.length > 6 ? ' …' : '');
+      // Every server value is escaped: OCR text comes from whatever is
+      // painted in the frame, and warnings carry file paths.
       parts.push('<tr>' +
-              '<td style="font-weight:bold;letter-spacing:1px;color:var(--text);">' + p.text + '</td>' +
-              '<td><span style="color:' + vc + ';font-weight:bold;">' + (p.verdict || '').toUpperCase() + '</span></td>' +
-              '<td>' + (p.confidence !== undefined ? p.confidence.toFixed(2) : ' - ') + '</td>' +
-              '<td>' + (p.votes || 0) + '</td>' +
-              '<td style="color:var(--text-dim);">' + framesShort + '</td>' +
+              '<td style="font-weight:bold;letter-spacing:1px;color:var(--text);">' + escHtml(p.text) + '</td>' +
+              '<td><span style="color:' + vc + ';font-weight:bold;">' + escHtml(String(p.verdict || '').toUpperCase()) + '</span></td>' +
+              '<td>' + (typeof p.confidence === 'number' ? p.confidence.toFixed(2) : ' - ') + '</td>' +
+              '<td>' + (Number(p.votes) || 0) + '</td>' +
+              '<td style="color:var(--text-dim);">' + escHtml(framesShort) + '</td>' +
               '</tr>');
     });
     parts.push('</tbody></table>');
@@ -125,7 +127,7 @@ function _renderPlateResults(data, busy) {
 
   if (data.warnings && data.warnings.length) {
     parts.push('<div style="margin-top:0.5rem;padding:0.4rem 0.6rem;background:var(--yellow-dim);border-left:2px solid var(--yellow);font-family:var(--mono);font-size:0.75rem;color:var(--text-dim);">' +
-               data.warnings.map(w => '⚠ ' + w).join('<br>') + '</div>');
+               data.warnings.map(w => '⚠ ' + escHtml(w)).join('<br>') + '</div>');
   }
 
   // Super-resolution can hallucinate plate characters, so say how far to trust a read.

@@ -31,6 +31,7 @@ Updated:  Bloodawn (KheivenD), 2026-07-18 (M0.10 - Bearer device tokens).
 
 from __future__ import annotations
 
+import functools
 import hmac
 import ipaddress
 import logging
@@ -72,8 +73,27 @@ def current_auth_scheme() -> str:
     """
     return getattr(g, "svcs_auth_scheme", SCHEME_NONE)
 
+
+def password_only(view):
+    """Refuse a route to device-token callers with 403.
+
+    A paired phone holds a long-lived token that is easier to lose than the
+    dashboard password, so routes that change where files go, install
+    software, push camera streams or change settings need the password.
+    """
+    @functools.wraps(view)
+    def wrapper(*args, **kwargs):
+        if current_auth_scheme() == SCHEME_BEARER:
+            return Response(
+                '{"error": "This action needs the dashboard password, '
+                'not a device token."}',
+                403, {"Content-Type": "application/json"})
+        return view(*args, **kwargs)
+    return wrapper
+
 # Hosts that mean "this machine only" - auth optional.
-_LOCALHOST_HOSTS = {"127.0.0.1", "localhost", "::1", "0:0:0:0:0:0:0:1", ""}
+# An empty host is NOT here: a socket bound to "" listens on every interface.
+_LOCALHOST_HOSTS = {"127.0.0.1", "localhost", "::1", "0:0:0:0:0:0:0:1"}
 
 ENV_USER = "SVCS_DASHBOARD_USER"
 ENV_PASSWORD = "SVCS_DASHBOARD_PASSWORD"
@@ -86,7 +106,14 @@ class AuthConfigError(RuntimeError):
 def is_localhost(host: str | None) -> bool:
     """True if ``host`` binds only the loopback interface."""
     h = (host or "").strip().lower()
-    return h in _LOCALHOST_HOSTS or h.startswith("127.")  # 127.0.0.0/8 is loopback
+    if h == "localhost":
+        return True
+    try:
+        # Only a loopback IP literal counts; a name like 127.example.com can
+        # resolve anywhere.
+        return ipaddress.ip_address(h.strip("[]")).is_loopback
+    except ValueError:
+        return False
 
 
 def resolve_credentials(

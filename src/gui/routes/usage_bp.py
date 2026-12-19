@@ -18,9 +18,11 @@ from flask import Blueprint, jsonify, request
 try:
     from gui.logging_setup import log
     from utils import usage_stats
+    from gui.auth import password_only
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.logging_setup import log
     from src.utils import usage_stats
+    from src.gui.auth import password_only
 
 usage_bp = Blueprint("usage", __name__)
 
@@ -42,6 +44,7 @@ def api_usage_stats():
 
 
 @usage_bp.route("/api/usage_stats/consent", methods=["POST"])
+@password_only
 def api_usage_stats_consent():
     """Persist the user's opt-in/opt-out decision."""
     data = request.get_json(silent=True)

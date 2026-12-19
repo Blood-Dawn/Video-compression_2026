@@ -237,11 +237,12 @@ def test_basic_auth_can_change_and_test_the_webhook(guarded, receiver):
     assert "/x" in hits
 
 
-def test_no_credentials_is_401_and_token_can_still_read_without_secret(guarded):
+def test_no_credentials_is_401_and_a_token_cannot_read_the_url(guarded):
+    # The stored URL can carry a token of its own, so reads need the password
+    # too (cleanup review S09-031).
     cl, token = guarded
     assert cl.post("/api/webhook/config", json={}).status_code == 401
-    got = cl.get("/api/webhook/config", headers=_bearer(token))
-    assert got.status_code == 200 and "secret" not in got.get_json()["config"]
+    assert cl.get("/api/webhook/config", headers=_bearer(token)).status_code == 403
 
 
 # -- atomic write ------------------------------------------------------------

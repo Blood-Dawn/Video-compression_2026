@@ -12,7 +12,7 @@
   "src/gui/routes/library_bp.py::_walk_and_classify": 17,
   "src/gui/routes/library_bp.py::api_library_delete": 17,
   "src/gui/routes/library_bp.py::api_library_list_dirs": 17,
-  "src/gui/routes/library_bp.py::api_library_videos": 26,
+  "src/gui/routes/library_bp.py::api_library_videos": 25,
   "src/gui/routes/savings_bp.py::measured_savings": 23,
   "src/gui/services/autocompress_runner.py::_process_one": 27,
   "src/gui/services/gui_state_persist.py::_load_gui_state": 16,

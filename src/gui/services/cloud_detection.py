@@ -367,10 +367,9 @@ def _detect_cloud_root() -> tuple[Path, str, str] | tuple[None, None, None]:
     """
     od_root, od_label = _detect_onedrive_root(prefer_business=True)
     if od_root:
-        # Direct link to the shared SVCS folder in the school OneDrive
+        # The provider's own web app, never one person's shared folder.
         web_url = (
             "https://www.microsoft365.com/onedrive"
-            ""
             if "Personal" not in od_label
             else "https://onedrive.live.com"
         )

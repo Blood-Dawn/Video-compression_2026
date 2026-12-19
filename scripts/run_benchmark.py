@@ -137,6 +137,21 @@ def resolve_input_scenes(input_path: str) -> list:
 # Baseline encoder: naive full-frame H.264 at default CRF 23
 # ---------------------------------------------------------------------------
 
+ENCODE_TIMEOUT_S = 3600
+
+
+def _nonempty(path: str) -> bool:
+    p = Path(path)
+    return p.is_file() and p.stat().st_size > 0
+
+
+def _stderr_tail(result) -> str:
+    err = result.stderr or b""
+    if isinstance(err, bytes):
+        err = err.decode("utf-8", "replace")
+    return err.strip()[-500:] or f"exit {result.returncode}"
+
+
 def encode_baseline(input_path: str, output_path: str, crf: int = 23) -> bool:
     """
     Encodes the input video with standard H.264 at a uniform CRF.
@@ -160,8 +175,15 @@ def encode_baseline(input_path: str, output_path: str, crf: int = 23) -> bool:
         "-an",  # drop audio -- we're measuring video compression only
         output_path,
     ]
-    result = subprocess.run(cmd, capture_output=True)
-    return result.returncode == 0
+    try:
+        result = subprocess.run(cmd, capture_output=True, timeout=ENCODE_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        log.error(f"  baseline encode timed out after {ENCODE_TIMEOUT_S}s")
+        return False
+    if result.returncode != 0:
+        log.error(f"  baseline encode failed: {_stderr_tail(result)}")
+        return False
+    return True
 
 
 def encode_selective(
@@ -238,7 +260,14 @@ def encode_selective(
         "-an",
         output_path,
     ]
-    subprocess.run(cmd, capture_output=True)
+    try:
+        result = subprocess.run(cmd, capture_output=True, timeout=ENCODE_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        log.error(f"  selective encode timed out after {ENCODE_TIMEOUT_S}s")
+        return {}
+    if result.returncode != 0 or not _nonempty(output_path):
+        log.error(f"  selective encode failed: {_stderr_tail(result)}")
+        return {}
 
     avg_cov = float(np.mean(coverage_values)) if coverage_values else 0.0
     return {
@@ -387,6 +416,16 @@ def benchmark_one(
             method=method, warmup_frames=warmup_frames
         )
         selective_time = time.time() - t0
+
+        # A failed encode has size 0, and orig_size / max(0, 1) is the
+        # original size in bytes: a broken run would top the table with a
+        # "ratio" in the millions. No row at all is the honest result.
+        if not baseline_ok or not _nonempty(baseline_path):
+            log.error(f"  {scene_name}: baseline encode produced no output, skipping this row")
+            return {}
+        if not sel_info or not _nonempty(selective_path):
+            log.error(f"  {scene_name}: selective encode produced no output, skipping this row")
+            return {}
 
         baseline_size = Path(baseline_path).stat().st_size if baseline_ok and Path(baseline_path).exists() else 0
         selective_size = Path(selective_path).stat().st_size if Path(selective_path).exists() else 0

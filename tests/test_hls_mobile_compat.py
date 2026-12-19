@@ -300,61 +300,94 @@ def test_watchdog_is_wired_into_the_runner():
     assert "hls-idle-watchdog" in src, "watchdog thread is not started"
 
 
-def test_watchdog_stops_an_abandoned_stream(monkeypatch):
-    """Behavioral test of the watchdog logic itself.
+class _FakeClockStop:
+    """Stands in for the watchdog's stop Event and drives a fake clock.
 
-    Rebuilds the same loop against a fake clock and state so it runs in
-    milliseconds instead of the real 30s, and asserts it sets the stop event
-    only once the idle window has genuinely elapsed.
+    Each wait() advances the clock by the wait's timeout and runs on_tick,
+    so the shipped _hls_idle_watchdog loop runs in microseconds. After
+    max_ticks it reports "stopped" so a broken watchdog cannot loop forever;
+    set() is what the watchdog calls to reap a stream.
     """
-    state = {"running": True, "last_segment_fetch": 100.0}
-    lock = threading.Lock()
-    stop = threading.Event()
-    now = {"t": 100.0}
 
-    def watchdog_tick() -> None:
-        with lock:
-            if not state.get("running"):
-                return
-            last = state.get("last_segment_fetch")
-        if last is not None and now["t"] - last > HLS_IDLE_TIMEOUT_S:
-            stop.set()
+    def __init__(self, clock: dict, max_ticks: int, on_tick=None):
+        self.clock = clock
+        self.max_ticks = max_ticks
+        self.on_tick = on_tick
+        self.ticks = 0
+        self.set_at = None
 
-    watchdog_tick()
-    assert not stop.is_set(), "a fresh stream must not be reaped"
+    def wait(self, timeout=None):
+        if self.set_at is not None or self.ticks >= self.max_ticks:
+            return True
+        self.ticks += 1
+        self.clock["t"] += timeout
+        if self.on_tick:
+            self.on_tick(self.clock["t"])
+        return False
 
-    now["t"] = 100.0 + HLS_IDLE_TIMEOUT_S - 1
-    watchdog_tick()
-    assert not stop.is_set(), "reaped one second early"
+    def set(self):
+        self.set_at = self.clock["t"]
 
-    now["t"] = 100.0 + HLS_IDLE_TIMEOUT_S + 1
-    watchdog_tick()
+    def is_set(self):
+        return self.set_at is not None
+
+
+@pytest.fixture
+def watchdog(monkeypatch):
+    """The real _hls_idle_watchdog with a fake clock and its own HLS state."""
+    from src.gui.services import hls_runner
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(hls_runner.time, "monotonic", lambda: clock["t"])
+    for key in ("running", "last_segment_fetch"):
+        monkeypatch.setitem(hls_runner._hls_state, key, hls_runner._hls_state.get(key))
+    return hls_runner, clock
+
+
+def test_watchdog_stops_an_abandoned_stream(watchdog):
+    hls_runner, clock = watchdog
+    hls_runner._hls_state.update(running=True, last_segment_fetch=clock["t"])
+    last = clock["t"]
+    stop = _FakeClockStop(clock, max_ticks=100)
+    hls_runner._hls_idle_watchdog(stop, started=clock["t"] - 60)
     assert stop.is_set(), "an abandoned stream was never reaped"
+    idle = stop.set_at - last
+    assert HLS_IDLE_TIMEOUT_S < idle <= HLS_IDLE_TIMEOUT_S + 5, (
+        f"reaped after {idle}s idle, expected just past {HLS_IDLE_TIMEOUT_S}s")
 
 
-def test_watchdog_leaves_a_watched_stream_alone():
-    """A client fetching at the real segment cadence is never reaped.
+def test_watchdog_leaves_a_watched_stream_alone(watchdog):
+    """A client fetching at the real segment cadence is never reaped."""
+    hls_runner, clock = watchdog
+    hls_runner._hls_state.update(running=True, last_segment_fetch=clock["t"])
+    start = clock["t"]
 
-    Runs well past the idle timeout with a client fetching every
-    HLS_SEGMENT_SECONDS, which is what a playing ExoPlayer or hls.js does. The
-    watchdog is evaluated on a separate, faster tick than the fetches so the
-    check is not trivially satisfied.
-    """
-    state = {"running": True, "last_segment_fetch": 0.0}
-    stop = threading.Event()
-    horizon = HLS_IDLE_TIMEOUT_S * 3          # simulated seconds
-    for now in range(1, horizon + 1):
-        # The client fetches on the segment boundary.
-        if now % HLS_SEGMENT_SECONDS == 0:
-            state["last_segment_fetch"] = float(now)
-        # The watchdog evaluates every second against the LAST recorded fetch.
-        if float(now) - state["last_segment_fetch"] > HLS_IDLE_TIMEOUT_S:
-            stop.set()
+    def client_fetches(now):
+        if int(now - start) % HLS_SEGMENT_SECONDS == 0:
+            hls_runner._hls_state["last_segment_fetch"] = now
+
+    ticks = (HLS_IDLE_TIMEOUT_S * 3) // 5
+    stop = _FakeClockStop(clock, max_ticks=ticks, on_tick=client_fetches)
+    hls_runner._hls_idle_watchdog(stop, started=start)
+    assert stop.ticks == ticks, "the watchdog returned early"
     assert not stop.is_set(), "an actively watched stream was reaped"
 
-    # And the same loop DOES reap once the client stops fetching.
-    silent_since = float(horizon)
-    for now in range(horizon + 1, horizon + HLS_IDLE_TIMEOUT_S + 5):
-        if float(now) - silent_since > HLS_IDLE_TIMEOUT_S:
-            stop.set()
-    assert stop.is_set(), "the same loop failed to reap after fetches stopped"
+
+def test_watchdog_startup_grace(watchdog):
+    """With no fetch yet, the stream gets HLS_STARTUP_GRACE_S, then is reaped."""
+    hls_runner, clock = watchdog
+    hls_runner._hls_state.update(running=True, last_segment_fetch=None)
+    started = clock["t"]
+    stop = _FakeClockStop(clock, max_ticks=1000)
+    hls_runner._hls_idle_watchdog(stop, started=started)
+    assert stop.is_set(), "a stream nobody ever watched was never reaped"
+    waited = stop.set_at - started
+    assert HLS_STARTUP_GRACE_S < waited <= HLS_STARTUP_GRACE_S + 5
+
+
+def test_watchdog_exits_quietly_when_the_stream_already_stopped(watchdog):
+    hls_runner, clock = watchdog
+    hls_runner._hls_state.update(running=False, last_segment_fetch=clock["t"] - 9999)
+    stop = _FakeClockStop(clock, max_ticks=100)
+    hls_runner._hls_idle_watchdog(stop, started=clock["t"] - 9999)
+    assert stop.ticks == 1
+    assert not stop.is_set()

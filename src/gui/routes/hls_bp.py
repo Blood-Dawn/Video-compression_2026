@@ -41,6 +41,7 @@ hls_bp = Blueprint("hls", __name__)
 # camera_id becomes a folder name and part of the playlist URL, so it may not
 # carry separators or dots. Same rule as the events routes.
 _CAMERA_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_hls_start_lock = threading.Lock()
 
 @hls_bp.route("/api/hls/start", methods=["POST"])
 def api_hls_start():
@@ -83,61 +84,70 @@ def api_hls_start():
     _session_ts = int(time.time())
     playlist_url = f"/api/hls/{camera_id}/playlist.m3u8?t={_session_ts}"
 
-    # Check and claim the slot in one lock hold: two starts (a double tap, or
-    # the browser and the phone) must not both pass the check and launch two
-    # annotators. _hls_thread / _hls_stop_event live in hls_runner; assign
-    # through that module so the forwarder, the annotator, and stop() agree.
-    with _hls_lock:
-        if _hls_state["running"]:
-            return jsonify({"error": "HLS stream already running"}), 409
-        _hls_state.update(
-            running=True,
-            camera_id=camera_id,
-            input_source=input_source,
-            playlist_url=playlist_url,
-            hls_dir=str(hls_dir),
-            error=None,
-        )
-        # Reset the rolling latency window so a new run starts clean.
-        # Author: Bloodawn (KheivenD)
-        _hls_frame_ts_dq.clear()
-        _hls_segment_latencies.clear()
-        _hls_state["ingest_latency_s"] = None
-        _hls_state["latency_avg_s"]    = None
-        _hls_state["latency_last_s"]   = None
-        _hls_state["latency_samples"]  = 0
-        _hls_state["stream_start_time"] = None
-        # Clear the last-fetch timestamp, or the idle watchdog inherits it and
-        # reaps this stream before a client connects (HLS_STARTUP_GRACE_S only
-        # applies while it is None).
-        # Author: Bloodawn (KheivenD), 2026-07-19 (M3).
-        _hls_state["last_segment_fetch"] = None
-        stop_event = threading.Event()
-        thread = threading.Thread(
-            target=_hls_annotator_thread,
-            args=(input_source, hls_dir, mode_label, stop_event),
-            daemon=True,
-            name="hls-annotator",
-        )
-        _hls_runner._hls_stop_event = stop_event
-        _hls_runner._hls_thread = thread
-
-    try:
-        hls_dir.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
+    # Starts are serialized: the folder is prepared (and old segments deleted)
+    # before the slot is claimed, so a stop that arrives while a slow folder is
+    # being prepared finds nothing to stop, and a start that is refused with
+    # 409 has not deleted a running stream's files.
+    with _hls_start_lock:
         with _hls_lock:
-            _hls_state.update(running=False, error=f"cannot create {hls_dir}: {exc}")
-        return jsonify({"error": f"cannot create the HLS folder: {exc}"}), 500
+            if _hls_state["running"]:
+                return jsonify({"error": "HLS stream already running"}), 409
 
-    # Clear segments from any previous session so hls.js cannot serve old video.
-    for _stale in list(hls_dir.glob("*.ts")) + list(hls_dir.glob("*.m3u8")):
         try:
-            _stale.unlink()
-        except OSError:
-            pass
-    log.debug("HLS: cleared stale segments from %s", hls_dir)
+            hls_dir.mkdir(parents=True, exist_ok=True)
+        except (OSError, ValueError) as exc:
+            return jsonify({"error": f"cannot create the HLS folder: {exc}"}), 500
 
-    thread.start()
+        # Clear segments from any previous session so hls.js cannot serve old video.
+        for _stale in list(hls_dir.glob("*.ts")) + list(hls_dir.glob("*.m3u8")):
+            try:
+                _stale.unlink()
+            except OSError:
+                pass
+        log.debug("HLS: cleared stale segments from %s", hls_dir)
+
+        # Claim the slot and start the annotator in one lock hold. _hls_thread /
+        # _hls_stop_event live in hls_runner; assign through that module so the
+        # forwarder, the annotator, and stop() agree.
+        with _hls_lock:
+            _hls_state.update(
+                running=True,
+                camera_id=camera_id,
+                input_source=input_source,
+                playlist_url=playlist_url,
+                hls_dir=str(hls_dir),
+                error=None,
+            )
+            # Reset the rolling latency window so a new run starts clean.
+            # Author: Bloodawn (KheivenD)
+            _hls_frame_ts_dq.clear()
+            _hls_segment_latencies.clear()
+            _hls_state["ingest_latency_s"] = None
+            _hls_state["latency_avg_s"]    = None
+            _hls_state["latency_last_s"]   = None
+            _hls_state["latency_samples"]  = 0
+            _hls_state["stream_start_time"] = None
+            # Clear the last-fetch timestamp, or the idle watchdog inherits it and
+            # reaps this stream before a client connects (HLS_STARTUP_GRACE_S only
+            # applies while it is None).
+            # Author: Bloodawn (KheivenD), 2026-07-19 (M3).
+            _hls_state["last_segment_fetch"] = None
+            stop_event = threading.Event()
+            thread = threading.Thread(
+                target=_hls_annotator_thread,
+                args=(input_source, hls_dir, mode_label, stop_event),
+                daemon=True,
+                name="hls-annotator",
+            )
+            _hls_runner._hls_stop_event = stop_event
+            _hls_runner._hls_thread = thread
+            try:
+                thread.start()
+            except RuntimeError as exc:
+                _hls_state.update(running=False, error=f"could not start the stream: {exc}")
+                _hls_runner._hls_thread = None
+                _hls_runner._hls_stop_event = None
+                return jsonify({"error": "could not start the stream thread"}), 500
 
     log.info("HLS annotator started: %s -> %s/playlist.m3u8",
              redact_input_source(input_source), hls_dir)

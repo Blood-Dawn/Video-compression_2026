@@ -26,6 +26,12 @@ except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.services.db_helpers import _get_db_path
     from src.utils.db import (get_connection, initialize_database)
 
+try:
+    from utils.video_formats import ALL_INGEST_EXTS as _ALL_INGEST_EXTS
+except ModuleNotFoundError:  # pragma: no cover - import path shim
+    from src.utils.video_formats import ALL_INGEST_EXTS as _ALL_INGEST_EXTS
+_VIDEO_EXTS = frozenset(e.lower() for e in _ALL_INGEST_EXTS)
+
 # Optional backend: keygen/encrypt/decrypt return 503 when cryptography is missing.
 try:
     from utils.encryption import (
@@ -430,12 +436,34 @@ def api_decrypt():
 
 
 def _check_encrypt_source(src_path):
-    """404 for a missing file, 400 for a file that is already encrypted."""
+    """404 for a missing file, 400 for a file that is already encrypted or is
+    not a video.
+
+    Only video files are encrypted here. The app-data folder is a trusted
+    root for reading keys and clips, so without this check a client with API
+    access could encrypt app state with a password it chose, then decrypt the
+    result to read it back.
+    """
     if not src_path.exists():
         return jsonify({"error": f"File not found: {src_path.name}"}), 404
     if src_path.suffix.lower() == ".enc":
         return jsonify({"error": "File is already encrypted (.enc)"}), 400
+    if src_path.suffix.lower() not in _VIDEO_EXTS:
+        return jsonify({"error": "Only video files can be encrypted here"}), 400
     return None
+
+
+def _shared_enc_name(src_path) -> str:
+    """Name for a .enc in a folder shared by clips from many places.
+
+    Two clips from different folders can share a file name. When the plain
+    name is already taken, the name carries a short hash of the source path,
+    so the later encryption no longer replaces the earlier ciphertext and the
+    same source always maps to the same name.
+    """
+    import hashlib
+    tag = hashlib.sha256(str(src_path).encode("utf-8", "surrogatepass")).hexdigest()[:8]
+    return f"{src_path.stem}.{tag}{src_path.suffix}.enc"
 
 
 def _encrypt_target(src_path, safe_roots):
@@ -460,12 +488,24 @@ def _encrypt_target(src_path, safe_roots):
                     "writing to a sibling Encrypted/ instead", enc_subdir)
         enc_subdir = src_path.parent / "Encrypted"
         used_fallback = True
+        chosen_enc = ""
+
+    # The fallback can itself be a symlink that leads out of the trusted
+    # roots, so it is checked after resolving, like the configured folder.
+    if not _path_under_any(enc_subdir.resolve(), safe_roots):
+        log.warning("api_encrypt: %s resolves outside the trusted roots", enc_subdir)
+        return None, (jsonify({"error": "The Encrypted/ folder leads outside the "
+                                        "trusted folders, so nothing was written"}), 403)
 
     try:
         enc_subdir.mkdir(parents=True, exist_ok=True)
     except OSError as e:
         return None, (jsonify({"error": f"Could not create Encrypted/ folder: {e}"}), 500)
-    return (enc_subdir / (src_path.name + ".enc"), used_fallback), None
+    target = enc_subdir / (src_path.name + ".enc")
+    if chosen_enc and target.exists():
+        # The plain name is taken, possibly by a clip from another folder.
+        target = enc_subdir / _shared_enc_name(src_path)
+    return (target, used_fallback), None
 
 
 def _run_encrypt(src_path, password, raw_key, target_enc):

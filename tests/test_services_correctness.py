@@ -293,3 +293,67 @@ def test_demo_import_failure_reports_error(monkeypatch):
     assert state["running"] is False
     assert state["status"] == "error"
     assert "matplotlib" in state["error"]
+
+
+# Review follow-up for PR 103 ------------------------------------------------
+
+def test_a_stop_during_folder_preparation_does_not_leave_a_stream_running(hls):
+    # The slot is claimed only after the folder is ready, in the same lock hold
+    # that starts the thread, so a stop sent while a slow folder is still being
+    # prepared finds nothing to stop and the start then runs on its own.
+    hb, started = hls
+    client = gui_module.app.test_client()
+    result = {}
+
+    def start():
+        result["r"] = gui_module.app.test_client().post(
+            "/api/hls/start", json={"input_source": "0", "camera_id": "cam_s"})
+
+    t = threading.Thread(target=start)
+    t.start()
+    time.sleep(0.05)  # the start is inside the slow folder lookup
+    with hb._hls_lock:
+        assert hb._hls_state["running"] is False
+    stop = client.post("/api/hls/stop")
+    assert stop.status_code == 409  # nothing was claimed yet
+    t.join(10)
+    assert result["r"].status_code == 200
+    assert hb._hls_state["running"] is True
+
+
+def test_a_failed_thread_start_releases_the_slot(hls, monkeypatch):
+    hb, started = hls
+
+    class _Boom(threading.Thread):
+        def start(self):
+            raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(hb.threading, "Thread", _Boom)
+    r = gui_module.app.test_client().post(
+        "/api/hls/start", json={"input_source": "0", "camera_id": "cam_t"})
+    assert r.status_code == 500
+    with hb._hls_lock:
+        assert hb._hls_state["running"] is False
+
+
+def test_a_refused_second_start_does_not_delete_the_running_streams_files(hls, tmp_path):
+    hb, started = hls
+    c = gui_module.app.test_client()
+    assert c.post("/api/hls/start", json={"input_source": "0", "camera_id": "cam_u"}).status_code == 200
+    seg = tmp_path / "hls" / "cam_u" / "seg0.ts"
+    seg.write_bytes(b"video")
+    assert c.post("/api/hls/start", json={"input_source": "0", "camera_id": "cam_u"}).status_code == 409
+    assert seg.exists()
+
+
+def test_the_hls_ffmpeg_command_silences_progress_output():
+    cmd = _runner()._build_hls_ffmpeg_cmd(640, 480, 10.0, 20, Path("out") / "playlist.m3u8")
+    assert "-nostats" in cmd
+    assert cmd[cmd.index("-loglevel") + 1] == "error"
+
+
+def test_credentials_in_ffmpeg_and_exception_text_are_scrubbed_from_the_status():
+    hr = _runner()
+    import io
+    err = io.BytesIO(b"[tcp] rtsp://admin:hunter2@192.168.1.5/stream: Connection refused\n")
+    assert "hunter2" not in hr._ffmpeg_stderr_tail(err)

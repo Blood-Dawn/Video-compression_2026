@@ -1399,6 +1399,13 @@ class ROIEncoder:
         session. AAC 128k because browsers play it inline without extra codecs.
         On any failure the video-only output is kept.
         """
+        if "://" in str(source_path):
+            # A live URL (RTSP, HTTP, RTMP) cannot be reopened later and seeked
+            # to a past moment: the new connection starts at "now", so the
+            # audio would be from the wrong time or missing. Keep video only.
+            log.debug("No audio muxed for %s: the source is a live stream", video_path.name)
+            return
+
         if self._source_has_audio is None:
             self._source_has_audio = self._probe_has_audio(source_path)
 

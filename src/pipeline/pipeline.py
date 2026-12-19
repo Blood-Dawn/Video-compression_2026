@@ -1164,10 +1164,15 @@ def run_pipeline(
                             except Exception as _e:  # noqa: BLE001 - any SR backend error; enhancement is optional
                                 log.debug("Enhancement error (ignored): %s", _e)
 
-                        # Copy: the worker thread must not see this frame change.
-                        _enhance_future = _enhance_executor.submit(
-                            _enhance_patches, frame.copy(), eligible, enhancer
-                        )
+                        # One job at a time. When the enhancer is slower than
+                        # the frames, queuing a copy of every frame grew
+                        # memory without bound; a frame that arrives while
+                        # the last one is still being enhanced is skipped.
+                        if _enhance_future is None or _enhance_future.done():
+                            # Copy: the worker thread must not see this frame change.
+                            _enhance_future = _enhance_executor.submit(
+                                _enhance_patches, frame.copy(), eligible, enhancer
+                            )
 
                 # Paste the latest enhanced patches onto THIS frame, only where an
                 # object is still present and only while they are fresh.

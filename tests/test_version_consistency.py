@@ -6,7 +6,7 @@ name is driven by installer/svcs.iss MyAppVersion. This pins both to the same
 value so a future bump cannot leave them out of sync, and pins the beta tag in
 the release docs.
 
-2026-09-24: added src/utils/version.py's APP_VERSION to the pinned set (it
+2026-09-24: added src/surveillance/telemetry/version.py's APP_VERSION to the pinned set (it
 was missing - the file's own docstring says three files stay in sync but
 this test only ever checked two) and a tripwire against the exact bug this
 found: a release's own baked-in version string was left at a "dev" stage
@@ -22,7 +22,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from utils.version import APP_VERSION, is_newer
+from surveillance.telemetry.version import APP_VERSION, is_newer
 
 ROOT = Path(__file__).parent.parent
 EXPECTED = "3.4.0"

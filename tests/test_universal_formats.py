@@ -3,7 +3,7 @@ tests/test_universal_formats.py
 
 R4 Phase 6: universal multi-vendor surveillance video format support.
 
-  * utils.video_formats: the central standard/proprietary/all-ingest sets and
+  * surveillance.media.video_formats: the central standard/proprietary/all-ingest sets and
     the is_video_ext / is_proprietary helpers;
   * the five ingest gates (upload, watch-folder, library, browse) accept vendor
     /DVR extensions via the shared set;
@@ -29,8 +29,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import video_formats as vf                 # noqa: E402
-from utils.ffmpeg import ffmpeg_available             # noqa: E402
+from surveillance.media import video_formats as vf                 # noqa: E402
+from surveillance.media.ffmpeg import ffmpeg_available             # noqa: E402
 
 _SAMPLE = ROOT / "data" / "samples" / "parking_input.mp4"
 
@@ -72,18 +72,18 @@ def test_is_video_ext_and_proprietary():
 # ── the ingest gates reference the shared set ─────────────────────────────────
 
 def test_upload_gate_accepts_vendor_exts():
-    from gui.state import _ALLOWED_EXTENSIONS
+    from surveillance.server.state import _ALLOWED_EXTENSIONS
     assert ".dav" in _ALLOWED_EXTENSIONS and ".mp4" in _ALLOWED_EXTENSIONS
 
 
 def test_watchfolder_gate_accepts_vendor_exts():
-    from utils.watchfolder import SUPPORTED_EXTENSIONS
+    from surveillance.media.watchfolder import SUPPORTED_EXTENSIONS
     assert vf.PROPRIETARY_VIDEO_EXTS <= SUPPORTED_EXTENSIONS
     assert ".mp4" in SUPPORTED_EXTENSIONS
 
 
 def test_library_gate_accepts_vendor_exts():
-    from gui.routes.library_bp import VIDEO_EXTS
+    from surveillance.server.routes.library_bp import VIDEO_EXTS
     assert ".dav" in VIDEO_EXTS and ".264" in VIDEO_EXTS
 
 
@@ -92,7 +92,7 @@ def test_library_gate_accepts_vendor_exts():
 @pytest.mark.skipif(not _SAMPLE.is_file(), reason="sample clip not present")
 def test_opencv_path_unchanged(monkeypatch):
     monkeypatch.delenv("SVCS_FORCE_FFMPEG_DECODE", raising=False)
-    from utils.frame_source import FrameSource
+    from surveillance.media.frame_source import FrameSource
     fs = FrameSource(str(_SAMPLE))
     try:
         assert fs.decoder == "opencv"
@@ -107,7 +107,7 @@ def test_opencv_path_unchanged(monkeypatch):
                     reason="sample clip or ffmpeg not available")
 def test_ffmpeg_fallback_decodes(monkeypatch):
     monkeypatch.setenv("SVCS_FORCE_FFMPEG_DECODE", "1")
-    from utils.frame_source import FrameSource
+    from surveillance.media.frame_source import FrameSource
     fs = FrameSource(str(_SAMPLE))
     try:
         assert fs.decoder == "ffmpeg"
@@ -135,7 +135,7 @@ def test_ffmpeg_reader_thread_stall_times_out(monkeypatch):
     queue and no reader activity, _read_ffmpeg returns (False, None) after the
     timeout instead of blocking indefinitely."""
     import queue
-    from utils import frame_source as fsmod
+    from surveillance.media import frame_source as fsmod
     monkeypatch.setattr(fsmod, "_FF_READ_TIMEOUT", 0.3)  # short for the test
     monkeypatch.setenv("SVCS_FORCE_FFMPEG_DECODE", "1")
     fs = fsmod.FrameSource(str(_SAMPLE))
@@ -157,7 +157,7 @@ def test_ffmpeg_reader_thread_stall_times_out(monkeypatch):
 @pytest.mark.skipif(not (_SAMPLE.is_file() and ffmpeg_available()),
                     reason="sample clip or ffmpeg not available")
 def test_ffmpeg_and_opencv_agree_on_dimensions(monkeypatch):
-    from utils.frame_source import FrameSource
+    from surveillance.media.frame_source import FrameSource
     monkeypatch.delenv("SVCS_FORCE_FFMPEG_DECODE", raising=False)
     a = FrameSource(str(_SAMPLE)); a.release()
     monkeypatch.setenv("SVCS_FORCE_FFMPEG_DECODE", "1")
@@ -166,7 +166,7 @@ def test_ffmpeg_and_opencv_agree_on_dimensions(monkeypatch):
 
 
 def test_missing_file_raises():
-    from utils.frame_source import FrameSource
+    from surveillance.media.frame_source import FrameSource
     with pytest.raises(RuntimeError):
         FrameSource(str(ROOT / "does_not_exist.dav"))
 
@@ -178,9 +178,9 @@ def test_open_probe_does_not_drop_first_frame(tmp_path):
     /destructive on non-seekable containers like MPEG-TS - which would silently
     lose frames. Build a short .ts with a known frame count and assert every
     frame is read."""
-    from utils.ffmpeg import ffmpeg_path
+    from surveillance.media.ffmpeg import ffmpeg_path
     import cv2
-    from utils.frame_source import FrameSource
+    from surveillance.media.frame_source import FrameSource
 
     ts = tmp_path / "clip.ts"
     # 30 frames @ 10fps of a test pattern, muxed to MPEG-TS (non-seekable).

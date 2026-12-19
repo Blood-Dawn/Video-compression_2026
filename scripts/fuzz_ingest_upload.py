@@ -6,7 +6,7 @@ Adversarial + mutation fuzzing of SVCS's two "untrusted bytes enter the app"
 surfaces:
 
   1. POST /api/upload - the network-facing upload endpoint
-     (gui/routes/files_bp.py). Runs a battery of filename-based attacks
+     (surveillance/server/routes/files_bp.py). Runs a battery of filename-based attacks
      (path traversal, null bytes, double extensions, absolute paths,
      oversized names) and body-based attacks (empty file, an oversized body
      with no server-side MAX_CONTENT_LENGTH configured, content that does
@@ -87,7 +87,7 @@ def _make_app_and_client(upload_dir: Path):
     touches the real data/uploads/.
     """
     import flask
-    from gui.routes import files_bp as files_bp_mod
+    from surveillance.server.routes import files_bp as files_bp_mod
 
     app = flask.Flask(__name__)
     app.register_blueprint(files_bp_mod.files_bp)

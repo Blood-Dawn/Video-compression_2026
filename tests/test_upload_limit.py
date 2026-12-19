@@ -17,10 +17,10 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import app as flask_app  # noqa: E402
-from gui.routes import files_bp as fbp  # noqa: E402
-from gui.routes import ingest_bp as ing  # noqa: E402
-from utils import upload_limits as limits  # noqa: E402
+from surveillance.server.app import app as flask_app  # noqa: E402
+from surveillance.server.routes import files_bp as fbp  # noqa: E402
+from surveillance.server.routes import ingest_bp as ing  # noqa: E402
+from surveillance.storage import upload_limits as limits  # noqa: E402
 
 GB = 1024 ** 3
 
@@ -94,8 +94,8 @@ def test_route_rejects_bad_input(client):
 def test_device_token_cannot_change_the_limit(tmp_path, cfg_file, monkeypatch):
     from flask import Flask
 
-    from gui import device_tokens
-    from gui.auth import install_basic_auth
+    from surveillance.server.security import device_tokens
+    from surveillance.server.security.auth import install_basic_auth
 
     monkeypatch.setattr(device_tokens, "token_path", lambda: tmp_path / "device_tokens.json")
     app = Flask(__name__)

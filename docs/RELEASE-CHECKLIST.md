@@ -21,7 +21,7 @@ a hotfix for a compression bitrate bug found in 1.2.0-beta; notes drafted in
    all work actually lands on; `main` trails it and should not be used
    for a build) with a clean working tree. The
    version must match in three places: `pyproject.toml`,
-   `installer/svcs.iss` (`MyAppVersion`) and `src/utils/version.py`
+   `installer/svcs.iss` (`MyAppVersion`) and `src/surveillance/telemetry/version.py`
    (`APP_VERSION`, which also feeds the in-app update check and
    /api/capabilities). Stamp all three at once with
    `python scripts/stamp_release_version.py v<version>-beta` before building;
@@ -77,7 +77,7 @@ Getting a cert (SignPath's free OSS program first) is an owner gate in
 
 Mobile releases use their own tags (`v1-beta` so far) so the two release
 trains never collide. The desktop update check ignores mobile tags on purpose
-(see `src/gui/routes/setup_bp.py`).
+(see `src/surveillance/server/routes/setup_bp.py`).
 
 1. **Pre-flight.** Bump `versionCode` and `versionName` in
    `mobile/android/app/build.gradle.kts` (and add a line to the history

@@ -1,7 +1,7 @@
 """
 tests/test_demo_runner.py
 
-Covers gui.services.demo_runner - the background demo worker and the
+Covers surveillance.server.services.demo_runner - the background demo worker and the
 manifest -> result payload builder it feeds into _demo_state (read verbatim
 by /api/demo/status and static/js/demo.js::_demoNotifyDone).
 
@@ -16,12 +16,12 @@ so the regression can't return silently.
 import json
 from pathlib import Path
 
-import demo.run_demo as run_demo_mod
-from gui.services.demo_runner import (
+import surveillance.demo.run_demo as run_demo_mod
+from surveillance.server.services.demo_runner import (
     _build_demo_result_from_manifest,
     _run_demo_thread,
 )
-from gui.state import _demo_lock, _demo_state
+from surveillance.server.state import _demo_lock, _demo_state
 
 
 def _make_manifest_run(output_root: Path) -> Path:

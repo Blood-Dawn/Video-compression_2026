@@ -2,7 +2,7 @@
 tests/test_split_screen.py
 
 Verifies the 2026-05-04 split-screen "no double label" fix in
-src/demo/split_screen.py.
+src/surveillance/demo/split_screen.py.
 
 Background:
     Each per-mode demo video already has "MODE 0 · SEG 1" baked into
@@ -31,7 +31,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from demo import split_screen  # noqa: E402
+from surveillance.demo import split_screen  # noqa: E402
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────────

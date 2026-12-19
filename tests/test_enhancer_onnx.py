@@ -12,7 +12,7 @@ onnx = pytest.importorskip("onnx")
 pytest.importorskip("onnxruntime")
 from onnx import TensorProto, helper
 
-from enhancement.enhancer import Enhancer
+from surveillance.engine.enhancement.enhancer import Enhancer
 
 
 def _write_stub(path):

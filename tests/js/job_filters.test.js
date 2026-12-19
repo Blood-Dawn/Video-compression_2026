@@ -1,7 +1,7 @@
 /*
  * tests/js/job_filters.test.js
  *
- * node --test suite for src/gui/static/js/job_filters.js (the pure filter and
+ * node --test suite for src/surveillance/server/web/static/js/job_filters.js (the pure filter and
  * sort logic behind the Recent Jobs list). Run directly with
  *   node --test tests/js
  * or through pytest (tests/test_job_filters_js.py runs it when node exists).
@@ -14,7 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const JF = require(path.join(__dirname, '..', '..', 'src', 'gui', 'static', 'js', 'job_filters.js'));
+const JF = require(path.join(__dirname, '..', '..', 'src', 'surveillance', 'server', 'web', 'static', 'js', 'job_filters.js'));
 
 const MB = 1024 * 1024;
 // Fixed "now": local noon on 2026-12-06, so day windows are deterministic.

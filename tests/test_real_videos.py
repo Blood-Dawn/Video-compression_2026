@@ -42,7 +42,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils.ffmpeg import ffmpeg_path, ffprobe_path  # noqa: E402
+from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path  # noqa: E402
 
 MODES = ["mode0", "mode1", "mode2", "mode3"]
 # Per-mode expected codec family (TASK 1.6): H.264 for mode0/1, AV1 for mode2/3.
@@ -144,7 +144,7 @@ def _trim(src: Path, dst: Path, seconds: int) -> bool:
 
 
 def test_real_videos_compress_through_every_mode(tmp_path):
-    from pipeline.pipeline import run_pipeline
+    from surveillance.engine.pipeline.pipeline import run_pipeline
 
     print(f"\nReal-video test: {len(CLIPS)} clip(s), trim {TRIM_SECONDS}s, "
           f"corpus {CORPUS}")

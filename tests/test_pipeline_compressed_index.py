@@ -22,8 +22,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import pipeline_runner as pr  # noqa: E402
-from utils import compressed_index as cidx  # noqa: E402
+from surveillance.server.services import pipeline_runner as pr  # noqa: E402
+from surveillance.storage import compressed_index as cidx  # noqa: E402
 
 
 @pytest.fixture()

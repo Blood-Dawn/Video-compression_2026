@@ -1,0 +1,60 @@
+"""
+src/surveillance/server/routes/sse_bp.py
+
+Live log stream over Server-Sent Events.
+Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
+"""
+
+import json
+import queue
+
+from flask import Blueprint, Response, request
+
+from surveillance.server.state import (_log_queue, _log_history, _log_lock)
+
+sse_bp = Blueprint("sse", __name__)
+
+
+@sse_bp.route("/api/logs")
+def api_logs():
+    """Server-Sent Events stream: delivers live log lines to the browser.
+
+    Supports Last-Event-ID resume: on reconnect the browser sends the last
+    event ID it received, and the server replays only newer entries so no
+    lines are lost or duplicated across dropped connections.
+    """
+    last_event_id_hdr = request.headers.get("Last-Event-ID", "").strip()
+    try:
+        initial_last_sent = int(last_event_id_hdr) if last_event_id_hdr else 0
+    except ValueError:
+        initial_last_sent = 0
+
+    def generate():
+        last_sent = initial_last_sent
+
+        # Replay history the client has not seen.
+        with _log_lock:
+            backlog = [item for item in _log_history if item[0] > last_sent]
+        for event_id, line in backlog:
+            last_sent = event_id
+            yield f"id: {event_id}\ndata: {json.dumps(line)}\n\n"
+
+        while True:
+            try:
+                event_id, line = _log_queue.get(timeout=15)
+                if event_id <= last_sent:
+                    continue   # already sent in backlog replay
+                last_sent = event_id
+                yield f"id: {event_id}\ndata: {json.dumps(line)}\n\n"
+            except queue.Empty:
+                # Keepalive so the browser keeps the connection open.
+                yield ": keepalive\n\n"
+
+    return Response(
+        generate(),
+        mimetype="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",   # no Nginx buffering behind a proxy
+        },
+    )

@@ -31,7 +31,7 @@ pytestmark = pytest.mark.skipif(not CLIPS, reason="set SVCS_SPEED_CLIPS to run t
 
 @pytest.fixture
 def client():
-    from gui.app import app as flask_app
+    from surveillance.server.app import app as flask_app
     flask_app.config["TESTING"] = True
     with flask_app.test_client() as c:
         yield c

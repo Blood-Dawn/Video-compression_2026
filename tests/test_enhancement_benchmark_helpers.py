@@ -10,8 +10,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from enhancement import enhancement_benchmark as eb  # noqa: E402
-from enhancement import plate_reader  # noqa: E402
+from surveillance.engine.enhancement import enhancement_benchmark as eb  # noqa: E402
+from surveillance.engine.enhancement import plate_reader  # noqa: E402
 
 
 def test_empty_result_describes_an_unreadable_clip():
@@ -28,7 +28,7 @@ def test_a_given_enhancer_is_used_as_is():
 
 
 def test_failing_enhancer_construction_degrades_to_none_with_a_warning(monkeypatch):
-    from enhancement import enhancer as enhancer_mod
+    from surveillance.engine.enhancement import enhancer as enhancer_mod
 
     def boom(*a, **k):
         raise RuntimeError("no weights")

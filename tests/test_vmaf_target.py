@@ -30,8 +30,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from compression import vmaf_target as vt          # noqa: E402
-from utils.ffmpeg import ffmpeg_available          # noqa: E402
+from surveillance.engine.compression import vmaf_target as vt          # noqa: E402
+from surveillance.media.ffmpeg import ffmpeg_available          # noqa: E402
 
 _SAMPLE = ROOT / "data" / "samples" / "parking_input.mp4"
 
@@ -282,7 +282,7 @@ def test_sample_offsets_short_clip():
 # ── route plumbing ────────────────────────────────────────────────────────────
 
 def test_route_clamp_float_or_none():
-    from gui.routes.pipeline_bp import _clamp_float_or_none as c
+    from surveillance.server.routes.pipeline_bp import _clamp_float_or_none as c
     assert c(None, 85, 97) is None
     assert c("", 85, 97) is None
     assert c("banana", 85, 97) is None
@@ -301,8 +301,8 @@ def test_crf_to_vmaf_is_monotonic_on_real_footage(tmp_path):
     """The whole search rests on CRF -> VMAF being monotonic decreasing. Assert
     it on real footage rather than taking it on faith (the measured table is in
     docs/RESEARCH-VMAF-TARGET.md)."""
-    from utils.ffmpeg import ffmpeg_path
-    from utils.metrics import compute_vmaf
+    from surveillance.media.ffmpeg import ffmpeg_path
+    from surveillance.telemetry.metrics import compute_vmaf
 
     ref = tmp_path / "ref.mp4"
     subprocess.run(

@@ -12,7 +12,7 @@ passes only "-g", leaving keyint_min and sc_threshold at their defaults.
 Working-but-unguarded is exactly the state worth pinning, and the risk here is
 concrete rather than hypothetical: `-sc_threshold 0` turns scene detection off
 outright, and it already appears in this codebase, in
-src/gui/services/hls_runner.py, where it is correct. HLS wants evenly sized
+src/surveillance/server/services/hls_runner.py, where it is correct. HLS wants evenly sized
 segments, so scene-cut IDRs are deliberately suppressed there. That makes
 copying the HLS argv into the recording encoder a natural mistake which would
 degrade every recording with no error message. These tests exist to catch it.
@@ -47,8 +47,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from compression.roi_encoder import ROIEncoder          # noqa: E402
-from utils.ffmpeg import ffmpeg_available, ffmpeg_path, ffprobe_path  # noqa: E402
+from surveillance.engine.compression.roi_encoder import ROIEncoder          # noqa: E402
+from surveillance.media.ffmpeg import ffmpeg_available, ffmpeg_path, ffprobe_path  # noqa: E402
 
 
 # ── the encoder's argv must leave scene detection alive ──────────────────────
@@ -90,13 +90,13 @@ def test_hls_runner_is_the_only_place_that_suppresses_scene_cuts():
     lengths. If either shows up in the recording encoder, a recording silently
     loses scene-change keyframes, so this fails when that spreads.
     """
-    enc_src = (SRC / "compression" / "roi_encoder.py").read_text(encoding="utf-8")
+    enc_src = (SRC / "surveillance" / "engine" / "compression" / "roi_encoder.py").read_text(encoding="utf-8")
     assert "sc_threshold" not in enc_src, (
         "roi_encoder must not set sc_threshold; that is an HLS-only concern")
     assert "keyint_min" not in enc_src, (
         "roi_encoder must not set keyint_min; that is an HLS-only concern")
 
-    hls_src = (SRC / "gui" / "services" / "hls_runner.py").read_text(encoding="utf-8")
+    hls_src = (SRC / "surveillance" / "server" / "services" / "hls_runner.py").read_text(encoding="utf-8")
     assert "sc_threshold" in hls_src, (
         "hls_runner is expected to pin these; if it stopped, re-check M0.3")
 

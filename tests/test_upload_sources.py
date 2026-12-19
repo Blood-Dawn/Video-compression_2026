@@ -18,9 +18,9 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import app as flask_app  # noqa: E402
-from gui.routes import ingest_bp as ing  # noqa: E402
-from gui.services import upload_sources as us  # noqa: E402
+from surveillance.server.app import app as flask_app  # noqa: E402
+from surveillance.server.routes import ingest_bp as ing  # noqa: E402
+from surveillance.server.services import upload_sources as us  # noqa: E402
 
 
 @pytest.fixture()

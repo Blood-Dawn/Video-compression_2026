@@ -19,16 +19,16 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.auth import install_basic_auth  # noqa: E402
-from gui.routes import timelapse_bp as timelapse_mod  # noqa: E402
-from gui.routes.rtsp_bp import rtsp_bp  # noqa: E402
-from gui.routes.setup_bp import setup_bp  # noqa: E402
-from gui.routes.timelapse_bp import timelapse_bp  # noqa: E402
-from gui.routes.tokens_bp import tokens_bp  # noqa: E402
-from gui.routes.update_bp import update_bp  # noqa: E402
-from gui.routes.usage_bp import usage_bp  # noqa: E402
-from gui.routes.webhook_bp import webhook_bp  # noqa: E402
-from gui import device_tokens  # noqa: E402
+from surveillance.server.security.auth import install_basic_auth  # noqa: E402
+from surveillance.server.routes import timelapse_bp as timelapse_mod  # noqa: E402
+from surveillance.server.routes.rtsp_bp import rtsp_bp  # noqa: E402
+from surveillance.server.routes.setup_bp import setup_bp  # noqa: E402
+from surveillance.server.routes.timelapse_bp import timelapse_bp  # noqa: E402
+from surveillance.server.routes.tokens_bp import tokens_bp  # noqa: E402
+from surveillance.server.routes.update_bp import update_bp  # noqa: E402
+from surveillance.server.routes.usage_bp import usage_bp  # noqa: E402
+from surveillance.server.routes.webhook_bp import webhook_bp  # noqa: E402
+from surveillance.server.security import device_tokens  # noqa: E402
 
 BASIC = {"Authorization": "Basic " + base64.b64encode(b"admin:secret").decode()}
 

@@ -49,7 +49,7 @@ class ObjectDetector(context: Context) : AutoCloseable {
 
         /**
          * COCO indices for the same target set the desktop pipeline gates
-         * on in src/detection/object_filter.py: people, vehicles, animals,
+         * on in src/surveillance/engine/detection/object_filter.py: people, vehicles, animals,
          * and carried items. Anything else (couch, tv, dining table...) is
          * scenery - a static living room full of furniture is exactly the
          * "nothing happening" footage Smart Compress should squeeze.

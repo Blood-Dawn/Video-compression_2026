@@ -9,7 +9,7 @@ actually in the footage. This made the planned Flock-Safety-style vehicle
 search (search by color/type/date/time) impossible, since the underlying
 data was never populated.
 
-## Root cause: two bugs in `src/detection/onnx_backend.py`
+## Root cause: two bugs in `src/surveillance/engine/detection/onnx_backend.py`
 
 `ObjectFilter` (the only source of `object_type` / `vehicle_count` /
 `person_count`) is driven by `YoloOnnxDetector`, a small wrapper around an

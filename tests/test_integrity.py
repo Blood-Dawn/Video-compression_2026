@@ -11,7 +11,7 @@ Author: Bloodawn (KheivenD), 2026-08-16 (R5 TASK 5.8).
 import json
 from pathlib import Path
 
-from utils.integrity import (  # noqa: E402
+from surveillance.storage.integrity import (  # noqa: E402
     MANIFEST_NAME,
     append_manifest,
     file_sha256,

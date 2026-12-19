@@ -1,7 +1,7 @@
 """
 tests/test_crash_reporting.py
 
-Guards the opt-in semantics of src/utils/crash_reporting.py.
+Guards the opt-in semantics of src/surveillance/telemetry/crash_reporting.py.
 
 Critical invariants this test suite protects:
   1. With NO env vars set, init_crash_reporting() returns False and
@@ -29,7 +29,7 @@ def _reimport_crash_reporting():
     """Fresh import to reset the module-level _SENTRY_ENABLED flag.
 
     The module can be cached under more than one name (e.g. both
-    ``utils.crash_reporting`` and ``src.utils.crash_reporting``) and an
+    ``surveillance.telemetry.crash_reporting`` and ``surveillance.telemetry.crash_reporting``) and an
     earlier test or app import may have set ``_SENTRY_ENABLED = True`` on
     a sibling instance. Deleting by name alone didn't reliably reset the
     flag, so init_crash_reporting() hit its idempotency early-return and
@@ -37,9 +37,9 @@ def _reimport_crash_reporting():
     starts from a clean, hermetic slate.
     """
     for k in list(sys.modules):
-        if k == "utils.crash_reporting" or k.startswith("utils.crash_reporting."):
+        if k == "surveillance.telemetry.crash_reporting" or k.startswith("surveillance.telemetry.crash_reporting."):
             del sys.modules[k]
-    from utils import crash_reporting
+    from surveillance.telemetry import crash_reporting
     crash_reporting._SENTRY_ENABLED = False
     return crash_reporting
 

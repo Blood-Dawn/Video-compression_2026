@@ -30,9 +30,9 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import device_tokens                                    # noqa: E402
-from gui.app import register_blueprints                          # noqa: E402
-from gui.auth import install_basic_auth                          # noqa: E402
+from surveillance.server.security import device_tokens                                    # noqa: E402
+from surveillance.server.app import register_blueprints                          # noqa: E402
+from surveillance.server.security.auth import install_basic_auth                          # noqa: E402
 
 
 @pytest.fixture(autouse=True)

@@ -37,7 +37,8 @@ CODE_PATH_RE = re.compile(
 
 # Dated records quote paths as they were at the time; they are history, not
 # navigation, so their backticked paths are not checked (links still are).
-HISTORY_DIRS = ("docs/archive/", "docs/project-records/", "docs/plans/")
+HISTORY_DIRS = ("docs/archive/", "docs/project-records/", "docs/plans/", "docs/releases/",
+                "docs/CHANGES-SUMMER-2026.md", "docs/CLEANUP-2026-09.md")
 
 
 def tracked_markdown() -> list[Path]:

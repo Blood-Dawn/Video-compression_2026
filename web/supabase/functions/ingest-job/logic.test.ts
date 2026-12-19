@@ -22,7 +22,7 @@ import {
 
 describe("hmacSha256Hex", () => {
   it("matches event_webhook.py::sign_body exactly for a real payload", async () => {
-    // Generated with the ACTUAL Python signer (src/utils/event_webhook.py's
+    // Generated with the ACTUAL Python signer (src/surveillance/events/event_webhook.py's
     // sign_body, via hmac.new(secret, body, hashlib.sha256).hexdigest()),
     // not a hand-derived value - see the commit message for the exact
     // python3 invocation used to produce this fixture. If this ever
@@ -135,7 +135,7 @@ describe("matchTokenAgainstBody", () => {
   });
 });
 
-describe("rate limiting (mirrors src/gui/auth.py's lockout constants)", () => {
+describe("rate limiting (mirrors src/surveillance/server/security/auth.py's lockout constants)", () => {
   it("uses the same constants as auth.py: 10 failures / 300s window / 300s lockout", () => {
     expect(FAIL_MAX).toBe(10);
     expect(FAIL_WINDOW_S).toBe(300);

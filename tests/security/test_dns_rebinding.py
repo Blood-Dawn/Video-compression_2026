@@ -33,8 +33,8 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import push_notify  # noqa: E402
-from utils import event_webhook  # noqa: E402
+from surveillance.events import push_notify  # noqa: E402
+from surveillance.events import event_webhook  # noqa: E402
 
 
 class _Recorder(BaseHTTPRequestHandler):

@@ -23,25 +23,25 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import retention as ret            # noqa: E402
-from utils import compressed_index as cidx           # noqa: E402
-from utils import active_outputs as ao               # noqa: E402
+from surveillance.server.services import retention as ret            # noqa: E402
+from surveillance.storage import compressed_index as cidx           # noqa: E402
+from surveillance.storage import active_outputs as ao               # noqa: E402
 
 
 @pytest.fixture()
 def iso(tmp_path, monkeypatch):
     """Isolate the compressed index + gui-state persistence to tmp.
 
-    Also clears the in-memory retention policy in gui.state so a value set by a
+    Also clears the in-memory retention policy in surveillance.server.state so a value set by a
     previous test cannot leak (the file is tmp-scoped but _status is a module
     global shared across the process).
     """
     monkeypatch.setattr(cidx._paths, "state_file", lambda name: tmp_path / name)
-    import gui.services.gui_state_persist as gsp
+    import surveillance.server.services.gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
-    import gui.services.job_history as jh
+    import surveillance.server.services.job_history as jh
     monkeypatch.setattr(jh._paths, "state_file", lambda name: tmp_path / name)
-    from gui.state import _state_lock, _status
+    from surveillance.server.state import _state_lock, _status
     with _state_lock:
         _status.get("config", {}).pop("retention", None)
     yield tmp_path
@@ -98,7 +98,7 @@ def test_policy_rejects_inf_nan(iso):
 def test_get_policy_survives_malformed_stored_value(iso, monkeypatch):
     """Review fix: a hand-edited gui_state.json with a non-numeric
     max_age_days must not make get_policy() raise (it feeds the routes)."""
-    import gui.services.gui_state_persist as gsp
+    import surveillance.server.services.gui_state_persist as gsp
     monkeypatch.setattr(gsp, "get_retention_config",
                         lambda: {"enabled": True, "max_age_days": "abc", "max_total_gb": [1]})
     pol = ret.get_policy()   # must not raise
@@ -281,9 +281,9 @@ def test_estimate_reports_disk_and_usage(iso):
 # ── endpoints ─────────────────────────────────────────────────────────────────
 
 def test_retention_endpoints(iso, monkeypatch):
-    from gui.app import app
+    from surveillance.server.app import app
     # Point the route's output dir at our tmp so a purge is scoped to tmp.
-    import gui.routes.autocompress_bp as bp
+    import surveillance.server.routes.autocompress_bp as bp
     monkeypatch.setattr(bp, "_output_dir", lambda: str(iso / "out"))
     client = app.test_client()
 
@@ -314,7 +314,7 @@ def test_retention_endpoints(iso, monkeypatch):
 
 def test_daemon_calls_retention_after_scan(iso, monkeypatch):
     """The auto-compress loop must enforce retention after each pass."""
-    import gui.services.autocompress_runner as ac
+    import surveillance.server.services.autocompress_runner as ac
     called = {}
     monkeypatch.setattr(ac, "_enforce_retention",
                         lambda output_dir: called.setdefault("dir", output_dir))

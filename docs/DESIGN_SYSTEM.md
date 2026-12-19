@@ -1,6 +1,6 @@
 # SVCS design system notes
 
-Companion to `docs/REDESIGN.md`. This file records the tokens and the reusable components that the dashboard (`src/gui/templates/index.html`) and the Android app (`mobile/android/.../ui`) share, so a change made in one place can be mirrored in the other.
+Companion to `docs/REDESIGN.md`. This file records the tokens and the reusable components that the dashboard (`src/surveillance/server/web/templates/index.html`) and the Android app (`mobile/android/.../ui`) share, so a change made in one place can be mirrored in the other.
 
 ## Token parity
 

@@ -1,7 +1,7 @@
 """
 test_pipeline.py
 
-Unit tests for src/pipeline/pipeline.py.
+Unit tests for src/surveillance/engine/pipeline/pipeline.py.
 Covers:
   - EOF behavior when the video ends exactly on a full segment boundary
   - No extra final partial-segment encode when zero leftover frames remain
@@ -15,7 +15,7 @@ and do not depend on real video files, OpenCV capture devices, or FFmpeg.
 import numpy as np
 import pytest
 
-from pipeline.pipeline import (
+from surveillance.engine.pipeline.pipeline import (
     run_pipeline,
     _time_of_day_from_brightness,
     _compensate_camera_motion,
@@ -205,15 +205,15 @@ class TestEOFBoundaryBehavior:
         }
 
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_args, **_kwargs: DummyFrameSource(exact_segment_frames)
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.BackgroundSubtractor",
+            "surveillance.engine.pipeline.pipeline.BackgroundSubtractor",
             DummySubtractor
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.initialize_database",
+            "surveillance.engine.pipeline.pipeline.initialize_database",
             lambda *_args, **_kwargs: None
         )
 
@@ -225,7 +225,7 @@ class TestEOFBoundaryBehavior:
                     calls["compress_background"] = compress_background
 
         monkeypatch.setattr(
-            "pipeline.pipeline.ROIEncoder",
+            "surveillance.engine.pipeline.pipeline.ROIEncoder",
             lambda *args, **kwargs: RecordingEncoder(calls, *args, **kwargs)
         )
 
@@ -262,19 +262,19 @@ class TestEOFBoundaryBehavior:
         }
 
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_args, **_kwargs: DummyFrameSource(exact_segment_frames)
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.BackgroundSubtractor",
+            "surveillance.engine.pipeline.pipeline.BackgroundSubtractor",
             DummySubtractor
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.ROIEncoder",
+            "surveillance.engine.pipeline.pipeline.ROIEncoder",
             lambda *args, **kwargs: DummyEncoder(calls, *args, **kwargs)
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.initialize_database",
+            "surveillance.engine.pipeline.pipeline.initialize_database",
             lambda *_args, **_kwargs: None
         )
 
@@ -330,17 +330,17 @@ class TestMode1Behavior:
         ]
 
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_args, **_kwargs: DummyFrameSource(
                 mixed_event_frames, fps=10.0, width=16, height=16
             )
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.BackgroundSubtractor",
+            "surveillance.engine.pipeline.pipeline.BackgroundSubtractor",
             lambda *args, **kwargs: SequenceSubtractor(regions_per_frame, *args, **kwargs)
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.initialize_database",
+            "surveillance.engine.pipeline.pipeline.initialize_database",
             lambda *_args, **_kwargs: None
         )
 
@@ -381,7 +381,7 @@ class TestMode1Behavior:
                 return {"total_segments": calls["encode_segment"]}
 
         monkeypatch.setattr(
-            "pipeline.pipeline.ROIEncoder",
+            "surveillance.engine.pipeline.pipeline.ROIEncoder",
             RecordingEncoder
         )
 
@@ -418,17 +418,17 @@ class TestMode2Behavior:
         regions_per_frame = [[DummyRegion()]]
 
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_args, **_kwargs: DummyFrameSource(
                 frames, fps=2.0, width=16, height=16
             )
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.BackgroundSubtractor",
+            "surveillance.engine.pipeline.pipeline.BackgroundSubtractor",
             lambda *args, **kwargs: SequenceSubtractor(regions_per_frame, *args, **kwargs)
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.initialize_database",
+            "surveillance.engine.pipeline.pipeline.initialize_database",
             lambda *_args, **_kwargs: None
         )
 
@@ -437,7 +437,7 @@ class TestMode2Behavior:
                 encoder_kwargs.update(kwargs)
                 super().__init__({"encode_segment": 0, "get_storage_report": 0}, *args, **kwargs)
 
-        monkeypatch.setattr("pipeline.pipeline.ROIEncoder", RecordingEncoder)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.ROIEncoder", RecordingEncoder)
 
         run_pipeline(
             input_source="dummy.mp4",
@@ -482,17 +482,17 @@ class TestMode2Behavior:
         ]
 
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_args, **_kwargs: DummyFrameSource(
                 frames, fps=2.0, width=16, height=16
             )
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.BackgroundSubtractor",
+            "surveillance.engine.pipeline.pipeline.BackgroundSubtractor",
             lambda *args, **kwargs: SequenceSubtractor(regions_per_frame, *args, **kwargs)
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.initialize_database",
+            "surveillance.engine.pipeline.pipeline.initialize_database",
             lambda *_args, **_kwargs: None
         )
 
@@ -539,7 +539,7 @@ class TestMode2Behavior:
             def get_storage_report(self):
                 return {"total_segments": calls["encode_segment"]}
 
-        monkeypatch.setattr("pipeline.pipeline.ROIEncoder", RecordingEncoder)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.ROIEncoder", RecordingEncoder)
 
         run_pipeline(
             input_source="dummy.mp4",
@@ -581,17 +581,17 @@ class TestMode2Behavior:
         ]
 
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_args, **_kwargs: DummyFrameSource(
                 frames, fps=2.0, width=16, height=16
             )
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.BackgroundSubtractor",
+            "surveillance.engine.pipeline.pipeline.BackgroundSubtractor",
             lambda *args, **kwargs: SequenceSubtractor(regions_per_frame, *args, **kwargs)
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.initialize_database",
+            "surveillance.engine.pipeline.pipeline.initialize_database",
             lambda *_args, **_kwargs: None
         )
 
@@ -628,7 +628,7 @@ class TestMode2Behavior:
             def get_storage_report(self):
                 return {"total_segments": calls["encode_segment"]}
 
-        monkeypatch.setattr("pipeline.pipeline.ROIEncoder", RecordingEncoder)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.ROIEncoder", RecordingEncoder)
 
         run_pipeline(
             input_source="dummy.mp4",
@@ -672,17 +672,17 @@ class TestMode2Behavior:
         ]
 
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_args, **_kwargs: DummyFrameSource(
                 frames, fps=2.0, width=16, height=16
             )
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.BackgroundSubtractor",
+            "surveillance.engine.pipeline.pipeline.BackgroundSubtractor",
             lambda *args, **kwargs: SequenceSubtractor(regions_per_frame, *args, **kwargs)
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.initialize_database",
+            "surveillance.engine.pipeline.pipeline.initialize_database",
             lambda *_args, **_kwargs: None
         )
 
@@ -717,7 +717,7 @@ class TestMode2Behavior:
             def get_storage_report(self):
                 return {"total_segments": calls["encode_segment"]}
 
-        monkeypatch.setattr("pipeline.pipeline.ROIEncoder", RecordingEncoder)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.ROIEncoder", RecordingEncoder)
 
         run_pipeline(
             input_source="dummy.mp4",
@@ -765,17 +765,17 @@ class TestMode3Behavior:
         ]
 
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_args, **_kwargs: DummyFrameSource(
                 mixed_event_frames, fps=10.0, width=16, height=16
             )
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.BackgroundSubtractor",
+            "surveillance.engine.pipeline.pipeline.BackgroundSubtractor",
             lambda *args, **kwargs: SequenceSubtractor(regions_per_frame, *args, **kwargs)
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.initialize_database",
+            "surveillance.engine.pipeline.pipeline.initialize_database",
             lambda *_args, **_kwargs: None
         )
 
@@ -825,7 +825,7 @@ class TestMode3Behavior:
         # removed 2026-05-02 because it produced multiple files per segment
         # which wasn't what the brief asked for.
         # Author: Bloodawn (KheivenD)
-        monkeypatch.setattr("pipeline.pipeline.ROIEncoder", RecordingEncoder)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.ROIEncoder", RecordingEncoder)
 
         run_pipeline(
             input_source="dummy.mp4",
@@ -866,15 +866,15 @@ class TestPerModeCodec:
         frames = [np.full((16, 16, 3), 1, dtype=np.uint8)]
         regions_per_frame = [[DummyRegion()]]
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_a, **_k: DummyFrameSource(frames, fps=2.0, width=16, height=16),
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.BackgroundSubtractor",
+            "surveillance.engine.pipeline.pipeline.BackgroundSubtractor",
             lambda *a, **k: SequenceSubtractor(regions_per_frame, *a, **k),
         )
         monkeypatch.setattr(
-            "pipeline.pipeline.initialize_database", lambda *_a, **_k: None
+            "surveillance.engine.pipeline.pipeline.initialize_database", lambda *_a, **_k: None
         )
 
         class RecordingEncoder(DummyEncoder):
@@ -884,7 +884,7 @@ class TestPerModeCodec:
                     {"encode_segment": 0, "get_storage_report": 0}, *args, **kwargs
                 )
 
-        monkeypatch.setattr("pipeline.pipeline.ROIEncoder", RecordingEncoder)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.ROIEncoder", RecordingEncoder)
         run_pipeline(
             input_source="dummy.mp4",
             camera_id="cam_test",
@@ -947,20 +947,20 @@ class TestAutoBitrateCap:
         frames = [np.full((16, 16, 3), 1, dtype=np.uint8)]
 
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_a, **_k: DummyFrameSourceWithTotal(
                 frames, total_frames=total_frames, fps=fps, width=16, height=16,
             ),
         )
-        monkeypatch.setattr("pipeline.pipeline.BackgroundSubtractor", DummySubtractor)
-        monkeypatch.setattr("pipeline.pipeline.initialize_database", lambda *_a, **_k: None)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.BackgroundSubtractor", DummySubtractor)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.initialize_database", lambda *_a, **_k: None)
 
         class RecordingEncoder(DummyEncoder):
             def __init__(self, *args, **kwargs):
                 encoder_kwargs.update(kwargs)
                 super().__init__({"encode_segment": 0, "get_storage_report": 0}, *args, **kwargs)
 
-        monkeypatch.setattr("pipeline.pipeline.ROIEncoder", RecordingEncoder)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.ROIEncoder", RecordingEncoder)
 
         run_pipeline(
             input_source=str(source),
@@ -1019,20 +1019,20 @@ class TestAutoBitrateCap:
         encoder_kwargs = {}
         frames = [np.full((16, 16, 3), 1, dtype=np.uint8)]
         monkeypatch.setattr(
-            "pipeline.pipeline.FrameSource",
+            "surveillance.engine.pipeline.pipeline.FrameSource",
             lambda *_a, **_k: DummyFrameSourceWithTotal(
                 frames, total_frames=100, fps=10.0, width=16, height=16,
             ),
         )
-        monkeypatch.setattr("pipeline.pipeline.BackgroundSubtractor", DummySubtractor)
-        monkeypatch.setattr("pipeline.pipeline.initialize_database", lambda *_a, **_k: None)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.BackgroundSubtractor", DummySubtractor)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.initialize_database", lambda *_a, **_k: None)
 
         class RecordingEncoder(DummyEncoder):
             def __init__(self, *args, **kwargs):
                 encoder_kwargs.update(kwargs)
                 super().__init__({"encode_segment": 0, "get_storage_report": 0}, *args, **kwargs)
 
-        monkeypatch.setattr("pipeline.pipeline.ROIEncoder", RecordingEncoder)
+        monkeypatch.setattr("surveillance.engine.pipeline.pipeline.ROIEncoder", RecordingEncoder)
 
         run_pipeline(
             input_source=0,   # camera index, not a file

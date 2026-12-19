@@ -26,9 +26,9 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import autocompress_runner as ac  # noqa: E402
-from utils import compressed_index as cidx  # noqa: E402
-from utils.ffmpeg import ffmpeg_path, ffprobe_path  # noqa: E402
+from surveillance.server.services import autocompress_runner as ac  # noqa: E402
+from surveillance.storage import compressed_index as cidx  # noqa: E402
+from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path  # noqa: E402
 
 ROOT = Path(__file__).parent.parent
 
@@ -49,10 +49,7 @@ def iso(tmp_path, monkeypatch):
     """
     # Index and gui-state both isolated to tmp.
     monkeypatch.setattr(cidx._paths, "state_file", lambda name: tmp_path / name)
-    try:
-        from gui.services import gui_state_persist as gsp
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.services import gui_state_persist as gsp
+    from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
 
     # Stub the encode: drop a placeholder file into the output (compressed) dir.
@@ -186,12 +183,9 @@ def test_safe_delete_refuses_zero_byte_output(iso):
 def client(iso, monkeypatch):
     # Point the blueprint's output base at tmp so scan_now never writes to the
     # real default output folder.
-    try:
-        from gui.routes import autocompress_bp as acbp
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.routes import autocompress_bp as acbp
+    from surveillance.server.routes import autocompress_bp as acbp
     monkeypatch.setattr(acbp, "_default_output_dir", lambda: str(iso / "out"))
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 
@@ -320,10 +314,7 @@ def real_iso(tmp_path, monkeypatch):
     """Isolate the index + gui-state to tmp WITHOUT stubbing the encode (the
     live-save tests run the real pipeline)."""
     monkeypatch.setattr(cidx._paths, "state_file", lambda name: tmp_path / name)
-    try:
-        from gui.services import gui_state_persist as gsp
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.services import gui_state_persist as gsp
+    from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
     return tmp_path
 

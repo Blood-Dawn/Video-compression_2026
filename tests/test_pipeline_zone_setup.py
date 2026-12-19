@@ -9,8 +9,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from pipeline import pipeline as pl  # noqa: E402
-from utils import zones_config  # noqa: E402
+from surveillance.engine.pipeline import pipeline as pl  # noqa: E402
+from surveillance.events import zones_config  # noqa: E402
 
 
 def _cfg(**over):

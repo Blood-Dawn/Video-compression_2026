@@ -8,7 +8,7 @@ if str(SRC) not in sys.path:
 
 import pytest  # noqa: E402
 
-from detection import onnx_backend as ob  # noqa: E402
+from surveillance.engine.detection import onnx_backend as ob  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -51,7 +51,7 @@ def test_installed_size_is_picked_up(tmp_path, monkeypatch):
 
 
 def test_models_status_lists_every_size():
-    from gui.services.models_status import models_status
+    from surveillance.server.services.models_status import models_status
     sizes = models_status()["detector_sizes"]
     assert [s["size"] for s in sizes] == [320, 416, 512, 640, 960, 1280]
     assert all({"label", "installed"} <= set(s) for s in sizes)

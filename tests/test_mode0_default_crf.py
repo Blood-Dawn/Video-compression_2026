@@ -1,5 +1,5 @@
 """Mode 0 default CRF: regular compression, not near lossless (2026-11-23)."""
-from src.pipeline.pipeline import _resolve_foreground_crf
+from surveillance.engine.pipeline.pipeline import _resolve_foreground_crf
 
 
 def test_mode0_defaults_to_regular_compression():

@@ -14,10 +14,10 @@ The phone does not stream video, and Bluetooth is not used. Bluetooth is far too
 
 ## Desktop (built)
 
-- `src/gui/routes/security_cam_bp.py`
+- `src/surveillance/server/routes/security_cam_bp.py`
   - `GET /api/security-cam`: settings, whether the desktop is receiving, paired phones, recent clips with real sizes. A paired phone may read it.
   - `POST /api/security-cam` with `enabled`, `segment_seconds`, `mode`: dashboard password only, so a phone cannot switch recording on. Clip lengths are 60, 300, 600, 900 or 1800 seconds. Modes are mode0 to mode3. Starting while auto compress watches another folder returns 409 with a plain message.
-- `src/gui/static/js/security_cam.js` and the Security cam tab in `index.html`.
+- `src/surveillance/server/web/static/js/security_cam.js` and the Security cam tab in `index.html`.
 - `tests/test_security_cam.py`.
 
 ## Android (built, emulator verified 2026-11-23)

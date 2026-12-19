@@ -144,7 +144,7 @@ echo "  Press Ctrl+C to stop."
 echo "  Press Q in the preview window to stop."
 echo ""
 
-"${PY[@]}" src/pipeline/pipeline.py \
+"${PY[@]}" src/surveillance/engine/pipeline/pipeline.py \
   --input     "$INPUT" \
   --camera-id "$CAMERA_ID" \
   --output    "$OUTPUT" \

@@ -134,7 +134,7 @@ data class MeasuredSavings(
 /**
  * What the recording pipeline has written. Carries NO ratio on purpose: a live
  * capture has no source file, so any "x smaller" would need an invented
- * denominator. See src/gui/routes/savings_bp.py.
+ * denominator. See src/surveillance/server/routes/savings_bp.py.
  */
 @Serializable
 data class RecordedTotals(

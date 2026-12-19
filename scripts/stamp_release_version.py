@@ -3,7 +3,7 @@
     python scripts/stamp_release_version.py v2.2.4-beta
     python scripts/stamp_release_version.py 2.2.5.dev0 --check
 
-The installer, pyproject.toml and src/utils/version.py each carry the version.
+The installer, pyproject.toml and src/surveillance/telemetry/version.py each carry the version.
 A release built while they still said "2.2.1.dev0" shipped an installer that
 reported itself as older than its own v2.2.1-beta tag, so a fresh install
 offered an update to the version it already had (issue #20).
@@ -36,7 +36,7 @@ TARGETS = (
         "tag",
     ),
     (
-        "src/utils/version.py",
+        "src/surveillance/telemetry/version.py",
         re.compile(r'^(APP_VERSION\s*=\s*")[^"]+(")', re.M),
         "tag",
     ),

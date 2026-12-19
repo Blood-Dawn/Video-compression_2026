@@ -11,8 +11,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.routes import files_bp as fb  # noqa: E402
-from utils.db.schema import initialize_database  # noqa: E402
+from surveillance.server.routes import files_bp as fb  # noqa: E402
+from surveillance.storage.db.schema import initialize_database  # noqa: E402
 
 
 # -- filters -----------------------------------------------------------------

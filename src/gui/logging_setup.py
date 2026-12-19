@@ -8,7 +8,8 @@ configuration, and the atexit shutdown marker. The file handler and
 ``_write_shutdown_log`` live together so the marker always lands in
 ``svcs.log``.
 
-Import layer: this module imports only ``gui.state`` and ``utils.paths``;
+Import layer: this module imports only ``gui.state``, ``utils.paths`` and
+``utils.redact``;
 nothing in the ``services``/``routes`` layers may be imported here.
 
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - logging extraction).
@@ -27,8 +28,10 @@ except ModuleNotFoundError:                # pragma: no cover - import path shim
 
 try:
     from utils import paths as _paths
+    from utils.redact import scrub_url_credentials
 except ModuleNotFoundError:                # pragma: no cover - import path shim
     from src.utils import paths as _paths
+    from src.utils.redact import scrub_url_credentials
 
 
 class _QueueLogHandler(logging.Handler):
@@ -57,6 +60,28 @@ class _QueueLogHandler(logging.Handler):
 # Author: Bloodawn (KheivenD), 2026-05-14 (installer prep + logging fix).
 _LOG_FMT = logging.Formatter("%(asctime)s  %(levelname)-8s  %(name)s: %(message)s")
 
+class _RedactCredentials(logging.Filter):
+    """Scrub camera passwords from every record before any handler writes it.
+
+    The dashboard log view, svcs.log and the console all see the same text,
+    and an RTSP URL can reach a log line from many places (a config dump, an
+    exception message, a third-party library). Rewriting the record here is
+    the one place that catches all of them.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        if "@" in msg:
+            record.msg, record.args = scrub_url_credentials(msg), None
+        if record.exc_info and not record.exc_text:
+            record.exc_text = logging.Formatter().formatException(record.exc_info)
+        if record.exc_text and "@" in record.exc_text:
+            record.exc_text = scrub_url_credentials(record.exc_text)
+        return True
+
+
+_redact_filter = _RedactCredentials()
+
 _queue_handler = _QueueLogHandler()
 _queue_handler.setFormatter(logging.Formatter("%(asctime)s  %(levelname)s  %(message)s"))
 
@@ -67,6 +92,9 @@ _file_handler.setFormatter(_LOG_FMT)
 
 _console_handler = logging.StreamHandler(sys.stderr)
 _console_handler.setFormatter(_LOG_FMT)
+
+for _h in (_queue_handler, _file_handler, _console_handler):
+    _h.addFilter(_redact_filter)
 
 _root_logger = logging.getLogger()
 _root_logger.addHandler(_queue_handler)

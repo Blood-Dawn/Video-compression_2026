@@ -33,6 +33,11 @@ from collections import deque
 import cv2
 import numpy as np
 
+try:
+    from utils.redact import scrub_url_credentials
+except ModuleNotFoundError:  # pragma: no cover - import path shim
+    from src.utils.redact import scrub_url_credentials
+
 log = logging.getLogger(__name__)
 
 # How long (seconds) to wait for a frame before declaring a stream stalled.
@@ -84,7 +89,7 @@ class _StreamReader:
         """
         self._cap = cv2.VideoCapture(self.source)
         if not self._cap.isOpened():
-            self._error = f"Cannot open stream: {self.source}"
+            self._error = f"Cannot open stream: {scrub_url_credentials(self.source)}"
             log.error(self._error)
             return False
 

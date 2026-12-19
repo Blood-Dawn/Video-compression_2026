@@ -1,7 +1,7 @@
 # RESEARCH: desktop deep-dive - compression upgrades + per-section UI data views (2026-09)
 
 Date: 2026-09-24. Method: web research (11 searches, 4 pages fetched) cross-checked
-against the current codebase (`src/compression`, `src/pipeline`, `src/gui`) and the
+against the current codebase (`src/surveillance/engine/compression`, `src/surveillance/engine/pipeline`, `src/surveillance/server`) and the
 two prior deep-research passes this project already ran: `RESEARCH-COMPRESSION.md`
 (R4 Phase 2, 109 agents, adversarial verification) and `RESEARCH-UIUX.md` (R4 Phase 1,
 24 sources, adversarial verification). This pass is lighter-weight than those two -
@@ -199,9 +199,9 @@ using the app.
 
 ## Part C: code-level optimization notes found along the way
 
-- `src/gui/templates/index.html` is a single 4,174-line, ~208 KB template. The JS
+- `src/surveillance/server/web/templates/index.html` is a single 4,174-line, ~208 KB template. The JS
   and CSS have already been split out into per-feature files (the blueprint split
-  and the `gui/static/js/*.js` split are both documented as deliberate past
+  and the `surveillance/server/web/static/js/*.js` split are both documented as deliberate past
   refactors), but the HTML itself is still one file. Given the app has no build
   step, splitting it further would mean either Jinja `{% include %}` partials (easy,
   zero risk, purely organizational) or a template-fragment endpoint approach (more

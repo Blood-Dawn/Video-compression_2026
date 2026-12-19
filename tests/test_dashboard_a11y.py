@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-TEMPLATE = (ROOT / "src" / "gui" / "templates" / "index.html").read_text(encoding="utf-8")
+TEMPLATE = (ROOT / "src" / "surveillance" / "server" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

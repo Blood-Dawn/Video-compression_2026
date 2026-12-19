@@ -3,7 +3,7 @@
 import threading
 from pathlib import Path
 
-from gui.services import job_history, pipeline_runner
+from surveillance.server.services import job_history, pipeline_runner
 
 ROOT = Path(__file__).parent.parent
 
@@ -44,6 +44,6 @@ def test_history_entry_carries_the_note(monkeypatch):
 
 
 def test_summary_modal_shows_the_reason():
-    js = (ROOT / "src" / "gui" / "static" / "js" / "ui.js").read_text(encoding="utf-8")
+    js = (ROOT / "src" / "surveillance" / "server" / "web" / "static" / "js" / "ui.js").read_text(encoding="utf-8")
     assert "JOB COMPLETE, NO OUTPUT" in js
     assert "'Why no output'" in js

@@ -2,7 +2,7 @@
 tests/test_object_filter_pose.py
 
 Unit tests for the pose-confirmation wiring added to ObjectFilter in
-src/detection/object_filter.py (planner 6.11).
+src/surveillance/engine/detection/object_filter.py (planner 6.11).
 
 These tests never load a real ONNX model - they install small fake
 "backend" objects after construction (same unit-testing shape the rest of
@@ -36,8 +36,8 @@ SRC = REPO / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from detection.object_filter import ObjectFilter  # noqa: E402
-from background_subtraction.background_subtraction import ForegroundRegion  # noqa: E402
+from surveillance.engine.detection.object_filter import ObjectFilter  # noqa: E402
+from surveillance.engine.motion.background_subtraction import ForegroundRegion  # noqa: E402
 
 
 class _FakeOnnxPerson:

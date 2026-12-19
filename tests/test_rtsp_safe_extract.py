@@ -12,7 +12,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import rtsp_server as rs  # noqa: E402
+from surveillance.media import rtsp_server as rs  # noqa: E402
 
 
 def _tar(path, members):

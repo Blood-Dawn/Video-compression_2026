@@ -23,7 +23,7 @@ if str(SRC) not in sys.path:
 
 @pytest.fixture(scope="module")
 def html():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client().get("/").get_data(as_text=True)
 
 
@@ -54,7 +54,7 @@ def test_relocated_controls_still_in_document(html):
 
 
 def test_tools_js_moves_known_nodes():
-    js = (SRC / "gui" / "static" / "js" / "tools.js").read_text(encoding="utf-8")
+    js = (SRC / "surveillance" / "server" / "web" / "static" / "js" / "tools.js").read_text(encoding="utf-8")
     assert "tab-tools-body" in js
     assert "rtsp-server-details" in js
     assert "hls-input" in js

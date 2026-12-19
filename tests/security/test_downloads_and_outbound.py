@@ -23,10 +23,11 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import event_webhook, push_notify, rtsp_server  # noqa: E402
-from utils import encryption  # noqa: E402
-from utils import svcs_unlock  # noqa: E402
-from utils.onvif_discovery import parse_probe_matches  # noqa: E402
+from surveillance.events import event_webhook, push_notify  # noqa: E402
+from surveillance.media import rtsp_server  # noqa: E402
+from surveillance.crypto import encryption  # noqa: E402
+from surveillance.crypto import svcs_unlock  # noqa: E402
+from surveillance.media.onvif_discovery import parse_probe_matches  # noqa: E402
 
 
 # -- a small local HTTP server ------------------------------------------------
@@ -144,7 +145,7 @@ def test_download_never_extracts_an_unverified_archive(server, tmp_path, monkeyp
 
 
 def test_download_source_has_no_urlretrieve():
-    text = (SRC / "utils" / "rtsp_server.py").read_text(encoding="utf-8")
+    text = (SRC / "surveillance" / "media" / "rtsp_server.py").read_text(encoding="utf-8")
     assert "urlretrieve" not in text
 
 
@@ -234,10 +235,10 @@ def test_torch_fallback_never_loads_weights_from_the_working_directory(tmp_path,
     monkeypatch.setitem(sys.modules, "ultralytics", fake)
     (tmp_path / "yolov8n.pt").write_bytes(b"planted pickle")
     monkeypatch.chdir(tmp_path)
-    from detection import onnx_backend
+    from surveillance.engine.detection import onnx_backend
     monkeypatch.setattr(onnx_backend, "_default_model_path",
                         lambda: tmp_path / "app" / "yolov8n.onnx")
-    from detection.object_filter import ObjectFilter
+    from surveillance.engine.detection.object_filter import ObjectFilter
     of = ObjectFilter.__new__(ObjectFilter)
     of._device = "cpu"
     of._available = False

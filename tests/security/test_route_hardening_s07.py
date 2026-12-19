@@ -23,13 +23,13 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.app as gui_module  # noqa: E402
-import gui.routes.encryption_bp as eb  # noqa: E402
-import gui.routes.events_bp as events_bp  # noqa: E402
-import gui.routes.files_bp as files_bp  # noqa: E402
-import gui.routes.hls_bp as hls_bp  # noqa: E402
-import gui.services.hls_runner as hls_runner  # noqa: E402
-import gui.services.path_safety as ps  # noqa: E402
+import surveillance.server.app as gui_module  # noqa: E402
+import surveillance.server.routes.encryption_bp as eb  # noqa: E402
+import surveillance.server.routes.events_bp as events_bp  # noqa: E402
+import surveillance.server.routes.files_bp as files_bp  # noqa: E402
+import surveillance.server.routes.hls_bp as hls_bp  # noqa: E402
+import surveillance.server.services.hls_runner as hls_runner  # noqa: E402
+import surveillance.server.security.path_safety as ps  # noqa: E402
 
 
 @pytest.fixture()
@@ -101,7 +101,7 @@ def test_new_key_file_is_owner_only_from_creation(keygen):
 
 
 def test_dashboard_asks_before_replacing_a_key():
-    js = (SRC / "gui" / "static" / "js" / "pipeline.js").read_text(encoding="utf-8")
+    js = (SRC / "surveillance" / "server" / "web" / "static" / "js" / "pipeline.js").read_text(encoding="utf-8")
     body = js[js.index("async function generateKeyFile"):]
     body = body[:body.index("\n}\n")]
     assert "window.confirm(" in body
@@ -270,7 +270,7 @@ def test_two_uploads_with_one_name_never_share_a_file(tmp_path, monkeypatch):
 
 
 def test_browse_refuses_a_remote_client(client, monkeypatch):
-    import gui.native_dialog as nd
+    import surveillance.server.native_dialog as nd
     called = []
     monkeypatch.setattr(nd, "pick_file", lambda *a, **k: called.append(a) or "X")
     r = client.get("/api/browse", environ_base={"REMOTE_ADDR": "192.168.1.20"})

@@ -276,7 +276,7 @@ where the desktop's actual IP (detection-driven ROI compression) has a
 real mobile equivalent to aim for, even though it can't be a literal port.
 
 - **Detection model:** port the existing `yolov8n.onnx` (already 13MB,
-  already the slim/torch-free path per `src/detection/onnx_backend.py`) to
+  already the slim/torch-free path per `src/surveillance/engine/detection/onnx_backend.py`) to
   **LiteRT/TFLite rather than ONNX Runtime Mobile.** This is a direct
   reversal of what I'd have assumed going in, and it's worth stating why:
   Android's NNAPI - the low-level accelerator API both runtimes have
@@ -366,7 +366,7 @@ increment for this phase, not something already quietly done.
   PyTorch weights closely, so quantization isn't what limits it; the nano
   model at 320 px is.
 - "Activity" now means the same target classes the desktop gates on in
-  `src/detection/object_filter.py` (people, vehicles, animals, carried
+  `src/surveillance/engine/detection/object_filter.py` (people, vehicles, animals, carried
   items). Counting any COCO class meant a static living room full of
   furniture registered as "activity", which is exactly the footage Smart
   Compress exists to squeeze.

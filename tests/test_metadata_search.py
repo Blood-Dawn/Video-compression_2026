@@ -13,10 +13,10 @@ import time
 
 from flask import Flask
 
-from detection.object_filter import STORED_CLASSES, storable
-from gui.services.nl_query import _with_seek, search
-from utils.db.queries import insert_segment
-from utils.db.schema import initialize_database
+from surveillance.engine.detection.object_filter import STORED_CLASSES, storable
+from surveillance.server.services.nl_query import _with_seek, search
+from surveillance.storage.db.queries import insert_segment
+from surveillance.storage.db.schema import initialize_database
 
 
 def test_only_camera_classes_are_stored():
@@ -63,9 +63,9 @@ class _FakeEncoder:
 
 
 def _stop_client(monkeypatch, source, grace=0.3):
-    from gui.routes import pipeline_bp as bp
-    from gui.services import pipeline_runner as runner
-    from gui.state import _state_lock, _status
+    from surveillance.server.routes import pipeline_bp as bp
+    from surveillance.server.services import pipeline_runner as runner
+    from surveillance.server.state import _state_lock, _status
 
     app = Flask(__name__)
     app.register_blueprint(bp.pipeline_bp)
@@ -111,7 +111,7 @@ def test_stop_on_a_live_url_leaves_a_finished_save_alone(monkeypatch):
 
 def test_hourly_counts_group_people_and_vehicles(tmp_path):
     from datetime import datetime, timezone
-    from gui.services.db_helpers import hourly_detection_counts
+    from surveillance.server.services.db_helpers import hourly_detection_counts
 
     db = tmp_path / "metadata.db"
     initialize_database(str(db))
@@ -132,7 +132,7 @@ def test_hourly_counts_group_people_and_vehicles(tmp_path):
 
 
 def test_hourly_counts_on_a_missing_database_are_zero(tmp_path):
-    from gui.services.db_helpers import hourly_detection_counts
+    from surveillance.server.services.db_helpers import hourly_detection_counts
 
     out = hourly_detection_counts(tmp_path / "nope.db")
     assert out["clips"] == 0

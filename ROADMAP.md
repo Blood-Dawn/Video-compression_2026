@@ -332,7 +332,7 @@ week 4 rather than rushing the security testing below.
 
 | ID | Task | Outcome |
 |---|---|---|
-| 3.9 | Read `push_notify.is_safe_push_url` and specify the webhook emitter | Written specification for `utils/event_webhook.py` reusing the existing guard |
+| 3.9 | Read `push_notify.is_safe_push_url` and specify the webhook emitter | Written specification for `surveillance/events/event_webhook.py` reusing the existing guard |
 | 3.10 | Write the socket-server test harness for webhook delivery | Test fixture in the style of `tests/test_push_notify.py` |
 | 3.14 | External network penetration test against a running SVCS instance | Written findings against the threat model in `docs/SECURITY.md`; anything found gets a severity-rated entry in `docs/BLOCKERS.md` |
 | 3.15 | Fuzz the video-ingest and upload path with malformed media | A clean rejection or a filed crash report for each malformed file tried |
@@ -341,7 +341,7 @@ week 4 rather than rushing the security testing below.
 
 | ID | Task | Outcome |
 |---|---|---|
-| 4.9 | Implement `utils/event_webhook.py` with the SSRF guard | Events post to a configured URL, fire and forget, two second timeout |
+| 4.9 | Implement `surveillance/events/event_webhook.py` with the SSRF guard | Events post to a configured URL, fire and forget, two second timeout |
 | 4.10 | Add the webhook configuration UI next to the push panel | Off by default, write-only secret field, refuses metadata endpoints |
 
 ### Week 5 (Sep 28 to Oct 4)

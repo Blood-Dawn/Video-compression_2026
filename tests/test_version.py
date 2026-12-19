@@ -1,7 +1,7 @@
 """
 tests/test_version.py
 
-Tests for src/utils/version.py (Fall 3.17 - in-app update check).
+Tests for src/surveillance/telemetry/version.py (Fall 3.17 - in-app update check).
 
 The comparison has to correctly order this project's actual version shapes:
 pyproject.toml's PEP 440 style ("2.2.0.dev1") against GitHub's plain tag
@@ -17,7 +17,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils.version import APP_VERSION, is_newer, parse_version  # noqa: E402
+from surveillance.telemetry.version import APP_VERSION, is_newer, parse_version  # noqa: E402
 
 
 class TestParseVersion:

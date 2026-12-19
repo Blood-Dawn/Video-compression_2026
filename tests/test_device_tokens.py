@@ -28,9 +28,9 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import device_tokens                                   # noqa: E402
-from gui.auth import install_basic_auth                         # noqa: E402
-from gui.routes.tokens_bp import tokens_bp                      # noqa: E402
+from surveillance.server.security import device_tokens                                   # noqa: E402
+from surveillance.server.security.auth import install_basic_auth                         # noqa: E402
+from surveillance.server.routes.tokens_bp import tokens_bp                      # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -163,7 +163,7 @@ def test_missing_store_is_not_an_error(isolated_store):
 
 def test_token_file_is_in_the_factory_reset_list():
     """A factory reset must revoke every paired device."""
-    from utils.paths import STATE_FILE_NAMES
+    from surveillance.storage.paths import STATE_FILE_NAMES
     assert device_tokens.TOKEN_FILE_NAME in STATE_FILE_NAMES
 
 

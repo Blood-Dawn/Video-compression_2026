@@ -16,7 +16,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils.track_events import EventEngine  # noqa: E402
+from surveillance.events.track_events import EventEngine  # noqa: E402
 
 
 def _box_at(cx, cy, w=0.06, h=0.10):

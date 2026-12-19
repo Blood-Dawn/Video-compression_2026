@@ -1,7 +1,7 @@
 """
 tests/test_enhancement_benchmark.py
 
-Validates ``src/enhancement/enhancement_benchmark.py``. Strategy:
+Validates ``src/surveillance/engine/enhancement/enhancement_benchmark.py``. Strategy:
 
 * Test the pure metric helpers (sharpness, PSNR, SSIM) with synthetic
   images of known characteristics - a flat block has near-zero Laplacian
@@ -29,7 +29,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from enhancement.enhancement_benchmark import (  # noqa: E402
+from surveillance.engine.enhancement.enhancement_benchmark import (  # noqa: E402
     BenchmarkResult,
     VariantMetrics,
     _bicubic_upscale,
@@ -296,7 +296,7 @@ class TestBenchmarkEnhancement:
         deterministically instead of relying on the default failing to
         load.
         """
-        from enhancement.enhancer import Enhancer
+        from surveillance.engine.enhancement.enhancer import Enhancer
 
         clip = tmp_path / "synth.mp4"
         _write_synthetic_video(clip, n_frames=8, w=320, h=180)

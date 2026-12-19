@@ -26,10 +26,10 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import app as flask_app  # noqa: E402
-from gui.routes import pipeline_bp as pbp  # noqa: E402
-from gui.services import pipeline_runner as pr  # noqa: E402
-from gui.state import _state_lock, _status  # noqa: E402
+from surveillance.server.app import app as flask_app  # noqa: E402
+from surveillance.server.routes import pipeline_bp as pbp  # noqa: E402
+from surveillance.server.services import pipeline_runner as pr  # noqa: E402
+from surveillance.server.state import _state_lock, _status  # noqa: E402
 
 
 @pytest.fixture()

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from gui.routes import library_bp
+from surveillance.server.routes import library_bp
 
 
 def test_is_file_oserror_returns_none(monkeypatch, tmp_path):

@@ -25,10 +25,10 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import job_history as jh                      # noqa: E402
-from gui.services import autocompress_runner as ac              # noqa: E402
-from gui.services import pipeline_runner as pr                  # noqa: E402
-from utils import compressed_index as cidx                      # noqa: E402
+from surveillance.server.services import job_history as jh                      # noqa: E402
+from surveillance.server.services import autocompress_runner as ac              # noqa: E402
+from surveillance.server.services import pipeline_runner as pr                  # noqa: E402
+from surveillance.storage import compressed_index as cidx                      # noqa: E402
 
 
 @pytest.fixture()
@@ -83,7 +83,7 @@ def test_corrupt_history_treated_as_empty(jobs_file):
 # ── endpoint ──────────────────────────────────────────────────────────────────
 
 def test_api_jobs_recent(jobs_file):
-    from gui.app import app
+    from surveillance.server.app import app
     jh.record_job("autocompress", label="C:/watch", counts={"compressed": 3})
     resp = app.test_client().get("/api/jobs/recent?limit=5")
     assert resp.status_code == 200
@@ -162,7 +162,7 @@ def test_credentials_scrubbed_from_history(jobs_file):
 
 def test_factory_reset_covers_job_history():
     """Review fix: job_history.json must be wiped by the factory reset."""
-    from utils import paths as _paths
+    from surveillance.storage import paths as _paths
     assert "job_history.json" in _paths.STATE_FILE_NAMES
 
 
@@ -173,7 +173,7 @@ def iso(tmp_path, monkeypatch, jobs_file):
     """Isolate index/persistence and stub encode + verify (mirrors
     tests/test_autocompress.py's fixture)."""
     monkeypatch.setattr(cidx._paths, "state_file", lambda name: tmp_path / name)
-    import gui.services.gui_state_persist as gsp
+    import surveillance.server.services.gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
 
     def _fake_pipeline(input_source, camera_id, output_dir, **kwargs):

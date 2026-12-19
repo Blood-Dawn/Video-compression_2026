@@ -8,7 +8,7 @@ import java.net.InetAddress
  * Classifies a server address as private (safe to reach over cleartext on a
  * network the user controls) or not.
  *
- * This is a deliberate mirror of `is_private_bind()` in `src/gui/auth.py`, and
+ * This is a deliberate mirror of `is_private_bind()` in `src/surveillance/server/security/auth.py`, and
  * the two must agree. The Python side is covered by
  * `tests/test_network_guidance.py`; keep both in step when editing either.
  *

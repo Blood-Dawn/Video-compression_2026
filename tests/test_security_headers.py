@@ -19,12 +19,12 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.security_headers import SECURITY_HEADERS, install_security_headers  # noqa: E402
+from surveillance.server.security.security_headers import SECURITY_HEADERS, install_security_headers  # noqa: E402
 
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 

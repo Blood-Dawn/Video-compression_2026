@@ -4,7 +4,7 @@ Author: Bloodawn (KheivenD), 2026-11-25.
 """
 import pytest
 
-from src.gui.services import pipeline_runner as pr
+from surveillance.server.services import pipeline_runner as pr
 
 cv2 = pytest.importorskip("cv2")
 np = pytest.importorskip("numpy")

@@ -28,10 +28,10 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from compression import roi_encoder as roi_mod  # noqa: E402
-from compression.roi_encoder import ROIEncoder, _ffmpeg_encoder_usable  # noqa: E402
-from utils import metrics  # noqa: E402
-from utils.ffmpeg import ffmpeg_path, ffprobe_path  # noqa: E402
+from surveillance.engine.compression import roi_encoder as roi_mod  # noqa: E402
+from surveillance.engine.compression.roi_encoder import ROIEncoder, _ffmpeg_encoder_usable  # noqa: E402
+from surveillance.telemetry import metrics  # noqa: E402
+from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path  # noqa: E402
 
 
 def _enc(tmp_path, **kw):

@@ -19,10 +19,10 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import paths as paths_mod  # noqa: E402
-from utils import watchfolder as wf  # noqa: E402
-from utils import zones_config  # noqa: E402
-from utils.track_events import EventEngine  # noqa: E402
+from surveillance.storage import paths as paths_mod  # noqa: E402
+from surveillance.media import watchfolder as wf  # noqa: E402
+from surveillance.events import zones_config  # noqa: E402
+from surveillance.events.track_events import EventEngine  # noqa: E402
 
 
 # S18-038 -------------------------------------------------------------------
@@ -105,7 +105,7 @@ def test_read_only_folder_does_not_stop_a_real_encode(tmp_path, monkeypatch):
     (watch / "clip.mp4").write_bytes(b"\0" * 2048)
     _read_only_sentinels(monkeypatch)
     calls = []
-    import pipeline.pipeline as pp
+    import surveillance.engine.pipeline.pipeline as pp
     monkeypatch.setattr(pp, "run_pipeline", lambda **k: calls.append(k["input_source"]))
 
     assert wf.scan_and_ingest(watch, str(out), settle_seconds=0, stable_checks=1) == 1

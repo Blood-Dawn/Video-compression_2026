@@ -16,9 +16,9 @@ from collections import Counter
 import numpy as np
 import pytest
 
-import pipeline.pipeline as pp
-from background_subtraction.background_subtraction import BackgroundSubtractor
-from pipeline.pipeline import (
+import surveillance.engine.pipeline.pipeline as pp
+from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
+from surveillance.engine.pipeline.pipeline import (
     _match_motion_vectors,
     _mean_brightness,
     _time_of_day_from_brightness,

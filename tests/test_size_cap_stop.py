@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from src.gui.services import retention as ret
-from src.gui.services import job_history
+from surveillance.server.services import retention as ret
+from surveillance.server.services import job_history
 
 
 def _make_comp(tmp_path, sizes):
@@ -17,14 +17,14 @@ def _make_comp(tmp_path, sizes):
 
 
 def test_default_on_full_is_stop(monkeypatch):
-    monkeypatch.setattr("src.gui.services.gui_state_persist.get_retention_config", lambda: {})
+    monkeypatch.setattr("surveillance.server.services.gui_state_persist.get_retention_config", lambda: {})
     assert ret.get_policy()["on_full"] == "stop"
 
 
 def test_set_policy_accepts_only_known_on_full(monkeypatch):
     saved = {}
-    monkeypatch.setattr("src.gui.services.gui_state_persist.get_retention_config", lambda: dict(saved))
-    monkeypatch.setattr("src.gui.services.gui_state_persist.set_retention_config", lambda c: saved.update(c))
+    monkeypatch.setattr("surveillance.server.services.gui_state_persist.get_retention_config", lambda: dict(saved))
+    monkeypatch.setattr("surveillance.server.services.gui_state_persist.set_retention_config", lambda c: saved.update(c))
     assert ret.set_policy({"on_full": "delete_oldest"})["on_full"] == "delete_oldest"
     assert ret.set_policy({"on_full": "banana"})["on_full"] == "stop"
 

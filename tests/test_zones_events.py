@@ -18,9 +18,9 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import app as flask_app  # noqa: E402
-from utils import event_log, zones_config  # noqa: E402
-from utils.track_events import EventEngine  # noqa: E402
+from surveillance.server.app import app as flask_app  # noqa: E402
+from surveillance.events import event_log, zones_config  # noqa: E402
+from surveillance.events.track_events import EventEngine  # noqa: E402
 
 
 def _region(x, y, w, h):

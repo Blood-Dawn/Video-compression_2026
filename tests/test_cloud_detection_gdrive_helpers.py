@@ -10,7 +10,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import cloud_detection as cd  # noqa: E402
+from surveillance.server.services import cloud_detection as cd  # noqa: E402
 
 KEY_A = r"Software\Google\DriveFS\PerAccountPreferences"
 KEY_B = r"Software\Google\Drive\PerAccountPreferences"

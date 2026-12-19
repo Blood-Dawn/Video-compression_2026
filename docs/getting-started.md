@@ -48,7 +48,7 @@ You can feed SVCS three ways - pick whichever matches your setup:
 - **A folder of clips** (camera exports, microSD dumps, NVR exports). Use the
   watch-folder so new files are compressed automatically:
   ```bash
-  python src/utils/watchfolder.py --watch-dir <folder> --output <out> --profile motion_events
+  python -m surveillance.media.watchfolder --watch-dir <folder> --output <out> --profile motion_events
   ```
 - **A live camera** (RTSP/ONVIF). In the dashboard, open the source panel and
   click **Discover ONVIF cameras**, or paste the camera's `rtsp://…` URL.

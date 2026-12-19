@@ -21,10 +21,10 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import device_tokens                       # noqa: E402
-from gui.auth import install_basic_auth             # noqa: E402
-from gui.routes.push_bp import push_bp              # noqa: E402
-from gui.routes.tokens_bp import tokens_bp          # noqa: E402
+from surveillance.server.security import device_tokens                       # noqa: E402
+from surveillance.server.security.auth import install_basic_auth             # noqa: E402
+from surveillance.server.routes.push_bp import push_bp              # noqa: E402
+from surveillance.server.routes.tokens_bp import tokens_bp          # noqa: E402
 
 A_ENDPOINT = "http://192.168.1.50:8080/upDEVICEA?up=1"
 B_ENDPOINT = "http://192.168.1.50:8080/upDEVICEB?up=1"

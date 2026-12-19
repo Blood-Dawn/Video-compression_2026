@@ -436,6 +436,41 @@ def _resolve_denoise(denoise, mode: str, input_source) -> str:
         return "hqdn3d"
     return ""
 
+def _segment_background(clean_background, bg_accum, first_frame, enhancer):
+    """The background a mode2 segment starts from, at the written frame size.
+
+    Prefers the learned clean plate, then the running average, then black.
+    The clean plate is always stored at source size, so it is upscaled when
+    ``enhancer`` is given (only when output is upscaled) and the sizes differ.
+    """
+    if clean_background is not None:
+        raw_bg = clean_background.copy()
+    elif bg_accum is not None:
+        raw_bg = cv2.convertScaleAbs(bg_accum)
+    else:
+        raw_bg = np.zeros_like(first_frame)
+    if enhancer is not None and raw_bg.shape[:2] != first_frame.shape[:2]:
+        return enhancer.upscale_frame(raw_bg)
+    return raw_bg
+
+
+def _frames_to_seconds(frame_count: int, fps) -> float:
+    """``frame_count`` frames as seconds, or 0.0 when fps is unknown."""
+    return (frame_count / fps) if fps and fps > 0 else 0.0
+
+
+def _refreshed_background(clean_background, current_bg_frame, enhancer, upscale):
+    """The new clean plate for an open segment, at the written frame size.
+
+    A plate that still does not match the open segment's size is ignored, so
+    the segment keeps its old background.
+    """
+    fresh = clean_background.copy()
+    if upscale and enhancer is not None:
+        fresh = enhancer.upscale_frame(fresh)
+    return fresh if fresh.shape == current_bg_frame.shape else current_bg_frame
+
+
 def run_pipeline(
     input_source,
     camera_id: str = "cam_00",
@@ -605,7 +640,7 @@ def run_pipeline(
     _frame_cache = _FrameCacheWriter(camera_id)
     log.info(f"Segment length: {segment_seconds}s ({frames_per_segment} frames)")
     log.info(f"Mode: {mode}")
-    warmup_secs = (effective_warmup / fps) if fps > 0 else 0.0
+    warmup_secs = _frames_to_seconds(effective_warmup, fps)
     log.info(f"Warmup: {effective_warmup} frames (~{warmup_secs:.1f}s)")
     if total_frames > 0:
         log.info("Source length: %d frames (~%.1fs)", total_frames,
@@ -837,7 +872,7 @@ def run_pipeline(
             _seg_all_classes.add(c)
             _seg_first_seen.setdefault(c, round(float(t_seconds), 1))
 
-    def _open_new_segment(first_frame, first_regions):
+    def _open_new_segment(first_frame, first_regions, start_frame_index: int = 0):
         """Open FFmpeg pipe for a new segment.  Returns the background frame used."""
         nonlocal segment_start_background, _seg_all_classes, _seg_colors, _seg_motion_vecs
         nonlocal _seg_first_seen
@@ -867,22 +902,20 @@ def run_pipeline(
 
         bg = None
         if mode == "mode2":
-            if last_clean_background is not None:
-                raw_bg = last_clean_background.copy()
-            elif _bg_accum is not None:
-                raw_bg = cv2.convertScaleAbs(_bg_accum)
-            else:
-                raw_bg = np.zeros_like(first_frame)
-            # If output is being upscaled, the background must match the upscaled
-            # frame dimensions. last_clean_background is always stored pre-upscale.
-            if upscale_output and enhancer is not None and last_clean_background is not None:
-                bg = enhancer.upscale_frame(raw_bg)
-            else:
-                bg = raw_bg
-            segment_start_background = bg
+            # The written frames may be upscaled; the background must match
+            # them whichever source it came from.
+            segment_start_background = _segment_background(
+                last_clean_background, _bg_accum, first_frame,
+                enhancer if upscale_output else None)
+            bg = segment_start_background
         # Pass source path so the encoder can mux audio back in after encoding.
-        # Only meaningful for file sources. Camera streams never have audio.
+        # Only file sources have audio, and only modes that keep every frame
+        # can line it up: mode1 and mode3 drop frames, so their audio would
+        # drift. The audio starts where this segment's first frame sits in
+        # the source.
         src_path = str(input_source) if isinstance(input_source, str) else None
+        mux_audio = mode in ("mode0", "mode2")
+        audio_start_s = _frames_to_seconds(start_frame_index, fps)
         encoder.begin_segment(
             frame_shape=first_frame.shape,
             fps=fps,
@@ -890,6 +923,8 @@ def run_pipeline(
             has_targets=has_targets,
             object_type=obj_type,
             source_path=src_path,
+            mux_audio=mux_audio,
+            audio_start_s=audio_start_s,
             encrypt=encrypt,
             encrypt_password=encrypt_password,
             encrypt_key_file=encrypt_key_file,
@@ -1071,7 +1106,14 @@ def run_pipeline(
                         "Warmup complete after %d frames. Encoding started.",
                         effective_warmup,
                     )
-                continue
+                # Mode 0 promises every frame, and it needs no detections to
+                # keep one, so warmup frames are written without boxes while
+                # the subtractor learns. The other modes need a trained
+                # subtractor to choose frames, so they still skip warmup.
+                if mode != "mode0":
+                    continue
+                regions = []
+                has_regions = False
             # --- END WARMUP GATE ---
 
             post_warmup_frame_count += 1
@@ -1102,7 +1144,9 @@ def run_pipeline(
             # This hides the SR latency behind decoding the next frames.
             if _enhance_executor is not None and regions:
                 _enhance_frame_counter += 1
-                is_enhance_frame = (_enhance_frame_counter % enhance_every_n) == 1
+                # Counter starts at 1, so frames 1, 1+N, 1+2N... are enhanced;
+                # N=1 means every frame (the old "% N == 1" never fired for 1).
+                is_enhance_frame = (_enhance_frame_counter - 1) % max(1, enhance_every_n) == 0
 
                 if is_enhance_frame:
                     # Collect the eligible ROIs for this frame
@@ -1162,7 +1206,9 @@ def run_pipeline(
                         last_clean_background = clean_frame_buffer[lag_index].copy()
                         _frames_since_bg = 0
                         if segment_open and current_bg_frame is not None:
-                            current_bg_frame = last_clean_background.copy()
+                            current_bg_frame = _refreshed_background(
+                                last_clean_background, current_bg_frame,
+                                enhancer, upscale_output)
                     clean_frame_streak = 0
                     clean_frame_buffer.clear()
                 else:
@@ -1203,7 +1249,7 @@ def run_pipeline(
 
             # Open a new FFmpeg pipe when we start a fresh segment
             if not segment_open:
-                current_bg_frame = _open_new_segment(frame, regions)
+                current_bg_frame = _open_new_segment(frame, regions, source_frame_index)
                 segment_open = True
 
             # Check stop before writing (avoids writing a frame when we're about to abort)

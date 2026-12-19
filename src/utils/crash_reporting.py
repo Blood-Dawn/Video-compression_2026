@@ -16,8 +16,10 @@ flow:
        SENTRY_DSN=https://<key>@o<org>.ingest.sentry.io/<project>
 
 3. PII scrubbing is enabled hard-coded - we don't ship request headers,
-   cookies, or user IPs. Only the exception type, message, traceback
-   frames, and (optional) build info travel.
+   cookies, or user IPs. Every event and breadcrumb also passes through
+   ``scrub_event``, which removes camera credentials from URLs and
+   replaces the home folder with "~" in all text, because exception
+   messages and log lines can carry both.
 
 To test locally without sending to real Sentry, you can use any DSN with
 a fake key - the SDK still produces a structured event you can see in
@@ -48,6 +50,35 @@ def _is_truthy_env(name: str) -> bool:
     """Return True if env var ``name`` is set to a truthy value."""
     value = os.environ.get(name, "").strip().lower()
     return value in ("1", "true", "yes", "on")
+
+
+def _scrub_text(text: str) -> str:
+    try:
+        from utils.redact import scrub_url_credentials
+    except ModuleNotFoundError:  # pragma: no cover - import path shim
+        from src.utils.redact import scrub_url_credentials
+    out = scrub_url_credentials(text, keep_username=False)
+    home = os.path.expanduser("~")
+    if home and home not in ("~", "/") and home in out:
+        out = out.replace(home, "~")
+    return out
+
+
+def scrub_event(event, _hint=None):
+    """Return ``event`` with every string scrubbed (Sentry before_send hook).
+
+    Walks dicts, lists and tuples, so messages, exception values, log
+    breadcrumbs and frame file paths are all covered.
+    """
+    if isinstance(event, str):
+        return _scrub_text(event)
+    if isinstance(event, dict):
+        return {k: scrub_event(v) for k, v in event.items()}
+    if isinstance(event, list):
+        return [scrub_event(v) for v in event]
+    if isinstance(event, tuple):
+        return tuple(scrub_event(v) for v in event)
+    return event
 
 
 def init_crash_reporting(
@@ -115,6 +146,10 @@ def init_crash_reporting(
             # contain file paths or video filenames the user considers
             # sensitive.
             include_local_variables=False,
+            # Exception messages and log lines can hold an RTSP URL with the
+            # camera password, or the user's home path.
+            before_send=scrub_event,
+            before_breadcrumb=scrub_event,
         )
     except Exception as exc:  # noqa: BLE001  - never let init crash startup
         _log.warning("crash_reporting: sentry init failed: %s", exc)

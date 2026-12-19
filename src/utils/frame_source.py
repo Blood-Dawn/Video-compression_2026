@@ -42,9 +42,37 @@ log = logging.getLogger(__name__)
 # FFmpeg wedged on a corrupt stream - we end the read rather than hang forever
 # (R4 Phase 6 review fix - blocking pipe read is offloaded to a reader thread).
 _FF_READ_TIMEOUT = 30.0
+_FF_MAX_SIDE = 16384
+_FF_MAX_PIXELS = 100_000_000
 
 _URL_SCHEMES = ("rtsp://", "rtsps://", "rtmp://", "http://", "https://")
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
+
+
+def _ff_frame_size_ok(w: int, h: int, path) -> bool:
+    """True for a positive frame size within the decode limits.
+
+    A file can claim any size; one frame buffer is w*h*3 bytes and up to
+    eight are queued, so absurd sizes are refused instead of killing the
+    reader thread with MemoryError.
+    """
+    if w <= 0 or h <= 0:
+        return False
+    if w > _FF_MAX_SIDE or h > _FF_MAX_SIDE or w * h > _FF_MAX_PIXELS:
+        log.warning("FrameSource: %s claims %dx%d, above the %d px limit.",
+                    Path(path).name, w, h, _FF_MAX_PIXELS)
+        return False
+    return True
+
+
+def _parse_frame_rate(raw) -> float:
+    """ffprobe's r_frame_rate ("num/den") as fps, or 25.0 if unusable."""
+    try:
+        num, _, den = str(raw).partition("/")
+        fps = (float(num) / float(den)) if float(den) else float(num)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return 25.0
+    return fps if 0 < fps <= 240 else 25.0
 
 
 class FrameSource:
@@ -288,18 +316,9 @@ class FrameSource:
             h = int(info.get("height") or 0)
         except (OSError, subprocess.SubprocessError, ValueError, KeyError):
             return False
-        if w <= 0 or h <= 0:
+        if not _ff_frame_size_ok(w, h, path):
             return False
-
-        # r_frame_rate is "num/den"; fall back to 25 fps if unparseable.
-        fps = 25.0
-        try:
-            num, _, den = str(info.get("r_frame_rate", "25/1")).partition("/")
-            fps = (float(num) / float(den)) if float(den) else float(num)
-            if not (0 < fps <= 240):
-                fps = 25.0
-        except (TypeError, ValueError, ZeroDivisionError):
-            fps = 25.0
+        fps = _parse_frame_rate(info.get("r_frame_rate", "25/1"))
         try:
             total = int(info.get("nb_frames") or 0)
         except (TypeError, ValueError):
@@ -371,6 +390,9 @@ class FrameSource:
                     got += n
                 publish(buf)
         except (OSError, ValueError):
+            publish(None)
+        except Exception:  # noqa: BLE001 - the consumer must hear the stream ended
+            log.exception("FrameSource: FFmpeg reader stopped unexpectedly.")
             publish(None)
 
     def _read_ffmpeg(self) -> tuple[bool, np.ndarray | None]:

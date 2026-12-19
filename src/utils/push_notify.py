@@ -555,9 +555,15 @@ def send_test(topic_url: str = None, token: str = None) -> "tuple[bool, str]":
     cfg = load_config()
     if topic_url is not None:
         cfg = dict(cfg)
+        saved_url = str(cfg.get("topic_url") or "").strip()
         cfg["topic_url"] = str(topic_url or "").strip()
         if token is not None:
             cfg["token"] = str(token or "").strip()
+        elif cfg["topic_url"] != saved_url:
+            # The saved token is never shown to the dashboard, so it must not
+            # be sent to a URL that was never saved either: that would let a
+            # test button read it back from a server the caller controls.
+            cfg["token"] = ""
     if not cfg.get("topic_url"):
         return False, "no topic URL is configured"
     return _post(cfg, "SVCS test", "Push is wired up. This is a test message "

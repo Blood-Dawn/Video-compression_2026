@@ -20,6 +20,9 @@ services:
       # No default: compose refuses to start until you set one in .env, so
       # the dashboard never comes up on the network with a known password.
       SVCS_DASHBOARD_PASSWORD: "${SVCS_DASHBOARD_PASSWORD:?set SVCS_DASHBOARD_PASSWORD in .env}"
+      # Host names (besides IP addresses and localhost) the dashboard answers
+      # to, comma separated. Add the name you browse to, such as nas.local.
+      SVCS_ALLOWED_HOSTS: "${SVCS_ALLOWED_HOSTS:-}"
     volumes:
       # Compressed output (mount your own storage / NAS path here).
       - ./outputs:/app/outputs

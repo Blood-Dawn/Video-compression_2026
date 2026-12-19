@@ -17,12 +17,16 @@ try:
     from gui.services.cloud_detection import _detect_cloud_root
     from pipeline.presets import list_presets, resolve_preset, PRESETS, DEFAULT_PRESET, VALID_CODECS
     from pipeline.content_detect import detect_content
+    from gui.services.path_safety import (allowed_media_roots, is_path_allowed,
+                                          redact_input_source)
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.state import (_state_lock, _status, _VALID_MODES, _VALID_BG, _VALID_DEVICES, _VALID_MODELS, _CLOUD_SUBFOLDER)
     from src.gui.logging_setup import log
     from src.gui.services.cloud_detection import _detect_cloud_root
     from src.pipeline.presets import list_presets, resolve_preset, PRESETS, DEFAULT_PRESET, VALID_CODECS
     from src.pipeline.content_detect import detect_content
+    from src.gui.services.path_safety import (allowed_media_roots, is_path_allowed,
+                                              redact_input_source)
 
 presets_bp = Blueprint("presets", __name__)
 
@@ -68,8 +72,10 @@ def api_detect_content():
         p = Path(raw).resolve()
     except (OSError, ValueError):
         return jsonify({"error": "Invalid path"}), 400
-    if not p.is_file():
-        return jsonify({"error": f"No such file: {raw}"}), 400
+    # One answer for "outside the media folders" and "missing", so the route
+    # cannot be used to probe which files exist on the host.
+    if not is_path_allowed(p, allowed_media_roots()) or not p.is_file():
+        return jsonify({"error": f"No such file in your media folders: {raw}"}), 400
 
     try:
         rec = detect_content(str(p))
@@ -198,7 +204,9 @@ def api_config_export():
     export = {
         "svcs_config_version": "1.0",
         "saved_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "input_source": str(cfg.get("input_source", "0")),
+        # A config file gets shared and backed up; never write the camera
+        # password into it. Import keeps whatever the user types.
+        "input_source": redact_input_source(str(cfg.get("input_source", "0"))),
         "camera_id": cfg.get("camera_id", "cam_00"),
         "output_dir": cfg.get("output_dir", "outputs/"),
         "mode": cfg.get("mode", "mode0"),

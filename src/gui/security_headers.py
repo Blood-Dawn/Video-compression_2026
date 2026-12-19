@@ -32,7 +32,10 @@ from flask import Flask, Response
 
 SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy": "frame-ancestors 'none'",
+    # script-src waits until the template's inline handlers move to
+    # addEventListener (S06-025); these directives break nothing today.
+    "Content-Security-Policy": ("object-src 'none'; base-uri 'none'; "
+                                "form-action 'self'; frame-ancestors 'none'"),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
 }

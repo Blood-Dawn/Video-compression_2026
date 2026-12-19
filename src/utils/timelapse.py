@@ -19,9 +19,9 @@ from pathlib import Path
 import subprocess
 
 try:
-    from utils.ffmpeg import ffmpeg_path
+    from utils.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS
 except ModuleNotFoundError:  # pragma: no cover - import path shim
-    from src.utils.ffmpeg import ffmpeg_path
+    from src.utils.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS
 
 # Playback-speed multiplier bounds. MIN keeps this a real timelapse (not a
 # no-op copy); MAX keeps a pathological value from collapsing a long clip to
@@ -69,7 +69,7 @@ def make_timelapse(input_path, output_path, speed=DEFAULT_SPEED, timeout=600):
     out.parent.mkdir(parents=True, exist_ok=True)
 
     cmd = [
-        ffmpeg_path(), "-y", "-i", str(src),
+        ffmpeg_path(), "-y", *LOCAL_INPUT_PROTOCOLS, "-i", str(src),
         "-an",
         "-vf", f"setpts=PTS/{speed}",
         "-c:v", "libx264", "-crf", "28", "-preset", "veryfast",

@@ -29,6 +29,7 @@ Author: Bloodawn (KheivenD), 2026-06-03 (M-CAM TASK 1 - ONVIF discovery).
 
 from __future__ import annotations
 
+import ipaddress
 import socket
 import time
 import uuid
@@ -111,6 +112,28 @@ def _parse_scopes(scopes_text: str) -> tuple[str, str, str, list[str]]:
     return unq(name), unq(hardware), unq(location), scopes
 
 
+def _trusted_host(advertised: str, source_ip: str | None) -> str:
+    """Pick the address to treat as the camera.
+
+    The XAddr comes from an unauthenticated multicast reply, so any LAN host
+    can claim a camera lives at a public server. The advertised host is kept
+    only when it is the sender itself or a private or link-local IP (a
+    multi-homed camera); otherwise the sender's IP is used, so the RTSP URL
+    and the credentials typed for it never leave the local network.
+    """
+    if not source_ip:
+        return advertised
+    if not advertised or advertised == source_ip:
+        return source_ip
+    try:
+        ip = ipaddress.ip_address(advertised)
+    except ValueError:
+        return source_ip
+    if (ip.is_private or ip.is_link_local) and not ip.is_loopback:
+        return advertised
+    return source_ip
+
+
 def parse_probe_matches(xml_data, source_ip: str | None = None) -> list[OnvifDevice]:
     """Parse a WS-Discovery ProbeMatch(es) SOAP body into OnvifDevice objects.
 
@@ -145,7 +168,7 @@ def parse_probe_matches(xml_data, source_ip: str | None = None) -> list[OnvifDev
 
         # One device per first XAddr; host parsed from it (fallback to source_ip).
         xaddr = xaddrs[0]
-        host = urlsplit(xaddr).hostname or (source_ip or "")
+        host = _trusted_host(urlsplit(xaddr).hostname or "", source_ip)
         devices.append(OnvifDevice(
             address=host, xaddr=xaddr, name=name, hardware=hardware,
             location=location, endpoint=endpoint, scopes=scopes,

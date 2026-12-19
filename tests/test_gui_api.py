@@ -769,8 +769,11 @@ class TestApiPlateReader:
         resp = client.post("/api/enhance/plates", json={"file_path": str(bogus)})
         assert resp.status_code == 404
 
-    def test_run_rejects_enc_files(self, client, tmp_path):
+    def test_run_rejects_enc_files(self, client, tmp_path, monkeypatch):
         """Encrypted segments must be decrypted by the operator first."""
+        # The plate routes only read files inside the media folders.
+        import gui.routes.plates_bp as _pb
+        monkeypatch.setattr(_pb, "allowed_media_roots", lambda: [tmp_path])
         enc = tmp_path / "fake.mp4.enc"
         enc.write_bytes(b"\x00" * 64)
         resp = client.post("/api/enhance/plates", json={"file_path": str(enc)})
@@ -813,7 +816,10 @@ class TestApiEnhanceBenchmark:
                                  "roi_box": [0, 0, 10, 10]})
         assert resp.status_code == 404
 
-    def test_rejects_enc_files(self, client, tmp_path):
+    def test_rejects_enc_files(self, client, tmp_path, monkeypatch):
+        # The plate routes only read files inside the media folders.
+        import gui.routes.plates_bp as _pb
+        monkeypatch.setattr(_pb, "allowed_media_roots", lambda: [tmp_path])
         enc = tmp_path / "a.mp4.enc"
         enc.write_bytes(b"\x00")
         resp = client.post("/api/enhance/benchmark",

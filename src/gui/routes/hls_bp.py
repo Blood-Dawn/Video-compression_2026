@@ -12,6 +12,7 @@ encoding so the live stream shows the same green ROI boxes as the demo output.
 The worker and its rebindable handles live in gui.services.hls_runner.
 """
 
+import re
 import threading
 import subprocess
 import time
@@ -24,17 +25,22 @@ try:
     from gui.services.cloud_detection import _default_output_dir
     from gui.services import hls_runner as _hls_runner
     from gui.services.hls_runner import _hls_dir_for, _hls_annotator_thread
-    from gui.services.path_safety import is_safe_input_source, redact_input_source
+    from gui.services.path_safety import (allowed_media_roots, confine_to_allowed,
+                                          is_safe_input_source, redact_input_source)
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.state import (_hls_lock, _hls_state, _hls_frame_ts_dq, _hls_segment_latencies)
     from src.gui.logging_setup import log
     from src.gui.services.cloud_detection import _default_output_dir
     from src.gui.services import hls_runner as _hls_runner
     from src.gui.services.hls_runner import _hls_dir_for, _hls_annotator_thread
-    from src.gui.services.path_safety import (is_safe_input_source,
-                                              redact_input_source)
+    from src.gui.services.path_safety import (allowed_media_roots, confine_to_allowed,
+                                              is_safe_input_source, redact_input_source)
 
 hls_bp = Blueprint("hls", __name__)
+
+# camera_id becomes a folder name and part of the playlist URL, so it may not
+# carry separators or dots. Same rule as the events routes.
+_CAMERA_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 @hls_bp.route("/api/hls/start", methods=["POST"])
 def api_hls_start():
@@ -62,9 +68,20 @@ def api_hls_start():
     if not _ok:
         return jsonify({"error": f"input_source not allowed: {_why}"}), 400
     camera_id = str(data.get("camera_id", "cam_00")).strip()
+    if not _CAMERA_ID_RE.match(camera_id):
+        return jsonify({"error": "camera_id may use only letters, digits, _ and - "
+                                 "(at most 64 characters)"}), 400
     # HLS chunks land next to saved segments, in the chosen output folder.
     # Author: Bloodawn (KheivenD), 2026-05-02.
     output_dir = str(data.get("output_dir", "")).strip() or _default_output_dir()
+    # The start step deletes *.ts and *.m3u8 in the stream folder, so the
+    # folder must be one of the user's media folders, not any path a device
+    # token holder names.
+    try:
+        output_dir = str(confine_to_allowed(output_dir, allowed_media_roots()))
+    except ValueError:
+        return jsonify({"error": "output_dir must be inside one of your media folders. "
+                                 "Choose the output folder in Settings first."}), 400
     mode_label = str(data.get("mode", "Mode 0")).strip()
 
     hls_dir = _hls_dir_for(camera_id, output_dir)
@@ -115,7 +132,8 @@ def api_hls_start():
     )
     _hls_runner._hls_thread.start()
 
-    log.info("HLS annotator started: %s -> %s/playlist.m3u8", input_source, hls_dir)
+    log.info("HLS annotator started: %s -> %s/playlist.m3u8",
+             redact_input_source(input_source), hls_dir)
     return jsonify({"ok": True, "playlist_url": playlist_url})
 
 

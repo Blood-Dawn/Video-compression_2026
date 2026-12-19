@@ -90,6 +90,22 @@ def _clamp_float_or_none(value, lo: float, hi: float):
         return None
 
 
+def _public_config(cfg: dict) -> dict:
+    """A copy of a pipeline config that is safe to send to any client.
+
+    Device tokens can read /api/status, and a token is a weaker credential
+    than the dashboard password. The encryption password is dropped (only
+    whether one was set survives), and the camera password in an RTSP
+    input_source is redacted.
+    """
+    out = dict(cfg)
+    if "encrypt_password" in out:
+        out["encrypt_password_set"] = bool(out.pop("encrypt_password"))
+    if out.get("input_source") is not None:
+        out["input_source"] = redact_input_source(out["input_source"])
+    return out
+
+
 @pipeline_bp.route("/api/status")
 def api_status():
     with _state_lock:
@@ -109,14 +125,11 @@ def api_status():
             remaining_frames = max(0, total - fc)
             eta_seconds = round(remaining_frames / fps, 0) if fps and fps > 0 else None
 
-    # input_source can be an RTSP URL carrying the camera's password. The
-    # snapshot is a shallow copy, so copy config before redacting or this would
-    # scrub the URL the running pipeline needs.
-    cfg = snap.get("config")
-    if isinstance(cfg, dict) and cfg.get("input_source") is not None:
-        cfg = dict(cfg)
-        cfg["input_source"] = redact_input_source(cfg["input_source"])
-        snap["config"] = cfg
+    # The snapshot is a shallow copy, so the config dicts are copied before
+    # scrubbing; the running pipeline still needs the real values.
+    for key in ("config", "last_config"):
+        if isinstance(snap.get(key), dict):
+            snap[key] = _public_config(snap[key])
 
     return jsonify({
         **snap,
@@ -348,7 +361,7 @@ def api_start():
         _pipeline_runner._pipeline_thread = worker
     worker.start()
 
-    return jsonify({"ok": True, "job_id": config["job_id"], "config": config})
+    return jsonify({"ok": True, "job_id": config["job_id"], "config": _public_config(config)})
 
 
 @pipeline_bp.route("/api/stop", methods=["POST"])

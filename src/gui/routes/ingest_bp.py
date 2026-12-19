@@ -41,7 +41,7 @@ try:
     from gui.logging_setup import log
     from gui.services import upload_sources as _upload_sources
     from gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
-    from utils.ffmpeg import ffprobe_path
+    from utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
     from utils.paths import data_dir
     from utils import upload_limits as _limits
 except ModuleNotFoundError:  # pragma: no cover - import path shim
@@ -50,7 +50,7 @@ except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.logging_setup import log
     from src.gui.services import upload_sources as _upload_sources
     from src.gui.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
-    from src.utils.ffmpeg import ffprobe_path
+    from src.utils.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
     from src.utils.paths import data_dir
     from src.utils import upload_limits as _limits
 
@@ -162,7 +162,7 @@ def _verify_video(path: Path) -> bool:
     """ffprobe decode check, same bar every other ingest path applies."""
     try:
         proc = subprocess.run(
-            [ffprobe_path(), "-v", "error", "-select_streams", "v:0",
+            [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-select_streams", "v:0",
              "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],
             capture_output=True, text=True, timeout=30,
         )

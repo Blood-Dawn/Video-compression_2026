@@ -38,7 +38,7 @@ from flask import Blueprint, jsonify, request, send_file
 try:
     from gui.logging_setup import log
     from gui.services.cloud_detection import _default_output_dir
-    from utils.ffmpeg import ffmpeg_path, ffprobe_path
+    from utils.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS
     from utils import paths as _paths
     from utils import compressed_index as _cidx
     from gui.services import path_safety as _ps
@@ -46,7 +46,7 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.logging_setup import log
     from src.gui.services.cloud_detection import _default_output_dir
-    from src.utils.ffmpeg import ffmpeg_path, ffprobe_path
+    from src.utils.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS
     from src.utils import paths as _paths
     from src.utils import compressed_index as _cidx
     from src.gui.services import path_safety as _ps
@@ -581,7 +581,7 @@ def api_library_meta():
     meta = {"name": p.name, "path": str(p), "size": p.stat().st_size}
     try:
         out = subprocess.run(
-            [ffprobe_path(), "-v", "error",
+            [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error",
              "-select_streams", "v:0",
              "-show_entries", "stream=width,height,r_frame_rate,codec_name:format=duration",
              "-of", "default=noprint_wrappers=1:nokey=0", str(p)],
@@ -616,7 +616,7 @@ def api_library_thumb():
         for ss in ("1", "0"):  # try 1s in, then the very first frame
             try:
                 r = subprocess.run(
-                    [ffmpeg_path(), "-y", "-ss", ss, "-i", str(p),
+                    [ffmpeg_path(), "-y", "-ss", ss, *LOCAL_INPUT_PROTOCOLS, "-i", str(p),
                      "-frames:v", "1", "-vf", "scale=320:-2", str(thumb)],
                     capture_output=True, timeout=30,
                 )

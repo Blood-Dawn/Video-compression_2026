@@ -365,7 +365,9 @@ def _cached_listing(folder: Path, recursive: bool, force: bool = False) -> dict:
             hit = _lib_cache.get(key)
             # Built by another request while this one waited: use it, even
             # for a forced refresh, since it started after this was asked.
-            if hit and hit["at"] >= asked:
+            # Strictly later: on Windows the clock ticks about every 15 ms, so
+            # an earlier build can share this request's timestamp.
+            if hit and hit["at"] > asked:
                 return hit
             hit = _fresh()
             if hit:

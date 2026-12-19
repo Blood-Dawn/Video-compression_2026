@@ -66,7 +66,15 @@ _NOT_A_CAMERA_ID = (set(_STOPWORDS) | set(_CLASS_WORDS) | set(_COLOR_WORDS) | se
 # 2026-03-15T21:30:00Z. strftime() reads only the second form (it returns NULL
 # for the first), so every time filter works on a normalized compact string.
 _TS = "replace(replace(replace(timestamp, '-', ''), ':', ''), ' ', 'T')"
-_HOUR_EXPR = f"CAST(substr({_TS}, 10, 2) AS INTEGER)"
+# Timestamps are UTC, but "after 9pm" and "today" mean the viewer's local
+# clock. SQLite's 'localtime' modifier converts with the server's time zone
+# (DST included), so hour and date filters compare local values.
+_ISO_UTC = (f"substr({_TS}, 1, 4) || '-' || substr({_TS}, 5, 2) || '-' || "
+            f"substr({_TS}, 7, 2) || ' ' || substr({_TS}, 10, 2) || ':' || "
+            f"substr({_TS}, 12, 2) || ':' || substr({_TS}, 14, 2)")
+_LOCAL = f"datetime({_ISO_UTC}, 'localtime')"
+_HOUR_EXPR = f"CAST(strftime('%H', {_LOCAL}) AS INTEGER)"
+_LOCAL_DAY = f"strftime('%Y%m%d', {_LOCAL})"
 
 
 def _to_24h(hour: int, ampm: str | None) -> int:
@@ -114,7 +122,7 @@ def _parse_dates(text: str, clauses: list, params: list, explain: dict) -> str:
     # so a date is a simple prefix match on the bound value.
     m = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
     if m:
-        clauses.append(f"{_TS} LIKE ? || '%'")
+        clauses.append(f"{_LOCAL_DAY} = ?")
         params.append(m.group(1).replace("-", ""))
         explain["date"] = m.group(1)
         text = text.replace(m.group(0), " ")
@@ -122,14 +130,14 @@ def _parse_dates(text: str, clauses: list, params: list, explain: dict) -> str:
     if m:
         n = int(m.group(1)) if m.group(1).isdigit() else 7
         since = (date.today() - timedelta(days=max(n - 1, 0))).isoformat()
-        clauses.append(f"{_TS} >= ?")
+        clauses.append(f"{_LOCAL_DAY} >= ?")
         params.append(since.replace("-", ""))
         explain["since"] = since
         text = text.replace(m.group(0), " ")
     for word, delta in (("today", 0), ("yesterday", 1)):
         if re.search(rf"\b{word}\b", text):
             day = (date.today() - timedelta(days=delta)).isoformat()
-            clauses.append(f"{_TS} LIKE ? || '%'")
+            clauses.append(f"{_LOCAL_DAY} = ?")
             params.append(day.replace("-", ""))
             explain["date"] = day
             text = re.sub(rf"\b{word}\b", " ", text)

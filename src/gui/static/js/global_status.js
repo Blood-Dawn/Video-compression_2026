@@ -20,7 +20,10 @@ function toggleGlobalStatus() {
   const open = !drawer.classList.contains("open");
   drawer.classList.toggle("open", open);
   document.body.classList.toggle("global-drawer-open", open);
-  if (btn) btn.classList.toggle("lit", open);
+  if (btn) {
+    btn.classList.toggle("lit", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
   if (open) {
     const term = document.getElementById("global-log-terminal");
     if (term) term.scrollTop = term.scrollHeight;

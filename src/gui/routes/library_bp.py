@@ -41,6 +41,7 @@ try:
     from utils import paths as _paths
     from utils import compressed_index as _cidx
     from gui.services import path_safety as _ps
+    from gui.auth import SCHEME_BEARER, current_auth_scheme
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.logging_setup import log
     from src.gui.services.cloud_detection import _default_output_dir
@@ -48,6 +49,7 @@ except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.utils import paths as _paths
     from src.utils import compressed_index as _cidx
     from src.gui.services import path_safety as _ps
+    from src.gui.auth import SCHEME_BEARER, current_auth_scheme
 
 library_bp = Blueprint("library", __name__)
 
@@ -96,16 +98,24 @@ def _resolve_folder(raw: str) -> Path:
     return Path(_default_output_dir())
 
 
-def _safe_video(raw: str, context_folder: str = ""):
+def _is_fs_root(p: Path) -> bool:
+    """True for "/" or a drive root such as "C:\\": never a library folder."""
+    return p.parent == p
+
+
+def _safe_video(raw: str, context_folder: str = "", destructive: bool = False):
     """Resolve a video path; return Path if it is an existing video file, else None.
 
     ``context_folder`` is the folder the client is browsing. Clients share the
     server-global "last library folder" that allowed_media_roots() derives
     from, so when the desktop browses elsewhere a phone's listed paths would
-    fall out of the allowed set mid-session. An authenticated client can
-    already make any folder the library root via /api/library/videos?folder=,
-    so honoring it per request grants nothing new. The path must still be a
-    real video file strictly inside that folder.
+    fall out of the allowed set mid-session, so reads honor it. The path must
+    still be a real video file strictly inside that folder, and a filesystem
+    root is never accepted as one.
+
+    ``destructive`` (delete, restore, purge) ignores the context folder: a
+    client-named folder must not decide which files can be moved or erased
+    (cleanup review S08-010), and a root such as "/" never counts.
     """
     raw = (raw or "").strip()
     if not raw:
@@ -123,13 +133,16 @@ def _safe_video(raw: str, context_folder: str = ""):
         return None
     if not is_video:
         return None
-    if _ps.is_path_allowed(p, _ps.allowed_media_roots()):
+    roots = [r for r in _ps.allowed_media_roots() if not _is_fs_root(Path(r))]
+    if _ps.is_path_allowed(p, roots):
         return p
+    if destructive:
+        return None
     ctx = (context_folder or "").strip()
     if ctx:
         try:
             root = Path(ctx).resolve()
-            if root.is_dir():
+            if root.is_dir() and not _is_fs_root(root):
                 p.relative_to(root)  # ValueError if p is not inside root
                 return p
         except (OSError, ValueError):
@@ -398,12 +411,15 @@ def api_library_videos():
         return jsonify({"folder": str(folder), "exists": False,
                         "total": 0, "videos": []})
 
-    # Remember the folder so the Library reopens there.
-    try:
-        from gui.services.gui_state_persist import set_library_folder
-    except ModuleNotFoundError:  # pragma: no cover - import path shim
-        from src.gui.services.gui_state_persist import set_library_folder
-    set_library_folder(str(folder))
+    # Remember the folder so the Library reopens there. The remembered folder
+    # becomes a media root for every client, so a phone browsing does not move
+    # it and a filesystem root is never remembered (cleanup review S08-011).
+    if current_auth_scheme() != SCHEME_BEARER and not _is_fs_root(folder):
+        try:
+            from gui.services.gui_state_persist import set_library_folder
+        except ModuleNotFoundError:  # pragma: no cover - import path shim
+            from src.gui.services.gui_state_persist import set_library_folder
+        set_library_folder(str(folder))
 
     # Recurse by default so a parent folder finds nested clips (the walk is
     # capped). ``recursive=0`` lists the top level only.
@@ -619,13 +635,14 @@ def _safe_enc(raw: str, context_folder: str = ""):
             return None
     except (OSError, ValueError):
         return None
-    if _ps.is_path_allowed(p, _ps.allowed_media_roots()):
+    roots = [r for r in _ps.allowed_media_roots() if not _is_fs_root(Path(r))]
+    if _ps.is_path_allowed(p, roots):
         return p
     ctx = (context_folder or "").strip()
     if ctx:
         try:
             root = Path(ctx).resolve()
-            if root.is_dir():
+            if root.is_dir() and not _is_fs_root(root):
                 p.relative_to(root)
                 return p
         except (OSError, ValueError):
@@ -725,6 +742,9 @@ def api_library_delete():
     the Library listing skips that folder. The compressed index entry for a
     moved output is dropped so a source can be compressed again.
     """
+    denied = _refuse_device_token()
+    if denied:
+        return denied
     data = request.get_json(silent=True)
     if not data or not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object"}), 400
@@ -737,7 +757,7 @@ def api_library_delete():
 
     moved, failed = [], []
     for raw in paths:
-        p = _safe_video(raw if isinstance(raw, str) else "", folder)
+        p = _safe_video(raw if isinstance(raw, str) else "", folder, destructive=True)
         if p is None:
             failed.append({"path": raw if isinstance(raw, str) else "",
                            "error": "not a video file"})
@@ -774,9 +794,20 @@ def api_library_delete():
 _TRASH_LIST_CAP = 2000
 
 
+def _refuse_device_token():
+    """403 for a paired phone's token on routes that move or erase files.
+
+    The phone app never deletes; only the dashboard password may.
+    """
+    if current_auth_scheme() == SCHEME_BEARER:
+        return jsonify({"error": "Deleting videos needs the dashboard password, "
+                                 "not a device token."}), 403
+    return None
+
+
 def _safe_trashed(raw, context_folder: str = ""):
     """Like _safe_video, but the file must sit directly inside a trash folder."""
-    p = _safe_video(raw if isinstance(raw, str) else "", context_folder)
+    p = _safe_video(raw if isinstance(raw, str) else "", context_folder, destructive=True)
     if p is None or p.parent.name != TRASH_DIRNAME:
         return None
     return p
@@ -848,6 +879,9 @@ def _trash_batch(data):
 @library_bp.route("/api/library/trash/restore", methods=["POST"])
 def api_library_trash_restore():
     """Move trashed videos back next to where they were. Never overwrites."""
+    denied = _refuse_device_token()
+    if denied:
+        return denied
     paths, folder, err = _trash_batch(request.get_json(silent=True))
     if err:
         return err
@@ -879,6 +913,9 @@ def api_library_trash_restore():
 @library_bp.route("/api/library/trash/purge", methods=["POST"])
 def api_library_trash_purge():
     """Erase trashed videos for good. Needs ``"confirm": true`` in the body."""
+    denied = _refuse_device_token()
+    if denied:
+        return denied
     data = request.get_json(silent=True)
     paths, folder, err = _trash_batch(data)
     if err:

@@ -67,7 +67,11 @@ def _contain_the_side_effects(tmp_path, monkeypatch):
     from gui import state as gui_state
 
     d = tmp_path / "state"
-    d.mkdir()
+    # exist_ok: the pipeline and HLS threads that /api/start and
+    # /api/hls/start leave running from earlier parametrized cases can race
+    # this setup on Windows (WinError 183 seen on CI). The folder is still a
+    # fresh one inside this test's own tmp_path.
+    d.mkdir(exist_ok=True)
     monkeypatch.setattr(paths_mod, "data_dir", lambda: d)
 
     with gui_state._state_lock:

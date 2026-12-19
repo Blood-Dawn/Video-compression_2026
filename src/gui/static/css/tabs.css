@@ -348,3 +348,9 @@ body.svcs-advanced #simple-home { display: none; }
 .phone-toast-title { font-family: var(--mono); color: var(--cyan, #38bdf8); font-size: 0.85rem; margin-bottom: 0.2rem; }
 .phone-toast-name { color: var(--text); font-size: 0.8rem; word-break: break-all; margin-bottom: 0.5rem; }
 .phone-toast-row { display: flex; gap: 0.4rem; }
+
+/* In-app folder browser rows (library.js _lbNavigate): real buttons, so
+   hover and keyboard focus look the same and Tab reaches every row. */
+.x-dirrow { display: block; width: 100%; text-align: left; padding: 4px 6px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.x-dirrow:hover, .x-dirrow:focus-visible { background: var(--surface3); }
+.x-dirrow:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }

@@ -43,6 +43,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.ui.PlayerView
+import org.svcs.mobile.security.InputSafety
 import org.svcs.mobile.ui.theme.SvcsAmber
 import org.svcs.mobile.ui.theme.SvcsBorder
 import org.svcs.mobile.ui.theme.SvcsGreen
@@ -138,7 +139,8 @@ fun LiveScreen(vm: LiveViewModel) {
                 }
                 st.sourceLabel?.takeIf { it.isNotBlank() }?.let {
                     Text(
-                        it,
+                        // Never draw a camera password on screen.
+                        InputSafety.redactCameraUrl(it),
                         style = MaterialTheme.typography.bodyMedium,
                         color = SvcsTextDim,
                         maxLines = 1,

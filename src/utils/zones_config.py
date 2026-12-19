@@ -26,8 +26,13 @@ Author: Bloodawn (KheivenD), 2026-08-17 (R5 TASKS 5.6/5.7).
 from __future__ import annotations
 
 import json
+import logging
+import os
+import tempfile
 import threading
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 try:
     from utils.paths import state_file
@@ -42,12 +47,52 @@ def _config_path(path_override: Path | None = None) -> Path:
     return Path(path_override) if path_override else state_file(_FILE_NAME)
 
 
-def _load_all(path_override: Path | None = None) -> dict:
+def _load_all(path_override: Path | None = None, *, quarantine: bool = False) -> dict:
+    """Every camera's config. A missing file is empty.
+
+    An unreadable or corrupt file is logged. With quarantine (the save path)
+    it is moved aside to zones_config.json.bad first, so the next save cannot
+    silently replace every other camera's zones with one camera's.
+    """
     p = _config_path(path_override)
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as exc:
+        data = None
+        reason = exc
+    else:
+        reason = "top level is not an object"
+    if isinstance(data, dict):
+        return data
+    log.warning("Zones config %s is unreadable (%s).", p, reason)
+    if quarantine:
+        bad = p.with_name(p.name + ".bad")
+        try:
+            os.replace(p, bad)
+            log.warning("Kept the unreadable zones config as %s and started a new one.", bad)
+        except OSError as exc:
+            raise OSError(f"zones config {p} is unreadable and could not be moved aside: {exc}") from exc
+    return {}
+
+
+def _write_atomic(p: Path, text: str) -> None:
+    """Write text to p through a temp file in the same folder and a rename,
+    so a crash or full disk never leaves a half-written config."""
+    fd, tmp = tempfile.mkstemp(prefix=p.name + ".", suffix=".tmp", dir=str(p.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, p)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def load_camera_config(camera_id: str, path_override: Path | None = None) -> dict:
@@ -106,11 +151,11 @@ def save_camera_config(camera_id: str, cfg: dict,
                              if str(c).strip()][:20]
 
     with _lock:
-        data = _load_all(path_override)
+        data = _load_all(path_override, quarantine=True)
         data[str(camera_id)] = clean
         p = _config_path(path_override)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        _write_atomic(p, json.dumps(data, indent=2))
     return clean
 
 

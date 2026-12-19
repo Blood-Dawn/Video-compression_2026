@@ -1,10 +1,10 @@
-// src/lib/supabase.js — the one Supabase client the whole app shares.
+// src/lib/supabase.js: the one Supabase client the whole app shares.
 //
 // Only the anon/public key ever lives here. It can only do what the RLS
 // policies in supabase/schema.sql allow an authenticated user to do: read
 // their own profile, read their own jobs (or all jobs, if their role is
 // 'admin'), and manage their own ingest tokens. It can never read another
-// user's jobs, and it can never write to the jobs table at all — that
+// user's jobs, and it can never write to the jobs table at all. That
 // table only accepts inserts from the ingest-job Edge Function's
 // service-role key, which this file never sees.
 import { createClient } from "@supabase/supabase-js";

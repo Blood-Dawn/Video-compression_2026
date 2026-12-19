@@ -3,6 +3,7 @@ package org.svcs.mobile.update
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -17,7 +18,6 @@ import okhttp3.Request
 import org.svcs.mobile.BuildConfig
 import java.io.File
 import java.io.FileOutputStream
-import java.security.MessageDigest
 
 enum class UpdatePhase { IDLE, CHECKING, DOWNLOADING, VERIFYING, READY, ERROR }
 
@@ -132,6 +132,15 @@ class UpdateManager(context: Context) {
     }
 
     private fun downloadAndVerify(url: String, name: String, checksumUrl: String?) {
+        if (!UpdateSafety.isSafeAssetName(name) || !UpdateSafety.isAllowedUrl(url) ||
+            (checksumUrl != null && !UpdateSafety.isAllowedUrl(checksumUrl))
+        ) {
+            update {
+                it.copy(phase = UpdatePhase.ERROR, error =
+                    "Refusing this update: it does not come over https from GitHub.")
+            }
+            return
+        }
         val dir = File(appContext.getExternalFilesDir(null), "updates").apply { mkdirs() }
         val dest = File(dir, name)
         val tmp = File(dir, "$name.part")
@@ -143,6 +152,14 @@ class UpdateManager(context: Context) {
                     update {
                         it.copy(phase = UpdatePhase.ERROR,
                             error = "Download failed: HTTP ${resp.code}")
+                    }
+                    return
+                }
+                // Redirects are followed, so check where the bytes really came from.
+                if (!UpdateSafety.isAllowedUrl(resp.request.url.toString())) {
+                    update {
+                        it.copy(phase = UpdatePhase.ERROR,
+                            error = "Download was redirected away from GitHub; refused.")
                     }
                     return
                 }
@@ -194,9 +211,7 @@ class UpdateManager(context: Context) {
             return
         }
 
-        val actual = sha256(dest)
-        if (!actual.equals(expected, ignoreCase = true)) {
-            dest.delete()
+        if (UpdateSafety.verifyAndKeep(dest, expected) != UpdateSafety.Verdict.OK) {
             update {
                 it.copy(phase = UpdatePhase.ERROR, error =
                     "Checksum mismatch - the downloaded file does not match " +
@@ -211,24 +226,40 @@ class UpdateManager(context: Context) {
     private fun fetchChecksum(url: String, fileName: String): String? = try {
         val req = Request.Builder().url(url).build()
         client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) null
+            if (!resp.isSuccessful || !UpdateSafety.isAllowedUrl(resp.request.url.toString())) null
             else ChecksumParser.findSha256(resp.body?.string().orEmpty(), fileName)
         }
     } catch (e: Exception) {
         null
     }
 
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                digest.update(buf, 0, n)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+    /** SHA-256 of each certificate that signs the installed app right now. */
+    private fun installedSigners(): Set<String> = try {
+        val info = appContext.packageManager.getPackageInfo(
+            appContext.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val si = info.signingInfo
+        when {
+            si == null -> emptyArray<Signature>()
+            si.hasMultipleSigners() -> si.apkContentsSigners
+            else -> si.signingCertificateHistory.takeLast(1).toTypedArray()
+        }.orEmpty().map { UpdateSafety.sha256Hex(it.toByteArray()) }.toSet()
+    } catch (e: Exception) {
+        emptySet()
+    }
+
+    /** SHA-256 of every certificate in the APK's signing history. */
+    private fun apkSigners(apk: File): Set<String> = try {
+        @Suppress("DEPRECATION")
+        val info = appContext.packageManager.getPackageArchiveInfo(
+            apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
+        val si = info?.signingInfo
+        when {
+            si == null -> emptyArray<Signature>()
+            si.hasMultipleSigners() -> si.apkContentsSigners
+            else -> si.signingCertificateHistory
+        }.orEmpty().map { UpdateSafety.sha256Hex(it.toByteArray()) }.toSet()
+    } catch (e: Exception) {
+        emptySet()
     }
 
     /** True if this app can already silently install a package - if not,
@@ -261,6 +292,15 @@ class UpdateManager(context: Context) {
             update {
                 it.copy(phase = UpdatePhase.ERROR,
                     error = "No verified update is ready to install.")
+            }
+            return false
+        }
+        if (!UpdateSafety.sameSigner(installedSigners(), apkSigners(apk))) {
+            apk.delete()
+            update {
+                it.copy(phase = UpdatePhase.ERROR, apkFile = null, error =
+                    "This APK is not signed by the same key as the installed app. " +
+                        "It has been discarded.")
             }
             return false
         }

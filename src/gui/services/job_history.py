@@ -20,14 +20,15 @@ Author: Bloodawn (KheivenD), 2026-07-04 (R4 Phase 1 - job history).
 from __future__ import annotations
 
 import json
-import re
 import threading
 import time
 
 try:
     from utils import paths as _paths
+    from utils.redact import scrub_url_credentials
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.utils import paths as _paths
+    from src.utils.redact import scrub_url_credentials
 
 # Keep the log bounded; 100 finished runs is far more than the UI ever shows.
 _MAX_JOBS = 100
@@ -38,13 +39,10 @@ _jobs_lock = threading.Lock()
 # Credentials embedded in stream URLs (rtsp://user:pass@host/...) can surface
 # in exception text (cv2/FFmpeg echo the URL) and in labels. Scrub them before
 # anything is persisted to disk: the history file is plaintext app data.
-_CRED_URL_RE = re.compile(r"(\w[\w+.-]*://)([^/@\s]+)@")
-
-
 def _scrub_credentials(text: str | None) -> str | None:
     if not text:
         return text
-    return _CRED_URL_RE.sub(r"\1***@", str(text))
+    return scrub_url_credentials(text, keep_username=False)
 
 
 def _jobs_file():

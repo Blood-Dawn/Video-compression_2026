@@ -23,9 +23,13 @@ function _libStatus(msg) {
 
 function _enc(p) { return encodeURIComponent(p); }
 
+// Escapes for both element text and double or single quoted attribute values.
+// File names are attacker influenced (a paired phone chooses upload names, and
+// quotes are legal in names on Linux and macOS), so quotes must be escaped too.
 function _esc(s) {
   return String(s == null ? "" : s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 function _fmtSize(bytes) {
@@ -300,8 +304,14 @@ function _renderLibrary(list) {
 
     const chk = document.createElement("label");
     chk.className = "x-check";
-    chk.innerHTML = '<input type="checkbox" aria-label="Select ' + _esc(v.name) + '"/><span aria-hidden="true"></span>';
-    const cb = chk.querySelector("input");
+    // Built with DOM calls so the file name is never parsed as markup.
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.setAttribute("aria-label", "Select " + v.name);
+    chk.appendChild(cb);
+    const mark = document.createElement("span");
+    mark.setAttribute("aria-hidden", "true");
+    chk.appendChild(mark);
     cb.checked = sel.has(v.path);
     cb.addEventListener("click", (e) => e.stopPropagation());
     cb.addEventListener("change", () => {
@@ -558,12 +568,13 @@ async function _lbNavigate(path) {
   if (listEl) {
     listEl.innerHTML = "";
     (data.dirs || []).forEach((d) => {
-      const row = document.createElement("div");
-      row.style.cssText = "padding:4px 6px;cursor:pointer;border-radius:3px;";
+      // A real button: reachable by Tab, opened with Enter or Space, and
+      // styled for hover and focus in the stylesheet (.x-dirrow).
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "x-dirrow";
       row.textContent = (data.is_root ? "" : "[dir] ") + d.name;
-      row.onmouseover = () => row.style.background = "var(--surface3)";
-      row.onmouseout = () => row.style.background = "transparent";
-      row.onclick = () => _lbNavigate(d.path);
+      row.addEventListener("click", () => _lbNavigate(d.path));
       listEl.appendChild(row);
     });
     if (!(data.dirs || []).length) {
@@ -576,33 +587,36 @@ async function browseFolderInto(inputId, onUse) {
   // Lands the chosen path in whatever <input> the caller names and,
   // optionally, runs a callback afterward (Setup's folder fields use it
   // without triggering a Library reload). Tries the host's NATIVE folder
-  // picker first and falls back to the in-app server-side browser when that
-  // is unreachable (e.g. a remote/headless server).
+  // picker first and falls back to the in-app server-side browser when the
+  // server reports no dialog could be shown or cannot be reached.
+  let data = null;
   try {
-    const data = await (await fetch("/api/library/browse_folder")).json();
-    if (data && data.path) {
-      const el = document.getElementById(inputId);
-      if (el) {
-        el.value = data.path;
-        // Fields like setup-output-dir keep another field in sync via an
-        // 'input' listener; a value set from JS doesn't fire that on its
-        // own, so dispatch one explicitly.
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      if (typeof onUse === "function") onUse(data.path);
-    }
-    // An empty path means the user cancelled the dialog: do nothing.
-    return;
+    data = await (await fetch("/api/library/browse_folder")).json();
   } catch (e) {
-    // Native picker unavailable: fall back to the in-app folder browser so a
-    // remote user is never stuck.
+    data = { error: "unreachable" };
+  }
+  // The server says when no native dialog could be shown (remote client,
+  // headless host, frozen build): use the in-app browser then, too.
+  if (!data || data.error) {
     window._lbTargetInputId = inputId;
     window._lbOnUse = onUse || null;
     _showBrowseModal(true);
     const el = document.getElementById(inputId);
     const start = (el && el.value.trim()) || "";
     await _lbNavigate(start);
+    return;
   }
+  // An empty path with no error means the user cancelled: do nothing.
+  if (!data.path) return;
+  const el = document.getElementById(inputId);
+  if (el) {
+    el.value = data.path;
+    // Fields like setup-output-dir keep another field in sync via an
+    // 'input' listener; a value set from JS doesn't fire that on its
+    // own, so dispatch one explicitly.
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (typeof onUse === "function") onUse(data.path);
 }
 window.browseFolderInto = browseFolderInto;
 
@@ -748,18 +762,28 @@ function _trashRender() {
   _trashEl("library-trash-summary").textContent = t.items.length
     ? t.items.length + (t.items.length === 1 ? " video, " : " videos, ") + _fmtBytes(total) + " in the trash"
     : "The trash is empty.";
-  list.innerHTML = t.items.map((i) =>
-    '<label class="x-trash-row">' +
-    '<input type="checkbox" data-path="' + _esc(i.path) + '"' + (t.sel.has(i.path) ? " checked" : "") +
-    ' aria-label="Select ' + _esc(i.name) + '"/>' +
-    '<span class="x-trash-name">' + _esc(i.name) + '</span>' +
-    '<span class="x-trash-meta">' + _fmtBytes(i.size) + " &middot; deleted " + _esc(_trashDate(i.trashed_at)) + '</span>' +
-    '</label>').join("");
-  list.querySelectorAll("input[type=checkbox]").forEach((cb) => {
+  list.textContent = "";
+  t.items.forEach((i) => {
+    const row = document.createElement("label");
+    row.className = "x-trash-row";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = t.sel.has(i.path);
+    cb.setAttribute("aria-label", "Select " + i.name);
+    // The path stays in this closure; a data attribute would round-trip it
+    // through the HTML parser and mangle names that contain quotes.
     cb.addEventListener("change", () => {
-      if (cb.checked) t.sel.add(cb.dataset.path); else t.sel.delete(cb.dataset.path);
+      if (cb.checked) t.sel.add(i.path); else t.sel.delete(i.path);
       _trashSync();
     });
+    const name = document.createElement("span");
+    name.className = "x-trash-name";
+    name.textContent = i.name;
+    const meta = document.createElement("span");
+    meta.className = "x-trash-meta";
+    meta.textContent = _fmtBytes(i.size) + " \u00b7 deleted " + _trashDate(i.trashed_at);
+    row.append(cb, name, meta);
+    list.appendChild(row);
   });
   _trashSync();
 }

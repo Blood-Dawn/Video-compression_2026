@@ -5,15 +5,39 @@ License-plate enhancement and its benchmark.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """
 
+import threading
 from pathlib import Path
 from flask import Blueprint, jsonify, request
 
 try:
     from gui.logging_setup import log
+    from gui.services.path_safety import allowed_media_roots, is_path_allowed
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.logging_setup import log
+    from src.gui.services.path_safety import allowed_media_roots, is_path_allowed
 
 plates_bp = Blueprint("plates", __name__)
+
+# OCR and super resolution run in the request thread and can take minutes, so
+# only one runs at a time and the frame counts are capped.
+_HEAVY_SLOT = threading.BoundedSemaphore(1)
+_MAX_FRAMES_CAP = 300
+
+
+def _clamp(value, lo, hi):
+    return max(lo, min(hi, value))
+
+
+def _media_file_or_error(file_path: str):
+    """Return (Path, None) for a file inside the media folders, else (None, response).
+
+    Missing and outside-the-roots get the same answer, so the route is not a
+    probe for which files exist on the host.
+    """
+    src = Path(file_path)
+    if not is_path_allowed(src, allowed_media_roots()) or not src.is_file():
+        return None, (jsonify({"error": f"No such video in your media folders: {file_path}"}), 404)
+    return src.resolve(), None
 
 
 def _import_plate_reader():
@@ -90,20 +114,30 @@ def api_enhance_benchmark():
     except (TypeError, ValueError):
         return jsonify({"error": "roi_box values must be integers"}), 400
 
-    src = Path(file_path)
-    if not src.exists():
-        return jsonify({"error": f"File not found: {file_path}"}), 404
+    src, err = _media_file_or_error(file_path)
+    if err:
+        return err
     if src.suffix.lower() == ".enc":
         return jsonify({"error": "Decrypt the segment first; benchmark needs plaintext"}), 400
+    try:
+        stride = _clamp(int(data.get("sample_every_n_frames", 5)), 1, 1000)
+        max_frames = _clamp(int(data.get("max_frames", 20)), 1, _MAX_FRAMES_CAP)
+        sr_scale = int(data.get("sr_scale", 4))
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": f"Invalid numeric parameter: {exc}"}), 400
+    if sr_scale not in (2, 4):
+        return jsonify({"error": "sr_scale must be 2 or 4"}), 400
 
+    if not _HEAVY_SLOT.acquire(blocking=False):
+        return jsonify({"error": "Another plate or benchmark job is running; try again shortly."}), 429
     try:
         benchmark_enhancement = _import_enhancement_benchmark()
         result = benchmark_enhancement(
             src,
             roi_box=roi_box,
-            sample_every_n_frames=int(data.get("sample_every_n_frames", 5)),
-            max_frames=int(data.get("max_frames", 20)),
-            sr_scale=int(data.get("sr_scale", 4)),
+            sample_every_n_frames=stride,
+            max_frames=max_frames,
+            sr_scale=sr_scale,
             run_ocr=bool(data.get("run_ocr", False)),
             ocr_backend=str(data.get("ocr_backend", "auto")),
             device=data.get("device") or None,
@@ -111,6 +145,8 @@ def api_enhance_benchmark():
     except Exception as exc:  # noqa: BLE001
         log.error("Enhancement benchmark failed on %s: %s", file_path, exc, exc_info=True)
         return jsonify({"error": f"Benchmark failed: {exc}"}), 500
+    finally:
+        _HEAVY_SLOT.release()
 
     return jsonify(result.to_dict())
 
@@ -140,17 +176,15 @@ def api_plate_reader():
     if not file_path:
         return jsonify({"error": "file_path is required"}), 400
 
-    src = Path(file_path)
-    if not src.exists():
-        return jsonify({"error": f"File not found: {file_path}"}), 404
-    if src.is_dir():
-        return jsonify({"error": "file_path must be a video file, not a directory"}), 400
+    src, err = _media_file_or_error(file_path)
+    if err:
+        return err
     if src.suffix.lower() == ".enc":
         return jsonify({"error": "Decrypt the segment first; this endpoint does not handle .enc files"}), 400
 
     try:
-        sample_every  = int(data.get("sample_every_n_frames", 5))
-        max_frames    = int(data.get("max_frames", 60))
+        sample_every  = _clamp(int(data.get("sample_every_n_frames", 5)), 1, 1000)
+        max_frames    = _clamp(int(data.get("max_frames", 60)), 1, _MAX_FRAMES_CAP)
         consensus_min = int(data.get("min_consensus_votes", 1))
         min_conf      = float(data.get("min_ocr_confidence", 0.40))
     except (TypeError, ValueError) as exc:
@@ -167,6 +201,8 @@ def api_plate_reader():
     device       = data.get("device") or None
     ocr_backend  = str(data.get("ocr_backend", "auto"))
 
+    if not _HEAVY_SLOT.acquire(blocking=False):
+        return jsonify({"error": "Another plate or benchmark job is running; try again shortly."}), 429
     try:
         PlateReader = _import_plate_reader()
         reader = PlateReader(
@@ -184,5 +220,7 @@ def api_plate_reader():
     except Exception as exc:  # noqa: BLE001
         log.error("Plate reader failed on %s: %s", file_path, exc, exc_info=True)
         return jsonify({"error": f"Plate reader failed: {exc}"}), 500
+    finally:
+        _HEAVY_SLOT.release()
 
     return jsonify(result.to_dict())

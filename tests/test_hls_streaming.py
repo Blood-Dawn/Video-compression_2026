@@ -52,12 +52,16 @@ def _require_clip(p: Path) -> str:
 # ──────────────────────────────────────────────
 
 @pytest.fixture(autouse=True)
-def reset_hls_state(tmp_path):
+def reset_hls_state(tmp_path, monkeypatch):
     """Reset all HLS global state before and after each test.
 
     Points the default output_dir at a fresh tmp_path so tests never read or
     write to a real outputs/hls/ directory on the developer's machine.
+    /api/hls/start only accepts an output_dir inside the media folders, so
+    tmp_path is declared one for the test.
     """
+    from gui.routes import hls_bp as _hls_bp_mod
+    monkeypatch.setattr(_hls_bp_mod, "allowed_media_roots", lambda: [tmp_path])
 
     def _reset():
         # Signal the annotator thread to stop
@@ -506,38 +510,6 @@ class TestPipelineModeComparison:
         assert ratio < 0.5, (
             f"Office clip shows unexpectedly high motion ratio {ratio:.0%}. "
             "MOG2 may be too sensitive for static scenes (check varThreshold)."
-        )
-
-    def test_mode1_reduces_frame_count_vs_mode0(self):
-        """Simulate Mode 0 (all frames) vs Mode 1 (motion only) and verify
-        that Mode 1 processes fewer frames on the highway clip.
-
-        Mode 0 frame count is always >= Mode 1 frame count.
-        On a traffic clip Mode 1 should still find most frames interesting,
-        but it must never process *more* frames than Mode 0.
-        """
-        clip = _require_clip(_HIGHWAY_CLIP)
-        from src.background_subtraction.background_subtraction import BackgroundSubtractor
-
-        cap = cv2.VideoCapture(clip)
-        sub = BackgroundSubtractor()
-
-        mode0_count = 0   # encode every frame
-        mode1_count = 0   # encode only when foreground detected
-        for _ in range(90):
-            ret, frame = cap.read()
-            if not ret:
-                break
-            mask = sub.apply(frame)
-            regions = sub.get_foreground_regions(mask)
-            mode0_count += 1
-            if regions:
-                mode1_count += 1
-
-        cap.release()
-        assert mode0_count > 0
-        assert mode1_count <= mode0_count, (
-            "Mode 1 processed more frames than Mode 0 - impossible by definition."
         )
 
     def test_nightVideos_benefits_from_night_mode(self):

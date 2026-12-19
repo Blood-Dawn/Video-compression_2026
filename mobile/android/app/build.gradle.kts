@@ -126,6 +126,9 @@ android {
         // Author: Bloodawn (KheivenD), 2026-09-22 (Fall 3.2).
         create("qa") {
             initWith(getByName("release"))
+            // A debuggable build must never carry the release key, so qa is
+            // always signed with the debug key (cleanup review S26-001).
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".qa"
             versionNameSuffix = "-qa"
             isDebuggable = true

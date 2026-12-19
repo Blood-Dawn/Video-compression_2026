@@ -52,11 +52,11 @@ from pathlib import Path
 try:
     from utils import paths as _paths
     from utils.push_notify import (
-        _NoRedirect, is_safe_push_url, pin_resolution, validate_push_url)
+        _NoRedirect, is_safe_push_url, pin_resolution, strip_paths, validate_push_url)
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.utils import paths as _paths
     from src.utils.push_notify import (
-        _NoRedirect, is_safe_push_url, pin_resolution, validate_push_url)
+        _NoRedirect, is_safe_push_url, pin_resolution, strip_paths, validate_push_url)
 
 log = logging.getLogger(__name__)
 
@@ -297,9 +297,14 @@ def send_test(url: str = None, secret: str = None) -> "tuple[bool, str]":
     cfg = load_config()
     if url is not None:
         cfg = dict(cfg)
+        saved_url = str(cfg.get("url") or "").strip()
         cfg["url"] = str(url or "").strip()
         if secret is not None:
             cfg["secret"] = str(secret or "").strip()
+        elif cfg["url"] != saved_url:
+            # Same rule as push_notify.send_test: the saved secret only signs
+            # deliveries to the saved URL.
+            cfg["secret"] = ""
     if not cfg.get("url"):
         return False, "no webhook URL is configured"
     return _post(cfg, "test", {"message": "Webhook is wired up. This is a test "
@@ -335,6 +340,24 @@ def publish_events(events: list, camera_id: str = "") -> int:
         return 0
 
 
+_JOB_FIELDS = ("kind", "status", "started_at", "ended_at", "elapsed_s",
+               "bytes_in", "bytes_out", "counts")
+def _job_payload(entry: dict) -> dict:
+    """The fields of a job entry that may leave the machine.
+
+    Output paths stay local: they carry the Windows user name and folder
+    layout, and the receiver is often a third party service.
+    """
+    payload = {k: entry[k] for k in _JOB_FIELDS if k in entry}
+    for key in ("label", "error"):
+        value = entry.get(key)
+        if value:
+            payload[key] = strip_paths(str(value))
+        elif key in entry:
+            payload[key] = value
+    return payload
+
+
 def publish_job(entry: dict) -> bool:
     """Deliver one finished job entry. Best effort, never raises."""
     if not isinstance(entry, dict):
@@ -343,7 +366,7 @@ def publish_job(entry: dict) -> bool:
         cfg = load_config()
         if not cfg.get("enabled") or not cfg.get("on_jobs"):
             return False
-        return publish("job", dict(entry), cfg=cfg)
+        return publish("job", _job_payload(entry), cfg=cfg)
     except Exception as exc:  # noqa: BLE001
         log.debug("Job webhook skipped: %s", exc)
         return False

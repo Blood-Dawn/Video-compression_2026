@@ -44,6 +44,16 @@ class ClipDecryptorTest {
         assertFalse(out.exists())
     }
 
+    @Test fun noSideFileIsLeftEitherWay() {
+        val ok = File(tmp.root, "o6.mp4")
+        ClipDecryptor.decrypt(enc(pwEnc), ok, password = "correct horse battery".toCharArray())
+        assertFalse(File(ok.path + ".part").exists())
+        val bad = File(tmp.root, "o7.mp4")
+        ClipDecryptor.decrypt(enc(pwEnc), bad, password = "nope".toCharArray())
+        assertFalse(bad.exists())
+        assertFalse(File(bad.path + ".part").exists())
+    }
+
     @Test fun tamperedClipIsRejected() {
         val bad = pwEnc.copyOf().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }
         val out = File(tmp.root, "o4.mp4")

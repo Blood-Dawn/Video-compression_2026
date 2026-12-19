@@ -162,6 +162,22 @@ def derive_key(password: str | bytes, salt: bytes, iterations: int = PBKDF2_ITER
 # Core encrypt / decrypt
 # ---------------------------------------------------------------------------
 
+def _fsync_dir(folder: Path) -> None:
+    """Flush a folder's entries so a rename survives a power cut (POSIX only)."""
+    if os.name != "posix":
+        return
+    try:
+        fd = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 def encrypt_file(
     path: str | Path,
     password: str | None = None,
@@ -222,11 +238,18 @@ def encrypt_file(
             _stream(encryptor, src, dst)
             dst.seek(NONCE_SIZE + SALT_SIZE)
             dst.write(encryptor.tag)
+            # The plaintext may be deleted next, so the ciphertext has to be
+            # on disk, not only in the OS cache, before that happens.
+            dst.flush()
+            os.fsync(dst.fileno())
         _publish(part_path, out_path)
+        if delete_original:
+            _fsync_dir(out_path.parent)
     finally:
         part_path.unlink(missing_ok=True)
 
-    if delete_original:
+    # In place, the input path now holds the only copy of the ciphertext.
+    if delete_original and out_path.resolve() != path.resolve():
         path.unlink()
 
     return out_path

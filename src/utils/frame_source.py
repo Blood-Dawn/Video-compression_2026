@@ -30,6 +30,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+try:
+    from utils.redact import scrub_url_credentials
+except ModuleNotFoundError:  # pragma: no cover - import path shim
+    from src.utils.redact import scrub_url_credentials
+
 log = logging.getLogger(__name__)
 
 # Max seconds to wait for the FFmpeg fallback to produce a frame before giving
@@ -158,7 +163,7 @@ class FrameSource:
         self.input_path = url
         self._cap = cv2.VideoCapture(url)
         if not self._cap.isOpened():
-            raise RuntimeError(f"Cannot open stream: {url}")
+            raise RuntimeError(f"Cannot open stream: {scrub_url_credentials(url)}")
         fps = self._cap.get(cv2.CAP_PROP_FPS)
         self.fps = fps if (fps and 0 < fps <= 120) else 25.0
         w = self._cap.get(cv2.CAP_PROP_FRAME_WIDTH)
@@ -264,16 +269,16 @@ class FrameSource:
         Universal for any container FFmpeg can demux (R4 Phase 6).
         """
         try:
-            from utils.ffmpeg import ffmpeg_path, ffprobe_path, ffmpeg_available
+            from utils.ffmpeg import ffmpeg_path, ffprobe_path, ffmpeg_available, LOCAL_INPUT_PROTOCOLS
         except ModuleNotFoundError:  # pragma: no cover - import path shim
-            from src.utils.ffmpeg import ffmpeg_path, ffprobe_path, ffmpeg_available
+            from src.utils.ffmpeg import ffmpeg_path, ffprobe_path, ffmpeg_available, LOCAL_INPUT_PROTOCOLS
         if not ffmpeg_available():
             return False
 
         # 1) Probe stream geometry (width/height/fps/frame count).
         try:
             probe = subprocess.run(
-                [ffprobe_path(), "-v", "error", "-select_streams", "v:0",
+                [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-select_streams", "v:0",
                  "-show_entries", "stream=width,height,r_frame_rate,nb_frames",
                  "-of", "json", str(path)],
                 capture_output=True, text=True, timeout=30,
@@ -303,7 +308,7 @@ class FrameSource:
         # 2) Spawn FFmpeg to emit raw BGR24 frames on stdout.
         try:
             proc = subprocess.Popen(
-                [ffmpeg_path(), "-v", "error", "-nostdin", "-i", str(path),
+                [ffmpeg_path(), "-v", "error", "-nostdin", *LOCAL_INPUT_PROTOCOLS, "-i", str(path),
                  "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             )
@@ -421,24 +426,25 @@ class FrameSource:
         if self._ff_proc is not None:
             proc = self._ff_proc
             self._ff_proc = None
-            # Signal the reader thread to stop, then tear down FFmpeg. Closing
-            # stdout unblocks any in-flight read; terminate/kill ends FFmpeg.
+            # End FFmpeg before closing its pipe. The reader thread holds the
+            # pipe's buffer lock while blocked in a read, so close() first
+            # would hang until a wedged FFmpeg wrote again.
             if self._ff_stop is not None:
                 self._ff_stop.set()
             try:
-                if proc.stdout is not None:
-                    proc.stdout.close()
-            except OSError:
-                pass
-            try:
                 proc.terminate()
-                proc.wait(timeout=5)
+                proc.wait(timeout=2)
             except (OSError, subprocess.SubprocessError):
                 try:
                     proc.kill()
                     proc.wait(timeout=5)
                 except (OSError, subprocess.SubprocessError):
                     pass
+            try:
+                if proc.stdout is not None:
+                    proc.stdout.close()
+            except OSError:
+                pass
             if self._ff_reader is not None:
                 self._ff_reader.join(timeout=5)
                 self._ff_reader = None

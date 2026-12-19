@@ -3,6 +3,7 @@ package org.svcs.mobile.ui.server.cam
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,8 +30,8 @@ data class SecurityCamUiState(
 /**
  * Keeps the Security cam screen in step with the desktop (clip length, mode,
  * clips it has already compressed) and with the phone's own upload queue.
- * Polls like the METRICS tab: a read-only GET every few seconds, stopped when
- * the ViewModel is cleared.
+ * Polls like the METRICS tab: a read-only GET every few seconds while the
+ * screen is started, ended by [stop] or a rejected token.
  *
  * Author: Bloodawn (KheivenD), 2026-11-23 (demo branch, roadmap 13.1).
  */
@@ -44,21 +45,26 @@ class SecurityCamViewModel(
     private val _state = MutableStateFlow(SecurityCamUiState())
     val state: StateFlow<SecurityCamUiState> = _state.asStateFlow()
 
-    private var started = false
+    private var watchingQueue = false
+    private var pollJob: Job? = null
 
     fun start() {
-        if (started) return
-        started = true
-        viewModelScope.launch {
-            workStates.collect { states ->
-                _state.update { it.copy(counts = ClipCounts.from(states)) }
+        // The phone's own upload queue is local, so it is watched for the
+        // ViewModel's life; only the network poll follows the screen.
+        if (!watchingQueue) {
+            watchingQueue = true
+            viewModelScope.launch {
+                workStates.collect { states ->
+                    _state.update { it.copy(counts = ClipCounts.from(states)) }
+                }
             }
         }
+        if (pollJob?.isActive == true) return
         val client = api ?: run {
             _state.update { it.copy(linkError = "Not paired with a server yet.") }
             return
         }
-        viewModelScope.launch {
+        pollJob = viewModelScope.launch {
             while (isActive) {
                 val result = withContext(Dispatchers.IO) { client.securityCam() }
                 _state.update { s ->
@@ -70,9 +76,15 @@ class SecurityCamViewModel(
                             linkError = "Could not reach the desktop. ${result.detail}")
                     }
                 }
+                if (result == Fetched.Unauthorized) break
                 delay(POLL_MS)
             }
         }
+    }
+
+    fun stop() {
+        pollJob?.cancel()
+        pollJob = null
     }
 }
 

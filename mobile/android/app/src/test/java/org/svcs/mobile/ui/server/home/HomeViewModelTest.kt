@@ -162,4 +162,33 @@ class HomeViewModelTest {
 
         assertEquals(1, fake.pipelineStatusCount)
     }
+
+    @Test
+    fun `a rejected token stops the poll instead of hammering the server`() = runTest {
+        // S23-005: 10 failed bearer checks in 5 minutes lock the phone's IP out.
+        val fake = FakeSvcsApi().apply { pipelineStatusResult = Fetched.Unauthorized }
+        val vm = HomeViewModel(fake, ioDispatcher = testDispatcher)
+
+        vm.start()
+        testDispatcher.scheduler.advanceTimeBy(60_000)
+
+        assertEquals(1, fake.pipelineStatusCount)
+    }
+
+    @Test
+    fun `stop ends the poll and start resumes it`() = runTest {
+        val fake = FakeSvcsApi()
+        val vm = HomeViewModel(fake, ioDispatcher = testDispatcher)
+
+        vm.start()
+        testDispatcher.scheduler.runCurrent()
+        vm.stop()
+        testDispatcher.scheduler.advanceTimeBy(60_000)
+        assertEquals(1, fake.pipelineStatusCount)
+
+        vm.start()
+        testDispatcher.scheduler.runCurrent()
+        vm.stop()
+        assertEquals(2, fake.pipelineStatusCount)
+    }
 }

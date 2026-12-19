@@ -26,6 +26,10 @@ import time
 from pathlib import Path
 
 try:
+    from utils.redact import scrub_url_credentials
+except ModuleNotFoundError:  # pragma: no cover - import path shim
+    from src.utils.redact import scrub_url_credentials
+try:
     from gui.state import _state_lock, _status
     from gui.logging_setup import log
     from gui.services.gui_state_persist import _save_gui_state
@@ -186,7 +190,7 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
 
     log.info("━" * 60)
     log.info("GUI PIPELINE START")
-    log.info(f"  Input:   {config.get('input_source', '0')}")
+    log.info(f"  Input:   {scrub_url_credentials(config.get('input_source', '0'))}")
     log.info(f"  Mode:    {config.get('mode', 'mode0')}")
     log.info(f"  Output:  {config.get('output_dir', 'outputs/')}")
     log.info("━" * 60)

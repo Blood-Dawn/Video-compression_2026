@@ -26,7 +26,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils.ffmpeg import ffmpeg_path, ffmpeg_available
+from utils.ffmpeg import ffmpeg_path, ffmpeg_available, ffprobe_path
 from utils.timelapse import clamp_speed, make_timelapse, MIN_SPEED, MAX_SPEED, DEFAULT_SPEED
 
 
@@ -61,6 +61,16 @@ class TestClampSpeed:
 # make_timelapse (real ffmpeg, tiny synthetic clip)
 # ---------------------------------------------------------------------------
 
+def _duration(path) -> float:
+    """Container duration in seconds, read with ffprobe."""
+    probe = subprocess.run(
+        [ffprobe_path(), "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        capture_output=True, text=True, timeout=30, check=True,
+    )
+    return float(probe.stdout.strip())
+
+
 @pytest.mark.skipif(not ffmpeg_available(), reason="ffmpeg not available")
 class TestMakeTimelapse:
     @pytest.fixture
@@ -86,18 +96,11 @@ class TestMakeTimelapse:
         assert ok is True, result
         assert out.exists() and out.stat().st_size > 0
 
-        def _duration(path):
-            probe = subprocess.run(
-                [ffmpeg_path(), "-v", "error", "-i", str(path)],
-                capture_output=True, text=True,
-            )
-            # ffmpeg (not ffprobe) writes duration to stderr with -i and no output
-            return probe.stderr
-
-        # Sped up 4x: the output must be meaningfully shorter than the 2s
-        # source. Exact framing varies by encoder, so just assert it's a
-        # real, non-trivial file rather than parsing duration out of stderr.
-        assert out.stat().st_size < tiny_clip.stat().st_size * 4
+        # Sped up 4x, the 2 s source becomes about 0.5 s. The window is wide
+        # enough for encoder framing but excludes an unchanged copy (2 s).
+        src_s, out_s = _duration(tiny_clip), _duration(out)
+        assert 1.8 <= src_s <= 2.2, f"fixture clip is {src_s}s, expected 2s"
+        assert 0.3 <= out_s <= 0.8, f"4x timelapse of {src_s}s lasted {out_s}s"
 
     def test_speed_is_clamped_not_rejected(self, tiny_clip, tmp_path):
         """An absurd speed value must still produce output, clamped to MAX_SPEED."""

@@ -85,6 +85,7 @@ SAMPLES = [
     ("POST", "/api/setup/choose"),
     ("POST", "/api/setup/reset"),
     ("GET", "/api/setup/dependencies"),
+    ("POST", "/api/library/folder"),
     ("GET", "/api/library/videos"),
     ("GET", "/api/library/browse_folder"),
     ("GET", "/api/library/list_dirs"),
@@ -183,4 +184,4 @@ def test_sample_count_matches_route_count():
     # /api/upload/limit (upload size cap, GET+POST on one rule), +1 for
     # /api/library/delete (move videos to the trash folder), +2 for the phone
     # upload routes (/api/upload/arrivals, /api/upload/folder).
-    assert len(SAMPLES) == len(rules) == 111
+    assert len(SAMPLES) == len(rules) == 112

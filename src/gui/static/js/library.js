@@ -490,6 +490,16 @@ function _populateExtFilter(exts) {
   if (cur && exts && exts.includes(cur)) sel.value = cur;
 }
 
+async function _libRememberFolder(folder) {
+  try {
+    await fetch("/api/library/folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folder: folder }),
+    });
+  } catch (e) { /* remembering is best effort */ }
+}
+
 async function loadLibrary() {
   const folderEl = document.getElementById("library-folder");
   const folder = folderEl ? folderEl.value.trim() : "";
@@ -506,6 +516,9 @@ async function loadLibrary() {
     if (folderEl && !folderEl.value && data.folder) folderEl.value = data.folder;
     window._svcsLibrary.loaded = true;
     window._svcsLibrary.folder = data.folder || folder;
+    // Listing is read-only on the server; remembering the folder is its own
+    // request so the Library reopens here next time.
+    if (folder && data.exists !== false) _libRememberFolder(data.folder || folder);
     window._svcsLibrary.all = data.videos || [];
     _populateExtFilter(data.extensions);
     _populateLabelFilter(data.videos);

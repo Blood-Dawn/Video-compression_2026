@@ -81,6 +81,26 @@ _batch_token = 0
 
 # Live status, guarded by its own lock so /status never blocks the scan loop.
 _ac_lock = threading.Lock()
+
+# Files some pass is compressing right now. The daemon and Scan Now can run
+# scan_once at the same time and both list the same clip before either writes
+# its .ingested sentinel, so each pass claims a file before encoding it.
+_in_flight: set[str] = set()
+_in_flight_lock = threading.Lock()
+
+
+def _claim(path: Path) -> bool:
+    key = str(path.resolve())
+    with _in_flight_lock:
+        if key in _in_flight:
+            return False
+        _in_flight.add(key)
+        return True
+
+
+def _release(path: Path) -> None:
+    with _in_flight_lock:
+        _in_flight.discard(str(path.resolve()))
 _ac_status = {
     "running": False,
     "folder": "",
@@ -479,10 +499,23 @@ def scan_once(
                 batch_done += 1
                 _publish(batch_done=batch_done)
                 continue
-            _publish(current_file=f.name)
-            attempted += 1
-            entry = _process_one(f, output_dir, mode, preset, delete_original,
-                                 watch_root, stop_event=stop_event, errors=errors)
+            # Another pass may own this file, or may have finished it since
+            # this pass listed its candidates.
+            if not _claim(f):
+                batch_done += 1
+                _publish(batch_done=batch_done)
+                continue
+            try:
+                if wf._already_ingested(f):
+                    batch_done += 1
+                    _publish(batch_done=batch_done)
+                    continue
+                _publish(current_file=f.name)
+                attempted += 1
+                entry = _process_one(f, output_dir, mode, preset, delete_original,
+                                     watch_root, stop_event=stop_event, errors=errors)
+            finally:
+                _release(f)
             if entry:
                 done.append(entry)
             batch_done += 1

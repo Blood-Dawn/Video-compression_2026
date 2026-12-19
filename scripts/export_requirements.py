@@ -14,7 +14,7 @@ Usage:
     python scripts/export_requirements.py           # rewrite requirements.txt
     python scripts/export_requirements.py --check   # exit 1 if it is stale
 
-tests/test_requirements_export.py runs the --check comparison.
+tests/repo/test_requirements_export.py runs the --check comparison.
 
 Author: Bloodawn (KheivenD), 2026-09-24 (repo cleanup sweep).
 """

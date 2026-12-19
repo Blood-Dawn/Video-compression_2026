@@ -138,11 +138,11 @@ Annotations are in KPF format (YAML). You do not need them to run the pipeline -
 
 | Test file | Dataset to use |
 |---|---|
-| `tests/test_pipeline_stress.py` | CDnet - `baseline/baseline_pedestrians.mp4` is a good default |
-| `tests/test_background_subtraction.py` | CDnet - any baseline or nightVideos clip |
-| `tests/test_roi_encoder.py` | CDnet - any short clip |
-| `tests/test_database.py` | No video needed (uses synthetic data) |
-| `tests/test_enhancer.py` | No video needed (uses synthetic frames) |
+| `tests/engine/test_pipeline_stress.py` | CDnet - `baseline/baseline_pedestrians.mp4` is a good default |
+| `tests/engine/test_background_subtraction.py` | CDnet - any baseline or nightVideos clip |
+| `tests/engine/test_roi_encoder.py` | CDnet - any short clip |
+| `tests/storage/test_database.py` | No video needed (uses synthetic data) |
+| `tests/engine/test_enhancer.py` | No video needed (uses synthetic frames) |
 | Riley's detection tests | VIRAT ground camera clips |
 
 If a test is hardcoded to a specific path that does not exist on your machine, check the test file for a `CDNET` or `VIRAT` path variable at the top and update it to match your local setup - or open a PR to make it use the standard paths from `data/samples/cdnet_mp4/` and `data/samples/virat/`.

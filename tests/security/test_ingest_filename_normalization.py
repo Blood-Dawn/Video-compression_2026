@@ -20,7 +20,7 @@ leaf component, regardless of host OS.
 
 This file is deliberately unit-level (imports the helper directly) so it
 stays fast and exercises payload shapes the end-to-end
-tests/test_chunked_upload.py test does not: drive letters, UNC paths, and
+tests/server/test_chunked_upload.py test does not: drive letters, UNC paths, and
 bare "..".
 """
 

@@ -259,7 +259,7 @@ def _read_all_strict() -> list[DeviceToken]:
     Read-modify-write callers must use this. With the lenient reader, one
     transient read error (an antivirus or sync-client sharing violation on
     Windows) became a write holding only the new token and silently unpaired
-    every other device (tests/test_device_tokens_durability.py).
+    every other device (tests/server/test_device_tokens_durability.py).
     """
     tokens, dropped = _load_store()
     if dropped:

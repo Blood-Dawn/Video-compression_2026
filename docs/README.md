@@ -75,5 +75,5 @@ instead.
 - Only call something archived once it is under `archive/`.
 - Run `python scripts/check_doc_links.py` after moving or renaming a file;
   it lists every relative link and repo path that no longer resolves.
-- ASCII hyphens only: no em or en dashes (`tests/test_no_unicode_dashes.py`
+- ASCII hyphens only: no em or en dashes (`tests/repo/test_no_unicode_dashes.py`
   enforces it).

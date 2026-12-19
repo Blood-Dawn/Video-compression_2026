@@ -97,7 +97,7 @@ affected tests in the same PR, and never weaken or skip one just to get green.
 
 ```
 uv run pytest                          # all Python tests
-uv run pytest tests/test_pipeline.py   # one file
+uv run pytest tests/engine/test_pipeline.py   # one file
 cd mobile/android && ./gradlew testDebugUnitTest   # Android
 ```
 

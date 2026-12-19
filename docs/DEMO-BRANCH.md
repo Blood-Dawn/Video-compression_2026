@@ -33,7 +33,7 @@ This is the one branch the Project Showcase (Wednesday 12/9/26) is built and dem
 
 ## What changed for 13.2, 13.3, 13.4
 
-- `src/surveillance/telemetry/result_numbers.py`: one algorithm for the numbers on screen. Real source and output file sizes, one megabyte unit (1,048,576 bytes, like Windows Explorer), bytes summed before the percent is computed, one rounding step so the printed figures add up, never 100 percent while a file exists, and a plain "No space saved" when the output is not smaller. It also plans segment length. Tested in `tests/test_result_numbers.py`.
+- `src/surveillance/telemetry/result_numbers.py`: one algorithm for the numbers on screen. Real source and output file sizes, one megabyte unit (1,048,576 bytes, like Windows Explorer), bytes summed before the percent is computed, one rounding step so the printed figures add up, never 100 percent while a file exists, and a plain "No space saved" when the output is not smaller. It also plans segment length. Tested in `tests/telemetry/test_result_numbers.py`.
 - `src/surveillance/server/web/static/js/svcs_numbers.js`: the same algorithm for the page. Keep the two in step.
 - `/api/savings` now returns a `result` block and a `last` block built by that algorithm. The Home page Last result card, the Measured line and the Metrics Space saved tile read those blocks.
 - A job split into segments used to be measured against only its newest segment. The index now keeps the combined output size (`output_bytes`), so the saving is measured against everything the job wrote.
@@ -49,4 +49,4 @@ Known gap for 13.3: the per segment tooltip and the Metrics table still cannot s
 python -m pytest tests -q
 ```
 
-Python 3.11 or newer is needed for the tests that import `tomllib`. `tests/test_pipeline_stress.py` is slow. Two scene change keyframe tests depend on the installed ffmpeg version.
+Python 3.11 or newer is needed for the tests that import `tomllib`. `tests/engine/test_pipeline_stress.py` is slow. Two scene change keyframe tests depend on the installed ffmpeg version.

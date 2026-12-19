@@ -102,8 +102,8 @@ release, or drop the option.
 
 
 - Release-checklist, release-notes, and this blockers doc did not exist on
-  `main` even though `tests/test_release_artifacts.py`,
-  `tests/test_signing_step.py`, and `tests/test_version_consistency.py`
+  `main` even though `tests/repo/test_release_artifacts.py`,
+  `tests/repo/test_signing_step.py`, and `tests/repo/test_version_consistency.py`
   assumed they did (referencing the older `v2.1.0-beta` tag). Written
   2026-09-21 and repointed at the actual current tag, `v2.2.0-beta`.
 - The two blockers files (`docs/BLOCKERS.md` for current gates and
@@ -215,8 +215,8 @@ Two findings, both fixed the same day:
 
 | Item | Severity | Why open | Fix |
 |------|----------|----------|-----|
-| PT-01: a device token could factory-reset the server | High | `/api/setup/reset` deletes `device_tokens.json` (every paired phone's credential) but, unlike the token-management routes, accepted a Bearer device token instead of requiring the dashboard password. A stolen or leaked phone token could unpair every other phone. | `api_setup_reset` now calls the same `_require_password_auth()` guard the token-management routes already use, refusing a Bearer token with 403. See `tests/test_reset.py`. |
-| PT-02: no anti-framing headers | Medium | The SEC-001 CSRF guard checks the request's Origin, which a same-origin clickjack (the dashboard loaded in a hidden iframe on a hostile page) never fails, so a tricked click could still ride the browser's cached Basic-Auth credential. | `src/surveillance/server/security/security_headers.py` sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: same-origin` on every response. See `tests/test_security_headers.py`. |
+| PT-01: a device token could factory-reset the server | High | `/api/setup/reset` deletes `device_tokens.json` (every paired phone's credential) but, unlike the token-management routes, accepted a Bearer device token instead of requiring the dashboard password. A stolen or leaked phone token could unpair every other phone. | `api_setup_reset` now calls the same `_require_password_auth()` guard the token-management routes already use, refusing a Bearer token with 403. See `tests/server/test_reset.py`. |
+| PT-02: no anti-framing headers | Medium | The SEC-001 CSRF guard checks the request's Origin, which a same-origin clickjack (the dashboard loaded in a hidden iframe on a hostile page) never fails, so a tricked click could still ride the browser's cached Basic-Auth credential. | `src/surveillance/server/security/security_headers.py` sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: same-origin` on every response. See `tests/server/test_security_headers.py`. |
 
 One further item this pass surfaced that is NOT yet fixed:
 
@@ -237,8 +237,8 @@ distribution) is built, but parts are NOT pytest-coverable and need the owner:
 | **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/winget_validate.ps1` |
 
 These are honest gaps, not fake-tested: the manifest is validated structurally
-(`tests/test_winget_manifest.py`) and the script is parse-checked + structurally
-tested (`tests/test_install_script.py`), but the live `winget validate`, the WPF
+(`tests/repo/test_winget_manifest.py`) and the script is parse-checked + structurally
+tested (`tests/repo/test_install_script.py`), but the live `winget validate`, the WPF
 window, and the public submission are owner-run.
 
 **Frozen build verified (2026-06-21).** The PyInstaller bundle was rebuilt for R3
@@ -301,7 +301,7 @@ Suite green (702 passed). Slim installer **SVCS-Setup-2.0.0.dev0.exe = 210 MB**.
   doorbell; busy multi-object → active_scene). NOT a CNN; keep the interface
   swappable. Add a `/api/detect_content` route (or extend presets_bp) returning
   the recommended preset key + the signals - bumps the route guard tests to 50.
-- `tests/test_content_detect.py`: a CDnet surveillance clip → continuous_cctv;
+- `tests/engine/test_content_detect.py`: a CDnet surveillance clip → continuous_cctv;
   provide a tiny synthetic fixture so CI exercises the logic without LFS clips.
 - The CDnet clips are present locally (data/samples/cdnet_mp4/...).
 
@@ -436,7 +436,7 @@ as the run reaches them:
   a guard, because `-sc_threshold 0` silently disables it and that flag already
   exists in `src/surveillance/server/services/hls_runner.py`, where it is CORRECT (HLS wants
   evenly sized segments). Copying the HLS argv into the recording encoder would
-  degrade every recording with no error. `tests/test_scene_change_keyframes.py`
+  degrade every recording with no error. `tests/engine/test_scene_change_keyframes.py`
   now pins this, including a negative control proving the test can fail.
 
   **(b) Content-adaptive GOP from the TASK 5.2 motion signal: REFUTED.** The R5

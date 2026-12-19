@@ -90,6 +90,7 @@ EXPECTED = {
     "/api/setup/choose": "setup",
     "/api/setup/reset": "setup",
     "/api/setup/dependencies": "setup",
+    "/api/library/folder": "library",
     "/api/library/videos": "library",
     "/api/library/browse_folder": "library",
     "/api/library/list_dirs": "library",
@@ -188,7 +189,7 @@ def test_route_count():
     # then +1 for /api/upload/limit (GET+POST on one rule, upload size cap),
     # then +2 for /api/upload/arrivals and /api/upload/folder (phone uploads).
     rules = _rules()
-    assert len(rules) == 108, f"expected 108 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 109, f"expected 109 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

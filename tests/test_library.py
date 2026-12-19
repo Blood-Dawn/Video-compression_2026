@@ -193,7 +193,7 @@ def test_sort_by_size_and_name(client, flat_folder):
 
 
 def test_folder_is_persisted_and_exposed(client, flat_folder):
-    client.get("/api/library/videos", query_string={"folder": str(flat_folder)})
+    client.post("/api/library/folder", json={"folder": str(flat_folder)})
     state = client.get("/api/setup/state").get_json()
     assert state["library_folder"] == str(flat_folder.resolve())
 

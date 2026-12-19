@@ -257,9 +257,10 @@ def test_no_folder_request_reopens_the_remembered_folder(client, tmp_path):
     at all, always got the output dir with no way to change it.
     """
     chosen = _make_tree(tmp_path / "chosen", 7)
-    # Browse it explicitly, which is what remembers it.
     first = client.get(_url(chosen, page_size=200)).get_json()
     assert first["total"] == 7
+    # Choosing it is a separate POST; listing alone stays read-only (S08-011).
+    assert client.post("/api/library/folder", json={"folder": str(chosen)}).status_code == 200
 
     # Now ask with NO folder, the way the phone does.
     lib._reset_library_cache()
@@ -274,7 +275,7 @@ def test_remembered_folder_is_ignored_once_it_disappears(client, tmp_path):
     """A remembered folder can be unmounted, renamed, or on a drive that is not
     plugged in. Falling back beats reporting an empty library."""
     gone = _make_tree(tmp_path / "gone", 3)
-    client.get(_url(gone, page_size=200))
+    client.post("/api/library/folder", json={"folder": str(gone)})
 
     import shutil
     shutil.rmtree(gone)

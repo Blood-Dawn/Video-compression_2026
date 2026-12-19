@@ -275,7 +275,7 @@ def _process_one(
     # This file has now been attempted; mark it ingested so it is not retried in
     # a loop regardless of whether it produced output (e.g. an ROI mode on a
     # motionless clip can legitimately produce nothing).
-    wf._mark_ingested(src)
+    wf._mark_ingested(src, comp_dir)
     wf._clear_processing(src)
 
     if not new_files:
@@ -404,7 +404,7 @@ def _find_candidates(watch_root: Path, recursive: bool, comp_resolved: Path) -> 
                 continue
         except OSError:
             continue
-        if wf._already_ingested(f):
+        if wf._already_ingested(f, comp_resolved):
             continue
         if _is_within(f, comp_resolved, parent_resolved=True) or cidx.classify(f) == "compressed":
             continue

@@ -273,3 +273,67 @@ def test_warmup_frames_are_kept_only_in_mode0(monkeypatch, tmp_path, mode, expec
     assert len(log["frames"]) == expected_frames
     assert log["begin"][0]["audio_start_s"] == pytest.approx(
         0.0 if mode == "mode0" else 0.3)
+
+
+# Review follow-up for PR 99 -------------------------------------------------
+
+@pytest.mark.parametrize("url", ["rtsp://cam.local/stream", "http://192.168.1.5/live", "rtmp://h/app/key"])
+def test_live_sources_are_not_remuxed_for_audio(monkeypatch, tmp_path, url):
+    from compression import roi_encoder as re_mod
+
+    enc = re_mod.ROIEncoder.__new__(re_mod.ROIEncoder)
+    enc._source_has_audio = True
+    ran = []
+    monkeypatch.setattr(re_mod.subprocess, "run", lambda *a, **k: ran.append(a))
+    video = Path(tmp_path) / "seg.mp4"
+    video.write_bytes(b"x")
+    enc._mux_audio_from_source(video, url, start_s=30.0)
+    assert ran == []
+    assert video.read_bytes() == b"x"
+
+
+class _NeverDoneExecutor:
+    """Accepts jobs but never finishes them, like an enhancer that is far slower than the frames."""
+
+    submitted = 0
+
+    def __init__(self, *a, **k):
+        pass
+
+    def submit(self, fn, *args):
+        type(self).submitted += 1
+        return Future()  # stays pending
+
+    def shutdown(self, *a, **k):
+        pass
+
+
+def test_a_slow_enhancer_never_has_more_than_one_job_queued(monkeypatch, tmp_path):
+    _patch(monkeypatch, _frames(12), {})
+    _NeverDoneExecutor.submitted = 0
+    monkeypatch.setattr(pp, "ThreadPoolExecutor", _NeverDoneExecutor)
+    run_pipeline(
+        input_source="dummy.mp4", camera_id="cam_s01", output_dir=str(tmp_path),
+        segment_seconds=60, mode="mode0", warmup_frames=0,
+        enhance=True, enhance_every_n=1, enhance_scale=2,
+    )
+    assert _NeverDoneExecutor.submitted == 1
+
+
+def test_enhancement_runs_on_frames_one_and_four_not_two_and_five(monkeypatch, tmp_path):
+    frames = [np.full((64, 64, 3), 10 * (i + 1), dtype=np.uint8) for i in range(6)]
+    _patch(monkeypatch, frames, {})
+    seen = []
+
+    def fake_enhance(frame, eligible, enhancer):
+        seen.append(int(frame[0, 0, 0]))
+        return []
+
+    monkeypatch.setattr(pp, "ThreadPoolExecutor", _InlineExecutor)
+    monkeypatch.setattr(pp, "_enhance_patches", fake_enhance)
+    run_pipeline(
+        input_source="dummy.mp4", camera_id="cam_s01", output_dir=str(tmp_path),
+        segment_seconds=60, mode="mode0", warmup_frames=0,
+        enhance=True, enhance_every_n=3, enhance_scale=2,
+    )
+    assert seen == [10, 40]

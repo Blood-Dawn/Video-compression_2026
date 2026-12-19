@@ -26,10 +26,10 @@ Architecture:
 
 Static suppression mask (optional):
     Regions that have ONLY ever produced false detections can be added to a
-    suppression mask. Future frames skip those regions entirely, saving YOLO
-    work. The mask resets when a true target is seen in that
-    region (so if a person walks into a previously-suppressed leaf area, they
-    get detected).
+    suppression mask. Boxes there skip YOLO, except on every
+    suppress_recheck_every-th frame, when they are classified again; a target
+    found there clears the cell, so a person walking into a former leaf area
+    is still detected.
 
 Usage in pipeline.py:
     from detection.object_filter import ObjectFilter
@@ -353,6 +353,12 @@ class ObjectFilter:
         self._suppressed_cells: np.ndarray | None = None  # (rows, cols) bool
         self._grid_cell = 32   # px per grid cell
         self._frame_shape: tuple[int, int] | None = None
+        # A suppressed cell is still checked this often (frames), so a person
+        # who walks into a former false-alarm area is found and the cell is
+        # cleared, instead of the cell staying blind for the rest of the run.
+        self.suppress_recheck_every = 10
+        # True once the classifier has raised; boxes then pass through.
+        self.detector_failing = False
 
     # ------------------------------------------------------------------
     # Model loading
@@ -464,6 +470,26 @@ class ObjectFilter:
         """True if YOLO is loaded and filtering is actually happening."""
         return self._available
 
+    def _keep(self, kept: list, region, labels: set, pose_confirmed: bool) -> None:
+        """Append ``region`` to ``kept`` and record its labels by its new index."""
+        self.last_detected_classes[len(kept)] = labels
+        self.last_pose_confirmed[len(kept)] = pose_confirmed
+        kept.append(region)
+
+    def _recheck_suppressed(self, frame, x, y, w, h):
+        """(labels, pose_confirmed) for a suppressed box on a recheck frame
+        when the model now finds a target, else None (still suppressed).
+
+        Goes straight to the model: the label cache may still hold the false
+        answer that suppressed this cell.
+        """
+        if self._frame_no % max(1, self.suppress_recheck_every):
+            return None
+        labels, pose_confirmed = self._classify_box_labels(frame, x, y, w, h)
+        if labels is None:
+            return None
+        return labels, pose_confirmed
+
     def filter(self, frame: np.ndarray, regions: list) -> list:
         """Filter regions, keeping only confirmed target-class objects.
 
@@ -494,24 +520,24 @@ class ObjectFilter:
             x, y, w, h = region.x, region.y, region.w, region.h
 
             if self.use_suppression and self._is_suppressed(x, y, w, h):
+                rechecked = self._recheck_suppressed(frame, x, y, w, h)
+                if rechecked is not None:
+                    self._keep(kept, region, *rechecked)
+                    self._reset_suppression(x, y, w, h)
                 continue
 
             if w < self.min_box_px or h < self.min_box_px:
                 # Too small to classify - pass through, label unknown
-                self.last_detected_classes[len(kept)] = set()
-                self.last_pose_confirmed[len(kept)] = False
-                kept.append(region)
+                self._keep(kept, region, set(), False)
                 continue
 
             labels, pose_confirmed = self._cached_labels(frame, x, y, w, h)
-            if labels is not None:
-                self.last_detected_classes[len(kept)] = labels
-                self.last_pose_confirmed[len(kept)] = pose_confirmed
-                kept.append(region)
-                if self.use_suppression:
-                    self._reset_suppression(x, y, w, h)
-            else:
+            if labels is None:
                 false_regions.append(region)
+                continue
+            self._keep(kept, region, labels, pose_confirmed)
+            if self.use_suppression:
+                self._reset_suppression(x, y, w, h)
 
         if self.use_suppression:
             for region in false_regions:
@@ -614,9 +640,15 @@ class ObjectFilter:
                         cls_name = result.names.get(cls_id, "")
                         if cls_name in self.target_classes:
                             found.add(cls_name)
-        except Exception as exc:
-            log.debug("YOLO classify error: %s", exc)
-            return found, False  # on error pass through
+        except Exception as exc:  # noqa: BLE001 - any backend error means "unknown"
+            # Both backends land here on failure (the ONNX one raises
+            # InferenceFailed), and the box is kept unlabelled: losing real
+            # motion is worse than keeping a false alarm.
+            if not self.detector_failing:
+                log.warning("Object detector failing (%s); all motion boxes are "
+                            "kept unfiltered until it recovers.", exc)
+            self.detector_failing = True
+            return set(), False
 
         if not found:
             return None, False  # None → discard box

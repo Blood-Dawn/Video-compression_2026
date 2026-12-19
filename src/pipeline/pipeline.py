@@ -224,6 +224,11 @@ def _sanitize_camera_id(camera_id: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "_", camera_id)
 
 
+# Must match ROIEncoder's H.264 to AV1 CRF translation.
+_AV1_CRF_CODECS = {"libaom-av1", "libsvtav1", "av1", "av1_nvenc"}
+_AV1_CRF_OFFSET = 5
+
+
 def _apply_vmaf_target(input_source, codec, resolved_crf: int, target_vmaf,
                        encode_preset: str) -> int:
     """VMAF-targeted rate control (R5 TASK 5.1). Opt-in.
@@ -250,6 +255,11 @@ def _apply_vmaf_target(input_source, codec, resolved_crf: int, target_vmaf,
                  "%d probe(s)%s)", _tv.target_vmaf, resolved_crf, _tv.crf,
                  _tv.measured_vmaf if _tv.measured_vmaf is not None else -1.0,
                  _tv.probes, ", cached" if _tv.cached else "")
+        # The search ran on the codec's own CRF scale, but ROIEncoder treats
+        # its CRF as H.264-style and adds 5 for AV1. Undo that here so the
+        # encode uses exactly the CRF that met the target.
+        if (codec or "").lower() in _AV1_CRF_CODECS:
+            return max(0, _tv.crf - _AV1_CRF_OFFSET)
         return _tv.crf
     log.info("VMAF target requested but not used (%s); keeping fixed CRF %d.",
              _tv.fallback_reason, resolved_crf)

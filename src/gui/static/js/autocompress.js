@@ -364,13 +364,33 @@ async function retentionSave() {
     max_total_gb: (document.getElementById("ret-max-gb")?.value || "0").trim() || "0",
     on_full: document.getElementById("ret-on-full")?.value || "stop",
   };
+  const status = document.getElementById("ret-save-status");
+  let failure = "";
   try {
-    const data = await (await fetch("/api/retention", {
+    const resp = await fetch("/api/retention", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    })).json();
-    if (data && data.estimate) _retRenderEstimate(data.estimate);
-  } catch (e) { /* transient */ }
+    });
+    let data = null;
+    try { data = await resp.json(); } catch (e) { data = null; }
+    if (!resp.ok || !data || data.ok === false) {
+      failure = (data && data.error) || ("server answered " + resp.status);
+    } else if (data.estimate) {
+      _retRenderEstimate(data.estimate);
+    }
+  } catch (e) {
+    failure = "could not reach the server";
+  }
+  if (failure) {
+    // The switch must never show a policy the server did not store: a
+    // purge that looks off but is still on keeps deleting footage.
+    console.error("retentionSave failed:", failure);
+    if (status) status.textContent = "Not saved (" + failure + "). Showing the stored policy.";
+    _retLoaded = false;
+    await retentionRefresh();
+  } else if (status) {
+    status.textContent = "Saved.";
+  }
 }
 window.retentionSave = retentionSave;
 

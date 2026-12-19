@@ -3,6 +3,7 @@ package org.svcs.mobile.ui.server.metrics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,8 +36,10 @@ data class MetricsState(
  * lines from the desktop dashboard. These endpoints are idempotent GETs that any
  * number of clients can poll safely.
  *
- * The loop stops when the ViewModel's scope is cancelled, so leaving the tab
- * stops the traffic rather than polling a LAN server from a backgrounded phone.
+ * The screen calls [start] when it is started and [stop] when it stops or
+ * leaves composition, so switching tabs or backgrounding the phone ends the
+ * traffic. A rejected token ends it too: each retry would count toward the
+ * server's failed-login lockout.
  *
  * Author: Bloodawn (KheivenD), 2026-07-19 (M2.2).
  */
@@ -47,16 +50,15 @@ class MetricsViewModel(private val api: SvcsApiClient?) : ViewModel() {
     private val _state = MutableStateFlow(MetricsState())
     val state: StateFlow<MetricsState> = _state.asStateFlow()
 
-    private var started = false
+    private var pollJob: Job? = null
 
     fun start() {
-        if (started) return
-        started = true
+        if (pollJob?.isActive == true) return
         val client = api ?: run {
             _state.update { it.copy(error = "Not paired with a server yet.") }
             return
         }
-        viewModelScope.launch {
+        pollJob = viewModelScope.launch {
             while (isActive) {
                 val metrics = withContext(Dispatchers.IO) { client.systemMetrics() }
                 val storage = withContext(Dispatchers.IO) { client.storageStats() }
@@ -89,8 +91,14 @@ class MetricsViewModel(private val api: SvcsApiClient?) : ViewModel() {
                     }
                     next
                 }
+                if (metrics == Fetched.Unauthorized) break
                 delay(POLL_MS)
             }
         }
+    }
+
+    fun stop() {
+        pollJob?.cancel()
+        pollJob = null
     }
 }

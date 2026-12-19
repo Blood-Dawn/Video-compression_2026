@@ -964,6 +964,8 @@ class ROIEncoder:
         encrypt: bool = False,
         encrypt_password: str | None = None,
         encrypt_key_file: str | None = None,
+        audio_start_s: float = 0.0,
+        mux_audio: bool = True,
     ) -> None:
         """Open an FFmpeg pipe and start a new streaming segment.
 
@@ -1026,6 +1028,11 @@ class ROIEncoder:
         self._stream_has_targets = has_targets
         self._stream_sharpness_scores: list = []
         self._stream_source_path = source_path  # for audio mux after finish
+        # Where this segment's first frame sits in the source, so the muxed
+        # audio starts there instead of at second 0.
+        self._stream_audio_start_s = max(0.0, float(audio_start_s or 0.0))
+        # Modes that drop frames cannot keep audio in sync, so they skip it.
+        self._stream_mux_audio = bool(mux_audio)
 
         # Encryption: store params, apply in finish_segment after file is written
         self._stream_encrypt          = encrypt
@@ -1194,8 +1201,9 @@ class ROIEncoder:
             raise RuntimeError(f"FFmpeg produced no output for segment {self._stream_timestamp}")
 
         # The pipe carries video only; re-attach the source's audio.
-        if self._stream_source_path:
-            self._mux_audio_from_source(output_path, self._stream_source_path)
+        if self._stream_source_path and getattr(self, "_stream_mux_audio", True):
+            self._mux_audio_from_source(output_path, self._stream_source_path,
+                                        start_s=getattr(self, "_stream_audio_start_s", 0.0))
 
         file_size = output_path.stat().st_size
         duration  = self._stream_frame_count / self._stream_fps
@@ -1383,7 +1391,8 @@ class ROIEncoder:
         except Exception:
             return False
 
-    def _mux_audio_from_source(self, video_path: Path, source_path: str) -> None:
+    def _mux_audio_from_source(self, video_path: Path, source_path: str,
+                               start_s: float = 0.0) -> None:
         """Re-attach source_path's audio to the video-only video_path, in place.
 
         The frame pipe carries video only. The audio probe is cached per
@@ -1401,6 +1410,7 @@ class ROIEncoder:
             mux_args = [
                 ffmpeg_path(), "-y",
                 *LOCAL_INPUT_PROTOCOLS, "-i", str(video_path),
+                *(["-ss", f"{start_s:.3f}"] if start_s > 0 else []),
                 *LOCAL_INPUT_PROTOCOLS, "-i", str(source_path),
                 "-map", "0:v:0", "-map", "1:a:0",
                 "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",

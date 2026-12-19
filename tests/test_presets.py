@@ -52,11 +52,28 @@ def test_consumer_camera_family_present_and_conservative():
         assert p.surveillance  # shown in the security-camera family
         # Conservative foreground: not pushed past the mode3 doorbell value.
         assert p.foreground_crf <= 38
-    # Indoor / baby keep every frame (dual-CRF), not object-only clips.
+    # Indoor records the frames with motion (mode1). The baby monitor keeps
+    # every frame (mode2): mode1 would drop a baby lying still.
     assert P.get_preset("indoor_cam").mode == "mode1"
-    assert P.get_preset("baby_monitor").mode == "mode1"
+    assert P.get_preset("baby_monitor").mode == "mode2"
     # A baby/pet can hold still - must not be gated out by object detection.
     assert P.get_preset("baby_monitor").object_filter is False
+
+
+# mode1 drops frames without motion and mode3 keeps only object clips, so
+# neither keeps every frame. mode0 and mode2 do.
+_KEEPS_EVERY_FRAME = {"mode0", "mode2"}
+
+
+@pytest.mark.parametrize("key", list(P.PRESETS))
+def test_description_matches_what_the_mode_records(key):
+    """S01-023: descriptions promised the opposite of what the mode does."""
+    p = P.get_preset(key)
+    text = " ".join(p.description.lower().split())
+    if "keeps every frame" in text or "every frame is kept" in text:
+        assert p.mode in _KEEPS_EVERY_FRAME, f"{key} says it keeps every frame but is {p.mode}"
+    if "records only" in text or "records the frames with motion" in text:
+        assert p.mode not in _KEEPS_EVERY_FRAME, f"{key} says it gates frames but is {p.mode}"
 
 
 @pytest.mark.parametrize("key", list(P.PRESETS))

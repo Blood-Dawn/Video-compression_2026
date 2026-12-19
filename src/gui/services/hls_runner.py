@@ -345,6 +345,77 @@ def _ffmpeg_stderr_tail(err_file) -> str:
     return lines[-1].strip() if lines else ""
 
 
+def _end_before_stream(outcome: str, input_source: str) -> None:
+    """Release the slot when the size probe stopped or failed."""
+    with _hls_lock:
+        if outcome == "failed":
+            _hls_state["error"] = f"Could not determine frame size from: {input_source}"
+        _hls_state["running"] = False
+    if outcome == "failed":
+        log.error("HLS: failed to read first frame for dimension detection")
+
+
+def _launch_hls_ffmpeg(cmd, cap):
+    """Start FFmpeg reading rawvideo on stdin. Returns (proc, err_file).
+
+    On failure the capture is released, the error recorded, the slot freed,
+    and (None, None) returned.
+    """
+    err_file = tempfile.TemporaryFile()
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=err_file,
+        )
+    except OSError as exc:
+        cap.release()
+        err_file.close()
+        msg = ("ffmpeg not found on PATH" if isinstance(exc, FileNotFoundError)
+               else f"could not start ffmpeg: {exc}")
+        with _hls_lock:
+            _hls_state["error"] = msg
+            _hls_state["running"] = False
+        return None, None
+    return proc, err_file
+
+
+def _draw_motion_boxes(frame, regions, w: int, h: int) -> None:
+    """Draw each foreground region as a green box, clipped to the frame."""
+    for region in regions:
+        x1 = max(0, region.x)
+        y1 = max(0, region.y)
+        x2 = min(w, region.x + region.w)
+        y2 = min(h, region.y + region.h)
+        if x2 > x1 and y2 > y1:
+            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+
+
+def _finish_hls_ffmpeg(proc, err_file, pipe_broke: bool, stop_event) -> None:
+    """Close FFmpeg's input, wait for it, and record why it ended badly."""
+    try:
+        proc.stdin.close()
+    except Exception:
+        pass
+    # Let FFmpeg finish muxing its last segment.
+    try:
+        proc.wait(timeout=6)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+    code = proc.returncode
+    # A stop we asked for ends FFmpeg normally; anything else is a failure
+    # the operator should see, with FFmpeg's own last word on why.
+    if (code not in (0, None) or pipe_broke) and not stop_event.is_set():
+        tail = _ffmpeg_stderr_tail(err_file)
+        msg = f"ffmpeg exited with code {code}" + (f": {tail}" if tail else "")
+        log.error("HLS: %s", msg)
+        with _hls_lock:
+            _hls_state["error"] = _hls_state.get("error") or msg
+    err_file.close()
+
+
 def _hls_annotator_body(
     input_source: str,
     hls_dir: Path,
@@ -370,15 +441,8 @@ def _hls_annotator_body(
     # arrives (the codec info isn't decoded yet). Read one frame to get real
     # dimensions, then seek back for files or just continue for live sources.
     w, h, fps, first_frame, outcome = _probe_frame_size(cap, stop_event)
-    if outcome == "stopped":
-        with _hls_lock:
-            _hls_state["running"] = False
-        return
-    if outcome == "failed":
-        with _hls_lock:
-            _hls_state["error"] = f"Could not determine frame size from: {input_source}"
-            _hls_state["running"] = False
-        log.error("HLS: failed to read first frame for dimension detection")
+    if outcome != "ok":
+        _end_before_stream(outcome, input_source)
         return
 
     log.info(f"HLS: stream dimensions {w}x{h} @ {fps:.1f} fps")
@@ -401,27 +465,8 @@ def _hls_annotator_body(
 
     # FFmpeg's stderr goes to a temp file (an undrained pipe could stall it)
     # so a failure can be shown instead of the stream silently stopping.
-    err_file = tempfile.TemporaryFile()
-    try:
-        proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=err_file,
-        )
-    except FileNotFoundError:
-        cap.release()
-        err_file.close()
-        with _hls_lock:
-            _hls_state["error"] = "ffmpeg not found on PATH"
-            _hls_state["running"] = False
-        return
-    except OSError as exc:
-        cap.release()
-        err_file.close()
-        with _hls_lock:
-            _hls_state["error"] = f"could not start ffmpeg: {exc}"
-            _hls_state["running"] = False
+    proc, err_file = _launch_hls_ffmpeg(cmd, cap)
+    if proc is None:
         return
 
     global _hls_process
@@ -497,14 +542,7 @@ def _hls_annotator_body(
             mask = subtractor.apply(frame)
 
             if frame_num >= WARMUP_FRAMES:
-                for region in subtractor.get_foreground_regions(mask):
-                    x1 = max(0, region.x)
-                    y1 = max(0, region.y)
-                    x2 = min(w, region.x + region.w)
-                    y2 = min(h, region.y + region.h)
-                    if x2 > x1 and y2 > y1:
-                        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-
+                _draw_motion_boxes(frame, subtractor.get_foreground_regions(mask), w, h)
                 elapsed = int(time.time() - start_time)
                 draw_corner_overlay(frame, mode_label, elapsed)
 
@@ -524,26 +562,7 @@ def _hls_annotator_body(
             _hls_state["error"] = str(exc)
     finally:
         cap.release()
-        try:
-            proc.stdin.close()
-        except Exception:
-            pass
-        # Let FFmpeg finish muxing its last segment.
-        try:
-            proc.wait(timeout=6)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-        code = proc.returncode
-        # A stop we asked for ends FFmpeg normally; anything else is a failure
-        # the operator should see, with FFmpeg's own last word on why.
-        if (code not in (0, None) or pipe_broke) and not stop_event.is_set():
-            tail = _ffmpeg_stderr_tail(err_file)
-            msg = f"ffmpeg exited with code {code}" + (f": {tail}" if tail else "")
-            log.error("HLS: %s", msg)
-            with _hls_lock:
-                _hls_state["error"] = _hls_state.get("error") or msg
-        err_file.close()
+        _finish_hls_ffmpeg(proc, err_file, pipe_broke, stop_event)
         with _hls_lock:
             _hls_state["running"] = False
         log.info("HLS annotator thread finished.")

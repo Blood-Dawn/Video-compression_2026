@@ -244,7 +244,9 @@ def _mux_args(monkeypatch, tmp_path, **kwargs):
 def test_mux_seeks_into_source_when_start_is_set(monkeypatch, tmp_path):
     args = _mux_args(monkeypatch, tmp_path, start_s=12.5)
     i_src = args.index("src.mp4")
-    assert args[i_src - 3:i_src] == ["-ss", "12.500", "-i"]
+    from utils.ffmpeg import LOCAL_INPUT_PROTOCOLS
+    n = len(LOCAL_INPUT_PROTOCOLS)
+    assert args[i_src - 3 - n:i_src] == ["-ss", "12.500", *LOCAL_INPUT_PROTOCOLS, "-i"]
 
 
 def test_mux_has_no_seek_for_first_segment(monkeypatch, tmp_path):

@@ -178,3 +178,43 @@ class TestIdempotency:
             assert cr.init_crash_reporting() is True  # second call is no-op
 
         assert sentry_stub.init.call_count == 1
+
+
+# -- Events are scrubbed before they leave (cleanup review S17-012) ---------
+
+
+class TestEventsAreScrubbed:
+
+    def test_init_installs_the_scrub_hooks(self, monkeypatch):
+        monkeypatch.setenv("SVCS_ENABLE_SENTRY", "1")
+        monkeypatch.setenv("SENTRY_DSN", "https://fake@example.com/1")
+        cr = _reimport_crash_reporting()
+        sentry_stub = mock.MagicMock()
+        with mock.patch.dict(sys.modules, {"sentry_sdk": sentry_stub}):
+            assert cr.init_crash_reporting(release="t", environment="dev") is True
+        kwargs = sentry_stub.init.call_args.kwargs
+        assert kwargs["before_send"] is cr.scrub_event
+        assert kwargs["before_breadcrumb"] is cr.scrub_event
+
+    def test_camera_password_never_leaves_in_an_event(self):
+        cr = _reimport_crash_reporting()
+        event = {
+            "message": "Pipeline error: Cannot open rtsp://admin:p@ss/w0rd@192.168.1.50/s1",
+            "exception": {"values": [{"value": "open rtsp://u:secret@cam/x failed"}]},
+            "breadcrumbs": {"values": [{"message": "Input: rtsp://u:secret@cam/x"}]},
+            "extra": {"n": 3, "t": ("rtsp://u:secret@cam/x",)},
+        }
+        out = cr.scrub_event(event, None)
+        text = repr(out)
+        assert "secret" not in text and "p@ss" not in text and "w0rd" not in text
+        assert "192.168.1.50/s1" in out["message"]
+        assert out["extra"]["n"] == 3
+
+    def test_home_folder_is_replaced(self, monkeypatch, tmp_path):
+        cr = _reimport_crash_reporting()
+        home = tmp_path / "someone"
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.setenv("USERPROFILE", str(home))
+        out = cr.scrub_event({"m": f"failed on {home}/Videos/clip.mp4"})
+        assert str(home) not in out["m"]
+        assert out["m"].endswith("~/Videos/clip.mp4") or "~" in out["m"]

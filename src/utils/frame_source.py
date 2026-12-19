@@ -42,6 +42,8 @@ log = logging.getLogger(__name__)
 # FFmpeg wedged on a corrupt stream - we end the read rather than hang forever
 # (R4 Phase 6 review fix - blocking pipe read is offloaded to a reader thread).
 _FF_READ_TIMEOUT = 30.0
+_FF_MAX_SIDE = 16384
+_FF_MAX_PIXELS = 100_000_000
 
 _URL_SCHEMES = ("rtsp://", "rtsps://", "rtmp://", "http://", "https://")
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
@@ -290,6 +292,13 @@ class FrameSource:
             return False
         if w <= 0 or h <= 0:
             return False
+        # A file can claim any size; one frame buffer is w*h*3 bytes and up to
+        # eight are queued, so absurd sizes are refused here instead of
+        # killing the reader thread with MemoryError.
+        if w > _FF_MAX_SIDE or h > _FF_MAX_SIDE or w * h > _FF_MAX_PIXELS:
+            log.warning("FrameSource: %s claims %dx%d, above the %d px limit.",
+                        Path(path).name, w, h, _FF_MAX_PIXELS)
+            return False
 
         # r_frame_rate is "num/den"; fall back to 25 fps if unparseable.
         fps = 25.0
@@ -371,6 +380,9 @@ class FrameSource:
                     got += n
                 publish(buf)
         except (OSError, ValueError):
+            publish(None)
+        except Exception:  # noqa: BLE001 - the consumer must hear the stream ended
+            log.exception("FrameSource: FFmpeg reader stopped unexpectedly.")
             publish(None)
 
     def _read_ffmpeg(self) -> tuple[bool, np.ndarray | None]:

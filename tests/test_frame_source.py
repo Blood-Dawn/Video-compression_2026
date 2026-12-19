@@ -216,3 +216,48 @@ class TestRepr:
         _write_cdnet_sequence(scene, n_frames=3)
         with FrameSource(str(scene)) as src:
             assert "sequence" in repr(src)
+
+
+# ---------------------------------------------------------------------------
+# FFmpeg fallback limits (cleanup review S17-053)
+# ---------------------------------------------------------------------------
+
+def test_ffmpeg_fallback_refuses_an_absurd_frame_size(monkeypatch, tmp_path):
+    import json
+    import subprocess
+    from utils import frame_source as fs_mod
+
+    class Probe:
+        stdout = json.dumps({"streams": [{"width": 100000, "height": 100000,
+                                          "r_frame_rate": "25/1"}]})
+
+    spawned = []
+    monkeypatch.setattr(fs_mod.subprocess, "run", lambda *a, **k: Probe())
+    monkeypatch.setattr(fs_mod.subprocess, "Popen",
+                        lambda *a, **k: spawned.append(a) or (_ for _ in ()).throw(OSError()))
+    import utils.ffmpeg as ff
+    monkeypatch.setattr(ff, "ffmpeg_available", lambda: True)
+    src = FrameSource.__new__(FrameSource)
+    assert src._init_video_ffmpeg(tmp_path / "huge.mp4") is False
+    assert spawned == []
+
+
+def test_ffmpeg_reader_crash_still_ends_the_stream():
+    import queue
+    import threading
+    from utils import frame_source as fs_mod
+
+    class Boom:
+        def readinto(self, _view):
+            raise MemoryError("simulated")
+
+    class Proc:
+        stdout = Boom()
+
+    src = FrameSource.__new__(FrameSource)
+    src._ff_proc = Proc()
+    src._ff_frame_bytes = 12
+    src._ff_stop = threading.Event()
+    src._ff_queue = queue.Queue(maxsize=8)
+    src._ff_reader_loop()
+    assert src._ff_queue.get(timeout=1) is None

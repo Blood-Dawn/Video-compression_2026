@@ -22,6 +22,7 @@ Or as a context manager:
 from __future__ import annotations
 
 import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -63,13 +64,26 @@ class H264Writer:
             self._output_path,
         ]
 
+        # stderr goes to a temp file (a pipe nobody drains could fill and
+        # stall FFmpeg), so a failure can say why instead of a bare BrokenPipe.
+        self._stderr = tempfile.TemporaryFile()
         self._proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=self._stderr,
         )
         self._opened = True
+
+    def _stderr_tail(self, limit: int = 2000) -> str:
+        err = getattr(self, "_stderr", None)
+        if err is None:
+            return ""
+        try:
+            err.seek(0)
+            return err.read().decode("utf-8", "replace")[-limit:].strip()
+        except (OSError, ValueError):
+            return ""
 
     # ── cv2.VideoWriter-compatible API ────────────────────────────────────────
 
@@ -87,31 +101,58 @@ class H264Writer:
         # whole frame first. Non-contiguous views (crops) still need a copy.
         if not frame.flags.c_contiguous:
             frame = np.ascontiguousarray(frame)
-        self._proc.stdin.write(frame.data)
+        try:
+            self._proc.stdin.write(frame.data)
+        except BrokenPipeError:
+            self._proc.wait(timeout=5)
+            raise RuntimeError(f"FFmpeg exited while writing {self._output_path}: "
+                               f"{self._stderr_tail()}") from None
 
     def release(self) -> None:
-        if self._proc is not None:
-            if self._proc.stdin:
-                try:
-                    self._proc.stdin.close()
-                except OSError:
-                    pass  # ffmpeg already exited (broken pipe); nothing left to flush
-            try:
-                self._proc.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                # Kill it so release() never hangs forever.
-                try:
-                    self._proc.kill()
-                    self._proc.wait()
-                except OSError:
-                    pass
-            self._proc = None
+        """Finish the file. Raises RuntimeError if FFmpeg failed or wrote nothing."""
+        if self._proc is None:
+            self._opened = False
+            return
+        proc, self._proc = self._proc, None
         self._opened = False
+        if proc.stdin:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass  # ffmpeg already exited (broken pipe); the return code says why
+        timed_out = False
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            # Kill it so release() never hangs forever.
+            timed_out = True
+            try:
+                proc.kill()
+                proc.wait()
+            except OSError:
+                pass
+        tail = self._stderr_tail()
+        if getattr(self, "_stderr", None) is not None:
+            self._stderr.close()
+            self._stderr = None
+        out = Path(self._output_path)
+        if timed_out or proc.returncode != 0:
+            why = "timed out" if timed_out else f"exited {proc.returncode}"
+            raise RuntimeError(f"FFmpeg {why} writing {out}: {tail}")
+        if not out.is_file() or out.stat().st_size == 0:
+            raise RuntimeError(f"FFmpeg wrote no output to {out}: {tail}")
 
     # ── context manager ───────────────────────────────────────────────────────
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *_):
-        self.release()
+    def __exit__(self, exc_type, *_):
+        if exc_type is None:
+            self.release()
+            return
+        # Already failing: finish up, but let the original error surface.
+        try:
+            self.release()
+        except RuntimeError:
+            pass

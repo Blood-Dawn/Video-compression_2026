@@ -198,6 +198,8 @@ fun ServerSettingsScreen(
                 onValueChange = vm::onFingerprintChanged,
                 label = { Text("CERTIFICATE FINGERPRINT (HTTPS)") },
                 placeholder = { Text("64 hex characters, from the Pair panel") },
+                isError = state.fingerprintError != null,
+                supportingText = state.fingerprintError?.let { e -> { Text(e) } },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

@@ -1410,9 +1410,8 @@ class ROIEncoder:
             mux_args = [
                 ffmpeg_path(), "-y",
                 *LOCAL_INPUT_PROTOCOLS, "-i", str(video_path),
-                *LOCAL_INPUT_PROTOCOLS,
                 *(["-ss", f"{start_s:.3f}"] if start_s > 0 else []),
-                "-i", str(source_path),
+                *LOCAL_INPUT_PROTOCOLS, "-i", str(source_path),
                 "-map", "0:v:0", "-map", "1:a:0",
                 "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
                 "-shortest",

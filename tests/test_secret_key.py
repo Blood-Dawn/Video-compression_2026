@@ -11,7 +11,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.secret_key import MIN_KEY_BYTES, load_or_create_secret_key  # noqa: E402
+from surveillance.server.security.secret_key import MIN_KEY_BYTES, load_or_create_secret_key  # noqa: E402
 
 
 def test_missing_file_is_created_with_a_32_byte_key(tmp_path):
@@ -65,5 +65,5 @@ def test_file_is_created_exclusively_with_mode_0600(tmp_path, monkeypatch):
 
 
 def test_app_uses_a_valid_key():
-    from gui.app import app
+    from surveillance.server.app import app
     assert len(app.config["SECRET_KEY"]) >= MIN_KEY_BYTES

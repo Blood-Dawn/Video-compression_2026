@@ -20,9 +20,9 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import paths as paths_mod  # noqa: E402
-from gui.services import cpu_sampler as cs  # noqa: E402
-from gui import state as gui_state  # noqa: E402
+from surveillance.storage import paths as paths_mod  # noqa: E402
+from surveillance.server.services import cpu_sampler as cs  # noqa: E402
+from surveillance.server import state as gui_state  # noqa: E402
 
 
 # ── paths.reset_state ────────────────────────────────────────────────────────
@@ -63,7 +63,7 @@ def test_reset_mode_avgs_clears(monkeypatch, tmp_path):
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 
@@ -82,7 +82,7 @@ def restore_status():
 
 
 def test_reset_route_returns_to_first_run(client, monkeypatch, restore_status):
-    import gui.routes.setup_bp as sbp
+    import surveillance.server.routes.setup_bp as sbp
     # Stub the destructive helpers so no real files are removed.
     monkeypatch.setattr(sbp, "reset_state", lambda: ["mode_cpu_avgs.json"])
     monkeypatch.setattr(sbp, "reset_mode_avgs", lambda: None)
@@ -112,9 +112,9 @@ def guarded_reset(tmp_path, monkeypatch, restore_status):
     """setup_bp behind the real auth guard, with the destructive helper stubbed."""
     import base64
     from flask import Flask
-    from gui import device_tokens
-    from gui.auth import install_basic_auth
-    import gui.routes.setup_bp as sbp
+    from surveillance.server.security import device_tokens
+    from surveillance.server.security.auth import install_basic_auth
+    import surveillance.server.routes.setup_bp as sbp
 
     monkeypatch.setattr(device_tokens, "token_path", lambda: tmp_path / "device_tokens.json")
     calls = []

@@ -7,8 +7,8 @@ them) and the list keeps only the newest 20.
 
 Author: Bloodawn (KheivenD), 2026-11-27.
 """
-from gui.services import pipeline_runner as runner
-from gui.state import _state_lock, _status
+from surveillance.server.services import pipeline_runner as runner
+from surveillance.server.state import _state_lock, _status
 
 
 class _Enc:
@@ -51,7 +51,7 @@ def test_only_the_newest_twenty_are_kept():
 
 
 def test_status_route_exposes_the_list():
-    from gui.app import app
+    from surveillance.server.app import app
 
     _reset()
     with _state_lock:

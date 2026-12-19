@@ -6,8 +6,8 @@ Tests for the timelapse/quiet-period-summary feature added 2026-10-01
 compresses a long static recording into a short fast-forward clip).
 
 Covers:
-    utils.timelapse.clamp_speed    -- bounds/NaN/garbage handling
-    utils.timelapse.make_timelapse -- real ffmpeg run against a tiny
+    surveillance.media.timelapse.clamp_speed    -- bounds/NaN/garbage handling
+    surveillance.media.timelapse.make_timelapse -- real ffmpeg run against a tiny
                                        synthetic clip (lavfi testsrc), no
                                        network/camera required
     POST /api/timelapse            -- route-level success + path-confinement
@@ -26,8 +26,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils.ffmpeg import ffmpeg_path, ffmpeg_available, ffprobe_path
-from utils.timelapse import clamp_speed, make_timelapse, MIN_SPEED, MAX_SPEED, DEFAULT_SPEED
+from surveillance.media.ffmpeg import ffmpeg_path, ffmpeg_available, ffprobe_path
+from surveillance.media.timelapse import clamp_speed, make_timelapse, MIN_SPEED, MAX_SPEED, DEFAULT_SPEED
 
 
 # ---------------------------------------------------------------------------
@@ -116,8 +116,8 @@ class TestMakeTimelapse:
 
 @pytest.fixture
 def client():
-    import gui.app as gui_module  # noqa: F401 - ensures blueprints are registered
-    from gui.app import app as flask_app
+    import surveillance.server.app as gui_module  # noqa: F401 - ensures blueprints are registered
+    from surveillance.server.app import app as flask_app
     flask_app.config["TESTING"] = True
     with flask_app.test_client() as c:
         yield c

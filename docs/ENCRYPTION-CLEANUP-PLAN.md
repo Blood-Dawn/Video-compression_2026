@@ -1,15 +1,15 @@
 # Encryption code: cleanup plan and handoff
 
-Written 2026-11-10 for Victor (victort29), who wrote the GCM upgrade of `src/utils/encryption.py` and is the natural owner of this work. It continues the cleanup tracked in `docs/CODE-CLEANUP-PLAN.md` (branch `chore/code-quality-wave1`). That plan deliberately stopped at the encryption code because the working rules say to ask before changing encryption, token or authentication code. This document records what was left alone and why, what was touched indirectly, and what the next steps are.
+Written 2026-11-10 for Victor (victort29), who wrote the GCM upgrade of `src/surveillance/crypto/encryption.py` and is the natural owner of this work. It continues the cleanup tracked in `docs/CODE-CLEANUP-PLAN.md` (branch `chore/code-quality-wave1`). That plan deliberately stopped at the encryption code because the working rules say to ask before changing encryption, token or authentication code. This document records what was left alone and why, what was touched indirectly, and what the next steps are.
 
 ## 1. Scope
 
 | File | Lines | What it is |
 |---|---|---|
-| `src/utils/encryption.py` | 402 | The crypto core: AES-256-GCM file encryption and decryption, PBKDF2 key derivation, raw key mode, streaming in 1 MiB chunks, atomic publish of the output file |
-| `src/gui/routes/encryption_bp.py` | 441 | The three HTTP routes: `/api/keygen`, `/api/encrypt`, `/api/decrypt`, plus the trusted folder checks |
-| `src/compression/roi_encoder.py` | n/a | Calls `encrypt_file` after each segment when a run has `encrypt` on (the `_stream_encrypt*` fields) |
-| `src/pipeline/pipeline.py`, `src/gui/routes/pipeline_bp.py` | n/a | Pass `encrypt`, `encrypt_password`, `encrypt_key_file` through to the encoder |
+| `src/surveillance/crypto/encryption.py` | 402 | The crypto core: AES-256-GCM file encryption and decryption, PBKDF2 key derivation, raw key mode, streaming in 1 MiB chunks, atomic publish of the output file |
+| `src/surveillance/server/routes/encryption_bp.py` | 441 | The three HTTP routes: `/api/keygen`, `/api/encrypt`, `/api/decrypt`, plus the trusted folder checks |
+| `src/surveillance/engine/compression/roi_encoder.py` | n/a | Calls `encrypt_file` after each segment when a run has `encrypt` on (the `_stream_encrypt*` fields) |
+| `src/surveillance/engine/pipeline/pipeline.py`, `src/surveillance/server/routes/pipeline_bp.py` | n/a | Pass `encrypt`, `encrypt_password`, `encrypt_key_file` through to the encoder |
 
 File format (from the module docstring): 12 byte nonce, 16 byte salt (zeros in raw key mode), 16 byte GCM tag, then ciphertext. Password mode derives the key with PBKDF2-HMAC-SHA256 at 600,000 iterations. `docs/SECURITY.md` lists the crypto review as SEC-D2 (random nonce per call, tag verified before any plaintext is returned, wrong password fails cleanly) and the earlier route fixes SEC-005 and SEC-006.
 
@@ -18,8 +18,8 @@ File format (from the module docstring): 12 byte nonce, 16 byte salt (zeros in r
 Nothing in the encryption code itself was edited. Things that touched it indirectly, all on the branch:
 
 1. **`cryptography` upgraded from 49.0.0 to 50.0.2** in `uv.lock` and `requirements.txt` (commit "Upgrade 14 locked packages with known security advisories"). pip-audit had flagged two advisories on 49.0.0. The encryption tests (`tests/test_encryption.py`, `tests/test_encryption_cross_install.py`, `tests/test_perf_utils_encryption.py`, 34 tests in all) passed against 50.0.2 in a test environment with exactly the upgraded versions. Not done: an encrypt then decrypt round trip of a real multi gigabyte file on the new version, and the Windows installer build with the new lock.
-2. **`/api/start` validation split into helpers** (`_validate_encrypt_inputs` in `src/gui/routes/pipeline_bp.py`). This is the check that rejects `encrypt: true` with no password or key file. It was moved verbatim and verified by feeding the same 31 payloads to the old and new versions (identical status codes and messages, including the encrypt cases: no credential, password, key file, missing key file, key file that is a directory).
-3. **Flask `SECRET_KEY` file creation hardened** (`src/gui/secret_key.py`). This is the session cookie key, not the video encryption key. It is mentioned only so nobody confuses the two.
+2. **`/api/start` validation split into helpers** (`_validate_encrypt_inputs` in `src/surveillance/server/routes/pipeline_bp.py`). This is the check that rejects `encrypt: true` with no password or key file. It was moved verbatim and verified by feeding the same 31 payloads to the old and new versions (identical status codes and messages, including the encrypt cases: no credential, password, key file, missing key file, key file that is a directory).
+3. **Flask `SECRET_KEY` file creation hardened** (`src/surveillance/server/security/secret_key.py`). This is the session cookie key, not the video encryption key. It is mentioned only so nobody confuses the two.
 4. **CI now audits dependencies and blocks on advisories**, so a future `cryptography` advisory fails CI instead of waiting for a person to notice.
 
 ## 3. What was deliberately not touched, and the numbers
@@ -54,7 +54,7 @@ Each item is one commit, in the style used so far: smallest change, full test su
 
 **Step 0. Characterization first (no source change).** Add tests that pin today's route behavior before moving any code: one test per row of the status code table in section 4, driven through the Flask test client with a temp folder as the trusted root. Add a known answer test for the file format: encrypt with a fixed key, patching the nonce source, and compare against bytes captured from the current code. This is the safety net for everything below.
 
-**Step 1. Differential harness.** Reuse the method from the earlier steps. Load the previous version of `encryption_bp.py` from git (`git show HEAD:src/gui/routes/encryption_bp.py`) as a second module, register both blueprints on separate Flask apps, and post the same set of requests (valid, every error path, odd inputs such as an empty password, a directory as `file_path`, a symlink, a key file outside the roots). Compare status, JSON and the files created. Keep the script out of the repo or under `scripts/`; the earlier ones are in the job notes of the session that produced this plan and are about 60 lines each.
+**Step 1. Differential harness.** Reuse the method from the earlier steps. Load the previous version of `encryption_bp.py` from git (`git show HEAD:src/surveillance/server/routes/encryption_bp.py`) as a second module, register both blueprints on separate Flask apps, and post the same set of requests (valid, every error path, odd inputs such as an empty password, a directory as `file_path`, a symlink, a key file outside the roots). Compare status, JSON and the files created. Keep the script out of the repo or under `scripts/`; the earlier ones are in the job notes of the session that produced this plan and are about 60 lines each.
 
 **Step 2. Split `api_decrypt` (25).** Extract, in this order, each returning `(value, error_response)` so the handler keeps its early returns: request parsing, trusted path and key file validation, destination preparation (the `Decrypted/` folder and removing a stale copy), and response building (the inline small file versus chunked streaming). Target: handler under 12, helpers under 10.
 
@@ -62,7 +62,7 @@ Each item is one commit, in the style used so far: smallest change, full test su
 
 **Step 4. Remove or justify the `TypeError` fallback in `api_encrypt`.** The handler calls `_encrypt_file(..., output_path=target_enc)` and on `TypeError` retries without `output_path`, then renames the result. `encrypt_file` has always had `output_path`, so the retry can only run when a `TypeError` comes from somewhere else inside the encryption call, for example a wrong argument type. In that case it re-runs the encryption and renames the output, which can hide the real error. Recommended: delete the fallback, let that case return the normal 500, add a test for it. This is a behavior change on an error path, so it is called out separately.
 
-**Step 5. Documentation fix.** The `run_pipeline` docstring in `src/pipeline/pipeline.py` says segments are encrypted "with AES-256-CBC". The code is GCM (the module docstring says so and explains why). Fix the docstring.
+**Step 5. Documentation fix.** The `run_pipeline` docstring in `src/surveillance/engine/pipeline/pipeline.py` says segments are encrypted "with AES-256-CBC". The code is GCM (the module docstring says so and explains why). Fix the docstring.
 
 **Step 6. Ratchet.** Run `python scripts/complexity_ratchet.py --update` with radon installed to lock the lower numbers into `scripts/complexity_baseline.json`, and update the status lines in `docs/CODE-CLEANUP-PLAN.md`.
 
@@ -79,7 +79,7 @@ Each item is one commit, in the style used so far: smallest change, full test su
 ## 7. Open questions for the owner
 
 1. **Decrypted copies stay on disk.** *(Resolved in 11.8.)* Originally `/api/decrypt` kept the plaintext in `Decrypted/<name>` next to the `.enc` as well as streaming it, which defeated encryption at rest. It now stages the plaintext under a private per-request name and deletes it once the download finishes; leftovers from a crash are swept on the next decrypt after an hour. The metrics player plays the in-browser blob only.
-2. **Passwords travel in a JSON body.** That is fine on localhost but the shipping config binds all interfaces when credentials are set (see the bind warning in `src/gui/auth.py`). Worth stating in the docs that remote use needs a private network or TLS in front.
+2. **Passwords travel in a JSON body.** That is fine on localhost but the shipping config binds all interfaces when credentials are set (see the bind warning in `src/surveillance/server/security/auth.py`). Worth stating in the docs that remote use needs a private network or TLS in front.
 3. **Key files must live under the trusted roots.** A user who keeps keys on a separate drive gets a 403. That is intentional (SEC-005) but the error text could say which roots are allowed on the encrypt path as the decrypt path does for `file_path`.
 4. **`cryptography` 50 is a new major version.** The tests pass, but a real world encrypt then decrypt on the installer build has not been done (see section 2).
 

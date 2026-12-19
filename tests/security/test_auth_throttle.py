@@ -31,8 +31,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import auth as auth_mod                         # noqa: E402
-from gui.auth import install_basic_auth                  # noqa: E402
+from surveillance.server.security import auth as auth_mod                         # noqa: E402
+from surveillance.server.security.auth import install_basic_auth                  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -141,7 +141,7 @@ def test_credential_less_requests_are_not_counted(client):
 def test_bad_bearer_tokens_are_also_throttled(client, tmp_path, monkeypatch):
     """A token is a bearer secret, so it needs the throttle more than a
     password does: there is no username to guess alongside it."""
-    from gui import device_tokens
+    from surveillance.server.security import device_tokens
     monkeypatch.setattr(device_tokens, "token_path",
                         lambda: tmp_path / "device_tokens.json")
     seen_429 = False
@@ -156,14 +156,14 @@ def test_bad_bearer_tokens_are_also_throttled(client, tmp_path, monkeypatch):
 # ── logging: the part that must not leak ──────────────────────────────────────
 
 def test_failed_attempt_is_logged_with_the_source_address(client, caplog):
-    with caplog.at_level(logging.WARNING, logger="gui.auth"):
+    with caplog.at_level(logging.WARNING, logger="surveillance.server.security.auth"):
         client.get("/", headers=_basic("admin", "wrong"))
     assert any("failed attempt" in r.message.lower() for r in caplog.records), (
         "a failed auth attempt left no trace in the log")
 
 
 def test_lockout_is_logged(client, caplog):
-    with caplog.at_level(logging.WARNING, logger="gui.auth"):
+    with caplog.at_level(logging.WARNING, logger="surveillance.server.security.auth"):
         for _ in range(auth_mod._FAIL_MAX + 2):
             client.get("/", headers=_basic("admin", "wrong"))
     assert any("locking out" in r.message.lower() for r in caplog.records)
@@ -186,7 +186,7 @@ def test_no_attempted_credential_reaches_the_log(client, caplog, user, pw):
 
 
 def test_no_bearer_token_reaches_the_log(client, caplog, tmp_path, monkeypatch):
-    from gui import device_tokens
+    from surveillance.server.security import device_tokens
     monkeypatch.setattr(device_tokens, "token_path",
                         lambda: tmp_path / "device_tokens.json")
     secret = "svcs_super-secret-token-value-xyz"
@@ -214,7 +214,7 @@ def test_forwarded_headers_are_not_trusted():
     Honoring it would let one attacker spread attempts across unlimited fake
     identities and never trip the limit.
     """
-    src = (SRC / "gui" / "auth.py").read_text(encoding="utf-8")
+    src = (SRC / "surveillance" / "server" / "security" / "auth.py").read_text(encoding="utf-8")
     assert "X-Forwarded-For" not in src or "not trusted" in src.lower() \
         or "deliberately NOT trusted" in src, \
         "auth.py appears to read X-Forwarded-For without justification"

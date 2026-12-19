@@ -26,7 +26,7 @@ if str(SRC) not in sys.path:
 
 import cv2  # noqa: E402
 
-from pipeline.content_detect import (  # noqa: E402
+from surveillance.engine.pipeline.content_detect import (  # noqa: E402
     ContentSignals,
     analyze_video,
     detect_content,
@@ -37,7 +37,7 @@ from pipeline.content_detect import (  # noqa: E402
     IDLE_ACTIVITY_FRAC,
     STATIC_MEAN_FG_FRAC,
 )
-from pipeline.presets import PRESETS  # noqa: E402
+from surveillance.engine.pipeline.presets import PRESETS  # noqa: E402
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────

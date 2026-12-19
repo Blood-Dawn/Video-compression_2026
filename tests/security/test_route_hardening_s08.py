@@ -19,9 +19,9 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.app as gui_module  # noqa: E402
-import gui.routes.plates_bp as plates_bp  # noqa: E402
-import gui.routes.presets_bp as presets_bp  # noqa: E402
+import surveillance.server.app as gui_module  # noqa: E402
+import surveillance.server.routes.plates_bp as plates_bp  # noqa: E402
+import surveillance.server.routes.presets_bp as presets_bp  # noqa: E402
 
 RTSP = "rtsp://admin:hunter2secret@192.168.1.50/stream1"
 

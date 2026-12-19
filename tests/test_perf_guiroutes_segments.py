@@ -16,10 +16,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-import gui.app as gui_module  # noqa: E402
-from gui.app import app as flask_app  # noqa: E402
-from gui.routes import files_bp  # noqa: E402
-from utils.db import initialize_database, insert_segment  # noqa: E402
+import surveillance.server.app as gui_module  # noqa: E402
+from surveillance.server.app import app as flask_app  # noqa: E402
+from surveillance.server.routes import files_bp  # noqa: E402
+from surveillance.storage.db import initialize_database, insert_segment  # noqa: E402
 
 
 @pytest.fixture

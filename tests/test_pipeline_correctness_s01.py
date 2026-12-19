@@ -13,8 +13,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import pipeline.pipeline as pp
-from pipeline.pipeline import run_pipeline
+import surveillance.engine.pipeline.pipeline as pp
+from surveillance.engine.pipeline.pipeline import run_pipeline
 
 
 class _Source:
@@ -157,7 +157,7 @@ def test_enhance_every_n_three_enhances_frames_one_and_four(monkeypatch, tmp_pat
 
 @pytest.mark.parametrize("bad", [0, -2])
 def test_start_config_rejects_enhance_every_n_below_one(bad):
-    from gui.routes import pipeline_bp
+    from surveillance.server.routes import pipeline_bp
 
     with pytest.raises(ValueError, match="enhance_every_n"):
         pipeline_bp._build_start_config(
@@ -165,7 +165,7 @@ def test_start_config_rejects_enhance_every_n_below_one(bad):
 
 
 def test_start_config_keeps_valid_enhance_every_n():
-    from gui.routes import pipeline_bp
+    from surveillance.server.routes import pipeline_bp
 
     cfg = pipeline_bp._build_start_config(
         {"enhance_every_n": 1}, "cam", "in.mp4", "out", None)
@@ -224,7 +224,7 @@ class _FailedProc:
 
 
 def _mux_args(monkeypatch, tmp_path, **kwargs):
-    from compression import roi_encoder as re_mod
+    from surveillance.engine.compression import roi_encoder as re_mod
 
     enc = re_mod.ROIEncoder.__new__(re_mod.ROIEncoder)
     enc._source_has_audio = True
@@ -244,7 +244,7 @@ def _mux_args(monkeypatch, tmp_path, **kwargs):
 def test_mux_seeks_into_source_when_start_is_set(monkeypatch, tmp_path):
     args = _mux_args(monkeypatch, tmp_path, start_s=12.5)
     i_src = args.index("src.mp4")
-    from utils.ffmpeg import LOCAL_INPUT_PROTOCOLS
+    from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS
     n = len(LOCAL_INPUT_PROTOCOLS)
     assert args[i_src - 3 - n:i_src] == ["-ss", "12.500", *LOCAL_INPUT_PROTOCOLS, "-i"]
 
@@ -279,7 +279,7 @@ def test_warmup_frames_are_kept_only_in_mode0(monkeypatch, tmp_path, mode, expec
 
 @pytest.mark.parametrize("url", ["rtsp://cam.local/stream", "http://192.168.1.5/live", "rtmp://h/app/key"])
 def test_live_sources_are_not_remuxed_for_audio(monkeypatch, tmp_path, url):
-    from compression import roi_encoder as re_mod
+    from surveillance.engine.compression import roi_encoder as re_mod
 
     enc = re_mod.ROIEncoder.__new__(re_mod.ROIEncoder)
     enc._source_has_audio = True

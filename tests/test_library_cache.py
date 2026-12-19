@@ -38,8 +38,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import app                          # noqa: E402
-from gui.routes import library_bp as lib         # noqa: E402
+from surveillance.server.app import app                          # noqa: E402
+from surveillance.server.routes import library_bp as lib         # noqa: E402
 
 
 @pytest.fixture(autouse=True)

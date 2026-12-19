@@ -74,7 +74,7 @@ test under `tests/security/`, suite green at every commit.
 | ID | Category | Severity | Where it lives | Risk | Fix | Status |
 |----|----------|----------|----------------|------|-----|--------|
 | SEC-001 | CSRF | High | Every state-changing POST: `pipeline_bp /api/start`, `autocompress_bp /api/autocompress/start`, `encryption_bp /api/decrypt` and `/api/encrypt`, `setup_bp /api/setup/reset` and `/api/setup/choose`, `files_bp /api/segments/clear`, `hls_bp /api/hls/start`, `rtsp_bp /api/rtsp/*` | A page the operator visits could `fetch()` a state-changing route; the browser attaches cached Basic-Auth and no token or Origin check blocked it, giving cross-site footage deletion and pipeline control | CSRF mitigation applied across state-changing routes (same-origin / custom-header requirement), regression tested | fixed (`7f90460`) |
-| SEC-002 | Path traversal, arbitrary read | High | `/api/media?path=` (`files_bp.py:315`) | Streamed ANY video-extension file anywhere on disk. Only checked is_absolute + exists + extension, never confined to a root. The "localhost only" comment in the code was false, since the app binds `0.0.0.0`. `/api/media_debug` acted as a confirmation oracle | Route funnels through the central `confine_to_allowed()` / `allowed_media_roots()` helpers in `src/gui/services/path_safety.py` | fixed (`aa949e8`) |
+| SEC-002 | Path traversal, arbitrary read | High | `/api/media?path=` (`files_bp.py:315`) | Streamed ANY video-extension file anywhere on disk. Only checked is_absolute + exists + extension, never confined to a root. The "localhost only" comment in the code was false, since the app binds `0.0.0.0`. `/api/media_debug` acted as a confirmation oracle | Route funnels through the central `confine_to_allowed()` / `allowed_media_roots()` helpers in `src/surveillance/server/security/path_safety.py` | fixed (`aa949e8`) |
 | SEC-003 | Path traversal, arbitrary read | Medium | `/api/library/file`, `/meta`, `/thumb` (`library_bp.py` `_safe_video`) | `_safe_video` resolved the path first, so its `'..' in p.parts` check was dead code. Any existing video-extension file on disk was served with no root confinement | Same central confinement helper; the dead `..` check replaced with a real root test | fixed (`aa949e8`) |
 | SEC-004 | Info disclosure | Medium | `/media/<path:rel_path>` (`files_bp.py:280`) | Confined to the repo root but served ANY file under it with no extension restriction, so `/media/src/utils/encryption.py` and `/media/outputs/metadata.db` disclosed source and the metadata DB | Confined to `allowed_media_roots()`, which deliberately excludes the repo source tree | fixed (`aa949e8`) |
 | SEC-005 | Path traversal, arbitrary read | Low | `/api/encrypt` `key_file` (`encryption_bp.py:350`) | Unlike `/api/decrypt`, encrypt read `key_file` with no trusted-root check, so `key_file: 'C:/Windows/win.ini'` read an arbitrary file as key material | Trusted-root check applied to `key_file` on the encrypt path | fixed (`e8590d6`) |
@@ -82,15 +82,15 @@ test under `tests/security/`, suite green at every commit.
 | SEC-007 | DoS, missing timeout | Low | `roi_encoder.py:997` audio mux | The audio-mux `subprocess.run(...)` had no `timeout=`, so a crafted clip could hang the encode worker. Every other ffprobe/ffmpeg call already had one | `timeout=` added to the audio-mux subprocess call | fixed (`20c1b18`) |
 | SEC-008 | Supply chain | Medium | `uv.lock` | `pip-audit` flagged runtime `cryptography 47.0.0` (GHSA-537c-gmf6-5ccf, fixed in 48.0.1) and `urllib3 2.6.3` (PYSEC-2026-141/142, fixed in 2.7.0) | Both runtime dependencies upgraded. The remaining flagged packages (jupyter-server, jupyterlab, mistune, notebook, tornado, bleach, basicsr, idna) are dev/notebook-only and are tracked separately (see Deferred below) | fixed (`0c7b8a7`) |
 | SEC-009 | SSRF (formatter) | Informational | `/api/cameras/rtsp_url`, `/discover` | `rtsp_url` only FORMATS a URL and performs no fetch; discovery is an intentional LAN ONVIF broadcast with a timeout. No attacker-controlled fetch exists | No change. Risk reviewed and **accepted** | accepted |
-| SEC-010 | Auth bypass, LAN exposure | High | `gui/app.py:305` `__main__`, and `python -m gui.app` | Running `python src/gui/app.py` did `create_app().run(host="0.0.0.0", ...)` with NO auth installed, because only `run_gui.py` installs the guard. The dashboard was exposed unauthenticated on the LAN | The direct-run entry point now goes through the same auth policy decision; auth is not bypassable by choosing a different entry point | fixed (`95f05dd`) |
+| SEC-010 | Auth bypass, LAN exposure | High | `surveillance/server/app.py:305` `__main__`, and `python -m gui.app` | Running `python -m surveillance.server.app` did `create_app().run(host="0.0.0.0", ...)` with NO auth installed, because only `run_gui.py` installs the guard. The dashboard was exposed unauthenticated on the LAN | The direct-run entry point now goes through the same auth policy decision; auth is not bypassable by choosing a different entry point | fixed (`95f05dd`) |
 | SEC-011 | Destructive file op, footage loss | High | `autocompress_runner._process_one` (`autocompress_runner.py:196-237`) | With delete-original ON, stopping the daemon mid-encode (or any interruption) could leave a partial but decodable output that passed `_verify_output`, which only checked "non-empty plus a decodable v:0 stream". The original was then recorded and DELETED, losing the only full copy | Output verification strengthened and the delete gated behind a genuinely complete, verified output | fixed (`20c1b18`) |
 | SEC-012 | Destructive file op, mis-attribution | Medium | `autocompress_runner.scan_once` / `_process_one` | The before/after diff over the whole `compressed/` dir was not tied to THIS source's `camera_id`, so a concurrent or leftover file appearing in `compressed/` could be recorded as this source's output and gate its deletion | Output attribution tied to the specific source rather than a directory-wide diff | fixed (`20c1b18`) |
-| SEC-013 | SSRF | Medium | `input_source` reaching `cv2.VideoCapture` (`utils/frame_source.py`, `gui/services/hls_runner.py`) from `/api/start` and `/api/hls/start` | An authenticated operator, or CSRF before SEC-001, could set `input_source` to `file:///...` or `http://169.254.169.254/...`. FrameSource allowlisted http/https and opened it. Blind, but the server connected to an attacker-chosen host and scheme | `is_safe_input_source()` in `src/gui/services/path_safety.py`: scheme allowlist (rtsp, rtsps, rtp, rtmp, rtmps, http, https, udp, tcp, mms, srt, plus local paths and webcam indices), explicit blocklist for `file`/`gopher`/`dict`/`ftp`/`sftp`/`smb`/`data`/`php`/`jar`/`netdoc`/`ldap`, and blocked cloud-metadata and link-local hosts. Private LAN hosts stay allowed so real RTSP cameras keep working | fixed (`0c7b8a7`) |
+| SEC-013 | SSRF | Medium | `input_source` reaching `cv2.VideoCapture` (`surveillance/media/frame_source.py`, `surveillance/server/services/hls_runner.py`) from `/api/start` and `/api/hls/start` | An authenticated operator, or CSRF before SEC-001, could set `input_source` to `file:///...` or `http://169.254.169.254/...`. FrameSource allowlisted http/https and opened it. Blind, but the server connected to an attacker-chosen host and scheme | `is_safe_input_source()` in `src/surveillance/server/security/path_safety.py`: scheme allowlist (rtsp, rtsps, rtp, rtmp, rtmps, http, https, udp, tcp, mms, srt, plus local paths and webcam indices), explicit blocklist for `file`/`gopher`/`dict`/`ftp`/`sftp`/`smb`/`data`/`php`/`jar`/`netdoc`/`ldap`, and blocked cloud-metadata and link-local hosts. Private LAN hosts stay allowed so real RTSP cameras keep working | fixed (`0c7b8a7`) |
 | SEC-014 | Stored XSS | Medium | `scanVideos()` (`static/js/pipeline.js:181-187`) | The inline `onclick` interpolated a filename into a SINGLE-quoted JS string via `escHtml`, which does not escape `'`. A file named `x';alert(1);'.mp4` broke out and executed when the operator clicked Scan | Filename escaped for the JS-string context (single quotes included) before interpolation | fixed (`e8590d6`) |
 | SEC-015 | Info disclosure | Low | `/api/media_debug` (`files_bp.py:295`) | Reported `exists` / `resolved` / `would_serve` for ANY absolute path, making it a filesystem existence and path-disclosure oracle with no confinement | Confined to the same allowed roots as the media routes | fixed (`aa949e8`) |
 | SEC-016 | Supply chain (installer) | Low | `installer/Install-SVCS.ps1` | The direct-download fallback fetched the Release `.exe` over HTTPS and ran it silently with no hash or signature check. The winget path pins a SHA256; this path did not | Hash verification added to the direct-download fallback path | fixed (`0c7b8a7`) |
 
-| SEC-017 | SSRF (DNS rebinding, TOCTOU) | Medium | `validate_push_url()` / `pin_resolution()` / `_post()` (`src/utils/push_notify.py`), reused identically by `src/utils/event_webhook.py` | `is_safe_push_url` resolved the target hostname once via `socket.getaddrinfo` and checked THAT resolved IP against the blocklist, but the actual outbound `urllib` request then re-resolved the same hostname independently. An attacker-controlled DNS name could answer the validation lookup with a public IP and the connection-time lookup with `127.0.0.1` or a link-local/metadata address, passing the guard and then connecting somewhere the guard was built to block | `validate_push_url()` now returns the exact addresses it approved; `pin_resolution()` pins `socket.getaddrinfo` to those addresses for the lifetime of the one request the guard just validated, so there is only ever a single resolution in effect. Regression tests in `tests/security/test_dns_rebinding.py` reproduce the rebinding attack against the old two-lookup pattern and prove the pin holds against it | fixed (`SEC-017 fix`, 2026-09-26) |
+| SEC-017 | SSRF (DNS rebinding, TOCTOU) | Medium | `validate_push_url()` / `pin_resolution()` / `_post()` (`src/surveillance/events/push_notify.py`), reused identically by `src/surveillance/events/event_webhook.py` | `is_safe_push_url` resolved the target hostname once via `socket.getaddrinfo` and checked THAT resolved IP against the blocklist, but the actual outbound `urllib` request then re-resolved the same hostname independently. An attacker-controlled DNS name could answer the validation lookup with a public IP and the connection-time lookup with `127.0.0.1` or a link-local/metadata address, passing the guard and then connecting somewhere the guard was built to block | `validate_push_url()` now returns the exact addresses it approved; `pin_resolution()` pins `socket.getaddrinfo` to those addresses for the lifetime of the one request the guard just validated, so there is only ever a single resolution in effect. Regression tests in `tests/security/test_dns_rebinding.py` reproduce the rebinding attack against the old two-lookup pattern and prove the pin holds against it | fixed (`SEC-017 fix`, 2026-09-26) |
 
 **Count: 17 SEC findings. 16 fixed, 1 (SEC-009) reviewed and accepted as
 informational with no attacker-controlled fetch.**
@@ -102,13 +102,13 @@ cannot silently regress.
 
 | ID | Category | Where | Result |
 |----|----------|-------|--------|
-| SEC-D1 | SQL injection | `utils/db/queries.py`, `files_bp /api/segments` | Every query parameterized (`?`), including the `IN (...)` count form and `LIMIT ?`. `' OR 1=1 --`, `'; DROP TABLE`, and `UNION SELECT` are inert |
-| SEC-D2 | Crypto (AES-256-GCM) | `utils/encryption.py` | Random 12-byte nonce per call, random 16-byte salt per file, GCM tag verified (`InvalidTag` becomes `RuntimeError` with no plaintext written), PBKDF2-HMAC-SHA256 at 600k iterations. A wrong password fails cleanly |
+| SEC-D1 | SQL injection | `surveillance/storage/db/queries.py`, `files_bp /api/segments` | Every query parameterized (`?`), including the `IN (...)` count form and `LIMIT ?`. `' OR 1=1 --`, `'; DROP TABLE`, and `UNION SELECT` are inert |
+| SEC-D2 | Crypto (AES-256-GCM) | `surveillance/crypto/encryption.py` | Random 12-byte nonce per call, random 16-byte salt per file, GCM tag verified (`InvalidTag` becomes `RuntimeError` with no plaintext written), PBKDF2-HMAC-SHA256 at 600k iterations. A wrong password fails cleanly |
 | SEC-D3 | XSS (escaped renderers) | `files.js`, `library.js`, `autocompress.js` | Filenames, camera ids, and metadata go through `escHtml` / `_esc` / `jsAttr` before `innerHTML`. Camera ids are sanitized to `[A-Za-z0-9_-]` at ingestion. The one gap found was SEC-014 |
-| SEC-D4 | Auth | `gui/auth.py` | `hmac.compare_digest` constant-time compare, refuses a non-localhost bind without credentials, both username and password compared |
-| SEC-D5 | Secret / session key | `gui/app.py:51` | `SECRET_KEY` is `os.urandom(32)`, persisted at mode 0600, per install |
+| SEC-D4 | Auth | `surveillance/server/security/auth.py` | `hmac.compare_digest` constant-time compare, refuses a non-localhost bind without credentials, both username and password compared |
+| SEC-D5 | Secret / session key | `surveillance/server/app.py:51` | `SECRET_KEY` is `os.urandom(32)`, persisted at mode 0600, per install |
 | SEC-D6 | delete-original symlink escape | `autocompress_runner._safe_delete_original` | `src.resolve()` defeats symlink escape. Only files under the resolved watched root, never under `compressed/`, and the verified non-empty output is re-checked immediately before `unlink` |
-| SEC-D7 | Command / argument injection | `utils/ffmpeg.py`, pipeline, `files_bp` | Argument LISTS only, no `shell=True`. ffmpeg/ffprobe inputs must be existing files, so a `-`-prefixed filename resolves to a non-existent path and is rejected |
+| SEC-D7 | Command / argument injection | `surveillance/media/ffmpeg.py`, pipeline, `files_bp` | Argument LISTS only, no `shell=True`. ffmpeg/ffprobe inputs must be existing files, so a `-`-prefixed filename resolves to a non-existent path and is rejected |
 | SEC-D8 | Concurrency | `/api/start` (`pipeline_bp.py:64`) | Refuses a second encode while one is running (HTTP 409) |
 
 ### Auth and credential hardening in the shipping code
@@ -116,7 +116,7 @@ cannot silently regress.
 Beyond the numbered audit findings, the following is what the current auth stack
 actually does. Read this as the description of record.
 
-* **Bind policy** (`src/gui/auth.py`, `decide_auth`). A loopback bind
+* **Bind policy** (`src/surveillance/server/security/auth.py`, `decide_auth`). A loopback bind
   (`127.0.0.0/8`, `localhost`, `::1`) makes auth optional and enables it anyway
   if credentials are supplied. Any other bind makes HTTP Basic Auth REQUIRED:
   the server raises `AuthConfigError` and refuses to start unless credentials are
@@ -142,7 +142,7 @@ actually does. Read this as the description of record.
   one unauthenticated request before retrying. Hand-rolled rather than pulling in
   flask-limiter, to avoid widening the license and supply-chain surface of an
   AGPL project.
-* **Per-device tokens** (`src/gui/device_tokens.py`, M0.10). Tokens are minted
+* **Per-device tokens** (`src/surveillance/server/security/device_tokens.py`, M0.10). Tokens are minted
   with 256 bits of entropy, carry an `svcs_` prefix so secret scanners and log
   filters have something to match, and are shown exactly ONCE. Only the SHA-256
   is persisted, so a leaked token file yields no working credential and there is
@@ -183,7 +183,7 @@ actually does. Read this as the description of record.
 
 ### Path confinement helpers
 
-All of it lives in `src/gui/services/path_safety.py`, pure functions with no
+All of it lives in `src/surveillance/server/security/path_safety.py`, pure functions with no
 shared state and no I/O beyond `Path.resolve()`:
 
 * `is_within(path, root)` - resolved containment test.
@@ -249,7 +249,7 @@ HTTP analysis and `nikto`.
 
 **Re-verified as holding, no regressions found:**
 
-* CSRF protection (`install_csrf_protection`, `src/gui/csrf.py`) covers the
+* CSRF protection (`install_csrf_protection`, `src/surveillance/server/security/csrf.py`) covers the
   `/api/update/*` and `/api/webhook/*` routes added earlier this development
   cycle, with no separate wiring needed, confirming the app-wide
   `before_request` hook design works as intended for new blueprints.

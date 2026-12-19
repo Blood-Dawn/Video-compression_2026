@@ -21,7 +21,7 @@ No network available. The operator plugs a laptop directly into the camera. Ever
 
 Scenario A serves the dashboard on the network (`--host 0.0.0.0`), so it must
 not be open to everyone on that network. As of TASK 4.4 the server enforces a
-bind-aware policy (`src/gui/auth.py`):
+bind-aware policy (`src/surveillance/server/security/auth.py`):
 
 - **Localhost bind (`127.0.0.1`)** - no authentication required (the
   single-machine / field-laptop case, Scenario B). Auth is still enabled if you
@@ -129,7 +129,7 @@ Bundle the entire Python environment into a single `.exe` (Windows) or binary (L
 Package the Flask app as a Python subprocess launched by an Electron main process. Electron provides the UI shell (a browser window), and Flask handles all the logic.
 
 ```
-Electron main.js  →  spawns:  uv run python src/gui/app.py
+Electron main.js  →  spawns:  uv run python -m surveillance.server.app
                   →  opens:   BrowserWindow(http://localhost:5000)
 ```
 
@@ -157,7 +157,7 @@ let flaskProcess = null
 
 app.whenReady().then(() => {
   // Start Flask backend
-  flaskProcess = spawn('uv', ['run', 'python', 'src/gui/app.py'], {
+  flaskProcess = spawn('uv', ['run', 'python', 'src/surveillance/server/app.py'], {
     cwd: path.join(__dirname, '..'),
     stdio: 'pipe',
   })
@@ -180,7 +180,7 @@ app.on('will-quit', () => {
 
 ## Option 4: Tarball + setup script (lightweight server option)
 
-A `tar.gz` archive with the source tree, `uv.lock`, a bundled static FFmpeg binary, and a `setup.sh` that runs `uv sync` and then `uv run python src/gui/app.py`. No container needed.
+A `tar.gz` archive with the source tree, `uv.lock`, a bundled static FFmpeg binary, and a `setup.sh` that runs `uv sync` and then `uv run python -m surveillance.server.app`. No container needed.
 
 **Pros:**
 - Smallest deliverable size
@@ -203,7 +203,7 @@ svcs-1.0.tar.gz
   ├── uv.lock
   ├── bin/
   │   └── ffmpeg          (static Linux GPL build, BtbN FFmpeg-Builds, pinned and hash checked in installer/build.sh)
-  ├── setup.sh            (uv sync && echo "Run: uv run python src/gui/app.py")
+  ├── setup.sh            (uv sync && echo "Run: uv run python -m surveillance.server.app")
   └── README.md
 ```
 

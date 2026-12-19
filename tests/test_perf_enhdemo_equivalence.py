@@ -1,7 +1,7 @@
 """
 tests/test_perf_enhdemo_equivalence.py
 
-Pins the behavior of the src/demo and src/enhancement speedups: each test
+Pins the behavior of the src/surveillance/demo and src/surveillance/engine/enhancement speedups: each test
 compares the faster code against the straightforward formula it replaced, or
 checks the cost-saving property directly (one full-frame SR per sampled
 frame, no torch probe for a bicubic Enhancer).
@@ -19,12 +19,12 @@ import cv2
 import numpy as np
 import pytest
 
-from src.demo import demo as demo_mod
-from src.demo import split_screen
-from src.demo.video_writer import H264Writer
-from src.enhancement import enhancement_benchmark as bench
-from src.enhancement import enhancer as enhancer_mod
-from src.enhancement.plate_reader import PlateReader
+from surveillance.demo import demo as demo_mod
+from surveillance.demo import split_screen
+from surveillance.demo.video_writer import H264Writer
+from surveillance.engine.enhancement import enhancement_benchmark as bench
+from surveillance.engine.enhancement import enhancer as enhancer_mod
+from surveillance.engine.enhancement.plate_reader import PlateReader
 
 RNG = np.random.default_rng(7)
 SHAPES = [(1080, 1920), (479, 641), (37, 53), (15, 400)]

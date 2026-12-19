@@ -1,4 +1,4 @@
-"""Regression tests for the S17 correctness findings in src/utils.
+"""Regression tests for the S17 correctness findings in src/surveillance.
 
 Author: Bloodawn (KheivenD)
 """
@@ -6,8 +6,8 @@ Author: Bloodawn (KheivenD)
 import threading
 import time
 
-from src.utils.encryption import decrypt_file, encrypt_file
-from src.utils.frame_source import FrameSource
+from surveillance.crypto.encryption import decrypt_file, encrypt_file
+from surveillance.media.frame_source import FrameSource
 
 
 # S17-027 -------------------------------------------------------------------

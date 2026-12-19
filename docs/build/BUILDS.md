@@ -8,7 +8,7 @@ PyInstaller spec writes into the frozen bundle, defaulting to **server**.
 |---|---|---|
 | Who it's for | Make a server: a shop / NAS / operator running a dashboard for others | A technician in the field compressing footage on a laptop, offline |
 | Bind | localhost by default; can bind LAN (`--host 0.0.0.0`, auth required) | **forced 127.0.0.1** - never binds the network |
-| Auth | Basic-Auth required for any non-localhost bind (`gui/auth.py`) | not needed (localhost-only) |
+| Auth | Basic-Auth required for any non-localhost bind (`surveillance/server/security/auth.py`) | not needed (localhost-only) |
 | RTSP server (MediaMTX) | yes (TOOLS tab) | **removed** (route not registered) |
 | HLS live streaming | yes (TOOLS tab) | **removed** (route not registered) |
 | TOOLS tab | shown | hidden |
@@ -22,7 +22,7 @@ folder and bounding its size is exactly a field technician's workflow. It drops
 only the two genuine *server-making* surfaces (RTSP + HLS), so it has no network
 server at all.
 
-## How the edition is resolved (`src/gui/edition.py`)
+## How the edition is resolved (`src/surveillance/server/edition.py`)
 1. `SVCS_EDITION` env var (`server` | `field`) - highest priority.
 2. `edition.txt` marker at the frozen bundle root (via `sys._MEIPASS` /
    `SVCS_BUNDLE_ROOT`) - what the two builds ship.

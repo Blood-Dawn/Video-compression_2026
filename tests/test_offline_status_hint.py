@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-GUI = ROOT / "src" / "gui"
+GUI = ROOT / "src" / "surveillance" / "server" / "web"
 
 
 def _read(rel):

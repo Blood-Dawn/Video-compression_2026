@@ -22,7 +22,7 @@ if str(SRC) not in sys.path:
 
 @pytest.fixture(scope="module")
 def html():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client().get("/").get_data(as_text=True)
 
 
@@ -50,6 +50,6 @@ def test_help_dependency_check_wired(html):
 
 
 def test_checkdependencies_defined_in_js():
-    js = (SRC / "gui" / "static" / "js" / "setup.js").read_text(encoding="utf-8")
+    js = (SRC / "surveillance" / "server" / "web" / "static" / "js" / "setup.js").read_text(encoding="utf-8")
     assert "function checkDependencies" in js
     assert "/api/setup/dependencies" in js

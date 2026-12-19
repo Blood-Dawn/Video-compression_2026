@@ -4,7 +4,7 @@ Author: Bloodawn (KheivenD), 2026-06-03.
 
 The packaged installer **vendors an FFmpeg binary** so the app is self-contained
 (no "install FFmpeg first" step). At runtime the app resolves FFmpeg in this
-order (`src/utils/ffmpeg.py`):
+order (`src/surveillance/media/ffmpeg.py`):
 
 1. the **bundled** binary (`<app>/ffmpeg/bin/ffmpeg(.exe)`),
 2. a binary on **PATH**,

@@ -11,7 +11,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import hls_runner as hr  # noqa: E402
+from surveillance.server.services import hls_runner as hr  # noqa: E402
 
 
 # -- ffmpeg command ----------------------------------------------------------

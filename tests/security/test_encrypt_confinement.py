@@ -17,7 +17,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.routes.encryption_bp as eb  # noqa: E402
+import surveillance.server.routes.encryption_bp as eb  # noqa: E402
 
 if not eb._CRYPTO_AVAILABLE:
     pytest.skip("cryptography not installed", allow_module_level=True)
@@ -25,7 +25,7 @@ if not eb._CRYPTO_AVAILABLE:
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 

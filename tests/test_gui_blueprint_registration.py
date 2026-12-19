@@ -3,8 +3,8 @@ tests/test_gui_blueprint_registration.py
 
 Guard test for the M1 TASK 1.3 blueprint split.
 
-The 48 routes that used to live in gui/app.py were carved into 12 blueprints
-under gui.routes. This pins:
+The 48 routes that used to live in surveillance/server/app.py were carved into 12 blueprints
+under surveillance.server.routes. This pins:
   * the exact route count (48 non-static rules),
   * every expected URL is registered under the correct blueprint,
   * every `/api/...` (and /media) URL the dashboard's index.html fetches is
@@ -24,7 +24,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import app as flask_app  # noqa: E402
+from surveillance.server.app import app as flask_app  # noqa: E402
 
 # Authoritative inventory: rule -> blueprint that must own it.
 EXPECTED = {
@@ -214,7 +214,7 @@ def test_no_unexpected_routes():
 
 def test_index_html_fetches_are_all_served():
     """Every /api or /media URL fetched by the dashboard resolves to a route."""
-    html = (SRC / "gui" / "templates" / "index.html").read_text(encoding="utf-8")
+    html = (SRC / "surveillance" / "server" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
     # Collect URL-ish literals beginning with /api or /media, trimming JS
     # template params (${...}) and query strings to the static prefix.
     found = set()

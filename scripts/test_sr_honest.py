@@ -36,8 +36,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from enhancement.enhancer import Enhancer
-from background_subtraction.background_subtraction import BackgroundSubtractor
+from surveillance.engine.enhancement.enhancer import Enhancer
+from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
 # ---------------------------------------------------------------------------
 # Config

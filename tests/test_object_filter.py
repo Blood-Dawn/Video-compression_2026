@@ -1,7 +1,7 @@
 """
 test_object_filter.py
 
-Unit tests for src/detection/object_filter.py's detect_scene_type().
+Unit tests for src/surveillance/engine/detection/object_filter.py's detect_scene_type().
 
 Covers the "TikTok clip tagged intersection at night" bug: a vertical/
 handheld-shaped frame used to be run through the same motion-direction
@@ -12,7 +12,7 @@ frames, and (see test_pipeline.py's TestCompensateCameraMotion) camera pan
 is subtracted out of the vectors before they even get here.
 """
 
-from detection.object_filter import detect_scene_type
+from surveillance.engine.detection.object_filter import detect_scene_type
 
 
 class TestPortraitFrameIsHandheld:

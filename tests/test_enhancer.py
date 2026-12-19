@@ -1,7 +1,7 @@
 """
 test_enhancer.py
 
-Unit tests for src/enhancement/enhancer.py.
+Unit tests for src/surveillance/engine/enhancement/enhancer.py.
 
 These tests are designed to pass even without Real-ESRGAN installed or
 model weights downloaded. The bicubic fallback is exercised in all cases
@@ -12,7 +12,7 @@ Author: Victor Teixeira
 
 import numpy as np
 import pytest
-from src.enhancement.enhancer import Enhancer
+from surveillance.engine.enhancement.enhancer import Enhancer
 
 
 # ---------------------------------------------------------------------------
@@ -154,18 +154,15 @@ def test_upscale_roi_raises_on_empty_frame(enhancer):
 # were given real code after being briefly offered with none at all.
 # ---------------------------------------------------------------------------
 
-from src.enhancement.enhancer import ALL_MODEL_IDS, _nearest_supported_scale  # noqa: E402
+from surveillance.engine.enhancement.enhancer import ALL_MODEL_IDS, _nearest_supported_scale  # noqa: E402
 
 
 def test_all_model_ids_matches_gui_dropdown():
-    """Keeps enhancer.py's registry and gui/state.py's _VALID_MODELS from
+    """Keeps enhancer.py's registry and surveillance/server/state.py's _VALID_MODELS from
     silently drifting apart - a model missing from either side would make
     the GUI offer something the backend rejects, or accept something the
     GUI never lets you pick."""
-    try:
-        from src.gui.state import _VALID_MODELS
-    except ModuleNotFoundError:
-        from gui.state import _VALID_MODELS  # pragma: no cover - import path shim
+    from surveillance.server.state import _VALID_MODELS
     assert ALL_MODEL_IDS == _VALID_MODELS
 
 
@@ -236,7 +233,7 @@ def test_custom_scale_stored(small_frame):
 # ---------------------------------------------------------------------------
 # Small-crop RRDBNet padding guard (regression: RuntimeError('Padding size
 # should be less than the corresponding input dimension...') on a 10x19px
-# tracked-object ROI, see src/enhancement/enhancer.py::_enhance_rrdbnet)
+# tracked-object ROI, see src/surveillance/engine/enhancement/enhancer.py::_enhance_rrdbnet)
 # ---------------------------------------------------------------------------
 
 class _FakeRRDBUpsampler:

@@ -4,7 +4,7 @@ Author: Bloodawn (KheivenD), 2026-11-24.
 """
 import pytest
 
-from src.gui.routes import library_bp as lib
+from surveillance.server.routes import library_bp as lib
 
 
 @pytest.fixture()

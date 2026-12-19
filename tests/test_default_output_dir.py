@@ -26,7 +26,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 
-# We import gui.app lazily inside each test because importing the module
+# We import surveillance.server.app lazily inside each test because importing the module
 # spins up Flask, the SSE log queue, and platform path migration. Doing
 # that once per test isolates the global mutable state we need to poke.
 
@@ -34,18 +34,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 def _import_app():
     import sys
     for k in list(sys.modules):
-        if k == "gui.app" or k.startswith("gui.app."):
+        if k == "surveillance.server.app" or k.startswith("surveillance.server.app."):
             del sys.modules[k]
-    from gui import app
+    from surveillance.server import app
     return app
 
 
 def _cloud_mod():
     # TASK 1.2: _default_output_dir + the cloud-root detectors moved out of
-    # gui.app into gui.services.cloud_detection. _default_output_dir resolves
+    # surveillance.server.app into surveillance.server.services.cloud_detection. _default_output_dir resolves
     # _detect_cloud_root via that module's globals, so the cloud-opt-in tests
-    # must patch it there, not on gui.app (where it's only a re-export).
-    from gui.services import cloud_detection
+    # must patch it there, not on surveillance.server.app (where it's only a re-export).
+    from surveillance.server.services import cloud_detection
     return cloud_detection
 
 
@@ -54,7 +54,7 @@ def _cloud_mod():
 
 @pytest.fixture
 def app_mod():
-    """Fresh import of gui.app."""
+    """Fresh import of surveillance.server.app."""
     return _import_app()
 
 

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from src.gui.routes import library_bp as lib
+from surveillance.server.routes import library_bp as lib
 
 
 @pytest.fixture()

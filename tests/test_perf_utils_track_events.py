@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from utils.track_events import EventEngine  # noqa: E402
+from surveillance.events.track_events import EventEngine  # noqa: E402
 
 LINE = {"id": "fence", "line": (0.5, 0.0, 0.5, 1.0)}
 

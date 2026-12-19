@@ -46,9 +46,9 @@ from pathlib import Path
 # Add the src directory to sys.path so we can import our own modules
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from background_subtraction.background_subtraction import BackgroundSubtractor
-from utils.metrics import foreground_coverage
-from utils.frame_source import FrameSource
+from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
+from surveillance.telemetry.metrics import foreground_coverage
+from surveillance.media.frame_source import FrameSource
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)s  %(message)s")
 log = logging.getLogger(__name__)

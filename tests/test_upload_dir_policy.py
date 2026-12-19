@@ -5,7 +5,7 @@ M0.7: uploads must never auto-select a cloud sync root.
 M0.9: /api/open_folder must be confined and must not be an existence oracle.
 
 M0.7 is a REGRESSION test in the literal sense. FIX 1 (2026-06-03) established
-the policy, stated verbatim in gui/services/cloud_detection.py:
+the policy, stated verbatim in surveillance/server/services/cloud_detection.py:
 
     "The app NEVER falls through to a OneDrive / Google Drive / iCloud root on
      its own. Cloud roots are only OFFERED in the Setup page."
@@ -30,8 +30,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import src.gui.app as gui_module                                  # noqa: E402
-from src.gui.routes import files_bp as files_mod                  # noqa: E402
+import surveillance.server.app as gui_module                                  # noqa: E402
+from surveillance.server.routes import files_bp as files_mod                  # noqa: E402
 
 
 @pytest.fixture()
@@ -117,7 +117,7 @@ def test_cloud_path_detection_covers_more_than_google(p, expected):
 
 def test_policy_docstring_still_states_the_rule():
     """Guard the stated policy so a future edit cannot quietly drop it."""
-    src = (SRC / "gui" / "services" / "cloud_detection.py").read_text(encoding="utf-8")
+    src = (SRC / "surveillance" / "server" / "services" / "cloud_detection.py").read_text(encoding="utf-8")
     assert "NEVER falls through" in src
 
 
@@ -125,7 +125,7 @@ def test_policy_docstring_still_states_the_rule():
 
 def test_open_folder_rejects_a_path_outside_the_roots(client):
     """It spawns a process on the SERVER host, so it must be confined."""
-    r = client.post("/api/open_folder", json={"path": str(ROOT / "src" / "gui")})
+    r = client.post("/api/open_folder", json={"path": str(ROOT / "src" / "surveillance" / "server")})
     assert r.status_code == 403, (
         f"an out-of-roots path was accepted ({r.status_code}); this route "
         "spawns explorer/open/xdg-open on the host")
@@ -162,7 +162,7 @@ def test_open_folder_still_works_for_an_allowed_output_folder(client, monkeypatc
     must still succeed. Popen is stubbed so the test does not actually open a
     file explorer window.
     """
-    from src.gui.services import path_safety as ps
+    from surveillance.server.security import path_safety as ps
     roots = [r for r in ps.allowed_media_roots() if Path(r).is_dir()]
     if not roots:
         pytest.skip("no allowed media root exists on this host")
@@ -180,5 +180,5 @@ def test_open_folder_still_works_for_an_allowed_output_folder(client, monkeypatc
 def test_open_folder_docstring_no_longer_claims_unenforced_localhost():
     """The old docstring asserted a localhost restriction nothing implemented,
     which is worse than no comment: it tells a reviewer the route is safe."""
-    src = (SRC / "gui" / "routes" / "files_bp.py").read_text(encoding="utf-8")
+    src = (SRC / "surveillance" / "server" / "routes" / "files_bp.py").read_text(encoding="utf-8")
     assert "Runs on localhost only." not in src

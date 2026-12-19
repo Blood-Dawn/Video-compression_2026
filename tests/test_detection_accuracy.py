@@ -147,7 +147,7 @@ def test_detection_not_empty(motion_clip):
     """BackgroundSubtractor finds at least one foreground region within the
     first 50 frames of a clip that contains motion (CDnet baseline sequences
     all have foreground activity from frame 1)."""
-    from src.background_subtraction.background_subtraction import BackgroundSubtractor
+    from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
     cap = cv2.VideoCapture(motion_clip)
     subtractor = BackgroundSubtractor()
@@ -178,7 +178,7 @@ def test_false_positive_rate_on_static_scene(static_clip):
     test-suite threshold to allow for CDnet clips that have slight background
     variation (e.g. waving plants, subtle lighting changes).
     """
-    from src.background_subtraction.background_subtraction import BackgroundSubtractor
+    from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
     cap = cv2.VideoCapture(static_clip)
     subtractor = BackgroundSubtractor(var_threshold=50)
@@ -227,7 +227,7 @@ def test_no_crash_on_cdnet_category(category, clip_path):
     foreground detections with the default MOG2 params, and that's expected.
     What must not happen is an exception or a corrupt mask shape.
     """
-    from src.background_subtraction.background_subtraction import BackgroundSubtractor
+    from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
     cap = cv2.VideoCapture(clip_path)
     assert cap.isOpened(), f"Could not open {clip_path}"
@@ -260,7 +260,7 @@ def test_detection_on_nightVideos():
     if not night_clip.exists():
         pytest.skip(f"{night_clip} not found - run git lfs pull to get CDnet clips.")
 
-    from src.background_subtraction.background_subtraction import BackgroundSubtractor
+    from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
     cap = cv2.VideoCapture(str(night_clip))
     # night_mode=True enables CLAHE preprocessing

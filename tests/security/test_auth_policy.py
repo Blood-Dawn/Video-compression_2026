@@ -17,7 +17,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.auth import (  # noqa: E402
+from surveillance.server.security.auth import (  # noqa: E402
     AuthConfigError,
     decide_auth,
     install_basic_auth,

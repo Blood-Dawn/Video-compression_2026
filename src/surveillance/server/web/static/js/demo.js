@@ -1,0 +1,418 @@
+/*
+ * src/surveillance/server/web/static/js/demo.js
+ *
+ * SVCS dashboard - demo module. Carved verbatim from the former single
+ * inline <script> in index.html (TASK 1.5). Loaded as a classic script in
+ * original execution order, so behavior is identical; all functions stay
+ * global (reachable from inline on* handlers and the other modules).
+ * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
+ */
+async function browseFile() {
+  try {
+    const res = await fetch('/api/browse');
+    const data = await res.json();
+    if (data.path) {
+      document.getElementById('input-source').value = data.path;
+      _onInputSourceChange(data.path);
+    }
+  } catch(e) {
+    console.error('browseFile', e);
+  }
+}
+
+// ── Demo compare ──────────────────────────────────────────────
+let _demoPollTimer = null;
+
+// Keep demo-src-display in sync with sidebar #input-source
+function _syncDemoSrcDisplay() {
+  const src  = document.getElementById('input-source');
+  const disp = document.getElementById('demo-src-display');
+  if (!disp) return;
+  const val = src ? src.value.trim() : '';
+  disp.value = val;
+  const status = document.getElementById('demo-src-status');
+  if (status) {
+    status.textContent = val ? 'Ready - ' + val.split(/[\\/]/).pop() : '';
+    status.style.color = val ? 'var(--green)' : 'var(--text-dim)';
+  }
+}
+
+// Upload a file chosen directly from the DEMO tab's file picker
+async function _demoPickFile(input) {
+  if (!input.files.length) return;
+  const status = document.getElementById('demo-src-status');
+  if (status) { status.textContent = 'Uploading…'; status.style.color = 'var(--amber)'; }
+  // Reuse the main upload logic
+  await _uploadVideoFile(input.files[0]);
+  // _uploadVideoFile sets #input-source - mirror it
+  _syncDemoSrcDisplay();
+  input.value = '';
+}
+
+// ── Notification system ───────────────────────────────────────
+function pushNotif(title, msg, type, actions, autoDismissMs) {
+  // type: 'success' | 'info' | 'error'
+  // actions: [{label, fn}]
+  autoDismissMs = autoDismissMs != null ? autoDismissMs : 0;
+  const dock = document.getElementById('notif-dock');
+  if (!dock) return;
+
+  const card = document.createElement('div');
+  card.className = 'notif-card notif-' + (type || 'info');
+
+  // Title, message and labels are text, never markup: callers pass server
+  // errors, file names and GitHub release notes straight through.
+  const body = document.createElement('div');
+  body.className = 'notif-body';
+  const titleEl = document.createElement('div');
+  titleEl.className = 'notif-title';
+  titleEl.textContent = title == null ? '' : String(title);
+  const msgEl = document.createElement('div');
+  msgEl.className = 'notif-msg';
+  msgEl.style.whiteSpace = 'pre-line';
+  msgEl.textContent = msg == null ? '' : String(msg);
+  body.appendChild(titleEl);
+  body.appendChild(msgEl);
+
+  if (actions && actions.length) {
+    const actionsEl = document.createElement('div');
+    actionsEl.className = 'notif-actions';
+    actions.forEach(function(a) {
+      const btn = document.createElement('button');
+      btn.className = 'notif-btn';
+      btn.textContent = a.label == null ? '' : String(a.label);
+      btn.addEventListener('click', function() { a.fn(); });
+      actionsEl.appendChild(btn);
+    });
+    body.appendChild(actionsEl);
+  }
+
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'notif-close';
+  closeBtn.title = 'Dismiss';
+  closeBtn.textContent = '\u00d7';
+  card.appendChild(body);
+  card.appendChild(closeBtn);
+
+  dock.appendChild(card);
+
+  closeBtn.addEventListener('click', function() {
+    card.style.opacity = '0';
+    card.style.transition = 'opacity 0.2s';
+    setTimeout(function() { card.remove(); }, 220);
+  });
+
+  if (autoDismissMs > 0) {
+    setTimeout(function() {
+      if (card.parentNode) {
+        card.style.opacity = '0';
+        card.style.transition = 'opacity 0.2s';
+        setTimeout(function() { card.remove(); }, 220);
+      }
+    }, autoDismissMs);
+  }
+  return card;
+}
+
+async function openFolder(folderPath) {
+  try {
+    await fetch('/api/open_folder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: folderPath }),
+    });
+  } catch(e) { console.warn('open_folder failed:', e); }
+}
+
+// ── Demo (sidebar) ────────────────────────────────────────────
+const _DEMO_PHASE_LABELS = {
+  start: 'STARTING', pipeline: 'COMPRESSING',
+  render: 'RENDERING', stitch: 'STITCHING', done: 'COMPLETE',
+};
+let _demoPct = 0;
+
+async function runDemo() {
+  const modes = ['mode0', 'mode1', 'mode2', 'mode3'].filter(function(m) {
+    const el = document.getElementById('demo-' + m);
+    return el && el.checked;
+  });
+  if (!modes.length) { alert('Select at least one demo mode.'); return; }
+
+  const inputPath = document.getElementById('input-source').value.trim();
+  if (!inputPath) { alert('Set an input source first.'); return; }
+
+  // Use whatever is in the field (pre-filled by _initGDriveOutput on load).
+  // Send empty string when blank - backend will resolve to OneDrive or local outputs/.
+  const outputRoot = document.getElementById('demo-output-dir').value.trim();
+  const noBoxes    = document.getElementById('demo-no-boxes').checked;
+  const noTint     = document.getElementById('demo-no-tint').checked;
+  // Live sources use the visible #camera-id field; file sources use the
+  // filename stem, since #camera-id is hidden (and would read "cam_00") then.
+  // Author: Bloodawn (KheivenD), 2026-05-03 (UI fix pass).
+  const cameraId = _isLiveSource(inputPath)
+    ? (document.getElementById('camera-id').value.trim() || 'cam_00')
+    : (document.getElementById('camera-id-auto').value || _autoCamera(inputPath));
+
+  document.getElementById('btn-run-demo').disabled = true;
+  _demoShowProgress('Starting…', 5);
+
+  try {
+    const res = await fetch('/api/demo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input_path: inputPath, output_root: outputRoot,
+                             camera_id: cameraId, modes, views: ['standard'],
+                             no_boxes: noBoxes, no_tint: noTint }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      _demoHideProgress();
+      pushNotif('DEMO ERROR', data.error || ('HTTP ' + res.status), 'error', null, 8000);
+      document.getElementById('btn-run-demo').disabled = false;
+      return;
+    }
+    _demoPct = 5;
+    pollDemoStatus();
+  } catch(e) {
+    _demoHideProgress();
+    pushNotif('DEMO ERROR', String(e), 'error', null, 8000);
+    document.getElementById('btn-run-demo').disabled = false;
+  }
+}
+
+function _demoShowProgress(msg, pct) {
+  const wrap = document.getElementById('demo-sidebar-status');
+  const msgEl = document.getElementById('demo-sidebar-msg');
+  const bar   = document.getElementById('demo-progress-bar');
+  if (wrap)  wrap.style.display = '';
+  if (msgEl) msgEl.textContent  = msg || '';
+  if (bar)   bar.style.width    = (pct || 0) + '%';
+  // Expand the demo details panel so user can see progress
+  const det = document.getElementById('demo-sidebar-details');
+  if (det && !det.open) det.open = true;
+}
+
+function _demoHideProgress() {
+  const wrap = document.getElementById('demo-sidebar-status');
+  if (wrap) wrap.style.display = 'none';
+  const bar = document.getElementById('demo-progress-bar');
+  if (bar)  bar.style.width = '0%';
+}
+
+function pollDemoStatus() {
+  if (_demoPollTimer) clearTimeout(_demoPollTimer);
+  _demoPollTimer = setTimeout(async function() {
+    try {
+      const res  = await fetch('/api/demo/status');
+      const data = await res.json();
+
+      if (data.status === 'running' || data.status === 'queued') {
+        const phase = data.demo_phase || 'running';
+        const label = _DEMO_PHASE_LABELS[phase] || phase.toUpperCase();
+        const step  = data.demo_step  ? ' - ' + data.demo_step  : '';
+        const mode  = data.demo_mode  ? ' (' + data.demo_mode.toUpperCase() + ')' : '';
+        _demoShowProgress(label + step + mode, _demoPct);
+
+        if (phase === 'pipeline' && _demoPct < 70) _demoPct = Math.min(_demoPct + 8, 70);
+        if (phase === 'render'   && _demoPct < 88) _demoPct = Math.min(_demoPct + 6, 88);
+        if (phase === 'stitch'   && _demoPct < 95) _demoPct = Math.min(_demoPct + 4, 95);
+        pollDemoStatus();
+
+      } else if (data.status === 'done' && data.result) {
+        _demoHideProgress();
+        document.getElementById('btn-run-demo').disabled = false;
+        _demoNotifyDone(data.result);
+
+      } else if (data.status === 'error') {
+        _demoHideProgress();
+        document.getElementById('btn-run-demo').disabled = false;
+        pushNotif('DEMO ERROR', data.error || 'Unknown error', 'error', null, 10000);
+
+      } else {
+        pollDemoStatus();
+      }
+    } catch(e) {
+      pollDemoStatus();
+    }
+  }, 1000);
+}
+
+/**
+ * Build the flat list of playable demo videos returned by /api/demo/status.
+ *
+ * The backend returns:
+ *   result.split_screen  - string URL or null
+ *   result.videos        - { mode: { view: url|null } }
+ *
+ * Each entry is `{ label, url }` where `url` is already a `/api/media?path=`
+ * URL ready for an inline <video src=…>. Filters out entries without a URL
+ * (mode rendered but file missing).
+ *
+ * Author: Bloodawn (KheivenD)
+ */
+function _demoCollectPlayables(result) {
+  const out = [];
+  if (result && result.split_screen) {
+    out.push({ label: 'SPLIT SCREEN', url: result.split_screen });
+  }
+  const videos = (result && result.videos) || {};
+  Object.keys(videos).sort().forEach(function(mode) {
+    const views = videos[mode] || {};
+    Object.keys(views).sort().forEach(function(view) {
+      const url = views[view];
+      if (!url) return;
+      const tag = (view === 'standard') ? mode.toUpperCase() : (mode.toUpperCase() + ' / ' + view.toUpperCase());
+      out.push({ label: tag, url: url });
+    });
+  });
+  return out;
+}
+
+/**
+ * Render the in-sidebar list of demo results. Each entry is a tiny row with
+ * a label and a "▶ PLAY" button that calls playSegment() - which already
+ * routes to the inline home/search/metrics player based on the active tab.
+ *
+ * Hidden by default; shown only after a demo run completes successfully.
+ *
+ * Author: Bloodawn (KheivenD)
+ */
+function _demoRenderResults(result) {
+  const panel = document.getElementById('demo-result-panel');
+  const list  = document.getElementById('demo-result-list');
+  if (!panel || !list) return;
+
+  const items = _demoCollectPlayables(result);
+  if (!items.length) {
+    list.innerHTML = '<div style="font-family:var(--mono);font-size:0.75rem;color:var(--text-dim);">No playable output found.</div>';
+    panel.style.display = '';
+    return;
+  }
+
+  list.textContent = '';
+  items.forEach(function(it) {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size:0.75rem;';
+    const label = document.createElement('span');
+    label.style.cssText = 'flex:1;color:var(--text);';
+    label.textContent = it.label;
+    const btn = document.createElement('button');
+    btn.className = 'btn-play-sm';
+    btn.textContent = '\u25b6 PLAY';
+    btn.addEventListener('click', function() { _demoPlayResult(it.url, it.label); });
+    row.appendChild(label);
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+  panel.style.display = '';
+}
+
+/** Clear and hide the demo-result-panel (X button on the panel header). */
+function _demoClearResults() {
+  const panel = document.getElementById('demo-result-panel');
+  const list  = document.getElementById('demo-result-list');
+  if (panel) panel.style.display = 'none';
+  if (list)  list.innerHTML = '';
+}
+
+/**
+ * Play a demo output URL inline. Routes through playSegment() so the player
+ * lands on whichever tab the user is currently viewing (HOME by default,
+ * since the demo controls live in the home sidebar).
+ *
+ * Author: Bloodawn (KheivenD)
+ */
+function _demoPlayResult(url, label) {
+  // playSegment() expects (url, path). The "path" is just used as the
+  // human-readable label, so passing the demo label is fine here.
+  if (typeof playSegment === 'function') {
+    playSegment(url, label || url);
+  } else {
+    // Defensive fallback: shouldn't happen in the shipped GUI, but means
+    // the demo result still works even if playSegment() is renamed/removed.
+    window.open(url, '_blank');
+  }
+}
+
+function _demoNotifyDone(result) {
+  const modesRan = result.modes || Object.keys(result.videos || {});
+  const modeStr  = modesRan.map(function(m) { return m.toUpperCase(); }).join(' + ');
+  const dir      = result.dir || '';
+
+  // A permanent in-sidebar list of every rendered video for this run, with
+  // one-click inline playback, so nobody has to open files locally (ROADMAP 5.3).
+  // Author: Bloodawn (KheivenD)
+  try { _demoRenderResults(result); } catch (e) { console.warn('demo result render failed', e); }
+
+  // Pick the first playable URL - split-screen if multiple modes were run,
+  // otherwise the first per-mode standard view. This drives the "Watch Now"
+  // action so the operator never has to dig through the file system.
+  let watchUrl = result.split_screen || '';
+  let watchLabel = 'Demo split-screen';
+  if (!watchUrl && result.videos) {
+    const order = Object.keys(result.videos).sort();
+    for (const m of order) {
+      const views = result.videos[m] || {};
+      const v = views.standard || Object.values(views).find(Boolean);
+      if (v) { watchUrl = v; watchLabel = m.toUpperCase() + ' demo'; break; }
+    }
+  }
+
+  // Figure out the folder to open - pull from split_screen path or first video
+  let folderPath = '';
+  if (result.split_screen) {
+    const p = decodeURIComponent(result.split_screen.replace('/api/media?path=', ''));
+    folderPath = p.replace(/[\\/][^\\/]+$/, '');  // strip filename
+  } else if (result.videos) {
+    for (const views of Object.values(result.videos)) {
+      for (const url of Object.values(views)) {
+        if (url) {
+          const p = decodeURIComponent(url.replace('/api/media?path=', ''));
+          folderPath = p.replace(/[\\/][^\\/]+$/, '');
+          break;
+        }
+      }
+      if (folderPath) break;
+    }
+  }
+
+  const actions = [];
+  if (watchUrl) {
+    actions.push({ label: '▶ Watch Now', fn: function() { _demoPlayResult(watchUrl, watchLabel); } });
+  }
+  if (folderPath) {
+    actions.push({ label: 'Open Folder', fn: function() { openFolder(folderPath); } });
+  }
+  actions.push({ label: 'Dismiss', fn: function() {} });
+
+  pushNotif(
+    'DEMO COMPLETE',
+    modeStr + ' - render finished' + (dir ? '\n' + dir : ''),
+    'success',
+    actions,
+    0  // no auto-dismiss - user must click
+  );
+}
+
+// Stub: no tab to navigate to anymore, keep function alive for any legacy calls
+function showDemoPanel() {}
+function closeDemoPanel() { _demoHideProgress(); }
+function renderDemoResult(result) { _demoNotifyDone(result); }
+function loadDemoVideo() {}
+
+// ── Demo history (stubs - history UI removed, notifications used instead) ──
+async function loadDemoHistory() { /* no-op: history shown via notifications */ }
+function _loadHistoryRun(idx) {
+  const runs = window._demoHistoryRuns || [];
+  const r = runs[idx];
+  if (r) renderDemoResult(r);
+}
+
+// ── Archive Search Panel ──────────────────────────────────────
+const _COLOR_HEX = {
+  red:'#e05252', orange:'#e07840', yellow:'#d4b830', green:'#4caf6e',
+  cyan:'#1fd4c8', blue:'#4a90e2', purple:'#9b6bc4',
+  white:'#e8e8e8', black:'#444', gray:'#888',
+};
+
+// ── Encryption Manager panel ────────────────────────────────────

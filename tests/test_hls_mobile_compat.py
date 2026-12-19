@@ -38,16 +38,16 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import src.gui.app as gui_module                                    # noqa: E402
-from src.config import (HLS_IDLE_TIMEOUT_S, HLS_LIST_SIZE,          # noqa: E402
+import surveillance.server.app as gui_module                                    # noqa: E402
+from surveillance.config import (HLS_IDLE_TIMEOUT_S, HLS_LIST_SIZE,          # noqa: E402
                         HLS_SEGMENT_SECONDS, HLS_STARTUP_GRACE_S)
-from src.utils.ffmpeg import ffmpeg_available, ffmpeg_path, ffprobe_path  # noqa: E402
+from surveillance.media.ffmpeg import ffmpeg_available, ffmpeg_path, ffprobe_path  # noqa: E402
 
 
 def _build_argv(w=320, h=240, fps=25.0, playlist="out/playlist.m3u8"):
     """Rebuild the runner's FFmpeg argv.
 
-    Mirrors src/gui/services/hls_runner.py. Kept in step by
+    Mirrors src/surveillance/server/services/hls_runner.py. Kept in step by
     test_runner_source_matches_this_argv below, which greps the real source so
     this helper cannot silently drift from what actually ships.
     """
@@ -71,7 +71,7 @@ def _build_argv(w=320, h=240, fps=25.0, playlist="out/playlist.m3u8"):
 
 def test_runner_forces_yuv420p():
     """The output chroma must be pinned, or Android cannot decode the stream."""
-    src = (SRC / "gui" / "services" / "hls_runner.py").read_text(encoding="utf-8")
+    src = (SRC / "surveillance" / "server" / "services" / "hls_runner.py").read_text(encoding="utf-8")
     assert '"-pix_fmt", "yuv420p"' in src, (
         "hls_runner must force yuv420p on the OUTPUT. Without it FFmpeg picks "
         "yuv444p from the bgr24 input and emits High 4:4:4 Predictive, which no "
@@ -80,7 +80,7 @@ def test_runner_forces_yuv420p():
 
 def test_runner_sets_an_explicit_gop():
     """Segments can only be cut at an IDR, so keyint must match the segment."""
-    src = (SRC / "gui" / "services" / "hls_runner.py").read_text(encoding="utf-8")
+    src = (SRC / "surveillance" / "server" / "services" / "hls_runner.py").read_text(encoding="utf-8")
     for flag in ('"-g", str(gop)', '"-keyint_min", str(gop)',
                  '"-sc_threshold", "0"'):
         assert flag in src, f"hls_runner is missing {flag}"
@@ -89,7 +89,7 @@ def test_runner_sets_an_explicit_gop():
 def test_runner_reads_the_hls_config_constants():
     """HLS_SEGMENT_SECONDS / HLS_LIST_SIZE were dead config that only the test
     suite read, which is false assurance. The runner must actually use them."""
-    src = (SRC / "gui" / "services" / "hls_runner.py").read_text(encoding="utf-8")
+    src = (SRC / "surveillance" / "server" / "services" / "hls_runner.py").read_text(encoding="utf-8")
     assert "HLS_SEGMENT_SECONDS" in src
     assert "HLS_LIST_SIZE" in src
     assert '"-hls_time", "2"' not in src, "segment length is hardcoded again"
@@ -236,16 +236,12 @@ def test_start_clears_the_previous_streams_liveness_stamp(client, monkeypatch,
     # Replace the annotator body only, so a REAL thread still starts and exits
     # immediately. Patching threading.Thread itself would leave a stub object
     # in hls_runner._hls_thread that later tests in the session then trip over.
-    from src.gui.routes import hls_bp as hls_bp_mod
-    from src.gui.services import hls_runner as hls_runner_mod
+    from surveillance.server.routes import hls_bp as hls_bp_mod
+    from surveillance.server.services import hls_runner as hls_runner_mod
     monkeypatch.setattr(hls_bp_mod, "_hls_annotator_thread",
                         lambda *a, **k: None)
     # tmp_path must count as a media folder for this test.
-    # The app serves the gui.* copy of the module, which is a different object
-    # from src.gui.* (the dual import path), so patch both.
-    from gui.routes import hls_bp as live_hls_bp
-    for mod in (hls_bp_mod, live_hls_bp):
-        monkeypatch.setattr(mod, "allowed_media_roots", lambda: [tmp_path])
+    monkeypatch.setattr(hls_bp_mod, "allowed_media_roots", lambda: [tmp_path])
 
     with gui_module._hls_lock:
         # A previous stream ran, was watched, and ended long ago.
@@ -288,14 +284,14 @@ def test_idle_timeout_is_longer_than_the_playlist_window():
 
 def test_startup_grace_covers_the_rtsp_connect_timeout():
     """The grace before the first fetch must outlast a slow RTSP connect."""
-    runner = (SRC / "gui" / "services" / "hls_runner.py").read_text(encoding="utf-8")
+    runner = (SRC / "surveillance" / "server" / "services" / "hls_runner.py").read_text(encoding="utf-8")
     assert "CONNECT_TIMEOUT = 10" in runner, "connect timeout moved; re-check the grace"
     assert HLS_STARTUP_GRACE_S > 10 + HLS_IDLE_TIMEOUT_S / 2, (
         "startup grace must cover RTSP connect plus warmup plus the client poll")
 
 
 def test_watchdog_is_wired_into_the_runner():
-    src = (SRC / "gui" / "services" / "hls_runner.py").read_text(encoding="utf-8")
+    src = (SRC / "surveillance" / "server" / "services" / "hls_runner.py").read_text(encoding="utf-8")
     assert "_hls_idle_watchdog" in src
     assert "hls-idle-watchdog" in src, "watchdog thread is not started"
 
@@ -335,7 +331,7 @@ class _FakeClockStop:
 @pytest.fixture
 def watchdog(monkeypatch):
     """The real _hls_idle_watchdog with a fake clock and its own HLS state."""
-    from src.gui.services import hls_runner
+    from surveillance.server.services import hls_runner
     clock = {"t": 1000.0}
     monkeypatch.setattr(hls_runner.time, "monotonic", lambda: clock["t"])
     for key in ("running", "last_segment_fetch"):

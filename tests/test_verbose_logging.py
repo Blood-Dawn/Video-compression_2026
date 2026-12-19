@@ -22,7 +22,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from pipeline.pipeline import run_pipeline  # noqa: E402
+from surveillance.engine.pipeline.pipeline import run_pipeline  # noqa: E402
 
 
 class _Region:
@@ -91,12 +91,12 @@ class _Encoder:
 def _run(verbose, monkeypatch, tmp_path, caplog):
     frames = [np.random.default_rng(1).integers(0, 256, (16, 16, 3), dtype=np.uint8)
               for _ in range(250)]
-    monkeypatch.setattr("pipeline.pipeline.FrameSource", lambda *a, **k: _FrameSource(frames))
-    monkeypatch.setattr("pipeline.pipeline.BackgroundSubtractor", _Subtractor)
-    monkeypatch.setattr("pipeline.pipeline.initialize_database", lambda *a, **k: None)
-    monkeypatch.setattr("pipeline.pipeline.ROIEncoder", lambda *a, **k: _Encoder())
+    monkeypatch.setattr("surveillance.engine.pipeline.pipeline.FrameSource", lambda *a, **k: _FrameSource(frames))
+    monkeypatch.setattr("surveillance.engine.pipeline.pipeline.BackgroundSubtractor", _Subtractor)
+    monkeypatch.setattr("surveillance.engine.pipeline.pipeline.initialize_database", lambda *a, **k: None)
+    monkeypatch.setattr("surveillance.engine.pipeline.pipeline.ROIEncoder", lambda *a, **k: _Encoder())
     caplog.clear()
-    with caplog.at_level(logging.INFO, logger="pipeline.pipeline"):
+    with caplog.at_level(logging.INFO, logger="surveillance.engine.pipeline.pipeline"):
         run_pipeline(input_source="dummy.mp4", camera_id="cam",
                      output_dir=str(tmp_path), segment_seconds=2, mode="mode0",
                      warmup_frames=0, verbose=verbose)

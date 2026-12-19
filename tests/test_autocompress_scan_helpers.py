@@ -9,8 +9,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import autocompress_runner as acr  # noqa: E402
-from utils import watchfolder as wf  # noqa: E402
+from surveillance.server.services import autocompress_runner as acr  # noqa: E402
+from surveillance.media import watchfolder as wf  # noqa: E402
 
 
 def test_no_profile_uses_the_plain_defaults():

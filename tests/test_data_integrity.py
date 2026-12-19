@@ -41,7 +41,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from compression.roi_encoder import ROIEncoder
+from surveillance.engine.compression.roi_encoder import ROIEncoder
 
 # ─── Pass/fail thresholds ─────────────────────────────────────────────────────
 

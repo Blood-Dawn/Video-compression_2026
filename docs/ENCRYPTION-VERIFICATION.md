@@ -6,7 +6,7 @@ Author: Bloodawn (KheivenD)
 ## Why this exists
 
 The unit tests in `tests/test_encryption.py` and `tests/test_encryption_cross_install.py`
-prove the AES-256-GCM implementation in `src/utils/encryption.py` is correct
+prove the AES-256-GCM implementation in `src/surveillance/crypto/encryption.py` is correct
 in isolation. This doc records a manual, one-time check of the actual
 end-user scenario: encrypt a real clip on one install of SVCS, move only the
 `.enc` file somewhere else, and decrypt it there with a completely separate
@@ -75,7 +75,7 @@ AES-256-GCM: any other compliant implementation that parses the same header
 layout - a different language's crypto library, a small OpenSSL/Python
 script written from the docstring alone - can decrypt these files too. There
 is nothing SVCS-proprietary about the cryptography itself, only the 44-byte
-header convention, which is documented in `src/utils/encryption.py`'s module
+header convention, which is documented in `src/surveillance/crypto/encryption.py`'s module
 docstring.
 
 ## Conclusion

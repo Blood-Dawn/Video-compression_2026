@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-JS = Path(__file__).resolve().parents[2] / "src" / "gui" / "static" / "js" / "library.js"
+JS = Path(__file__).resolve().parents[2] / "src" / "surveillance" / "server" / "web" / "static" / "js" / "library.js"
 HOSTILE = 'x" autofocus onfocus="fetch(\'/api/x\')" y=".mp4'
 
 

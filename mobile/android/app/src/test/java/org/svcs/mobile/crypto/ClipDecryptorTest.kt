@@ -10,7 +10,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * Vectors were written by the desktop's own src/utils/encryption.py, so a pass
+ * Vectors were written by the desktop's own src/surveillance/crypto/encryption.py, so a pass
  * here means the phone opens what the desktop encrypts.
  */
 class ClipDecryptorTest {

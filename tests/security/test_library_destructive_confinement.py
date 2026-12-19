@@ -21,8 +21,8 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.routes import library_bp as lib  # noqa: E402
-from gui.services.hls_runner import _hls_dir_for  # noqa: E402
+from surveillance.server.routes import library_bp as lib  # noqa: E402
+from surveillance.server.services.hls_runner import _hls_dir_for  # noqa: E402
 
 
 @pytest.fixture()
@@ -34,7 +34,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(lib._ps, "allowed_media_roots", lambda: [roots])
     monkeypatch.setattr(lib._cidx, "prune_missing", lambda *a, **k: 0)
     remembered = []
-    import gui.services.gui_state_persist as gsp
+    import surveillance.server.services.gui_state_persist as gsp
     monkeypatch.setattr(gsp, "set_library_folder", remembered.append)
     lib._reset_library_cache()
     scheme = {"value": None}

@@ -1,7 +1,7 @@
 """
 tests/test_logging_config.py
 
-Covers src/utils/logging_config.py: setup_logging() wires the console
+Covers src/surveillance/telemetry/logging_config.py: setup_logging() wires the console
 and JSON file handlers correctly, the JSON formatter survives weird
 extras, and the setup is idempotent.
 
@@ -21,7 +21,7 @@ import pytest
 # at import time; each test calls it explicitly.
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from utils.logging_config import (  # noqa: E402
+from surveillance.telemetry.logging_config import (  # noqa: E402
     setup_logging, _ConsoleFormatter, _JsonFormatter,
 )
 

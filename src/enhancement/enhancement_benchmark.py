@@ -239,13 +239,19 @@ def _roi_only_sr(
 ) -> np.ndarray:
     """Crop the ROI from the original frame, then upscale just that crop."""
     crop = _safe_crop(frame, bbox)
+    out = _try_roi_only_sr(crop, enhancer, scale)
+    return out if out is not None else _bicubic_upscale(crop, scale)
+
+
+def _try_roi_only_sr(crop: np.ndarray, enhancer, scale: int) -> np.ndarray | None:
+    """SR-upscale one crop, or None when there is no enhancer or it fails."""
     if enhancer is None:
-        return _bicubic_upscale(crop, scale)
+        return None
     try:
         return enhancer.upscale_frame(crop, scale=scale)
     except Exception as exc:  # noqa: BLE001
-        log.debug("ROI-only SR failed (%s); falling back to bicubic.", exc)
-        return _bicubic_upscale(crop, scale)
+        log.debug("ROI-only SR failed (%s); this frame is left out.", exc)
+        return None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -328,8 +334,10 @@ def _setup_ocr(run_ocr: bool, ocr_backend: str, device, warnings: list):
             ocr_backend_name = getattr(ocr, "name", "none")
             if not getattr(ocr, "available", False):
                 warnings.append(
-                    "OCR requested but no backend installed; "
-                    "install via `uv sync --extra plates` or `--extra plates-fallback`"
+                    "OCR requested but no backend installed. Install the ONNX plate "
+                    "reader with scripts/install_plates.ps1 (or `pip install --no-deps "
+                    "fast-plate-ocr open-image-models`). EasyOCR needs its own "
+                    "environment: it replaces opencv-contrib-python in this one."
                 )
                 ocr = None
         except Exception as exc:  # noqa: BLE001
@@ -347,7 +355,7 @@ def _new_accumulators():
     }
     sums = {k: {"sharp_roi": 0.0, "sharp_full": 0.0,
                 "psnr": 0.0, "ssim": 0.0, "ocr_conf": 0.0,
-                "psnr_n": 0, "ssim_n": 0, "ocr_n": 0}
+                "psnr_n": 0, "ssim_n": 0, "ocr_n": 0, "failed": 0}
             for k in variants}
     return variants, sums
 
@@ -357,23 +365,42 @@ def _accumulate_frame(frame, roi_box, enhancer, sr_scale: int, ocr, variants: di
     # Build the three variants for this frame. Full-frame SR is by far
     # the most expensive step, so it runs once and feeds both the cropped
     # variant and the whole-frame sharpness figure.
-    baseline_roi = _bicubic_upscale(_safe_crop(frame, roi_box), sr_scale)
+    crop = _safe_crop(frame, roi_box)
+    baseline_roi = _bicubic_upscale(crop, sr_scale)
     full_up = _try_full_frame_sr(frame, enhancer, sr_scale)
     full_sr_roi = _crop_scaled_roi(full_up, roi_box, sr_scale) if full_up is not None else None
+    roi_sr_roi = _try_roi_only_sr(crop, enhancer, sr_scale)
+    if enhancer is None:
+        # No enhancer means both SR variants are bicubic by design.
+        full_sr_roi = baseline_roi if full_sr_roi is None else full_sr_roi
+        roi_sr_roi = baseline_roi
+    # A variant whose SR raised on this frame is left out of its average and
+    # counted, instead of quietly scoring the bicubic baseline as "SR".
     if full_sr_roi is None:
-        full_sr_roi = baseline_roi
-    roi_sr_roi = _roi_only_sr(frame, roi_box, enhancer, sr_scale)
+        sums["full_frame_sr"]["failed"] += 1
+    if roi_sr_roi is None:
+        sums["roi_only_sr"]["failed"] += 1
 
     sums["no_enhancement"]["sharp_roi"] += measure_sharpness(baseline_roi)
-    sums["full_frame_sr"]["sharp_roi"]  += measure_sharpness(full_sr_roi)
-    sums["roi_only_sr"]["sharp_roi"]    += measure_sharpness(roi_sr_roi)
+    if full_sr_roi is not None:
+        sums["full_frame_sr"]["sharp_roi"] += measure_sharpness(full_sr_roi)
+    if roi_sr_roi is not None:
+        sums["roi_only_sr"]["sharp_roi"] += measure_sharpness(roi_sr_roi)
     if full_up is not None:
         sums["full_frame_sr"]["sharp_full"] += measure_sharpness(full_up)
 
-    # PSNR / SSIM of the SR variants against the bicubic baseline; all
-    # three are the same ROI at the same scaled size.
+    _add_fidelity(sums, baseline_roi, full_sr_roi, roi_sr_roi)
+    if ocr is not None:
+        _add_ocr(ocr, variants, sums, baseline_roi, full_sr_roi, roi_sr_roi)
+
+
+def _add_fidelity(sums: dict, baseline_roi, full_sr_roi, roi_sr_roi) -> None:
+    """PSNR / SSIM of the SR variants against the bicubic baseline; all
+    three are the same ROI at the same scaled size."""
     for key, candidate in (("full_frame_sr", full_sr_roi),
                            ("roi_only_sr", roi_sr_roi)):
+        if candidate is None:
+            continue
         psnr = measure_psnr(baseline_roi, candidate)
         ssim = measure_ssim(baseline_roi, candidate)
         if psnr is not None:
@@ -383,26 +410,30 @@ def _accumulate_frame(frame, roi_box, enhancer, sr_scale: int, ocr, variants: di
             sums[key]["ssim"] += ssim
             sums[key]["ssim_n"] += 1
 
-    # Optional OCR pass on each variant.
-    if ocr is not None:
-        for key, image in (("no_enhancement", baseline_roi),
-                           ("full_frame_sr", full_sr_roi),
-                           ("roi_only_sr",   roi_sr_roi)):
-            conf, text = _safe_ocr(ocr, image)
-            if conf is not None:
-                sums[key]["ocr_conf"] += conf
-                sums[key]["ocr_n"]    += 1
-                if text and len(variants[key].sample_texts) < 5:
-                    variants[key].sample_texts.append(text)
+
+def _add_ocr(ocr, variants: dict, sums: dict, baseline_roi, full_sr_roi, roi_sr_roi) -> None:
+    """Optional OCR pass on each variant."""
+    for key, image in (("no_enhancement", baseline_roi),
+                       ("full_frame_sr", full_sr_roi),
+                       ("roi_only_sr",   roi_sr_roi)):
+        if image is None:
+            continue
+        conf, text = _safe_ocr(ocr, image)
+        if conf is not None:
+            sums[key]["ocr_conf"] += conf
+            sums[key]["ocr_n"]    += 1
+            if text and len(variants[key].sample_texts) < 5:
+                variants[key].sample_texts.append(text)
 
 
 def _summarize_variants(variants: dict, sums: dict, examined: int) -> None:
     """Turn the running sums into averages on the VariantMetrics objects."""
     for key, v in variants.items():
-        if examined > 0:
-            v.avg_sharpness_roi = round(sums[key]["sharp_roi"] / examined, 2)
+        frames = examined - sums[key].get("failed", 0)
+        if frames > 0:
+            v.avg_sharpness_roi = round(sums[key]["sharp_roi"] / frames, 2)
             if key == "full_frame_sr":
-                v.avg_sharpness_full = round(sums[key]["sharp_full"] / examined, 2)
+                v.avg_sharpness_full = round(sums[key]["sharp_full"] / frames, 2)
         if sums[key]["psnr_n"]:
             v.avg_psnr_vs_baseline = round(sums[key]["psnr"] / sums[key]["psnr_n"], 2)
         if sums[key]["ssim_n"]:
@@ -516,6 +547,12 @@ def benchmark_enhancement(
 
     if examined == 0:
         warnings.append("No frames could be sampled from the segment.")
+    for key, label in (("full_frame_sr", "Full-frame"), ("roi_only_sr", "ROI-only")):
+        failed = sums[key]["failed"]
+        if failed:
+            warnings.append(f"{label} SR failed on {failed} of {examined} frames; "
+                            "those frames are left out of its average.")
+            log.warning("%s SR failed on %d of %d benchmark frames.", label, failed, examined)
 
     return BenchmarkResult(
         video_path=str(path),

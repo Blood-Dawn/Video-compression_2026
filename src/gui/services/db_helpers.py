@@ -6,9 +6,9 @@ routes, extracted from gui/app.py (TASK 1.2).
 
 `_get_archive_db_path` reads the active Flask request's ``archive_dir`` query
 arg, so it must run inside a request context (as it always did when it lived in
-app.py). `_ROOT` is computed locally from __file__ (repo root) and is only used
-as the default-folder fallback, which the GUI test suite never exercises (the
-archive routes pass an explicit ``archive_dir``).
+app.py). Without a configured output folder both helpers fall back to the
+app's default output folder, which the dashboard's hourly chart relies on
+(it calls /api/detections_by_hour with no ``archive_dir``).
 
 Imports gui.state (shared status dict + its lock) and flask.request.
 
@@ -25,9 +25,6 @@ try:
 except ModuleNotFoundError:                # pragma: no cover - import path shim
     from src.gui.state import _state_lock, _status
 
-# Repo root (…/src/gui/services/db_helpers.py -> parents[3]); default fallback only.
-_ROOT = Path(__file__).resolve().parents[3]
-
 
 def _is_empty_db_error(exc: Exception) -> bool:
     """True when a query failed only because metadata.db has no tables yet.
@@ -41,19 +38,35 @@ def _is_empty_db_error(exc: Exception) -> bool:
     return "no such table" in str(exc).lower()
 
 
+def _output_dir() -> Path:
+    """The configured output folder, else the app's default one.
+
+    The default is the per-user output folder (Videos/SVCS on an installed
+    app), not <repo>/outputs, which in a frozen build sits inside the bundle
+    and never holds a database.
+    """
+    with _state_lock:
+        configured = (_status.get("config", {}).get("output_dir") or "").strip()
+    if configured:
+        return Path(configured)
+    try:
+        from gui.services.cloud_detection import _default_output_dir
+    except ModuleNotFoundError:  # pragma: no cover - import path shim
+        from src.gui.services.cloud_detection import _default_output_dir
+    return Path(_default_output_dir())
+
+
 def _get_db_path() -> Path:
     """Return the metadata.db path from the last-used config, or default."""
-    with _state_lock:
-        cfg = _status.get("config", {})
-    return Path(cfg.get("output_dir", str(_ROOT / "outputs"))) / "metadata.db"
+    return _output_dir() / "metadata.db"
 
 
 def _get_archive_db_path() -> Path:
-    """Return metadata.db from an explicit archive folder, defaulting to outputs/."""
+    """metadata.db from an explicit archive folder, else the output folder's."""
     archive_dir = request.args.get("archive_dir", "").strip()
     if archive_dir:
         return Path(archive_dir).expanduser().resolve() / "metadata.db"
-    return (_ROOT / "outputs" / "metadata.db").resolve()
+    return (_output_dir() / "metadata.db").resolve()
 
 
 def _rows_to_segment_list(rows, base_dir: Path | None = None) -> list:

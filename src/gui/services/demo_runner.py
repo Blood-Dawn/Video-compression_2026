@@ -71,10 +71,20 @@ def _build_demo_result_from_manifest(manifest_path: Path) -> dict:
 
 def _run_demo_thread(config: dict) -> None:
     """Background thread: run multi-mode pipeline + render demo videos."""
+    # The route already set running/queued. If the demo module cannot load
+    # (a missing dependency or frozen hidden import), say so and free the
+    # slot instead of leaving the UI on "queued" with every restart refused.
     try:
-        from demo.run_demo import run_all_demos          # noqa: E402
-    except ModuleNotFoundError:
-        from src.demo.run_demo import run_all_demos      # noqa: E402
+        try:
+            from demo.run_demo import run_all_demos          # noqa: E402
+        except ModuleNotFoundError:
+            from src.demo.run_demo import run_all_demos      # noqa: E402
+    except Exception as exc:  # noqa: BLE001 - any import failure ends the run
+        log.error("Demo could not start: %s", exc, exc_info=True)
+        with _demo_lock:
+            _demo_state.update(running=False, status="error",
+                               error=f"demo could not start: {exc}")
+        return
 
     def _update(**kw):
         with _demo_lock:

@@ -568,12 +568,13 @@ async function _lbNavigate(path) {
   if (listEl) {
     listEl.innerHTML = "";
     (data.dirs || []).forEach((d) => {
-      const row = document.createElement("div");
-      row.style.cssText = "padding:4px 6px;cursor:pointer;border-radius:3px;";
+      // A real button: reachable by Tab, opened with Enter or Space, and
+      // styled for hover and focus in the stylesheet (.x-dirrow).
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "x-dirrow";
       row.textContent = (data.is_root ? "" : "[dir] ") + d.name;
-      row.onmouseover = () => row.style.background = "var(--surface3)";
-      row.onmouseout = () => row.style.background = "transparent";
-      row.onclick = () => _lbNavigate(d.path);
+      row.addEventListener("click", () => _lbNavigate(d.path));
       listEl.appendChild(row);
     });
     if (!(data.dirs || []).length) {
@@ -586,33 +587,36 @@ async function browseFolderInto(inputId, onUse) {
   // Lands the chosen path in whatever <input> the caller names and,
   // optionally, runs a callback afterward (Setup's folder fields use it
   // without triggering a Library reload). Tries the host's NATIVE folder
-  // picker first and falls back to the in-app server-side browser when that
-  // is unreachable (e.g. a remote/headless server).
+  // picker first and falls back to the in-app server-side browser when the
+  // server reports no dialog could be shown or cannot be reached.
+  let data = null;
   try {
-    const data = await (await fetch("/api/library/browse_folder")).json();
-    if (data && data.path) {
-      const el = document.getElementById(inputId);
-      if (el) {
-        el.value = data.path;
-        // Fields like setup-output-dir keep another field in sync via an
-        // 'input' listener; a value set from JS doesn't fire that on its
-        // own, so dispatch one explicitly.
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      if (typeof onUse === "function") onUse(data.path);
-    }
-    // An empty path means the user cancelled the dialog: do nothing.
-    return;
+    data = await (await fetch("/api/library/browse_folder")).json();
   } catch (e) {
-    // Native picker unavailable: fall back to the in-app folder browser so a
-    // remote user is never stuck.
+    data = { error: "unreachable" };
+  }
+  // The server says when no native dialog could be shown (remote client,
+  // headless host, frozen build): use the in-app browser then, too.
+  if (!data || data.error) {
     window._lbTargetInputId = inputId;
     window._lbOnUse = onUse || null;
     _showBrowseModal(true);
     const el = document.getElementById(inputId);
     const start = (el && el.value.trim()) || "";
     await _lbNavigate(start);
+    return;
   }
+  // An empty path with no error means the user cancelled: do nothing.
+  if (!data.path) return;
+  const el = document.getElementById(inputId);
+  if (el) {
+    el.value = data.path;
+    // Fields like setup-output-dir keep another field in sync via an
+    // 'input' listener; a value set from JS doesn't fire that on its
+    // own, so dispatch one explicitly.
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (typeof onUse === "function") onUse(data.path);
 }
 window.browseFolderInto = browseFolderInto;
 

@@ -15,11 +15,15 @@ function _rawMbOf(s) {
   return (s.duration_s * s.width * s.height * 3 * s.fps) / 1e6;
 }
 
+// encryption.js loads after this file, so keep a local copy of its tags.
+const _SEG_TOD_TAGS = { day: 'DAY', night: 'NGT', dusk_dawn: 'DWN' };
+
 async function loadSegments() {
+  const tbody = document.getElementById('segments-tbody');
   try {
     const res  = await fetch('/api/segments');
+    if (!res.ok) throw new Error('server answered ' + res.status);
     const data = await res.json();
-    const tbody = document.getElementById('segments-tbody');
     if (!data.segments || !data.segments.length) {
       // Empty state (R4 Phase 1, NN/g): explain what will appear and how to
       // make it appear, instead of a bare "no data" label.
@@ -63,8 +67,9 @@ async function loadSegments() {
       const scene = s.scene_type && s.scene_type !== 'unknown'
         ? `<span style="font-size:0.75rem;color:var(--teal);text-transform:uppercase;">${escHtml(s.scene_type.slice(0,3))}</span> ${escHtml(s.scene_type)}`
         : dash;
+      // Same text tags as the Search table (_ARCHIVE_TOD_TAGS in encryption.js).
       const tod = s.time_of_day
-        ? (s.time_of_day === 'night' ? '🌙 night' : s.time_of_day === 'day' ? '☀️ day' : '🌅 ' + escHtml(s.time_of_day))
+        ? `${_SEG_TOD_TAGS[s.time_of_day] || ''} ${escHtml(s.time_of_day)}`.trim()
         : dash;
       const carsStr   = s.vehicle_count > 0 ? s.vehicle_count : (s.target_detected && (s.object_type || '').includes('vehicle') ? '+' : dash);
       const peopleStr = s.person_count  > 0 ? s.person_count  : (s.target_detected && (s.object_type || '').includes('person')  ? '+' : dash);
@@ -88,7 +93,9 @@ async function loadSegments() {
         : `<span style="color:var(--text-dim);font-size:0.75rem;"> - </span>`;
       const mode = _segMode(s);
       const modeColor = _segModeColor(mode);
-      return `<tr data-seg-idx="${idx}" class="seg-row" style="${rowStyle}" onmouseenter="_onSegRowEnter(event,${idx})" onmousemove="_moveTooltip(event)" onmouseleave="_hideTooltip()" onclick="_metricsRowClick(${idx})">
+      // Focusable with Enter/Space so keyboard users can open the details
+      // panel too; focus shows the same tooltip as hover.
+      return `<tr data-seg-idx="${idx}" class="seg-row" style="${rowStyle}" tabindex="0" role="button" aria-label="Show details for clip from ${escHtml(ts)}" onmouseenter="_onSegRowEnter(event,${idx})" onmousemove="_moveTooltip(event)" onmouseleave="_hideTooltip()" onfocus="_onSegRowFocus(event,${idx})" onblur="_hideTooltip()" onkeydown="_onSegRowKey(event,${idx})" onclick="_metricsRowClick(${idx})">
         <td>${ts}</td>
         <td title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}${staleTag}</td>
         <td style="color:${modeColor};font-size:0.75rem;font-weight:bold;letter-spacing:0.04em;">${escHtml(mode)}</td>
@@ -109,7 +116,12 @@ async function loadSegments() {
     }).join('');
     _updateLibrarySummary(data.segments);
     _updateHomeRecent(data.segments);
-  } catch(e) {}
+  } catch (e) {
+    console.error('loadSegments failed:', e);
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="16" class="empty-state">Could not load recordings (${escHtml(e && e.message || String(e))}). They will reload on the next refresh.</td></tr>`;
+    }
+  }
 }
 
 function _updateHomeRecent(segments) {
@@ -128,6 +140,7 @@ function _updateHomeRecent(segments) {
   // Same hover tooltip as the Metrics tab: idx indexes `_segmentData`,
   // which holds these same rows in the same order.
   tbody.innerHTML = segments.map((s, idx) => {
+    const ts = formatTimestamp(s.timestamp);
     const isEnc = s.file_path && s.file_path.endsWith('.enc');
     const playBtn = isEnc
       ? `<button class="btn-play-sm btn-enc" title="Encrypted" onclick="promptDecrypt('${jsAttr(s.file_path)}')">[ENC]</button>`
@@ -389,6 +402,22 @@ function _metricsEncryptBtn() {
 function _onSegRowEnter(evt, idx) {
   const s = _segmentData[idx];
   if (s) _showSegTooltip(evt, s);
+}
+
+// Keyboard focus has no pointer position, so anchor the tooltip to the row.
+function _onSegRowFocus(evt, idx) {
+  const s = _segmentData[idx];
+  if (!s || !evt.currentTarget) return;
+  const r = evt.currentTarget.getBoundingClientRect();
+  _showSegTooltip({ clientX: r.left + 24, clientY: r.bottom }, s);
+}
+
+function _onSegRowKey(evt, idx) {
+  if (evt.target !== evt.currentTarget) return;  // a button inside the row
+  if (evt.key === 'Enter' || evt.key === ' ') {
+    evt.preventDefault();
+    _metricsRowClick(idx);
+  }
 }
 
 // ── Segment inline playback ────────────────────────────────────

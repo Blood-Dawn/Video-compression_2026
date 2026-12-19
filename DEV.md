@@ -81,12 +81,15 @@ mode (0 to 3). Details: [docs/SYSTEM-ARCHITECTURE.md](docs/SYSTEM-ARCHITECTURE.m
 
 ```
 run_gui.py            desktop entry point (Dockerfile, AppImage and the frozen exe use it)
-src/                  desktop app (Python)
-  pipeline/           the capture -> detect -> encode loop, modes, presets
-  background_subtraction/, detection/, compression/, enhancement/
-  gui/                Flask app: app.py, routes/ (one blueprint per area),
-                      services/, templates/, static/js
-  utils/              db, ffmpeg resolution, paths, encryption, retention, ...
+src/surveillance/     the installed Python package (one import path: surveillance.x)
+  engine/             video processing, no Flask: pipeline/ (loop, modes, presets),
+                      motion/, detection/, compression/, enhancement/
+  media/              ffmpeg resolution, frame and multi source, RTSP, ONVIF, watch folder
+  storage/            db, compressed index, paths, integrity, upload limits
+  crypto/, events/, telemetry/
+  server/             Flask app: app.py, routes/ (one blueprint per area),
+                      services/, security/, web/ (templates and static/js)
+  demo/               demo rendering
 tests/                desktop tests (~100 files), tests/security/ for the security guards
 installer/            PyInstaller spec, Inno Setup script, build.ps1, AppImage, winget, one-line installer
 mobile/android/       Android app (Gradle project) and its docs
@@ -96,11 +99,9 @@ data/, models/        local test data and model weights (mostly gitignored)
 pyproject.toml, uv.lock   the Python dependency source of truth
 ```
 
-The Python code uses a flat `src/` package that is imported two ways, as
-`gui.x` (when `src/` is on `sys.path`, like `run_gui.py` does) and as
-`src.gui.x`, which is why most modules have a `try: ... except
-ModuleNotFoundError:` import shim. Keep both branches in step when you change
-an import.
+Everything imports as `surveillance.<area>.<module>`. `uv sync` installs the
+package in editable mode; to run a module directly, use
+`uv run python -m surveillance.server.app`.
 
 ## Desktop app (Python)
 
@@ -130,7 +131,7 @@ dependencies in `pyproject.toml` followed by `uv lock`.
 ```bash
 uv run python run_gui.py                 # dashboard on http://localhost:5000
 uv run python run_gui.py --host 127.0.0.1 --no-browser
-uv run python src/pipeline/pipeline.py --help   # the pipeline without the GUI
+uv run python -m surveillance.engine.pipeline.pipeline --help   # the pipeline without the GUI
 ```
 
 Binding to anything other than localhost requires a dashboard login
@@ -145,7 +146,7 @@ explains how to build the CDnet 2014 and VIRAT sets locally.
 ### Enhancement module (super-resolution) setup
 
 The SR Model dropdown offers 6 real backends plus bicubic, all in
-`src/enhancement/enhancer.py`: ESPCN, FSRCNN, EDSR and LapSRN run through
+`src/surveillance/engine/enhancement/enhancer.py`: ESPCN, FSRCNN, EDSR and LapSRN run through
 OpenCV's `cv2.dnn_superres`; Real-ESRGAN and RealESRNet run through basicsr's
 RRDBNet (`--extra enhance`). Every one of them needs its weights file
 downloaded into `models/` first, or it silently (and honestly - see the SR
@@ -234,7 +235,7 @@ PyInstaller hidden imports for modules loaded dynamically.
   `AppImage` workflow.
 - **Docker:** `docker compose up --build` (set `SVCS_DASHBOARD_PASSWORD`).
 - **Version** lives in three places that must match: `pyproject.toml`,
-  `installer/svcs.iss` and `src/utils/version.py`.
+  `installer/svcs.iss` and `src/surveillance/telemetry/version.py`.
 
 ## Android app (Kotlin)
 

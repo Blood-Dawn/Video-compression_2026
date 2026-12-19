@@ -14,8 +14,8 @@ Author: Bloodawn (KheivenD), 2026-11-25.
 import numpy as np
 import cv2
 
-from compression.roi_encoder import draw_corner_overlay, draw_labeled_boxes, _box_color
-from pipeline import pipeline as P
+from surveillance.engine.compression.roi_encoder import draw_corner_overlay, draw_labeled_boxes, _box_color
+from surveillance.engine.pipeline import pipeline as P
 
 
 def test_background_plate_ignores_moving_pixels():
@@ -57,10 +57,10 @@ def test_auto_yolo_respects_the_opt_out(monkeypatch):
 
 def test_every_entry_point_passes_the_same_overlay_switch():
     from pathlib import Path
-    src = Path(P.__file__).resolve().parents[1]
-    runner = (src / "gui" / "services" / "pipeline_runner.py").read_text(encoding="utf-8")
-    auto = (src / "gui" / "services" / "autocompress_runner.py").read_text(encoding="utf-8")
-    demo = (src / "demo" / "run_demo.py").read_text(encoding="utf-8")
+    src = Path(P.__file__).resolve().parents[3]
+    runner = (src / "surveillance" / "server" / "services" / "pipeline_runner.py").read_text(encoding="utf-8")
+    auto = (src / "surveillance" / "server" / "services" / "autocompress_runner.py").read_text(encoding="utf-8")
+    demo = (src / "surveillance" / "demo" / "run_demo.py").read_text(encoding="utf-8")
     assert 'overlays=bool(config.get("overlays", True))' in runner
     assert "overlays=_overlays" in auto
     assert "overlays=False" in demo            # the demo renderer draws its own
@@ -68,7 +68,7 @@ def test_every_entry_point_passes_the_same_overlay_switch():
 
 
 def test_yolo_answer_is_reused_for_the_same_object_for_a_few_frames():
-    from detection.object_filter import ObjectFilter
+    from surveillance.engine.detection.object_filter import ObjectFilter
 
     class R:
         def __init__(self, x):

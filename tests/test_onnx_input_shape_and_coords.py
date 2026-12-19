@@ -39,7 +39,7 @@ if str(SRC) not in sys.path:
 
 pytest.importorskip("cv2", reason="opencv not installed")
 
-from detection.onnx_backend import COCO_NAMES, YoloOnnxDetector  # noqa: E402
+from surveillance.engine.detection.onnx_backend import COCO_NAMES, YoloOnnxDetector  # noqa: E402
 
 _N_CLASSES = len(COCO_NAMES)
 _N_ANCHORS = 100

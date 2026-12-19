@@ -29,8 +29,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.app as gui_module  # noqa: E402
-from utils import encryption as enc  # noqa: E402
+import surveillance.server.app as gui_module  # noqa: E402
+from surveillance.crypto import encryption as enc  # noqa: E402
 
 KEY = bytes(range(32))
 PLAIN = b"surveillance-segment-bytes " * 300   # 8,100 bytes
@@ -39,7 +39,7 @@ PLAIN = b"surveillance-segment-bytes " * 300   # 8,100 bytes
 @pytest.fixture()
 def env(tmp_path, monkeypatch):
     """Trusted root = tmp_path/allowed. A second folder sits outside it."""
-    import gui.routes.encryption_bp as eb
+    import surveillance.server.routes.encryption_bp as eb
     if not eb._CRYPTO_AVAILABLE:
         pytest.skip("cryptography not installed")
     allowed = (tmp_path / "allowed").resolve()
@@ -396,7 +396,7 @@ def test_encrypt_ignores_a_setup_folder_outside_the_trusted_roots(env):
 
 
 def test_encrypt_records_a_database_row_when_a_database_exists(env):
-    from utils.db import initialize_database
+    from surveillance.storage.db import initialize_database
     db = env.out / "metadata.db"
     initialize_database(db)
     env.monkeypatch.setattr(env.eb, "_get_db_path", lambda: db)

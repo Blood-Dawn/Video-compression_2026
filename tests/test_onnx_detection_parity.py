@@ -35,7 +35,7 @@ pytest.importorskip("cv2", reason="opencv not installed")
 
 import cv2  # noqa: E402
 
-from detection.onnx_backend import COCO_NAMES, YoloOnnxDetector  # noqa: E402
+from surveillance.engine.detection.onnx_backend import COCO_NAMES, YoloOnnxDetector  # noqa: E402
 
 _ONNX_MODEL = REPO / "yolov8n.onnx"
 _CLIP = REPO / "data" / "samples" / "cdnet_mp4" / "baseline" / "baseline_highway.mp4"

@@ -30,7 +30,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui import device_tokens as dt                      # noqa: E402
+from surveillance.server.security import device_tokens as dt                      # noqa: E402
 
 
 @pytest.fixture()
@@ -167,8 +167,8 @@ class TestRoutesReportRatherThanCorrupt:
         a read by file path would be consumed before the mint even runs. What
         is under test here is the route's handling.
         """
-        from gui.app import app
-        from gui.routes import tokens_bp as tb
+        from surveillance.server.app import app
+        from surveillance.server.routes import tokens_bp as tb
 
         def boom(*a, **k):
             raise dt.StoreUnreadable("simulated unreadable store")

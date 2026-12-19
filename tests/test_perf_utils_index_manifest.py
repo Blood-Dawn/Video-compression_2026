@@ -8,8 +8,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from utils import compressed_index as cidx  # noqa: E402
-from utils import integrity  # noqa: E402
+from surveillance.storage import compressed_index as cidx  # noqa: E402
+from surveillance.storage import integrity  # noqa: E402
 
 
 def _full_read_last_chain(manifest: Path) -> str:

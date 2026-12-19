@@ -22,7 +22,7 @@ if str(SRC) not in sys.path:
 
 import cv2  # noqa: E402
 
-import gui.routes.library_bp as lib  # noqa: E402
+import surveillance.server.routes.library_bp as lib  # noqa: E402
 
 
 def _make_clip(path, n=20, size=(160, 120), fps=10.0):
@@ -40,7 +40,7 @@ def _make_clip(path, n=20, size=(160, 120), fps=10.0):
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 
@@ -50,10 +50,7 @@ def lib_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(lib._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
     (tmp_path / "thumbs").mkdir()
     # Isolate the persisted-folder side effect (R2.3 set_library_folder).
-    try:
-        from gui.services import gui_state_persist as gsp
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.services import gui_state_persist as gsp
+    from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
     # SEC-003: file/meta/thumb now confine to the operator's media roots; allow
     # this test's tmp tree so the legitimate clips under it are servable.
@@ -146,10 +143,7 @@ def test_endpoints_reject_non_video(client, tmp_path):
 def flat_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(lib._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
     (tmp_path / "thumbs").mkdir()
-    try:
-        from gui.services import gui_state_persist as gsp
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.services import gui_state_persist as gsp
+    from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
     # SEC-003: file/meta/thumb now confine to the operator's media roots; allow
     # this test's tmp tree so the legitimate clips under it are servable.
@@ -238,10 +232,7 @@ def test_browse_folder_uses_powershell_dialog_on_windows(client, monkeypatch):
 def test_videos_recursive_finds_nested(client, tmp_path, monkeypatch):
     monkeypatch.setattr(lib._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
     (tmp_path / "thumbs").mkdir()
-    try:
-        from gui.services import gui_state_persist as gsp
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.services import gui_state_persist as gsp
+    from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
     # SEC-003: file/meta/thumb now confine to the operator's media roots; allow
     # this test's tmp tree so the legitimate clips under it are servable.
@@ -302,10 +293,7 @@ def kind_folder(tmp_path, monkeypatch):
     """
     monkeypatch.setattr(lib._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
     (tmp_path / "thumbs").mkdir()
-    try:
-        from gui.services import gui_state_persist as gsp
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.services import gui_state_persist as gsp
+    from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
     # SEC-003: file/meta/thumb now confine to the operator's media roots; allow
     # this test's tmp tree so the legitimate clips under it are servable.

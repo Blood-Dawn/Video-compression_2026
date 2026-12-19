@@ -12,7 +12,7 @@ pytest.importorskip("cryptography")
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: E402
 
-from utils import encryption as enc  # noqa: E402
+from surveillance.crypto import encryption as enc  # noqa: E402
 
 
 def _one_shot_encrypt(plaintext: bytes, key: bytes) -> bytes:

@@ -30,7 +30,7 @@ import cv2
 import numpy as np
 import pytest
 
-from utils.frame_source import FrameSource
+from surveillance.media.frame_source import FrameSource
 
 
 # ---------------------------------------------------------------------------
@@ -184,12 +184,12 @@ class TestPipelineWebcamMode:
 
     def _run_pipeline(self, mode: str, tmp_path):
         """Run the pipeline for 45 synthetic frames and return the output dir."""
-        from pipeline.pipeline import run_pipeline
+        from surveillance.engine.pipeline.pipeline import run_pipeline
 
         mock_cap = _make_mock_cap(w=320, h=240, fps=15.0, n_frames=45)
         with (
             patch("cv2.VideoCapture", return_value=mock_cap),
-            patch("pipeline.pipeline.ObjectFilter") as mock_filter_cls,
+            patch("surveillance.engine.pipeline.pipeline.ObjectFilter") as mock_filter_cls,
         ):
             # Disable the YOLO filter so the test has no model-file dependency
             mock_filter = MagicMock()
@@ -277,7 +277,7 @@ class TestWebcamHardware:
 
         This is the Geena scenario: laptop + camera, no network.
         """
-        from pipeline.pipeline import run_pipeline
+        from surveillance.engine.pipeline.pipeline import run_pipeline
 
         run_pipeline(
             input_source=0,

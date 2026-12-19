@@ -1,6 +1,6 @@
 # SVCS redesign checklist
 
-Read this before touching any UI code on the `design/ui-redesign` branch. It collects what the skills on the Personal MCP skills server ask for, applied to the Windows dashboard (`src/gui/templates/index.html`, `src/gui/static/js/*.js`) and the Android app (`mobile/android/.../ui`). Tick an item only after checking it in a running build, not just in the source.
+Read this before touching any UI code on the `design/ui-redesign` branch. It collects what the skills on the Personal MCP skills server ask for, applied to the Windows dashboard (`src/surveillance/server/web/templates/index.html`, `src/surveillance/server/web/static/js/*.js`) and the Android app (`mobile/android/.../ui`). Tick an item only after checking it in a running build, not just in the source.
 
 Source skills (ids on the server): `design/accessibility-review`, `everything-claude-code/accessibility`, `design/design-critique`, `design/design-handoff`, `design/design-system`, `everything-claude-code/design-system`, `everything-claude-code/frontend-design`, and the guides inside `modern-web-guidance/modern-web-guidance` (accessibility, platform-controls-dismiss-dialog, accessible-error-announcement, improve-text-layout-and-legibility).
 
@@ -140,7 +140,7 @@ Change: Encrypt and Decrypt side by side, method as a segmented choice (Password
 
 Status key as above. Checked 2026-11-24 on the source build (demo/final-showcase) at 1280 and 390 px wide.
 
-- [x] 1. Page frame and shared classes live in `src/gui/static/css/tabs.css` (x-wrap, x-head, x-card, x-seg, x-switch, chips, tables).
+- [x] 1. Page frame and shared classes live in `src/surveillance/server/web/static/css/tabs.css` (x-wrap, x-head, x-card, x-seg, x-switch, chips, tables).
 - [x] 2. Tools: sticky section list, one card per tool, switches with On or Off text, Show buttons on secrets.
 - [x] 3. Library and detail: filters, grid and list, selection, detail panel.
 - [x] 4. Metrics: tiles, charts, segment table, slide over detail panel (off canvas by design).

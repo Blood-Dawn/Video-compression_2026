@@ -4,7 +4,7 @@ import pytest
 import tempfile
 from pathlib import Path
 
-from src.utils.metrics import (
+from surveillance.telemetry.metrics import (
     build_demo_metrics,
     compute_psnr,
     compute_ssim,
@@ -15,7 +15,7 @@ from src.utils.metrics import (
     summarize_mode_storage,
     storage_savings_report,
 )
-from src.utils.db import initialize_database, insert_segment
+from surveillance.storage.db import initialize_database, insert_segment
 
 
 def test_compute_psnr_identical_frames():

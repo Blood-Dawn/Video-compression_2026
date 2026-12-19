@@ -1,7 +1,7 @@
 """
 test_roi_encoder.py
 
-Tests for src/compression/roi_encoder.py.
+Tests for src/surveillance/engine/compression/roi_encoder.py.
 Covers: encode_segment() happy path, MP4 output, DB row insertion,
         foreground CRF selection, ValueError / RuntimeError guards,
         get_file_size(), get_storage_report().
@@ -14,8 +14,8 @@ import shutil
 import pytest
 import numpy as np
 
-from compression.roi_encoder import ROIEncoder
-from utils.db import get_connection
+from surveillance.engine.compression.roi_encoder import ROIEncoder
+from surveillance.storage.db import get_connection
 
 
 # ---------------------------------------------------------------------------
@@ -290,13 +290,13 @@ class TestGetStorageReport:
 # encrypt=True with no usable credential (or a missing cryptography package,
 # or an unreadable key file) used to just log a server-side warning and
 # silently write plaintext, with nothing anywhere - not the return value, not
-# gui.state._status, not the dashboard's AES-256 chip - ever reflecting that
+# surveillance.server.state._status, not the dashboard's AES-256 chip - ever reflecting that
 # the segment was NOT actually encrypted. Confirmed live via a direct
 # run_pipeline(encrypt=True, encrypt_password=None, encrypt_key_file=None)
 # call: it completed normally and wrote a plain .mp4. These tests pin the
 # fix: finish_segment() now increments encoder.encryption_failures on every
 # path that ends up writing plaintext despite encrypt=True, so
-# gui.services.pipeline_runner can publish it into _status honestly.
+# surveillance.server.services.pipeline_runner can publish it into _status honestly.
 # ---------------------------------------------------------------------------
 
 def _stream_write(enc, camera_id, n=8, shape=(180, 320, 3), **begin_kwargs):

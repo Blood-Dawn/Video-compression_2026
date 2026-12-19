@@ -21,9 +21,9 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import cloud_detection as cd  # noqa: E402
-from gui.services import gui_state_persist as gsp  # noqa: E402
-from gui import state as gui_state  # noqa: E402
+from surveillance.server.services import cloud_detection as cd  # noqa: E402
+from surveillance.server.services import gui_state_persist as gsp  # noqa: E402
+from surveillance.server import state as gui_state  # noqa: E402
 
 
 @pytest.fixture()
@@ -49,7 +49,7 @@ def isolated_state_file(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 
@@ -183,7 +183,7 @@ def _release(tag, html_url="https://example.invalid/releases/x",
 
 class TestUpdateCheck:
     def test_newer_release_reports_update_available(self, client, monkeypatch):
-        import gui.routes.setup_bp as setup_bp
+        import surveillance.server.routes.setup_bp as setup_bp
 
         payload = _releases_payload(_release("v999.0.0"))
         monkeypatch.setattr(
@@ -200,7 +200,7 @@ class TestUpdateCheck:
         assert body["current_version"] == setup_bp.APP_VERSION
 
     def test_older_release_reports_no_update(self, client, monkeypatch):
-        import gui.routes.setup_bp as setup_bp
+        import surveillance.server.routes.setup_bp as setup_bp
 
         payload = _releases_payload(_release("v0.0.1"))
         monkeypatch.setattr(
@@ -213,7 +213,7 @@ class TestUpdateCheck:
 
     def test_mobile_tag_is_excluded(self, client, monkeypatch):
         """A newer MOBILE release must never look like a newer desktop build."""
-        import gui.routes.setup_bp as setup_bp
+        import surveillance.server.routes.setup_bp as setup_bp
 
         payload = _releases_payload(_release("mobile-v999.0.0"))
         monkeypatch.setattr(
@@ -228,7 +228,7 @@ class TestUpdateCheck:
         """The real mobile release is tagged `v1-beta` with APKs only (no
         `mobile-` prefix). A higher-numbered APK-only tag must not read as a
         desktop update just because its version compares newer."""
-        import gui.routes.setup_bp as setup_bp
+        import surveillance.server.routes.setup_bp as setup_bp
 
         apk_only = _release("v999-beta", exe_asset=False)
         apk_only["assets"] = [{"name": "svcs-mobile-v999-beta.apk",
@@ -243,7 +243,7 @@ class TestUpdateCheck:
         assert body["latest_version"] == "v0.0.1"
 
     def test_draft_release_is_excluded(self, client, monkeypatch):
-        import gui.routes.setup_bp as setup_bp
+        import surveillance.server.routes.setup_bp as setup_bp
 
         payload = _releases_payload(_release("v999.0.0", draft=True))
         monkeypatch.setattr(
@@ -254,7 +254,7 @@ class TestUpdateCheck:
         assert body["update_available"] is False
 
     def test_picks_the_newest_of_several_releases(self, client, monkeypatch):
-        import gui.routes.setup_bp as setup_bp
+        import surveillance.server.routes.setup_bp as setup_bp
 
         payload = _releases_payload(
             _release("v2.0.0-beta"), _release("v999.0.0"), _release("v0.5.0"),
@@ -269,7 +269,7 @@ class TestUpdateCheck:
     def test_network_failure_is_silent_not_an_error(self, client, monkeypatch):
         import urllib.error
 
-        import gui.routes.setup_bp as setup_bp
+        import surveillance.server.routes.setup_bp as setup_bp
 
         def _boom(req, timeout=5):
             raise urllib.error.URLError("no network")
@@ -282,7 +282,7 @@ class TestUpdateCheck:
         assert body["update_available"] is False
 
     def test_malformed_json_is_silent_not_an_error(self, client, monkeypatch):
-        import gui.routes.setup_bp as setup_bp
+        import surveillance.server.routes.setup_bp as setup_bp
 
         monkeypatch.setattr(
             setup_bp.urllib.request, "urlopen",
@@ -293,7 +293,7 @@ class TestUpdateCheck:
         assert r.get_json()["checked"] is False
 
     def test_no_exe_asset_leaves_download_url_none(self, client, monkeypatch):
-        import gui.routes.setup_bp as setup_bp
+        import surveillance.server.routes.setup_bp as setup_bp
 
         payload = _releases_payload(_release("v999.0.0", exe_asset=False))
         monkeypatch.setattr(

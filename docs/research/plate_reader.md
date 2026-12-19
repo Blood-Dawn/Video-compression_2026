@@ -2,7 +2,7 @@
 
 **Author:** Bloodawn (KheivenD)
 **Added:** 2026-05-02 - post-process AI enhancement upgrade for ROADMAP 5.4 / 6.x.
-**Module:** `src/enhancement/plate_reader.py`
+**Module:** `src/surveillance/engine/enhancement/plate_reader.py`
 **API:** `POST /api/enhance/plates`, `GET /api/enhance/plates/status`
 **GUI:** "▤ READ PLATES" button on the inline preview player.
 

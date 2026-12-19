@@ -24,8 +24,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import onvif_discovery as od  # noqa: E402
-from utils.onvif_discovery import (  # noqa: E402
+from surveillance.media import onvif_discovery as od  # noqa: E402
+from surveillance.media.onvif_discovery import (  # noqa: E402
     OnvifDevice,
     build_rtsp_url,
     discover,
@@ -207,12 +207,12 @@ def test_discover_dedupes_repeated_replies(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 
 def test_route_discover_returns_cameras(client, monkeypatch):
-    import gui.routes.cameras_bp as cbp
+    import surveillance.server.routes.cameras_bp as cbp
     dev = OnvifDevice(address="192.168.1.50", xaddr="x", name="Reolink", hardware="RLC-810A")
     monkeypatch.setattr(cbp, "discover", lambda timeout=3.0: [dev])
     resp = client.get("/api/cameras/discover")
@@ -226,7 +226,7 @@ def test_route_discover_returns_cameras(client, monkeypatch):
 
 
 def test_route_discover_empty_is_ok(client, monkeypatch):
-    import gui.routes.cameras_bp as cbp
+    import surveillance.server.routes.cameras_bp as cbp
     monkeypatch.setattr(cbp, "discover", lambda timeout=3.0: [])
     resp = client.get("/api/cameras/discover")
     assert resp.status_code == 200

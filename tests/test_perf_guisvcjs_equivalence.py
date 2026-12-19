@@ -17,10 +17,10 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import autocompress_runner as acr  # noqa: E402
-from gui.services import cpu_sampler  # noqa: E402
-from gui.services import path_safety as ps  # noqa: E402
-from gui.services import retention as ret  # noqa: E402
+from surveillance.server.services import autocompress_runner as acr  # noqa: E402
+from surveillance.server.services import cpu_sampler  # noqa: E402
+from surveillance.server.security import path_safety as ps  # noqa: E402
+from surveillance.server.services import retention as ret  # noqa: E402
 
 
 def _old_finite_int(value, default, lo, hi):

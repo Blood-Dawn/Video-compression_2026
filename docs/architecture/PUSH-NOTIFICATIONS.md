@@ -126,7 +126,7 @@ The topic URL is operator-supplied and gets fetched by the server, which is the
 classic server-side request forgery shape. The pipeline's input-source guard
 (SEC-013) is the wrong tool here because it refuses nothing on the LAN, and the
 LAN is exactly where a self-hosted ntfy lives. So this feature has its own
-guard, in `src/utils/push_notify.py`:
+guard, in `src/surveillance/events/push_notify.py`:
 
 * http and https only. `file:`, `ftp:`, `gopher:` and friends are refused.
 * Loopback, RFC1918, and unique-local addresses are ALLOWED. They are the point.

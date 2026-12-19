@@ -1,7 +1,7 @@
 """
 test_multi_source.py
 
-Unit tests for MultiFrameSource (src/utils/multi_source.py).
+Unit tests for MultiFrameSource (src/surveillance/media/multi_source.py).
 
 Uses short video files and mocked captures so no real RTSP streams
 or cameras are required.
@@ -20,7 +20,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from utils.multi_source import (
+from surveillance.media.multi_source import (
     FRAME_TIMEOUT,
     MultiFrameSource,
     _StreamReader,

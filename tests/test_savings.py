@@ -34,9 +34,9 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.app import app                                   # noqa: E402
-from gui.routes import savings_bp as sav                  # noqa: E402
-from utils import compressed_index as cidx                # noqa: E402
+from surveillance.server.app import app                                   # noqa: E402
+from surveillance.server.routes import savings_bp as sav                  # noqa: E402
+from surveillance.storage import compressed_index as cidx                # noqa: E402
 
 
 @pytest.fixture()

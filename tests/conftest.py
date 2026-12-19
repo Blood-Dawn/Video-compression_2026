@@ -4,8 +4,8 @@ conftest.py
 Pytest configuration shared across all test modules.
 
 Adds src/ to sys.path so every test file can import local modules with
-    from utils.db import ...
-    from compression.roi_encoder import ...
+    from surveillance.storage.db import ...
+    from surveillance.engine.compression.roi_encoder import ...
 without duplicating the sys.path.insert boilerplate.
 
 Fixtures that are used by multiple test files (e.g. tmp_db, tiny_frames)
@@ -27,9 +27,9 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils.db import initialize_database, insert_segment  # noqa: E402
-from utils import push_notify as _push_notify  # noqa: E402
-from utils import event_webhook as _event_webhook  # noqa: E402
+from surveillance.storage.db import initialize_database, insert_segment  # noqa: E402
+from surveillance.events import push_notify as _push_notify  # noqa: E402
+from surveillance.events import event_webhook as _event_webhook  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -155,7 +155,7 @@ def tiny_frames():
 def _reset_auth_throttle():
     """Clear the failed-auth throttle between tests (M0.2).
 
-    The throttle table in gui.auth is module-global and keyed on the client
+    The throttle table in surveillance.server.security.auth is module-global and keyed on the client
     address, and every Flask test client reports the same loopback address. So
     without this, failed-auth attempts accumulate ACROSS test modules and a test
     that legitimately sends a few wrong passwords can inherit a lockout from an
@@ -165,10 +165,7 @@ def _reset_auth_throttle():
     Autouse and suite-wide on purpose: any future test that authenticates gets
     isolation without having to know the throttle exists.
     """
-    try:
-        from gui.auth import _reset_throttle
-    except ModuleNotFoundError:  # pragma: no cover - import path shim
-        from src.gui.auth import _reset_throttle
+    from surveillance.server.security.auth import _reset_throttle
     _reset_throttle()
     yield
     _reset_throttle()
@@ -182,7 +179,7 @@ def _isolate_gui_state(tmp_path, monkeypatch):
     _save_gui_state(), which used to overwrite the real file under
     %LOCALAPPDATA%. Patch the path on both import spellings of the module.
     """
-    for modname in ("gui.services.gui_state_persist", "src.gui.services.gui_state_persist"):
+    for modname in ("surveillance.server.services.gui_state_persist", "surveillance.server.services.gui_state_persist"):
         try:
             mod = __import__(modname, fromlist=["_GUI_STATE_FILE"])
         except Exception:
@@ -192,9 +189,9 @@ def _isolate_gui_state(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _isolate_state_files(tmp_path, monkeypatch):
-    """Send every utils.paths.state_file() (job history, indexes, cpu averages)
+    """Send every surveillance.storage.paths.state_file() (job history, indexes, cpu averages)
     to the test's own folder, so no test writes the developer's real state."""
-    for modname in ("utils.paths", "src.utils.paths"):
+    for modname in ("surveillance.storage.paths", "surveillance.storage.paths"):
         try:
             mod = __import__(modname, fromlist=["state_file"])
         except Exception:

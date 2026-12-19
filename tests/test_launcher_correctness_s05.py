@@ -29,8 +29,8 @@ def _load_run_gui():
 # S05-001 -------------------------------------------------------------------
 
 def test_https_listener_state_lands_where_the_token_route_reads_it(monkeypatch):
-    import gui.app
-    import gui.tls_cert as route_side
+    import surveillance.server.app
+    import surveillance.server.security.tls_cert as route_side
 
     started = []
 
@@ -43,7 +43,7 @@ def test_https_listener_state_lands_where_the_token_route_reads_it(monkeypatch):
             pass
 
     monkeypatch.setattr(route_side, "start_https_listener", fake_listener)
-    monkeypatch.setattr(gui.app, "create_app", lambda: _App())
+    monkeypatch.setattr(surveillance.server.app, "create_app", lambda: _App())
     monkeypatch.setattr(sys, "argv", ["run_gui", "--host", "127.0.0.1",
                                       "--no-browser", "--no-sync"])
     _load_run_gui().main()
@@ -79,7 +79,7 @@ _needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None,
 
 
 def _writer(tmp_path, w, h):
-    from demo.video_writer import H264Writer
+    from surveillance.demo.video_writer import H264Writer
 
     return H264Writer(tmp_path / "out.mp4", 10.0, w, h)
 
@@ -115,7 +115,7 @@ class _FailedProc:
 
 
 def test_nonzero_exit_is_an_error(tmp_path, monkeypatch):
-    from demo import video_writer
+    from surveillance.demo import video_writer
 
     monkeypatch.setattr(video_writer.subprocess, "Popen", lambda *a, **k: _FailedProc())
     writer = _writer(tmp_path, 32, 32)
@@ -124,7 +124,7 @@ def test_nonzero_exit_is_an_error(tmp_path, monkeypatch):
 
 
 def test_context_manager_keeps_the_original_error(tmp_path, monkeypatch):
-    from demo import video_writer
+    from surveillance.demo import video_writer
 
     monkeypatch.setattr(video_writer.subprocess, "Popen", lambda *a, **k: _FailedProc())
     with pytest.raises(KeyError):

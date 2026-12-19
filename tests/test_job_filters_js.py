@@ -28,12 +28,12 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services import autocompress_runner as ac  # noqa: E402
-from gui.services import job_history as jh  # noqa: E402
-from gui.services import pipeline_runner as pr  # noqa: E402
+from surveillance.server.services import autocompress_runner as ac  # noqa: E402
+from surveillance.server.services import job_history as jh  # noqa: E402
+from surveillance.server.services import pipeline_runner as pr  # noqa: E402
 
-STATIC = SRC / "gui" / "static" / "js"
-TEMPLATE = SRC / "gui" / "templates" / "index.html"
+STATIC = SRC / "surveillance" / "server" / "web" / "static" / "js"
+TEMPLATE = SRC / "surveillance" / "server" / "web" / "templates" / "index.html"
 
 
 # ── node suite ────────────────────────────────────────────────────────────────

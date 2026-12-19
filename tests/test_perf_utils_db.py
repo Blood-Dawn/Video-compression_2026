@@ -7,8 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from utils.db import initialize_database, insert_segment, query_recent_targets  # noqa: E402
-from utils.db.schema import _ADDED_COLUMNS  # noqa: E402
+from surveillance.storage.db import initialize_database, insert_segment, query_recent_targets  # noqa: E402
+from surveillance.storage.db.schema import _ADDED_COLUMNS  # noqa: E402
 
 
 def _stamp(dt: datetime) -> str:

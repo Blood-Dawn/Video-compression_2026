@@ -1,6 +1,6 @@
 """Characterize run_pipeline on a real clip, before and after a refactor.
 
-Rule for this repo: a change to src/pipeline or src/compression needs a size
+Rule for this repo: a change to src/surveillance/engine/pipeline or src/surveillance/engine/compression needs a size
 and retention check on a real clip, with numbers before and after. Run `run`
 on the code before the change into one folder, again after into another, then
 `compare` the two.
@@ -77,7 +77,7 @@ def _db_totals(db_path: str) -> dict:
 
 def run(out_root: str, clip: str, modes: list[str]) -> int:
     sys.path.insert(0, os.path.join(ROOT, "src"))
-    from pipeline.pipeline import run_pipeline
+    from surveillance.engine.pipeline.pipeline import run_pipeline
 
     result = {}
     for mode in modes:

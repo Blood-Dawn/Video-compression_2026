@@ -27,14 +27,14 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import event_webhook  # noqa: E402
+from surveillance.events import event_webhook  # noqa: E402
 
-JS_PATH = SRC / "gui" / "static" / "js" / "webhook.js"
+JS_PATH = SRC / "surveillance" / "server" / "web" / "static" / "js" / "webhook.js"
 
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 
@@ -185,9 +185,9 @@ def guarded(tmp_path, monkeypatch):
     """The real webhook blueprint behind the real auth guard."""
     from flask import Flask
 
-    from gui import device_tokens
-    from gui.auth import install_basic_auth
-    from gui.routes.webhook_bp import webhook_bp
+    from surveillance.server.security import device_tokens
+    from surveillance.server.security.auth import install_basic_auth
+    from surveillance.server.routes.webhook_bp import webhook_bp
 
     monkeypatch.setattr(device_tokens, "token_path", lambda: tmp_path / "device_tokens.json")
     app = Flask(__name__)

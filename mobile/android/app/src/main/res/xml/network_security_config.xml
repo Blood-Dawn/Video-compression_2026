@@ -25,7 +25,7 @@
     * net/HostClassifier.kt is the ACTUAL gate. It refuses to send credentials
       to any address that is not loopback, RFC1918, RFC4193, link-local, or
       RFC6598 CGNAT (Tailscale), unless the user explicitly overrides for a
-      public address. It mirrors is_private_bind() in src/gui/auth.py, and the
+      public address. It mirrors is_private_bind() in src/surveillance/server/security/auth.py, and the
       Python side is tested in tests/test_network_guidance.py.
 
   UPDATE 2026-11-25: the desktop server now also listens on HTTPS (port 5443,

@@ -24,7 +24,7 @@ if str(SRC) not in sys.path:
 
 @pytest.fixture(scope="module")
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 

@@ -199,7 +199,7 @@ deployed instance. Full write-up: `docs/SECURITY.md`, "Pentest pass - 2026-09-25
 
 | Item | Severity | Why deferred | Proposed approach |
 |------|----------|--------------|-------------------|
-| SEC-017: DNS-rebinding TOCTOU bypass of `is_safe_push_url()` (`src/utils/push_notify.py`, reused by `src/utils/event_webhook.py`) | Medium (fixed 2026-09-26) | The guard validated one DNS resolution of the target hostname; the actual outbound request re-resolved the hostname independently, so an attacker-controlled DNS answer could differ between the two lookups and bypass the SSRF block. Proven locally with a mocked resolver, not a live network attack. | Fixed: `validate_push_url()` now returns the addresses it approved and `pin_resolution()` pins the actual connection to them for the request's lifetime, so only one resolution is ever in effect. See `tests/security/test_dns_rebinding.py` and `docs/SECURITY.md` SEC-017. |
+| SEC-017: DNS-rebinding TOCTOU bypass of `is_safe_push_url()` (`src/surveillance/events/push_notify.py`, reused by `src/surveillance/events/event_webhook.py`) | Medium (fixed 2026-09-26) | The guard validated one DNS resolution of the target hostname; the actual outbound request re-resolved the hostname independently, so an attacker-controlled DNS answer could differ between the two lookups and bypass the SSRF block. Proven locally with a mocked resolver, not a live network attack. | Fixed: `validate_push_url()` now returns the addresses it approved and `pin_resolution()` pins the actual connection to them for the request's lifetime, so only one resolution is ever in effect. See `tests/security/test_dns_rebinding.py` and `docs/SECURITY.md` SEC-017. |
 
 Re-verified as still holding with no regressions: CSRF coverage of the
 update/webhook routes, SEC-002/003/004 path-traversal fixes, the
@@ -216,7 +216,7 @@ Two findings, both fixed the same day:
 | Item | Severity | Why open | Fix |
 |------|----------|----------|-----|
 | PT-01: a device token could factory-reset the server | High | `/api/setup/reset` deletes `device_tokens.json` (every paired phone's credential) but, unlike the token-management routes, accepted a Bearer device token instead of requiring the dashboard password. A stolen or leaked phone token could unpair every other phone. | `api_setup_reset` now calls the same `_require_password_auth()` guard the token-management routes already use, refusing a Bearer token with 403. See `tests/test_reset.py`. |
-| PT-02: no anti-framing headers | Medium | The SEC-001 CSRF guard checks the request's Origin, which a same-origin clickjack (the dashboard loaded in a hidden iframe on a hostile page) never fails, so a tricked click could still ride the browser's cached Basic-Auth credential. | `src/gui/security_headers.py` sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: same-origin` on every response. See `tests/test_security_headers.py`. |
+| PT-02: no anti-framing headers | Medium | The SEC-001 CSRF guard checks the request's Origin, which a same-origin clickjack (the dashboard loaded in a hidden iframe on a hostile page) never fails, so a tricked click could still ride the browser's cached Basic-Auth credential. | `src/surveillance/server/security/security_headers.py` sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: same-origin` on every response. See `tests/test_security_headers.py`. |
 
 One further item this pass surfaced that is NOT yet fixed:
 
@@ -293,10 +293,10 @@ Done & pushed: **all of M1 (1.1-1.6)**, **all of M2 (2.1 ONNX, 2.2 torch-optiona
 Suite green (702 passed). Slim installer **SVCS-Setup-2.0.0.dev0.exe = 210 MB**.
 
 **Next: TASK 3.2 (content auto-detection, rule-based).** Depends on 3.1 (done).
-- New `src/pipeline/content_detect.py`: analyze the first ~30 s of a clip,
+- New `src/surveillance/engine/pipeline/content_detect.py`: analyze the first ~30 s of a clip,
   extract foreground-area ratio (reuse MOG2 output), scene-change rate, motion
   variance, resolution, fps, luma/colour, audio presence; a small decision tree
-  maps to a recommended preset *key* from `pipeline/presets.py`
+  maps to a recommended preset *key* from `surveillance/engine/pipeline/presets.py`
   (very-low-foreground+static → continuous_cctv; sparse motion → motion_event/
   doorbell; busy multi-object → active_scene). NOT a CNN; keep the interface
   swappable. Add a `/api/detect_content` route (or extend presets_bp) returning
@@ -434,7 +434,7 @@ as the run reaches them:
   production argv shape (`-g 500`, gop_seconds=20 at 25fps) a synthetic 4s cut
   gets an I-frame at exactly 4.0s. No new code was needed. What was missing was
   a guard, because `-sc_threshold 0` silently disables it and that flag already
-  exists in `src/gui/services/hls_runner.py`, where it is CORRECT (HLS wants
+  exists in `src/surveillance/server/services/hls_runner.py`, where it is CORRECT (HLS wants
   evenly sized segments). Copying the HLS argv into the recording encoder would
   degrade every recording with no error. `tests/test_scene_change_keyframes.py`
   now pins this, including a negative control proving the test can fail.

@@ -22,7 +22,7 @@ if str(SRC) not in sys.path:
 
 @pytest.fixture(scope="module")
 def header_css():
-    from gui.app import app
+    from surveillance.server.app import app
     html = app.test_client().get("/").get_data(as_text=True)
     # Grab the `header { ... }` rule block from the inline stylesheet.
     m = re.search(r"\bheader\s*\{([^}]*)\}", html)

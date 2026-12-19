@@ -26,7 +26,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils import event_webhook  # noqa: E402
+from surveillance.events import event_webhook  # noqa: E402
 
 
 # ── a local webhook receiver stand-in ───────────────────────────────────────
@@ -91,7 +91,7 @@ def enabled(listener):
 
 
 def test_guard_is_the_same_function_push_notify_uses():
-    from utils.push_notify import is_safe_push_url
+    from surveillance.events.push_notify import is_safe_push_url
     assert event_webhook.is_safe_push_url is is_safe_push_url
 
 
@@ -279,7 +279,7 @@ def test_config_file_is_json_and_holds_no_surprises(listener):
 def test_blueprint_config_roundtrip_and_test_route(listener):
     """The Flask side of this feature, exercised end to end like /api/zones/frame."""
     import flask
-    from gui.routes.webhook_bp import webhook_bp
+    from surveillance.server.routes.webhook_bp import webhook_bp
 
     app = flask.Flask(__name__)
     app.register_blueprint(webhook_bp)
@@ -321,7 +321,7 @@ def test_blueprint_config_roundtrip_and_test_route(listener):
 
 def test_blueprint_test_route_reports_failure_without_500(listener):
     import flask
-    from gui.routes.webhook_bp import webhook_bp
+    from surveillance.server.routes.webhook_bp import webhook_bp
 
     app = flask.Flask(__name__)
     app.register_blueprint(webhook_bp)
@@ -434,15 +434,15 @@ def _loaded_stub(monkeypatch, name, fn):
     monkeypatch.setitem(sys.modules, name, mod)
 
 
-@pytest.mark.parametrize("broken", ["utils.push_notify", "utils.event_webhook"])
+@pytest.mark.parametrize("broken", ["surveillance.events.push_notify", "surveillance.events.event_webhook"])
 def test_a_broken_notifier_import_cannot_escape_append_events(
         monkeypatch, tmp_path, broken):
     """A module without publish_events makes the import itself fail."""
     import types
-    from utils import event_log
+    from surveillance.events import event_log
     seen = []
-    other = ("utils.event_webhook" if broken == "utils.push_notify"
-             else "utils.push_notify")
+    other = ("surveillance.events.event_webhook" if broken == "surveillance.events.push_notify"
+             else "surveillance.events.push_notify")
     _loaded_stub(monkeypatch, other,
                  lambda ev, camera_id="": seen.append(len(ev)) or 1)
     monkeypatch.setitem(sys.modules, broken, types.ModuleType(broken))
@@ -452,16 +452,16 @@ def test_a_broken_notifier_import_cannot_escape_append_events(
     assert seen == [1], "the healthy notifier must still run"
 
 
-@pytest.mark.parametrize("failing", ["utils.push_notify", "utils.event_webhook"])
+@pytest.mark.parametrize("failing", ["surveillance.events.push_notify", "surveillance.events.event_webhook"])
 def test_a_raising_notifier_does_not_stop_the_other(monkeypatch, tmp_path, failing):
-    from utils import event_log
+    from surveillance.events import event_log
     seen = []
 
     def boom(*_a, **_k):
         raise RuntimeError("notifier exploded")
 
-    other = ("utils.event_webhook" if failing == "utils.push_notify"
-             else "utils.push_notify")
+    other = ("surveillance.events.event_webhook" if failing == "surveillance.events.push_notify"
+             else "surveillance.events.push_notify")
     _loaded_stub(monkeypatch, failing, boom)
     _loaded_stub(monkeypatch, other,
                  lambda ev, camera_id="": seen.append(len(ev)) or 1)

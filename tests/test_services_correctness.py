@@ -21,7 +21,7 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.app as gui_module  # noqa: E402
+import surveillance.server.app as gui_module  # noqa: E402
 
 
 def _route_module(endpoint_suffix):
@@ -81,7 +81,7 @@ def test_two_concurrent_hls_starts_launch_one_annotator(hls):
 # S10-045 / S10-046 ---------------------------------------------------------
 
 def _runner():
-    import gui.services.hls_runner as hr
+    import surveillance.server.services.hls_runner as hr
     return hr
 
 
@@ -157,7 +157,7 @@ def test_ffmpeg_exit_is_reported_with_its_reason(monkeypatch, tmp_path):
 
 def test_setup_crash_frees_the_slot(monkeypatch, tmp_path):
     hr = _runner()
-    import background_subtraction.background_subtraction as bs
+    import surveillance.engine.motion.background_subtraction as bs
 
     class _Boom:
         def __init__(self, *a, **k):
@@ -181,7 +181,7 @@ def test_setup_crash_frees_the_slot(monkeypatch, tmp_path):
 # S07-005 -------------------------------------------------------------------
 
 def test_encrypt_writes_into_the_setup_encrypted_folder(tmp_path, monkeypatch):
-    import gui.routes.encryption_bp as eb
+    import surveillance.server.routes.encryption_bp as eb
     if not eb._CRYPTO_AVAILABLE:
         pytest.skip("cryptography not installed")
     out = tmp_path / "out"
@@ -204,7 +204,7 @@ def test_encrypt_writes_into_the_setup_encrypted_folder(tmp_path, monkeypatch):
 
 
 def test_encrypt_no_longer_trusts_the_repo_source_tree(monkeypatch, tmp_path):
-    import gui.routes.encryption_bp as eb
+    import surveillance.server.routes.encryption_bp as eb
     monkeypatch.setitem(gui_module._status, "config", {"output_dir": str(tmp_path)})
     repo_src = Path(eb.__file__).resolve().parents[1]
     roots = eb._safe_segment_roots()
@@ -215,7 +215,7 @@ def test_encrypt_no_longer_trusts_the_repo_source_tree(monkeypatch, tmp_path):
 # S10-002 -------------------------------------------------------------------
 
 def test_parallel_scans_compress_a_clip_once(monkeypatch, tmp_path):
-    import gui.services.autocompress_runner as ac
+    import surveillance.server.services.autocompress_runner as ac
 
     watch = tmp_path / "watch"
     watch.mkdir()
@@ -253,8 +253,8 @@ def test_parallel_scans_compress_a_clip_once(monkeypatch, tmp_path):
 # S10-027 -------------------------------------------------------------------
 
 def test_db_default_is_the_app_output_folder(monkeypatch, tmp_path):
-    import gui.services.db_helpers as dbh
-    import gui.services.cloud_detection as cd
+    import surveillance.server.services.db_helpers as dbh
+    import surveillance.server.services.cloud_detection as cd
 
     monkeypatch.setitem(gui_module._status, "config", {})
     monkeypatch.setattr(cd, "_default_output_dir", lambda: str(tmp_path / "Videos" / "SVCS"))
@@ -264,7 +264,7 @@ def test_db_default_is_the_app_output_folder(monkeypatch, tmp_path):
 
 
 def test_db_uses_configured_output_folder(monkeypatch, tmp_path):
-    import gui.services.db_helpers as dbh
+    import surveillance.server.services.db_helpers as dbh
 
     monkeypatch.setitem(gui_module._status, "config", {"output_dir": str(tmp_path)})
     with gui_module.app.test_request_context("/api/detections_by_hour"):
@@ -275,12 +275,12 @@ def test_db_uses_configured_output_folder(monkeypatch, tmp_path):
 
 def test_demo_import_failure_reports_error(monkeypatch):
     import builtins
-    import gui.services.demo_runner as dr
+    import surveillance.server.services.demo_runner as dr
 
     real_import = builtins.__import__
 
     def failing_import(name, *a, **k):
-        if name.endswith("demo.run_demo"):
+        if name.endswith("surveillance.demo.run_demo"):
             raise ImportError("No module named 'matplotlib'")
         return real_import(name, *a, **k)
 

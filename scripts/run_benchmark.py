@@ -51,9 +51,9 @@ import numpy as np
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from background_subtraction.background_subtraction import BackgroundSubtractor
-from utils.metrics import compute_psnr, compute_ssim, foreground_coverage
-from utils.frame_source import FrameSource
+from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
+from surveillance.telemetry.metrics import compute_psnr, compute_ssim, foreground_coverage
+from surveillance.media.frame_source import FrameSource
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)s  %(message)s")
 log = logging.getLogger(__name__)

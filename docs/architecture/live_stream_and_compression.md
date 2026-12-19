@@ -66,7 +66,7 @@ This is the "Pipeline Config" section at the top of the sidebar. It records, com
 
 2. Flask starts `_run_pipeline_thread` as a daemon thread. It patches `FrameSource.read()` and `ROIEncoder.encode_segment()` to increment the live frame/segment counters in the sidebar.
 
-3. The thread calls `run_pipeline(...)` from `src/pipeline/pipeline.py`. The pipeline:
+3. The thread calls `run_pipeline(...)` from `src/surveillance/engine/pipeline/pipeline.py`. The pipeline:
    - Opens the source with `FrameSource`
    - Runs `BackgroundSubtractor` on every frame to build the background model
    - Accumulates frames into a segment buffer (`segment_seconds` long, default 60s)
@@ -129,7 +129,7 @@ Camera/File → VideoCapture (single) → frame fan-out
 
 ### What would need to change
 
-**New module: `src/pipeline/live_pipeline.py`**
+**New module: `src/surveillance/engine/pipeline/live_pipeline.py`**
 
 A new `LivePipeline` class that replaces both `_hls_annotator_thread` and `_run_pipeline_thread` when running in live-integrated mode. It would:
 
@@ -139,7 +139,7 @@ A new `LivePipeline` class that replaces both `_hls_annotator_thread` and `_run_
 - Feed the frame into the segment buffer (gated by mode)
 - On segment completion, hand off to `ROIEncoder` (can run in a second thread so it does not block the frame loop)
 
-**Changes to `src/gui/app.py`**
+**Changes to `src/surveillance/server/app.py`**
 
 - `api_hls_start` would accept an optional `compress=True` flag
 - When `compress=True`, it starts `LivePipeline` instead of `_hls_annotator_thread`
@@ -163,7 +163,7 @@ A new `LivePipeline` class that replaces both `_hls_annotator_thread` and `_run_
 
 About 2-3 days of focused work for one person:
 
-- `src/pipeline/live_pipeline.py` - ~150 lines
+- `src/surveillance/engine/pipeline/live_pipeline.py` - ~150 lines
 - Updates to `app.py` - ~80 lines
 - Updates to `index.html` - ~40 lines
 - `tests/test_live_pipeline.py` - ~20 tests following the same dummy-injection pattern as `test_pipeline.py`

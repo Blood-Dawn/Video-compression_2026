@@ -1,7 +1,7 @@
 """
 tests/test_gui_api.py
 
-GUI regression tests for src/gui/app.py.
+GUI regression tests for src/surveillance/server/app.py.
 
 Tests HTTP status codes, JSON response shapes, and state transitions for:
   GET  /api/status
@@ -29,9 +29,9 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.app as gui_module
-from gui.app import app as flask_app
-from utils.db import initialize_database, insert_segment
+import surveillance.server.app as gui_module
+from surveillance.server.app import app as flask_app
+from surveillance.storage.db import initialize_database, insert_segment
 
 
 # ---------------------------------------------------------------------------
@@ -60,7 +60,7 @@ def reset_pipeline_state(tmp_path, monkeypatch):
     on its own (the repo's real outputs/ DB still leaks in), so we also clear
     the demo root and repoint the segment-discovery _ROOT at tmp_path.
 
-    TASK 1.3: the segments routes moved into gui.routes.files_bp, which holds
+    TASK 1.3: the segments routes moved into surveillance.server.routes.files_bp, which holds
     its own module-level _ROOT (the <repo>/outputs fallback). Patch it there so
     the fallback candidate is an empty temp dir. gui_module._ROOT is patched too
     for any legacy reader.
@@ -68,7 +68,7 @@ def reset_pipeline_state(tmp_path, monkeypatch):
             updated 2026-06-02 (M1 TASK 1.3 - blueprint split).
     """
     monkeypatch.setattr(gui_module, "_ROOT", tmp_path)
-    monkeypatch.setattr("gui.routes.files_bp._ROOT", tmp_path)
+    monkeypatch.setattr("surveillance.server.routes.files_bp._ROOT", tmp_path)
     with gui_module._state_lock:
         gui_module._status.update({
             "running": False,
@@ -98,8 +98,8 @@ def fake_pipeline(monkeypatch):
 
     This lets start/stop state-transition tests work without any real video.
 
-    TASK 1.3: /api/start moved into gui.routes.pipeline_bp, which calls its own
-    imported _run_pipeline_thread, so patch the function there (not on gui.app).
+    TASK 1.3: /api/start moved into surveillance.server.routes.pipeline_bp, which calls its own
+    imported _run_pipeline_thread, so patch the function there (not on surveillance.server.app).
     """
     def _fake(config, stop_event):
         with gui_module._state_lock:
@@ -110,7 +110,7 @@ def fake_pipeline(monkeypatch):
         with gui_module._state_lock:
             gui_module._status["running"] = False
 
-    monkeypatch.setattr("gui.routes.pipeline_bp._run_pipeline_thread", _fake)
+    monkeypatch.setattr("surveillance.server.routes.pipeline_bp._run_pipeline_thread", _fake)
 
 
 @pytest.fixture
@@ -191,7 +191,7 @@ def archive_dirs(tmp_path):
 
 @pytest.fixture
 def stitched_demo_root(tmp_path):
-    root = tmp_path / "demo"
+    root = tmp_path / "surveillance" / "demo"
     old_dir = root / "demos_stitched"
     new_dir = root / "demos_stitched_1"
     old_dir.mkdir(parents=True)
@@ -772,7 +772,7 @@ class TestApiPlateReader:
     def test_run_rejects_enc_files(self, client, tmp_path, monkeypatch):
         """Encrypted segments must be decrypted by the operator first."""
         # The plate routes only read files inside the media folders.
-        import gui.routes.plates_bp as _pb
+        import surveillance.server.routes.plates_bp as _pb
         monkeypatch.setattr(_pb, "allowed_media_roots", lambda: [tmp_path])
         enc = tmp_path / "fake.mp4.enc"
         enc.write_bytes(b"\x00" * 64)
@@ -818,7 +818,7 @@ class TestApiEnhanceBenchmark:
 
     def test_rejects_enc_files(self, client, tmp_path, monkeypatch):
         # The plate routes only read files inside the media folders.
-        import gui.routes.plates_bp as _pb
+        import surveillance.server.routes.plates_bp as _pb
         monkeypatch.setattr(_pb, "allowed_media_roots", lambda: [tmp_path])
         enc = tmp_path / "a.mp4.enc"
         enc.write_bytes(b"\x00")
@@ -864,7 +864,7 @@ class TestDefaultOutputDir:
             gui_module._status["config"]["prefer_cloud_output"] = True
         fake_videos = tmp_path / "Videos" / "SVCS"
         monkeypatch.setattr(
-            "gui.services.cloud_detection._detect_cloud_root",
+            "surveillance.server.services.cloud_detection._detect_cloud_root",
             lambda: (tmp_path / "FakeOneDrive", "FakeOneDrive", "https://example/test"),
         )
         monkeypatch.setattr(gui_module._paths, "default_videos_dir", lambda: fake_videos)

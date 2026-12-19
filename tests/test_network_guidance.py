@@ -29,9 +29,9 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.auth import bind_exposure_warning, is_private_bind      # noqa: E402
+from surveillance.server.security.auth import bind_exposure_warning, is_private_bind      # noqa: E402
 
-_TEMPLATE = SRC / "gui" / "templates" / "index.html"
+_TEMPLATE = SRC / "surveillance" / "server" / "web" / "templates" / "index.html"
 _DEV = ROOT / "DEV.md"
 
 

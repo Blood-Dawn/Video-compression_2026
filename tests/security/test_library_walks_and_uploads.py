@@ -17,8 +17,8 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.routes import library_bp as lib  # noqa: E402
-from gui.services import path_safety as ps  # noqa: E402
+from surveillance.server.routes import library_bp as lib  # noqa: E402
+from surveillance.server.security import path_safety as ps  # noqa: E402
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def lib_client(tmp_path, monkeypatch):
     monkeypatch.setattr(lib._ps, "allowed_media_roots", lambda: [tmp_path])
     monkeypatch.setattr(lib._cidx, "prune_missing", lambda *a, **k: 0)
     remembered = []
-    import gui.services.gui_state_persist as gsp
+    import surveillance.server.services.gui_state_persist as gsp
     monkeypatch.setattr(gsp, "set_library_folder", remembered.append)
     lib._reset_library_cache()
     app = Flask(__name__)
@@ -174,7 +174,7 @@ def test_a_normal_media_folder_is_fine(tmp_path):
 
 
 def test_a_broad_output_dir_setting_is_not_trusted():
-    from gui import state
+    from surveillance.server import state
     with state._state_lock:
         cfg = state._status.setdefault("config", {})
         saved = cfg.get("output_dir")
@@ -230,7 +230,7 @@ def test_claim_unique_path_never_hands_out_a_name_twice(tmp_path):
 
 @pytest.fixture
 def upload_client(tmp_path, monkeypatch):
-    from gui.routes import files_bp
+    from surveillance.server.routes import files_bp
     up = tmp_path / "uploads"
     up.mkdir()
     monkeypatch.setattr(files_bp, "_upload_dir", lambda: up)

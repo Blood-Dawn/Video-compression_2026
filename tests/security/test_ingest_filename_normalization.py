@@ -2,7 +2,7 @@
 tests/security/test_ingest_filename_normalization.py
 
 Regression coverage for the chunked-upload filename sanitizer
-(src/gui/routes/ingest_bp.py::_safe_leaf_name).
+(src/surveillance/server/routes/ingest_bp.py::_safe_leaf_name).
 
 Found 2026-09-21: the endpoint used Path(name).name to strip directory
 components from a client-supplied filename. That only strips the separator
@@ -31,7 +31,7 @@ sys.path.insert(0, str(_Path(__file__).parent.parent.parent / "src"))
 
 import pytest
 
-from gui.routes.ingest_bp import _safe_leaf_name
+from surveillance.server.routes.ingest_bp import _safe_leaf_name
 
 
 @pytest.mark.parametrize(

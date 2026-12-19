@@ -13,14 +13,14 @@ from flask import Blueprint, jsonify, request, Response
 try:
     from gui.state import (_state_lock, _status)
     from gui.logging_setup import log
-    from gui.services.path_safety import _safe_filename
+    from gui.services.path_safety import _safe_filename, allowed_media_roots
     from gui.services.cloud_detection import _detect_onedrive_root
     from gui.services.db_helpers import _get_db_path
     from utils.db import (get_connection, initialize_database)
 except ModuleNotFoundError:  # pragma: no cover - import path shim
     from src.gui.state import (_state_lock, _status)
     from src.gui.logging_setup import log
-    from src.gui.services.path_safety import _safe_filename
+    from src.gui.services.path_safety import _safe_filename, allowed_media_roots
     from src.gui.services.cloud_detection import _detect_onedrive_root
     from src.gui.services.db_helpers import _get_db_path
     from src.utils.db import (get_connection, initialize_database)
@@ -102,20 +102,15 @@ def api_keygen():
 def _safe_segment_roots() -> list[Path]:
     """Directories the user may encrypt/decrypt files from (and descendants).
 
-    Includes the configured output_dir (default <project>/outputs/), the
-    project root (so data/samples/ and data/raw/ work), and the auto-detected
-    OneDrive root when present.
+    The same media roots every other file route trusts (output, library and
+    encrypted folders from Setup, the per-user Videos folder, the repo's
+    data/ and outputs/), plus the auto-detected OneDrive root. Using the
+    shared list means an encrypted folder picked in Setup is honored here
+    too, and the repo source tree is not trusted.
 
     Author: Bloodawn (KheivenD), 2026-05-03 (decrypt path fix).
     """
-    roots: list[Path] = []
-    with _state_lock:
-        cfg = _status.get("config", {})
-    try:
-        roots.append(Path(cfg.get("output_dir", str(_ROOT / "outputs"))).resolve())
-    except (OSError, ValueError, RuntimeError, TypeError):
-        pass
-    roots.append(_ROOT)  # already resolved
+    roots: list[Path] = list(allowed_media_roots())
     # Detection probes the registry and filesystem; a failure there must not
     # block decrypting a local file.
     try:
@@ -412,23 +407,25 @@ def _encrypt_target(src_path, safe_roots):
     roots, fall back to the sibling Encrypted/ next to the (already
     confined) source, so a .enc is never written to an arbitrary path.
 
-    Returns (target_enc_path, None), or (None, 500 response) when the folder
-    cannot be created.
+    Returns ((target_enc_path, used_fallback), None), or (None, 500
+    response) when the folder cannot be created.
     """
     with _state_lock:
         chosen_enc = (_status.get("config", {}).get("encrypted_dir") or "").strip()
     enc_subdir = Path(chosen_enc) if chosen_enc else src_path.parent / "Encrypted"
+    used_fallback = False
 
     if not _path_under_any(enc_subdir.resolve(), safe_roots):
         log.warning("api_encrypt: encrypted_dir %s is outside the trusted roots; "
                     "writing to a sibling Encrypted/ instead", enc_subdir)
         enc_subdir = src_path.parent / "Encrypted"
+        used_fallback = True
 
     try:
         enc_subdir.mkdir(parents=True, exist_ok=True)
     except OSError as e:
         return None, (jsonify({"error": f"Could not create Encrypted/ folder: {e}"}), 500)
-    return enc_subdir / (src_path.name + ".enc"), None
+    return (enc_subdir / (src_path.name + ".enc"), used_fallback), None
 
 
 def _run_encrypt(src_path, password, raw_key, target_enc):
@@ -558,9 +555,10 @@ def api_encrypt():
     if err:
         return err
 
-    target_enc, err = _encrypt_target(src_path, safe_roots)
+    target, err = _encrypt_target(src_path, safe_roots)
     if err:
         return err
+    target_enc, used_fallback = target
     enc_path, err = _run_encrypt(src_path, password, raw_key, target_enc)
     if err:
         return err
@@ -575,4 +573,7 @@ def api_encrypt():
         "size_kb": size_kb,
         "original_kept": True,
         "original_path": str(src_path),
+        # True when the Setup encrypted folder could not be used, so the UI
+        # can say where the file actually went.
+        "used_fallback": used_fallback,
     })

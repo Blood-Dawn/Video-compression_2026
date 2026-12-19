@@ -71,3 +71,65 @@ def test_encrypt_output_dir_outside_roots_falls_back(client, allowed_root, tmp_p
                 eb._status.get("config", {}).pop("encrypted_dir", None)
             else:
                 eb._status["config"]["encrypted_dir"] = prev
+
+
+def _set_enc_dir(value):
+    with eb._state_lock:
+        cfg = eb._status.setdefault("config", {})
+        prev = cfg.get("encrypted_dir")
+        if value is None:
+            cfg.pop("encrypted_dir", None)
+        else:
+            cfg["encrypted_dir"] = value
+    return prev
+
+
+def test_encrypt_refuses_a_file_that_is_not_a_video(client, allowed_root):
+    # App state lives under a trusted root; encrypting it then decrypting it
+    # with a chosen password would read it back out.
+    state = allowed_root / "settings.json"
+    state.write_text('{"secret": "x"}')
+    resp = client.post("/api/encrypt", json={"file_path": str(state), "password": "pw"})
+    assert resp.status_code == 400
+    assert not (allowed_root / "Encrypted").exists()
+
+
+def test_a_symlinked_encrypted_folder_that_leaves_the_roots_writes_nothing(
+        client, allowed_root, tmp_path):
+    src = allowed_root / "clip.mp4"
+    src.write_bytes(b"z" * 256)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    try:
+        (allowed_root / "Encrypted").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks not available")
+    prev = _set_enc_dir(None)
+    try:
+        resp = client.post("/api/encrypt", json={"file_path": str(src), "password": "pw"})
+        assert resp.status_code == 403
+        assert list(outside.iterdir()) == []
+    finally:
+        _set_enc_dir(prev)
+
+
+def test_clips_with_the_same_name_do_not_overwrite_each_other_in_a_shared_folder(
+        client, allowed_root):
+    shared = allowed_root / "shared_enc"
+    a = allowed_root / "a"
+    b = allowed_root / "b"
+    for d, body in ((a, b"A" * 300), (b, b"B" * 300)):
+        d.mkdir()
+        (d / "clip.mp4").write_bytes(body)
+    prev = _set_enc_dir(str(shared))
+    try:
+        outs = []
+        for d in (a, b):
+            r = client.post("/api/encrypt",
+                            json={"file_path": str(d / "clip.mp4"), "password": "pw"})
+            assert r.status_code == 200, r.get_json()
+            outs.append(Path(r.get_json()["enc_path"]))
+        assert outs[0] != outs[1]
+        assert outs[0].exists() and outs[1].exists()
+    finally:
+        _set_enc_dir(prev)

@@ -35,12 +35,14 @@ try:
     )
     from gui.logging_setup import log
     from gui.services.path_safety import redact_input_source
+    from utils.redact import scrub_url_credentials
 except ModuleNotFoundError:                # pragma: no cover - import path shim
     from src.gui.state import (
         _hls_lock, _hls_state, _hls_frame_ts_dq, _hls_segment_latencies,
     )
     from src.gui.logging_setup import log
     from src.gui.services.path_safety import redact_input_source
+    from src.utils.redact import scrub_url_credentials
 
 try:
     from compression.roi_encoder import draw_corner_overlay
@@ -207,6 +209,10 @@ def _build_hls_ffmpeg_cmd(w: int, h: int, fps: float, gop: int, playlist: Path) 
     """
     return [
         ffmpeg_path(), "-y",
+        # The error file lives as long as the stream. Without these FFmpeg
+        # writes a progress line twice a second into it, so a long stream
+        # grew a temp file without bound.
+        "-nostats", "-loglevel", "error",
         "-f", "rawvideo",
         "-pix_fmt", "bgr24",
         "-s", f"{w}x{h}",
@@ -346,7 +352,7 @@ def _hls_annotator_thread(
     except Exception as exc:  # noqa: BLE001 - any setup or loop failure ends the stream
         log.error("HLS annotator failed: %s", exc, exc_info=True)
         with _hls_lock:
-            _hls_state["error"] = _hls_state.get("error") or str(exc)
+            _hls_state["error"] = _hls_state.get("error") or scrub_url_credentials(str(exc))
     finally:
         stop_event.set()
         with _hls_lock:
@@ -360,7 +366,7 @@ def _ffmpeg_stderr_tail(err_file) -> str:
         lines = err_file.read().decode("utf-8", "replace").strip().splitlines()
     except (OSError, ValueError):
         return ""
-    return lines[-1].strip() if lines else ""
+    return scrub_url_credentials(lines[-1].strip()) if lines else ""
 
 
 def _end_before_stream(outcome: str, input_source: str) -> None:
@@ -577,7 +583,7 @@ def _hls_annotator_body(
     except Exception as exc:
         log.error(f"HLS annotator error: {exc}", exc_info=True)
         with _hls_lock:
-            _hls_state["error"] = str(exc)
+            _hls_state["error"] = scrub_url_credentials(str(exc))
     finally:
         cap.release()
         _finish_hls_ffmpeg(proc, err_file, pipe_broke, stop_event)

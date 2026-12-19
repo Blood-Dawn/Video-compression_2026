@@ -17,6 +17,7 @@ import org.svcs.mobile.net.LibraryItem
 import org.svcs.mobile.net.LibraryPage
 import org.svcs.mobile.net.SetupState
 import org.svcs.mobile.net.StartCompressResult
+import org.svcs.mobile.net.SvcsApiClient
 
 /**
  * JVM tests for LibraryViewModel (ROADMAP 3.1).
@@ -168,5 +169,25 @@ class LibraryViewModelTest {
         assertEquals(listOf("b.mp4"), s.items.map { it.path })
         assertEquals(2, fake.libraryPageCalls.size)
         assertEquals("compressed", fake.libraryPageCalls.last().kind)
+    }
+
+    @Test
+    fun `a slow page from the old filter never lands in the new list`() = runTest {
+        // S23-024: setKind used to leave the earlier request running, and its
+        // answer was merged into the new filter's list.
+        val fake = FakeSvcsApi()
+        val byKind = object : SvcsApiClient by fake {
+            override fun libraryPage(folder: String?, page: Int, pageSize: Int, kind: String) =
+                Fetched.Ok(LibraryPage(total = 1, videos = listOf(LibraryItem(name = kind, path = "/$kind.mp4"))))
+        }
+        val vm = LibraryViewModel(byKind, ioDispatcher = testDispatcher)
+
+        vm.loadFirstPageIfNeeded()          // "all", still in flight
+        vm.setKind("compressed")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("/compressed.mp4"), vm.state.value.items.map { it.path })
+        assertEquals("compressed", vm.state.value.kind)
+        assertEquals(false, vm.state.value.loading)
     }
 }

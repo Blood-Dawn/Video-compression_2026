@@ -49,7 +49,7 @@ def test_no_personal_share_links():
 
 def test_the_patterns_catch_the_shapes_that_were_removed():
     samples = [
-        "https://school-my." + "sharepoint.com/:f:/g/personal/someone_school_edu/abc",
+        "https://school-my." + "sharepoint.com/:" + "f:/g/personal/someone_school_edu/abc",
         "https://drive.google.com/drive/" + "folders/1AbCdEf",
         "https://docs.google.com/document/" + "d/1AbC/edit",
         "https://1drv." + "ms/f/s!abc",

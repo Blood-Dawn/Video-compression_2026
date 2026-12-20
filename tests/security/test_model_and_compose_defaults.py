@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def _load_script():
     spec = importlib.util.spec_from_file_location(
-        "download_enhance_models", ROOT / "scripts" / "download_enhance_models.py")
+        "download_enhance_models", ROOT / "scripts" / "release" / "download_enhance_models.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

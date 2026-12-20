@@ -135,7 +135,7 @@ enhance = [
 # A resolver `extra` cannot express --no-deps, so the ONNX reader is installed
 # via a recipe/helper, NOT via `uv sync --extra plates`:
 #
-#     scripts/install_plates.ps1                 # Windows helper (recommended)
+#     scripts/dev/install_plates.ps1                 # Windows helper (recommended)
 #   or, by hand (into the SAME env as core):
 #     pip install --no-deps fast-plate-ocr open-image-models
 #     pip install rich "onnxruntime>=1.19.2"     # rich = only missing dep;

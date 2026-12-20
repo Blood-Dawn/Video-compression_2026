@@ -17,7 +17,7 @@ import pytest
 
 DOCS = Path(__file__).resolve().parents[2] / "docs"
 GETTING_STARTED = DOCS / "getting-started.md"
-CAMERA = DOCS / "SYSTEM-ARCHITECTURE.md"  # camera-ingestion content lives
+CAMERA = DOCS / "architecture" / "SYSTEM-ARCHITECTURE.md"  # camera-ingestion content lives
 # in the "2. Camera ingestion" section of the architecture doc, not a
 # standalone file; this constant was pointed at a file that was never
 # created after that reorg, so the tests below silently errored instead

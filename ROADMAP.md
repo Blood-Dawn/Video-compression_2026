@@ -40,7 +40,7 @@ Spring 2026 delivered a working desktop pipeline (background subtraction,
 compression modes, encryption, the web dashboard). Over the summer break the
 desktop became a distributable product (a Windows installer and a Docker
 image) and grew an Android companion app. All of that summer work is written
-up in `docs/CHANGES-SUMMER-2026.md`, which every team member should read in
+up in `docs/project-records/CHANGES-SUMMER-2026.md`, which every team member should read in
 week 1 before picking up their tasks below.
 
 Because of that, the fall semester is not "build the project" again. It is:
@@ -82,7 +82,7 @@ nobody is starting cold on an unfamiliar part of the codebase:
 ## A documentation accuracy check worth knowing about
 
 While building this roadmap, `docs/getting-started.md`'s Docker section was
-checked against `docs/BUILD-AND-RELEASE.md`, `docs/build/deployment_packaging.md`,
+checked against `docs/build/BUILD-AND-RELEASE.md`, `docs/build/deployment_packaging.md`,
 the actual `Dockerfile`, and `docker-compose.yml`. The command itself is
 right: `SVCS_DASHBOARD_PASSWORD='a-long-passphrase' docker compose up --build`
 does build and serve the dashboard on `http://localhost:5000` with the
@@ -114,7 +114,7 @@ documentation gap above.
 
 | ID | Task | Outcome |
 |---|---|---|
-| 2.1 | Write the summer changes document for the team | `docs/CHANGES-SUMMER-2026.md` committed and pushed |
+| 2.1 | Write the summer changes document for the team | `docs/project-records/CHANGES-SUMMER-2026.md` committed and pushed |
 | 2.2 | Verify push status on all branches and commit stranded documentation | Zero unpushed commits; `RESEARCH.md`, `SECURITY.md`, `PROJECT-HISTORY.md` committed |
 | 2.3 | Revised proposal: update the system design section and functional diagrams | Current architecture diagram including the mobile client, marked in red per the assignment |
 
@@ -141,7 +141,7 @@ human holding the phone.
 
 | ID | Task | Outcome |
 |---|---|---|
-| 5.1 | Build `scripts/verify_mobile.ps1` end to end | Build, install, launch, assert, exit non-zero on failure, no human input |
+| 5.1 | Build `scripts/dev/verify_mobile.ps1` end to end | Build, install, launch, assert, exit non-zero on failure, no human input |
 | 5.2 | Design and produce the real Android launcher icon | Adaptive icon at every density, replacing the template robot |
 
 ### Week 6 (Oct 5 to Oct 11)
@@ -385,9 +385,9 @@ week 4 rather than rushing the security testing below.
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Mobile pairing defect proves deeper than expected | Blocks native push and every credential-dependent feature | Week 3 builds the harness first so week 4 has real diagnostics; fallback is to bypass encrypted storage for a plaintext token on private networks only, with a written security justification |
-| Four members ramping up on a codebase that changed substantially | Slow first three weeks | `docs/CHANGES-SUMMER-2026.md` written specifically for this; week 1 is explicitly a ramp-up week |
+| Four members ramping up on a codebase that changed substantially | Slow first three weeks | `docs/project-records/CHANGES-SUMMER-2026.md` written specifically for this; week 1 is explicitly a ramp-up week |
 | Mobile work concentrated on one member | Single point of failure | Weeks 3 to 5 deliberately give Jorge and Victor mobile-adjacent tasks so knowledge spreads |
-| No Android CI | Regressions found late | `scripts/verify_mobile.ps1` in week 5 gives a repeatable local check |
+| No Android CI | Regressions found late | `scripts/dev/verify_mobile.ps1` in week 5 gives a repeatable local check |
 | Sponsor availability | Demo requirements drift | Request a check-in during phase B rather than waiting for the final demo |
 | Docker install untested from a clean checkout | A sponsor or new contributor following `docs/getting-started.md` hits a build failure with no explanation | Task 3.16 above tests this directly and fixes whichever side (docs or build) is wrong |
 

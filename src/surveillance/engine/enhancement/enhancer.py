@@ -28,7 +28,7 @@ torchvision compatibility shim): Bloodawn (KheivenD), 2026-09-24.
 
 Model download:
     See DEV.md -> "Enhancement Module Setup" for instructions, or run
-    scripts/download_enhance_models.py to fetch every weights file at once.
+    scripts/release/download_enhance_models.py to fetch every weights file at once.
 """
 
 import logging
@@ -421,7 +421,7 @@ class Enhancer:
         if not weights_path.exists():
             log.warning(
                 "%s weights not found at %s. Using bicubic fallback. Run "
-                "scripts/download_enhance_models.py or see DEV.md -> "
+                "scripts/release/download_enhance_models.py or see DEV.md -> "
                 "'Enhancement Module Setup'.",
                 self.model_id.upper(), weights_path,
             )
@@ -482,7 +482,7 @@ class Enhancer:
         if not weights_path.exists():
             log.warning(
                 "%s weights not found at %s. Using bicubic fallback. Run "
-                "scripts/download_enhance_models.py or see DEV.md -> "
+                "scripts/release/download_enhance_models.py or see DEV.md -> "
                 "'Enhancement Module Setup'.",
                 self.model_id, weights_path,
             )

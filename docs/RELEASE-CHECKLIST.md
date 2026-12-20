@@ -24,12 +24,12 @@ a hotfix for a compression bitrate bug found in 1.2.0-beta; notes drafted in
    `installer/svcs.iss` (`MyAppVersion`) and `src/surveillance/telemetry/version.py`
    (`APP_VERSION`, which also feeds the in-app update check and
    /api/capabilities). Stamp all three at once with
-   `python scripts/stamp_release_version.py v<version>-beta` before building;
+   `python scripts/release/stamp_release_version.py v<version>-beta` before building;
    an installer built from a `dev` version looks older than its own tag, so
    a fresh install offers an update to itself. `--check` reports drift
    without writing. 	ests/test_version_consistency.py checks the
    first two. Then `uv sync --frozen --extra enhance --extra crash-reporting`.
-2. **run_tests.** `uv run pytest` (or `pwsh scripts/run_tests.ps1`). Everything
+2. **run_tests.** `uv run pytest` (or `pwsh scripts/dev/run_tests.ps1`). Everything
    passes or has a documented skip, on the Linux and Windows CI matrix too.
    `tests/security/` must be green: it guards auth, CSRF, SQLi, XSS, SSRF,
    path traversal and crypto regressions.
@@ -56,7 +56,7 @@ a hotfix for a compression bitrate bug found in 1.2.0-beta; notes drafted in
    that the build is an unsigned beta, explain the SmartScreen warning and
    how to get past it, list the checksums, and state the license (AGPL-3.0).
    If the winget manifests are being updated, recompute their SHA with
-   `pwsh scripts/winget_validate.ps1 -Recompute` against the real asset.
+   `pwsh scripts/release/winget_validate.ps1 -Recompute` against the real asset.
 7. **owner / publish / tag.** The owner creates the tag (`git tag vX.Y.Z-beta`),
    pushes it, and publishes a pre-release with the installer and
    `SHA256SUMS.txt` attached. Afterwards, check that the download page link

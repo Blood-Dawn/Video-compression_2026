@@ -740,7 +740,7 @@ class PlateReader:
         if not self._ocr.available:
             warnings.append(
                 "No OCR backend installed. Install the ONNX plate reader with "
-                "scripts/install_plates.ps1 (or `pip install --no-deps "
+                "scripts/dev/install_plates.ps1 (or `pip install --no-deps "
                 "fast-plate-ocr open-image-models`). EasyOCR needs its own "
                 "environment: it replaces opencv-contrib-python in this one."
             )

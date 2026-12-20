@@ -2,7 +2,7 @@
  * src/surveillance/server/web/static/js/tabs.js
  *
  * Small behaviors for the redesigned dashboard tabs (section 8 of
- * docs/REDESIGN.md): Show/Hide on secret fields, the Tools section list, the
+ * docs/redesign/REDESIGN.md): Show/Hide on secret fields, the Tools section list, the
  * Metrics tiles, charts and column menu, and the Search filter chips. Loaded
  * after the per tab scripts. Only touches the DOM; it never changes compression
  * code, view models or navigation.

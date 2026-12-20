@@ -317,7 +317,7 @@ def _load_scraper():
     pytest.importorskip("bs4")
     pytest.importorskip("requests")
     spec = importlib.util.spec_from_file_location(
-        "pull_traffic_footage", ROOT / "scripts" / "pull_traffic_footage.py")
+        "pull_traffic_footage", ROOT / "scripts" / "data" / "pull_traffic_footage.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

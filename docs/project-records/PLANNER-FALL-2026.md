@@ -15,12 +15,12 @@ what the weekly report rubric requires.
 
 The spring semester delivered a working desktop pipeline. Over the summer break
 the desktop became a distributable product and grew an Android companion app
-(documented in `docs/CHANGES-SUMMER-2026.md`). The remaining work is therefore
+(documented in `docs/project-records/CHANGES-SUMMER-2026.md`). The remaining work is therefore
 not "build the project"; it is finish the mobile port, expose the zone and event
 system on the desktop, and harden the whole thing into something a sponsor can
 deploy.
 
-The technical backlog comes from the open items in `docs/CHANGES-SUMMER-2026.md`
+The technical backlog comes from the open items in `docs/project-records/CHANGES-SUMMER-2026.md`
 and `docs/plans/BLOCKERS.md`. Ownership follows the
 subsystems each member already held in the spring, so nobody starts from zero:
 
@@ -85,7 +85,7 @@ each, per the course guidance.
 
 | ID | Task | Owner | Outcome | Status |
 | --- | --- | --- | --- | --- |
-| 2.1 | Write the summer changes document for the team | Kheiven | `docs/CHANGES-SUMMER-2026.md` committed and pushed | Complete Sep 13 |
+| 2.1 | Write the summer changes document for the team | Kheiven | `docs/project-records/CHANGES-SUMMER-2026.md` committed and pushed | Complete Sep 13 |
 | 2.2 | Verify push status on all branches and commit stranded documentation | Kheiven | Zero unpushed commits; `RESEARCH.md`, `SECURITY.md`, `PROJECT-HISTORY.md` committed | Complete Sep 13 |
 | 2.3 | Revised proposal: update system design section and functional diagrams | Kheiven | Current architecture diagram including the mobile client, in red per the assignment | Complete |
 | 2.4 | Revised proposal: update the requirements list with mobile requirements | Jorge | Requirements covering the phone client, added in red | Complete |
@@ -238,7 +238,7 @@ Table 5. Task dependencies.
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Mobile pairing defect proves deeper than expected | Blocks native push and every credential-dependent feature | Week 3 builds the harness first so week 4 has real diagnostics; fallback is to bypass encrypted storage for a plaintext token on private networks only, with a written security justification |
-| Four members ramping up on a codebase that changed substantially | Slow first three weeks | `docs/CHANGES-SUMMER-2026.md` written specifically for this; week 1 is explicitly a ramp-up week |
+| Four members ramping up on a codebase that changed substantially | Slow first three weeks | `docs/project-records/CHANGES-SUMMER-2026.md` written specifically for this; week 1 is explicitly a ramp-up week |
 | Mobile work concentrated on one member | Single point of failure | Weeks 3 to 5 deliberately give Jorge and Victor mobile-adjacent tasks so knowledge spreads |
 | No Android CI | Regressions found late | `scripts/verify_mobile.ps1` in week 5 gives a repeatable local check |
 | Sponsor availability | Demo requirements drift | Request a check-in during phase B rather than waiting for the final demo |

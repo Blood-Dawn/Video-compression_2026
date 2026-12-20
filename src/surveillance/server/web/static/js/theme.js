@@ -1,5 +1,5 @@
 /*
- * Light and dark theme (redesign 2026-11, see docs/REDESIGN.md and docs/DESIGN_SYSTEM.md).
+ * Light and dark theme (redesign 2026-11, see docs/redesign/REDESIGN.md and docs/design/DESIGN_SYSTEM.md).
  * The dashboard stays dark by default. It follows the system setting when the user has not
  * chosen, and a header button lets them choose. The choice is remembered per browser.
  * Loaded in <head> so the theme is set before first paint and the page does not flash.

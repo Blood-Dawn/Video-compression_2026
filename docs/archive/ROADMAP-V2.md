@@ -4,7 +4,7 @@
 > plan (commercial toolkit, Rust core, Flutter UI). Most of it was dropped or
 > replaced: the shipped stack is Python/Flask on desktop and Kotlin/Compose on
 > Android, and the project stays AGPL-3.0 open source with no paid edition.
-> Current plans: `ROADMAP.md` (team semester plan), `docs/PROJECT-PLAN.md`
+> Current plans: `ROADMAP.md` (team semester plan), `docs/plans/PROJECT-PLAN.md`
 > (desktop) and `mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md` (Android).
 
 The v2 product is a consumer / commercial video compression toolkit. It
@@ -12,7 +12,7 @@ keeps the AI-aware compression engine from v1 but expands beyond
 surveillance to any video and adds a real installer, a mobile app, and
 auto-detected presets.
 
-See `docs/SYSTEM-ARCHITECTURE.md` for how the system is actually built today.
+See `docs/architecture/SYSTEM-ARCHITECTURE.md` for how the system is actually built today.
 The Rust-core and Flutter-UI plan once described in the old root ARCHITECTURE.md was abandoned;
 the shipped stack is Python/Flask on desktop and Kotlin/Compose on Android.
 

@@ -208,7 +208,7 @@ using the app.
   invasive). Recommend the low-risk `{% include %}` split as a housekeeping item
   alongside the UI work in Part B, not a prerequisite for it.
 - No dead code or obviously redundant modules turned up in this pass beyond what
-  `docs/CLEANUP-2026-09.md` already addressed; the compression and routes layers
+  `docs/project-records/CLEANUP-2026-09.md` already addressed; the compression and routes layers
   are already organized by feature.
 
 ---

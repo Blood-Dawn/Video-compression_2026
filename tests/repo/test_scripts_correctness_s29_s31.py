@@ -20,10 +20,15 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts"
+_GROUPS = {
+    "pipeline_characterize": SCRIPTS / "dev",
+    "run_benchmark": SCRIPTS / "bench",
+    "test_sr_honest": SCRIPTS / "bench",
+}
 
 
 def _load(name: str):
-    spec = importlib.util.spec_from_file_location(f"_script_{name}", SCRIPTS / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"_script_{name}", _GROUPS[name] / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -38,8 +43,8 @@ def _fake_bin(path: Path, body: str) -> None:
 
 def _run_demo(tmp_path: Path, *args: str) -> str:
     repo = tmp_path / "repo"
-    (repo / "scripts").mkdir(parents=True)
-    shutil.copy(SCRIPTS / "demo.sh", repo / "scripts" / "demo.sh")
+    (repo / "scripts" / "dev").mkdir(parents=True)
+    shutil.copy(SCRIPTS / "dev" / "demo.sh", repo / "scripts" / "dev" / "demo.sh")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "uv_calls.txt"
@@ -49,7 +54,7 @@ def _run_demo(tmp_path: Path, *args: str) -> str:
     _fake_bin(bin_dir / "ffmpeg", 'echo "ffmpeg version 6.0"\n')
     env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     env.pop("VIRTUAL_ENV", None)
-    res = subprocess.run(["bash", str(repo / "scripts" / "demo.sh"), *args], cwd=repo,
+    res = subprocess.run(["bash", str(repo / "scripts" / "dev" / "demo.sh"), *args], cwd=repo,
                          env=env, capture_output=True, text=True, timeout=60)
     assert res.returncode == 0, res.stdout + res.stderr
     return log.read_text()
@@ -164,7 +169,7 @@ sys.exit(mod.main())
 def test_run_all_cdnet_exit_status_means_something(tmp_path, scenes, expected):
     pytest.importorskip("cv2")
     res = subprocess.run(
-        [sys.executable, "-c", _CDNET_DRIVER, str(SCRIPTS / "run_all_cdnet.py"),
+        [sys.executable, "-c", _CDNET_DRIVER, str(SCRIPTS / "bench" / "run_all_cdnet.py"),
          str(tmp_path / "no_dataset"), str(tmp_path / "batch.log"), scenes],
         cwd=ROOT, capture_output=True, text=True, timeout=120)
     # 120 was the old status for every run: the shutdown flush of a closed tee.
@@ -223,7 +228,7 @@ def test_benchmark_failed_encode_never_yields_a_row(bench, monkeypatch, tmp_path
 # ------------------------------------------------------- run_tests.ps1 (S31-005)
 
 def test_run_tests_ps1_exits_with_the_pytest_status():
-    text = (SCRIPTS / "run_tests.ps1").read_text(encoding="utf-8")
+    text = (SCRIPTS / "dev" / "run_tests.ps1").read_text(encoding="utf-8")
     lines = [ln.strip() for ln in text.splitlines()]
     pytest_line = next(i for i, ln in enumerate(lines) if ln.startswith("uv run --no-sync pytest"))
     following = [ln for ln in lines[pytest_line + 1:] if ln and not ln.startswith("#")]

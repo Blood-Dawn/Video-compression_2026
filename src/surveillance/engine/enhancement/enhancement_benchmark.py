@@ -329,7 +329,7 @@ def _setup_ocr(run_ocr: bool, ocr_backend: str, device, warnings: list):
             if not getattr(ocr, "available", False):
                 warnings.append(
                     "OCR requested but no backend installed. Install the ONNX plate "
-                    "reader with scripts/install_plates.ps1 (or `pip install --no-deps "
+                    "reader with scripts/dev/install_plates.ps1 (or `pip install --no-deps "
                     "fast-plate-ocr open-image-models`). EasyOCR needs its own "
                     "environment: it replaces opencv-contrib-python in this one."
                 )

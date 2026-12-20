@@ -6,7 +6,7 @@
 # extra dependencies.
 #
 # NOTE: InstallerSha256 must match the EXACT released asset. It is recomputed
-# against the rebuilt installer at release time (scripts/winget_validate.ps1
+# against the rebuilt installer at release time (scripts/release/winget_validate.ps1
 # -Recompute helps). The InstallerUrl tag (v2.2.1.dev0) must match the GitHub
 # Release tag that hosts the asset.
 #
@@ -15,7 +15,7 @@
 # 2274d43), but the SHA still belongs to the 2.1.0.dev0 asset because no
 # 2.2.1.dev0 installer has been built or released yet. The structural test only
 # checks the 64-hex FORMAT, so it cannot catch this. Do NOT submit to winget
-# until you rebuild the installer and run `pwsh scripts/winget_validate.ps1
+# until you rebuild the installer and run `pwsh scripts/release/winget_validate.ps1
 # -Recompute`. Tracked in docs/BLOCKERS.md.
 PackageIdentifier: Blood-Dawn.SVCS
 PackageVersion: 2.2.3-beta

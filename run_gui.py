@@ -18,7 +18,7 @@ already in the core deps; no extra needed.
 
 The plate reader is optional and is NOT installed through an extra: the
 ``plates`` extra (EasyOCR) replaces opencv-contrib-python with a headless
-build and breaks background subtraction. Use scripts/install_plates.ps1,
+build and breaks background subtraction. Use scripts/dev/install_plates.ps1,
 which installs the ONNX plate reader into the same environment safely
 (see the [plates] note in pyproject.toml).
 
@@ -287,7 +287,7 @@ def main():
     # The default install only auto-installs `enhance`.
     # The plate reader is intentionally NOT pulled in here: the `plates`
     # extra swaps in headless OpenCV and breaks background subtraction.
-    # scripts/install_plates.ps1 installs the ONNX reader safely instead.
+    # scripts/dev/install_plates.ps1 installs the ONNX reader safely instead.
     # Author: Bloodawn (KheivenD), 2026-05-14.
     _ensure_extras_installed(["enhance"], skip=args.no_sync)
 

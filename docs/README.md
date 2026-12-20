@@ -35,11 +35,11 @@ so the grouping lives in this index instead.
 
 | Document | Covers |
 |---|---|
-| [SYSTEM-ARCHITECTURE.md](SYSTEM-ARCHITECTURE.md) | Desktop pipeline, live streaming, ingestion, mobile client, notifications. Details in `architecture/`. |
+| [SYSTEM-ARCHITECTURE.md](architecture/SYSTEM-ARCHITECTURE.md) | Desktop pipeline, live streaming, ingestion, mobile client, notifications. Details in `architecture/`. |
 | [architecture/MOBILE-ARCHITECTURE.md](architecture/MOBILE-ARCHITECTURE.md) | Android Server Mode design (pairing, tokens, push). The standalone compressor is in the mobile roadmap below. |
-| [BUILD-AND-RELEASE.md](BUILD-AND-RELEASE.md) | Editions, packaging, FFmpeg and model licensing, build metrics. Details in `build/`. |
+| [BUILD-AND-RELEASE.md](build/BUILD-AND-RELEASE.md) | Editions, packaging, FFmpeg and model licensing, build metrics. Details in `build/`. |
 | [SECURITY.md](SECURITY.md) | Threat model, audit findings, hardening. Details in `security/`. |
-| [TESTING.md](TESTING.md) | Test commands, baseline, environment limits. Details in `testing/`. |
+| [TESTING.md](testing/TESTING.md) | Test commands, baseline, environment limits. Details in `testing/`. |
 | [BLOCKERS.md](BLOCKERS.md) | Open owner gates (signing cert, Android keystore, ...) and the gate register. |
 | [releases/](releases/) | Release notes for every desktop and Android release. |
 
@@ -47,11 +47,11 @@ so the grouping lives in this index instead.
 
 | Document | Covers |
 |---|---|
-| [RESEARCH.md](RESEARCH.md) | Compression, detection, codecs, UI research, competitors, VMAF, benchmarks. Chapters in `research/`. |
+| [RESEARCH.md](research/RESEARCH.md) | Compression, detection, codecs, UI research, competitors, VMAF, benchmarks. Chapters in `research/`. |
 | [../mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md](../mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md) | Why the Android compressor uses Media3 and LiteRT instead of the desktop's FFmpeg, and its phased plan and progress. |
 | [../mobile/android/UI-REVIEW.md](../mobile/android/UI-REVIEW.md) | The Android UI redesign: research, what changed, open items. |
 | [../mobile/android/UPLOAD-WORKER-DESIGN.md](../mobile/android/UPLOAD-WORKER-DESIGN.md) | Moving phone uploads to WorkManager. |
-| [PROJECT-PLAN.md](PROJECT-PLAN.md) | Desktop work tracks, GUI refactor constraints, owner gates. |
+| [PROJECT-PLAN.md](plans/PROJECT-PLAN.md) | Desktop work tracks, GUI refactor constraints, owner gates. |
 | [../ROADMAP.md](../ROADMAP.md) | The team's Fall 2026 semester plan, by person and week. |
 
 ## Records
@@ -60,7 +60,7 @@ Dated documents kept as evidence. They describe the project as it was when
 written; do not update them to match today, update the canonical document
 instead.
 
-- [CHANGES-SUMMER-2026.md](CHANGES-SUMMER-2026.md): what landed over the summer.
+- [CHANGES-SUMMER-2026.md](project-records/CHANGES-SUMMER-2026.md): what landed over the summer.
 - [plans/](plans/): the detailed plans behind PROJECT-PLAN.md (GUI refactor,
   desktop zones and events, R6 upgrade).
 - [project-records/](project-records/): progress reports, the planner export,
@@ -73,7 +73,7 @@ instead.
 - When a record changes a current decision, update the canonical document
   and leave the record dated.
 - Only call something archived once it is under `archive/`.
-- Run `python scripts/check_doc_links.py` after moving or renaming a file;
+- Run `python scripts/dev/check_doc_links.py` after moving or renaming a file;
   it lists every relative link and repo path that no longer resolves.
 - ASCII hyphens only: no em or en dashes (`tests/repo/test_no_unicode_dashes.py`
   enforces it).

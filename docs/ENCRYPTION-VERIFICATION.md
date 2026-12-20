@@ -5,7 +5,7 @@ Author: Bloodawn (KheivenD)
 
 ## Why this exists
 
-The unit tests in `tests/test_encryption.py` and `tests/test_encryption_cross_install.py`
+The unit tests in `tests/crypto/test_encryption.py` and `tests/crypto/test_encryption_cross_install.py`
 prove the AES-256-GCM implementation in `src/surveillance/crypto/encryption.py` is correct
 in isolation. This doc records a manual, one-time check of the actual
 end-user scenario: encrypt a real clip on one install of SVCS, move only the
@@ -61,12 +61,12 @@ sha256(clip_decrypted.mp4) = 613fe63f19dc1f6ce7d5f141f8b7d78f8710f9dfb9db8227c86
 The hash matches byte-for-byte. Password-mode and raw-key-mode round trips,
 plus wrong-password and tampered-ciphertext rejection, are additionally
 covered automatically (across a fresh OS process each time, see that file's
-docstring) by `tests/test_encryption_cross_install.py`, which runs in CI on
+docstring) by `tests/crypto/test_encryption_cross_install.py`, which runs in CI on
 every change to this area.
 
 ## Interoperability with software other than SVCS itself
 
-`tests/test_encryption_cross_install.py::test_format_decrypts_with_independent_aes_gcm_primitives`
+`tests/crypto/test_encryption_cross_install.py::test_format_decrypts_with_independent_aes_gcm_primitives`
 reimplements the `.enc` layout (`nonce[12] + salt[16] + tag[16] + ciphertext`,
 PBKDF2-HMAC-SHA256 with 600,000 iterations for password mode) directly
 against `cryptography`'s low-level `AESGCM` primitive, never importing

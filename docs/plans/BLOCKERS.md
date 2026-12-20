@@ -17,7 +17,7 @@ Reconciled against `origin/main` plus the integration branch. Victor's original
 entries (planner 3.14 and 4.9) are kept, with what is now true marked on each.
 
 **Event webhook (planner 4.9).** `src/utils/event_webhook.py`,
-`src/gui/routes/webhook_bp.py` and `tests/test_event_webhook.py` landed, with the
+`src/gui/routes/webhook_bp.py` and `tests/events/test_event_webhook.py` landed, with the
 SSRF guard shared with push (`push_notify`). This closes the "outbound webhook"
 gap in the R4 Phase 3 table below for behavior events and job completion. The
 design record, with a section listing where the code differs from it, is
@@ -26,7 +26,7 @@ design record, with a section listing where the code differs from it, is
 | Item | Severity | Status | Notes |
 |------|----------|--------|-------|
 | DNS rebinding between validation and connect (push AND webhook) | Low | **FIXED on main** | `push_notify.validate_push_url` returns the validated addresses and `push_notify.pin_resolution` pins the connection to them. `push_notify._post` and `event_webhook._post` both use the pair, so the host is resolved once. The shared `check_outbound_url` is not pinned and is only for one-off checks that make no request. |
-| Webhook config routes accepted a device token | Medium | **Being fixed on the integration branch** | `webhook_bp` gates saving the config and the test route on `_require_password_auth()` so a stolen phone token cannot redirect deliveries or make the server send a request. Covered by `tests/test_webhook_routes.py`. |
+| Webhook config routes accepted a device token | Medium | **Being fixed on the integration branch** | `webhook_bp` gates saving the config and the test route on `_require_password_auth()` so a stolen phone token cannot redirect deliveries or make the server send a request. Covered by `tests/server/test_webhook_routes.py`. |
 | `events.jsonl` and the webhook payload persist every key they are given | Low (latent) | Open | `event_log.append_events` does `rec = dict(ev)` and `event_webhook.publish_events` does `payload = dict(ev)`. The allowlist described in the spec does not exist in code yet, so "no PII beyond the class label" holds only because no producer sends extra keys. Fix: one shared `EVENT_FIELDS` in `event_log.py`, applied before writing and before sending. |
 
 **Pentest findings (planner 3.14, 2026-10-03).** From
@@ -36,10 +36,10 @@ non-zero while any check fails.
 
 | Item | Severity | Status | Notes |
 |------|----------|--------|-------|
-| PT-01: a device token can factory-reset, revoking every paired phone | Medium | **FIXED** | `api_setup_reset` in `src/gui/routes/setup_bp.py` calls `tokens_bp._require_password_auth()` first. Tests in `tests/test_reset.py`. |
-| PT-02: no anti-framing or `nosniff` headers (clickjacking past SEC-001) | Medium | **FIXED** | `src/gui/security_headers.py`, installed by `create_app()`, sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. Tests in `tests/test_security_headers.py`. |
-| PT-03: oversized `path` is an unhandled `OSError` 500 | Low | **FIXED** | `library_bp._safe_video` guards both `resolve()` and `p.is_file()`, and returns None for an over long name. Tests in `tests/test_library_safe_video_oserror.py`. |
-| PT-04: no body cap on single-shot `/api/upload` | Low | **FIXED** | `src/gui/app.py` sets `MAX_CONTENT_LENGTH` to 8 GB, the same as the chunked cap, `utils.upload_limits.max_upload_bytes()`. Tests in `tests/test_upload_size_cap.py`; the pentest probe now passes. |
+| PT-01: a device token can factory-reset, revoking every paired phone | Medium | **FIXED** | `api_setup_reset` in `src/gui/routes/setup_bp.py` calls `tokens_bp._require_password_auth()` first. Tests in `tests/server/test_reset.py`. |
+| PT-02: no anti-framing or `nosniff` headers (clickjacking past SEC-001) | Medium | **FIXED** | `src/gui/security_headers.py`, installed by `create_app()`, sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. Tests in `tests/server/test_security_headers.py`. |
+| PT-03: oversized `path` is an unhandled `OSError` 500 | Low | **FIXED** | `library_bp._safe_video` guards both `resolve()` and `p.is_file()`, and returns None for an over long name. Tests in `tests/server/test_library_safe_video_oserror.py`. |
+| PT-04: no body cap on single-shot `/api/upload` | Low | **FIXED** | `src/gui/app.py` sets `MAX_CONTENT_LENGTH` to 8 GB, the same as the chunked cap, `utils.upload_limits.max_upload_bytes()`. Tests in `tests/server/test_upload_size_cap.py`; the pentest probe now passes. |
 | IPv4-mapped IPv6 metadata address accepted as a pipeline `input_source` | Medium | **FIXED (found 2026-10-20)** | `path_safety.is_safe_input_source` checked `ip.is_link_local`, which is `False` for `::ffff:169.254.169.254` on Python 3.11 and 3.12 (changed in 3.13), so the probe saw `POST /api/start` with `http://[::ffff:169.254.169.254]/t` return 200. `is_safe_input_source` now unwraps `ipv4_mapped` first, as `push_notify` does, and also blocks legacy numeric spellings and a trailing dot. The probe check passes again. |
 
 ### R4 Phase 5 - ONNX plate reader: install recipe + maintenance (2026-07-04)
@@ -95,8 +95,8 @@ distribution) is built, but parts are NOT pytest-coverable and need the owner:
 | **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/winget_validate.ps1` |
 
 These are honest gaps, not fake-tested: the manifest is validated structurally
-(`tests/test_winget_manifest.py`) and the script is parse-checked + structurally
-tested (`tests/test_install_script.py`), but the live `winget validate`, the WPF
+(`tests/repo/test_winget_manifest.py`) and the script is parse-checked + structurally
+tested (`tests/repo/test_install_script.py`), but the live `winget validate`, the WPF
 window, and the public submission are owner-run.
 
 **Frozen build verified (2026-06-21).** The PyInstaller bundle was rebuilt for R3
@@ -159,7 +159,7 @@ Suite green (702 passed). Slim installer **SVCS-Setup-2.0.0.dev0.exe = 210 MB**.
   doorbell; busy multi-object → active_scene). NOT a CNN; keep the interface
   swappable. Add a `/api/detect_content` route (or extend presets_bp) returning
   the recommended preset key + the signals - bumps the route guard tests to 50.
-- `tests/test_content_detect.py`: a CDnet surveillance clip → continuous_cctv;
+- `tests/engine/test_content_detect.py`: a CDnet surveillance clip → continuous_cctv;
   provide a tiny synthetic fixture so CI exercises the logic without LFS clips.
 - The CDnet clips are present locally (data/samples/cdnet_mp4/...).
 
@@ -294,7 +294,7 @@ as the run reaches them:
   a guard, because `-sc_threshold 0` silently disables it and that flag already
   exists in `src/gui/services/hls_runner.py`, where it is CORRECT (HLS wants
   evenly sized segments). Copying the HLS argv into the recording encoder would
-  degrade every recording with no error. `tests/test_scene_change_keyframes.py`
+  degrade every recording with no error. `tests/engine/test_scene_change_keyframes.py`
   now pins this, including a negative control proving the test can fail.
 
   **(b) Content-adaptive GOP from the TASK 5.2 motion signal: REFUTED.** The R5

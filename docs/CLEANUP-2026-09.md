@@ -61,7 +61,7 @@ re-exports marked instead of deleted; dead duplicate import blocks left by the
 
 **Dependencies**: `pyproject.toml` + `uv.lock` are the single source.
 `requirements.txt` is generated (`scripts/export_requirements.py`, guarded by
-`tests/test_requirements_export.py`); the setup scripts use `uv sync`.
+`tests/repo/test_requirements_export.py`); the setup scripts use `uv sync`.
 
 **Repo layout and docs**: helper scripts moved from the root into `scripts/`
 (with a README); the abandoned v2 roadmap archived; one release checklist, one

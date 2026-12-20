@@ -96,7 +96,7 @@ Because the container binds `0.0.0.0`, the TASK 4.4 auth policy applies: pass th
 `SVCS_DASHBOARD_USER` / `SVCS_DASHBOARD_PASSWORD` env vars (compose wires them
 through) or the container exits rather than serving an unauthenticated dashboard.
 Terminate TLS at a reverse proxy / ingress for anything past a trusted LAN. The
-artifacts are guarded by `tests/test_docker_artifacts.py` (static checks always;
+artifacts are guarded by `tests/repo/test_docker_artifacts.py` (static checks always;
 a real build+serve test under `SVCS_TEST_DOCKER=1`).
 
 ---

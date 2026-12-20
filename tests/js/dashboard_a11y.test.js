@@ -5,7 +5,7 @@
  * works without a mouse, the section tabs report the current page, and the
  * activity drawer button reports whether it is open. Each script runs in a
  * vm context with a small DOM stand-in, the way the browser loads it.
- * Run through pytest (tests/test_dashboard_a11y.py).
+ * Run through pytest (tests/server/test_dashboard_a11y.py).
  */
 'use strict';
 

@@ -33,7 +33,7 @@ from surveillance.server.services import update_manager
 from surveillance.server.state import _state_lock, _status
 from surveillance.storage.paths import reset_state
 from surveillance.server.routes.tokens_bp import _require_password_auth
-# Re-exported for tests/test_setup.py.
+# Re-exported for tests/server/test_setup.py.
 from surveillance.telemetry.version import APP_VERSION  # noqa: F401
 from surveillance.server.security.auth import password_only
 

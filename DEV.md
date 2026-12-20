@@ -37,7 +37,7 @@ then the Android app turned from a remote control into a real compressor:
   checksums). F-Droid/IzzyOnDroid metadata is ready under
   `mobile/android/fastlane/`.
 - **Cleanup sweep** (Sep 24): see
-  [docs/CLEANUP-2026-09.md](docs/CLEANUP-2026-09.md). Highlights: CI runs
+  [docs/project-records/CLEANUP-2026-09.md](docs/project-records/CLEANUP-2026-09.md). Highlights: CI runs
   again (it had been pointing at a deleted branch) and now covers Android
   too, `requirements.txt` is generated from `uv.lock`, the Windows download
   links and one-line installer work again, the Android `ui/` package is
@@ -75,7 +75,7 @@ The desktop pipeline in one paragraph: background subtraction (MOG2, KNN or
 GMG) finds moving regions, the YOLOv8n detector confirms which ones are people,
 vehicles or animals, and FFmpeg encodes those regions at high quality while the
 static background is compressed hard or dropped, depending on the recording
-mode (0 to 3). Details: [docs/SYSTEM-ARCHITECTURE.md](docs/SYSTEM-ARCHITECTURE.md).
+mode (0 to 3). Details: [docs/architecture/SYSTEM-ARCHITECTURE.md](docs/architecture/SYSTEM-ARCHITECTURE.md).
 
 ## Repo layout
 
@@ -119,13 +119,13 @@ package in editable mode; to run a module directly, use
    `--extra onnx-export`, `--extra crash-reporting`. Do not use
    `--extra plates` in your main environment: it replaces
    `opencv-contrib-python` and breaks background subtraction. Install the
-   plate reader with `scripts/install_plates.ps1` instead.
-3. Check the machine: `bash scripts/check_deps.sh` (Linux/macOS) or
-   `.\scripts\setup_new_pc.ps1` (Windows, also installs what is missing).
+   plate reader with `scripts/dev/install_plates.ps1` instead.
+3. Check the machine: `bash scripts/dev/check_deps.sh` (Linux/macOS) or
+   `.\scripts\dev\setup_new_pc.ps1` (Windows, also installs what is missing).
 
 OpenCV must be the contrib build (`cv2.bgsegm` provides GMG).
 `requirements.txt` is generated from the lock for pip-only users
-(`python scripts/export_requirements.py`); never edit it by hand, and add
+(`python scripts/release/export_requirements.py`); never edit it by hand, and add
 dependencies in `pyproject.toml` followed by `uv lock`.
 
 ### Run
@@ -157,8 +157,8 @@ ENHANCE chip and the pipeline log) falls back to bicubic.
 Fetch every model in one step:
 
 ```bash
-uv run python scripts/download_enhance_models.py          # all 6
-uv run python scripts/download_enhance_models.py espcn edsr   # just these
+uv run python scripts/release/download_enhance_models.py          # all 6
+uv run python scripts/release/download_enhance_models.py espcn edsr   # just these
 ```
 
 Or by hand, into `models/`:
@@ -173,7 +173,7 @@ Or by hand, into `models/`:
 | RealESRNet | `RealESRNet_x4plus.pth` (~64 MB) | [xinntao/Real-ESRGAN releases](https://github.com/xinntao/Real-ESRGAN/releases) | BSD-3-Clause |
 
 All redistributed under their original permissive licenses with attribution
-kept in this table; `scripts/download_enhance_models.py` fetches directly
+kept in this table; `scripts/release/download_enhance_models.py` fetches directly
 from these same upstream URLs, it does not re-host anything.
 
 The script pins each source to a commit or release tag and refuses any file
@@ -213,13 +213,13 @@ uv run pytest                            # full suite (~1,660 tests, a few minut
 uv run pytest tests/security             # auth, CSRF, SQLi, XSS, SSRF, traversal, crypto
 uv run pytest tests/engine/test_encoder_r4.py -q   # one file
 uvx ruff check .                         # pyflakes rules, kept clean (config in pyproject)
-python scripts/check_doc_links.py        # after moving or renaming docs
+python scripts/dev/check_doc_links.py        # after moving or renaming docs
 ```
 
 Skips are expected for things this machine lacks: CDnet clips, a webcam, an
 NVIDIA GPU for NVENC, libvmaf. CI (`.github/workflows/ci.yml`) runs the suite
 on Linux and Windows for every push to `main` and `mobile` and every PR to
-`main`. More: [docs/TESTING.md](docs/TESTING.md).
+`main`. More: [docs/testing/TESTING.md](docs/testing/TESTING.md).
 
 Some tests pin things you might want to move, so check before renaming:
 `tests/server/test_gui_state_reexports.py` pins the private names re-exported from
@@ -232,7 +232,7 @@ PyInstaller hidden imports for modules loaded dynamically.
 
 - **Windows installer:** `installer\build.ps1 -Installer` (PyInstaller, then
   Inno Setup), with `-Edition server|field` and `-Sign`. See
-  [docs/BUILD-AND-RELEASE.md](docs/BUILD-AND-RELEASE.md).
+  [docs/build/BUILD-AND-RELEASE.md](docs/build/BUILD-AND-RELEASE.md).
 - **Linux AppImage:** `installer/build.sh`, also built by the manual
   `AppImage` workflow.
 - **Docker:** `docker compose up --build` (set `SVCS_DASHBOARD_PASSWORD`).
@@ -329,8 +329,8 @@ many tests.
 ## Where to read next
 
 - [docs/README.md](docs/README.md): the map of every document.
-- [docs/SYSTEM-ARCHITECTURE.md](docs/SYSTEM-ARCHITECTURE.md) and
-  [docs/RESEARCH.md](docs/RESEARCH.md): how the desktop system works and why.
+- [docs/architecture/SYSTEM-ARCHITECTURE.md](docs/architecture/SYSTEM-ARCHITECTURE.md) and
+  [docs/research/RESEARCH.md](docs/research/RESEARCH.md): how the desktop system works and why.
 - [mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md](mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md):
   the Android plan.
 - [ROADMAP.md](ROADMAP.md): the team's Fall 2026 semester plan.

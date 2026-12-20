@@ -46,7 +46,7 @@ Beyond the existing core (numpy, pyyaml, tqdm, onnxruntime, opencv-contrib):
   pins that floor, which is HIGHER than core's `>=1.16.0`. Because the install
   is `--no-deps`, this floor is not resolver-enforced. On an env resolved to
   onnxruntime in [1.16, 1.19.2) the OCR loads but the detector silently fails
-  to load (OCR-only mode, no plate detection). `scripts/install_plates.ps1`
+  to load (OCR-only mode, no plate detection). `scripts/dev/install_plates.ps1`
   installs `onnxruntime>=1.19.2` and its `-Verify` reports the detector state;
   `PlateReader.status()` exposes `plate_detector` so the GUI can show it. This
   skew was NOT exercised in the run below (the venv installed a fresh

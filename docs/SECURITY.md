@@ -480,7 +480,7 @@ licensing decision. These items were previously recorded only in
 | Video-ingest and FFmpeg fuzzing | AFL, boofuzz, or equivalent dedicated tooling is not a deterministic unit test | Fuzz upload, watch-folder, thumbnail, and decode paths with malformed media |
 | Live RTSP and ONVIF testing | It requires hardware or a running MediaMTX relay | Exercise discovery, authentication, reconnect, and sustained capture manually |
 | Plate-reader model bundling | Framework licenses do not automatically cover downloaded model weights | Verify each weight license before adding models to a frozen installer |
-| Plate-reader `--no-deps` maintenance | The resolver cannot enforce the OpenCV and ONNX Runtime floors for the optional packages | Run `scripts/install_plates.ps1 -Verify` after every package upgrade |
+| Plate-reader `--no-deps` maintenance | The resolver cannot enforce the OpenCV and ONNX Runtime floors for the optional packages | Run `scripts/dev/install_plates.ps1 -Verify` after every package upgrade |
 
 The manual network-exposure, delete-original, path-confinement, malformed-input,
 and installer checks from `SECURITY-MANUAL-VERIFY.md` remain mandatory evidence

@@ -3,7 +3,7 @@
  *
  * Shared frame and components for the redesigned dashboard tabs (Upload,
  * Library, Auto compress, Metrics, Search, Tools, Encrypt). See section 8 of
- * docs/REDESIGN.md. Everything here is built on the theme tokens declared in
+ * docs/redesign/REDESIGN.md. Everything here is built on the theme tokens declared in
  * index.html (:root and html[data-theme="light"]), so light and dark both work
  * without per tab overrides. Class names start with x- so nothing collides with
  * the older stylesheet.

@@ -10,7 +10,7 @@ from surveillance.telemetry.version import is_newer
 
 ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location(
-    "stamp_release_version", ROOT / "scripts" / "stamp_release_version.py"
+    "stamp_release_version", ROOT / "scripts" / "release" / "stamp_release_version.py"
 )
 stamp_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(stamp_mod)

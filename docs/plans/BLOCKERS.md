@@ -31,7 +31,7 @@ design record, with a section listing where the code differs from it, is
 
 **Pentest findings (planner 3.14, 2026-10-03).** From
 `docs/security/PENTEST-2026-10-03.md`. None is reachable without a credential.
-Re-check with `.\venv\Scripts\python.exe scripts/pentest_probe.py`, which exits
+Re-check with `.\venv\Scripts\python.exe scripts/dev/pentest_probe.py`, which exits
 non-zero while any check fails.
 
 | Item | Severity | Status | Notes |
@@ -50,7 +50,7 @@ ONE env (validated: docs/testing/PLATES-VALIDATION.md). Residual owner/maintenan
 
 | Item | Why | Action |
 |------|-----|--------|
-| `--no-deps` is not resolver-enforced | fast-plate-ocr / open-image-models pin `opencv-python-headless`; we install them with `--no-deps` so the contrib cv2 is used instead. A version bump can change their cv2/numpy expectations without the resolver catching it. | Re-run `scripts/install_plates.ps1 -Verify` after any upgrade of those packages; re-audit their `Requires-Dist`. |
+| `--no-deps` is not resolver-enforced | fast-plate-ocr / open-image-models pin `opencv-python-headless`; we install them with `--no-deps` so the contrib cv2 is used instead. A version bump can change their cv2/numpy expectations without the resolver catching it. | Re-run `scripts/dev/install_plates.ps1 -Verify` after any upgrade of those packages; re-audit their `Requires-Dist`. |
 | Bundling models in the exe | The default ONNX weights download from the Hugging Face hub on first use. Bundling them in the installer needs each model's individual license checked (the frameworks are MIT but weights may differ). | Owner verifies model licenses, then adds the model files to the PyInstaller `datas` + `hiddenimports` (fast_plate_ocr, open_image_models, rich) for an offline-capable plate build. |
 | EasyOCR legacy path | Still supported but requires a separate venv (its opencv-python-headless clobbers contrib). | Documented in pyproject `[plates]`; prefer the ONNX recipe. |
 
@@ -89,10 +89,10 @@ distribution) is built, but parts are NOT pytest-coverable and need the owner:
 
 | Item | Why gated | What's ready | Owner action |
 |------|-----------|--------------|--------------|
-| **winget public submission** | submission is the owner's GitHub action; Microsoft prefers a code-signed installer | `installer/winget/` manifest (3 files), `scripts/winget_validate.ps1`, `docs/releases/winget-submission.md`, structural test green | publish a Release with the asset, run `winget_validate.ps1 -Recompute` to fix the SHA, then `wingetcreate submit` (steps in winget-submission.md) |
-| **winget InstallerSha256** | must match the EXACT released asset | SHA computed against the current `dist/` installer. **STALE as of 2026-07-16:** the manifests now say 2.2.0.dev0 (to match pyproject, which the version-bump commit missed) but the SHA still belongs to the 2.1.0.dev0 asset, since no 2.2.0 installer has been built. The structural test only checks the 64-hex format, so it cannot catch this. | rebuild the installer for the current app, then `pwsh scripts/winget_validate.ps1 -Recompute`, BEFORE any winget submission |
+| **winget public submission** | submission is the owner's GitHub action; Microsoft prefers a code-signed installer | `installer/winget/` manifest (3 files), `scripts/release/winget_validate.ps1`, `docs/releases/winget-submission.md`, structural test green | publish a Release with the asset, run `winget_validate.ps1 -Recompute` to fix the SHA, then `wingetcreate submit` (steps in winget-submission.md) |
+| **winget InstallerSha256** | must match the EXACT released asset | SHA computed against the current `dist/` installer. **STALE as of 2026-07-16:** the manifests now say 2.2.0.dev0 (to match pyproject, which the version-bump commit missed) but the SHA still belongs to the 2.1.0.dev0 asset, since no 2.2.0 installer has been built. The structural test only checks the 64-hex format, so it cannot catch this. | rebuild the installer for the current app, then `pwsh scripts/release/winget_validate.ps1 -Recompute`, BEFORE any winget submission |
 | **Install-SVCS.ps1 GUI** | a WPF window cannot be pytest-tested | script parses, `-DryRun`/`-NoGui` verified, structural test (8) green | run it once on Windows and confirm the window + each component |
-| **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/winget_validate.ps1` |
+| **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/release/winget_validate.ps1` |
 
 These are honest gaps, not fake-tested: the manifest is validated structurally
 (`tests/repo/test_winget_manifest.py`) and the script is parse-checked + structurally
@@ -113,7 +113,7 @@ not rebuilt here; only the frozen bundle was. The winget `InstallerSha256`
 currently reflects the pre-R3 installer and MUST be recomputed against the
 freshly built+published asset: install Inno Setup 6, run
 `. .venv\Scripts\Activate.ps1; installer\build.ps1 -Installer`, then
-`pwsh scripts\winget_validate.ps1 -Recompute`.
+`pwsh scripts\release\winget_validate.ps1 -Recompute`.
 
 ### ✅ AUTONOMOUS RUN COMPLETE - every non-gated task M1 → M5b is done (2026-06-03)
 

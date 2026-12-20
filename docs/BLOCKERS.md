@@ -156,7 +156,7 @@ ONE env (validated: docs/testing/PLATES-VALIDATION.md). Residual owner/maintenan
 
 | Item | Why | Action |
 |------|-----|--------|
-| `--no-deps` is not resolver-enforced | fast-plate-ocr / open-image-models pin `opencv-python-headless`; we install them with `--no-deps` so the contrib cv2 is used instead. A version bump can change their cv2/numpy expectations without the resolver catching it. | Re-run `scripts/install_plates.ps1 -Verify` after any upgrade of those packages; re-audit their `Requires-Dist`. |
+| `--no-deps` is not resolver-enforced | fast-plate-ocr / open-image-models pin `opencv-python-headless`; we install them with `--no-deps` so the contrib cv2 is used instead. A version bump can change their cv2/numpy expectations without the resolver catching it. | Re-run `scripts/dev/install_plates.ps1 -Verify` after any upgrade of those packages; re-audit their `Requires-Dist`. |
 | Bundling models in the exe | The default ONNX weights download from the Hugging Face hub on first use. Bundling them in the installer needs each model's individual license checked (the frameworks are MIT but weights may differ). | Owner verifies model licenses, then adds the model files to the PyInstaller `datas` + `hiddenimports` (fast_plate_ocr, open_image_models, rich) for an offline-capable plate build. |
 | EasyOCR legacy path | Still supported but requires a separate venv (its opencv-python-headless clobbers contrib). | Documented in pyproject `[plates]`; prefer the ONNX recipe. |
 
@@ -181,7 +181,7 @@ cheap Medium/Low findings this session. Genuinely-deferred items:
 | Item | Severity | Why deferred | Proposed approach |
 |------|----------|--------------|-------------------|
 | Dev/notebook dependency CVEs | Medium | `pip-audit` flagged jupyter-server, jupyterlab, mistune, notebook, tornado, bleach, basicsr, idna - all DEV/notebook-only deps, not imported by the runtime app or shipped in the installer. The runtime ones (cryptography, urllib3) were bumped (SEC-008). | Bump the notebook stack in a dedicated `uv lock --upgrade-package` pass when the notebooks are next touched; they are not in the frozen app. |
-| External network penetration test | n/a (process) | A sandboxed code-level pass ran 2026-09-25 in an isolated container (no live network, no production instance touched) and found SEC-017 (see below). A second pass, 2026-10-03, used a repeatable local probe (`scripts/pentest_probe.py`) against the app's own HTTP surface rather than a live LAN bind, and found two more: PT-01 (a device token could factory-reset the server via `/api/setup/reset`) and PT-02 (no anti-framing headers, so a hostile page could iframe the dashboard and ride the browser's cached Basic-Auth credential). Both are fixed - see `docs/security/PENTEST-2026-10-03.md`. A pentest against a real, live-network deployment is still unmet. | Owner runs a pentest against a real deployment before any public/production rollout. |
+| External network penetration test | n/a (process) | A sandboxed code-level pass ran 2026-09-25 in an isolated container (no live network, no production instance touched) and found SEC-017 (see below). A second pass, 2026-10-03, used a repeatable local probe (`scripts/dev/pentest_probe.py`) against the app's own HTTP surface rather than a live LAN bind, and found two more: PT-01 (a device token could factory-reset the server via `/api/setup/reset`) and PT-02 (no anti-framing headers, so a hostile page could iframe the dashboard and ride the browser's cached Basic-Auth credential). Both are fixed - see `docs/security/PENTEST-2026-10-03.md`. A pentest against a real, live-network deployment is still unmet. | Owner runs a pentest against a real deployment before any public/production rollout. |
 | Fuzzing the video-ingest / ffmpeg path | n/a (process) | A real fuzzing campaign (AFL/boofuzz) needs dedicated tooling + time and is not deterministic in CI. | Owner runs a fuzzing pass on the upload/watch-folder/thumbnail path with malformed media corpora. |
 | Live RTSP/ONVIF camera-path testing | n/a (process) | Needs a real camera or a running MediaMTX server; hardware/timing dependent. | Owner exercises the live camera path manually (see `docs/testing/FEATURE-AUDIT.md`). |
 
@@ -209,7 +209,7 @@ auth failed-login lockout, and device-token privilege separation. See
 #### External pentest pass + PT-01/PT-02 fixes (2026-10-03)
 
 Follow-up external-facing pass (planner 3.14), using a repeatable probe script
-(`scripts/pentest_probe.py`) run against the app's own HTTP surface rather
+(`scripts/dev/pentest_probe.py`) run against the app's own HTTP surface rather
 than a live network target. Full write-up: `docs/security/PENTEST-2026-10-03.md`.
 Two findings, both fixed the same day:
 
@@ -231,10 +231,10 @@ distribution) is built, but parts are NOT pytest-coverable and need the owner:
 
 | Item | Why gated | What's ready | Owner action |
 |------|-----------|--------------|--------------|
-| **winget public submission** | submission is the owner's GitHub action; Microsoft prefers a code-signed installer | `installer/winget/` manifest (3 files), `scripts/winget_validate.ps1`, `docs/releases/winget-submission.md`, structural test green | publish a Release with the asset, run `winget_validate.ps1 -Recompute` to fix the SHA, then `wingetcreate submit` (steps in winget-submission.md) |
-| **winget InstallerSha256** | must match the EXACT released asset | SHA computed against the current `dist/` installer. **STALE as of 2026-07-16:** the manifests now say 2.2.0.dev0 (to match pyproject, which the version-bump commit missed) but the SHA still belongs to the 2.1.0.dev0 asset, since no 2.2.0 installer has been built. The structural test only checks the 64-hex format, so it cannot catch this. | rebuild the installer for the current app, then `pwsh scripts/winget_validate.ps1 -Recompute`, BEFORE any winget submission |
+| **winget public submission** | submission is the owner's GitHub action; Microsoft prefers a code-signed installer | `installer/winget/` manifest (3 files), `scripts/release/winget_validate.ps1`, `docs/releases/winget-submission.md`, structural test green | publish a Release with the asset, run `winget_validate.ps1 -Recompute` to fix the SHA, then `wingetcreate submit` (steps in winget-submission.md) |
+| **winget InstallerSha256** | must match the EXACT released asset | SHA computed against the current `dist/` installer. **STALE as of 2026-07-16:** the manifests now say 2.2.0.dev0 (to match pyproject, which the version-bump commit missed) but the SHA still belongs to the 2.1.0.dev0 asset, since no 2.2.0 installer has been built. The structural test only checks the 64-hex format, so it cannot catch this. | rebuild the installer for the current app, then `pwsh scripts/release/winget_validate.ps1 -Recompute`, BEFORE any winget submission |
 | **Install-SVCS.ps1 GUI** | a WPF window cannot be pytest-tested | script parses, `-DryRun`/`-NoGui` verified, structural test (8) green | run it once on Windows and confirm the window + each component |
-| **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/winget_validate.ps1` |
+| **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/release/winget_validate.ps1` |
 
 These are honest gaps, not fake-tested: the manifest is validated structurally
 (`tests/repo/test_winget_manifest.py`) and the script is parse-checked + structurally
@@ -255,7 +255,7 @@ not rebuilt here; only the frozen bundle was. The winget `InstallerSha256`
 currently reflects the pre-R3 installer and MUST be recomputed against the
 freshly built+published asset: install Inno Setup 6, run
 `. .venv\Scripts\Activate.ps1; installer\build.ps1 -Installer`, then
-`pwsh scripts\winget_validate.ps1 -Recompute`.
+`pwsh scripts\release\winget_validate.ps1 -Recompute`.
 
 #### ✅ AUTONOMOUS RUN COMPLETE - every non-gated task M1 → M5b is done (2026-06-03)
 

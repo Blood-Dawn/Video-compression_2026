@@ -2,7 +2,7 @@
 tests/server/test_encryption_routes.py - characterization of /api/keygen, /api/encrypt
 and /api/decrypt, plus a known-answer test of the .enc file format.
 
-Planner 11.8 (docs/ENCRYPTION-CLEANUP-PLAN.md, issue #53), Step 0. The two
+Planner 11.8 (docs/plans/ENCRYPTION-CLEANUP-PLAN.md, issue #53), Step 0. The two
 route handlers are being split into helpers; these tests pin what a caller can
 observe today (every status code, error message, response header and file on
 disk) so the split is provably behavior-preserving.

@@ -56,7 +56,7 @@ PRs are reviewed within 7 days. Smaller PRs get merged faster.
 - Comments explain why, not what
 - No new dependencies without justification in the PR description. Python
   dependencies go in pyproject.toml followed by `uv lock` and
-  `python scripts/export_requirements.py`; never edit requirements.txt by hand
+  `python scripts/release/export_requirements.py`; never edit requirements.txt by hand
 
 ## Branch layout
 
@@ -78,7 +78,7 @@ Some features stay behind optional `pyproject.toml` extras only to keep the
 default install small, not to gate them behind payment:
 
 - The AI plate reader. Recommended: the ONNX reader installed with
-  `scripts/install_plates.ps1` into the main environment. The legacy
+  `scripts/dev/install_plates.ps1` into the main environment. The legacy
   `[plates]` extra (EasyOCR) must only go into a *separate* environment,
   because its OpenCV replaces the core contrib build (see the warning in
   `pyproject.toml`). The dashboard hides the plate-reader controls when no

@@ -1,4 +1,4 @@
-# GENERATED from uv.lock by scripts/export_requirements.py. Do not edit.
+# GENERATED from uv.lock by scripts/release/export_requirements.py. Do not edit.
 #
 # pyproject.toml (dependencies) and uv.lock (exact versions) are the single
 # source of truth. This file exists for tools and people that only speak pip:
@@ -6,7 +6,7 @@
 # Optional extras (torch, enhance, plates, crash-reporting) are not included;
 # use `uv sync --extra <name>` for those.
 #
-# Regenerate after `uv lock`:  python scripts/export_requirements.py
+# Regenerate after `uv lock`:  python scripts/release/export_requirements.py
 
 anyio==4.14.2
 appnope==0.1.4 ; sys_platform == 'darwin'

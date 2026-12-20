@@ -19,7 +19,7 @@ fix needed to cut this release at all.
   (`_align_imgsz_to_model()`), and normalized coordinates are detected
   and rescaled before unletterboxing. This is what was behind Metrics
   showing flat/generic numbers - object class, color, and person/vehicle
-  counts are real data again. See `docs/METRICS-ONNX-DETECTOR-FIX.md`
+  counts are real data again. See `docs/project-records/METRICS-ONNX-DETECTOR-FIX.md`
   for the full root-cause writeup and before/after verification.
 - **Natural-language vehicle search now has real data to search.** The
   Flock-style search (`src/gui/services/nl_query.py`,

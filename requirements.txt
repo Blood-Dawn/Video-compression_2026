@@ -88,7 +88,7 @@ networkx==3.6.1
 notebook==7.6.5
 notebook-shim==0.2.4
 numpy==1.26.4
-onnxruntime==1.26.0
+onnxruntime==1.32.0
 opencv-contrib-python==4.10.0.84
 overrides==7.7.0 ; python_full_version < '3.12'
 packaging==26.1

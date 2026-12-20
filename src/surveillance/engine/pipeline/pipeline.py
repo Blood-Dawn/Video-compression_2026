@@ -470,6 +470,83 @@ def _refreshed_background(clean_background, current_bg_frame, enhancer, upscale)
     return fresh if fresh.shape == current_bg_frame.shape else current_bg_frame
 
 
+def _build_object_filter(object_filter, confidence, use_pose, pose_confidence):
+    """Create the YOLO object filter, or None when it is switched off."""
+    if object_filter is None:
+        # Auto: classify with YOLO whenever the model shipped, so every run
+        # (Start, Auto-compress, Demo) labels people and vehicles for search.
+        object_filter = _yolo_model_available()
+    if not object_filter:
+        return None
+    obj_filter = ObjectFilter(
+        confidence=confidence, device="auto",
+        use_pose=use_pose, pose_confidence=pose_confidence,
+    )
+    if obj_filter.active:
+        log.info(
+            "ObjectFilter active (YOLOv8-nano, conf=%.2f). "
+            "Leaves/shadows/false MOG2 detections will be discarded.",
+            confidence,
+        )
+    else:
+        log.warning(
+            "ObjectFilter requested but ultralytics not available. "
+            "running in pass-through mode (all boxes kept)."
+        )
+    return obj_filter
+
+
+def _build_enhancer(scale, device, model, every_n, max_roi_px, upscale_output):
+    """Create the Enhancer and warn when the requested model is not active."""
+    # model is the user's explicit pick among the real backends plus bicubic.
+    # "bicubic" means bicubic-only (use_nn=False skips loading any model at
+    # all). Any other value asks for real AI upscaling; Enhancer still falls
+    # back to bicubic if that model's package or weights are missing, and we
+    # say so here instead of only logging it as an INFO aside.
+    enhancer = Enhancer(
+        scale=scale,
+        device=None if device == "auto" else device,
+        use_nn=(model != "bicubic"),
+        model=model,
+    )
+    if model != "bicubic" and enhancer.backend == "bicubic":
+        log.warning(
+            "%s was requested but is not active (its package/model "
+            "weights are missing). This run is using plain bicubic "
+            "upscaling instead - see DEV.md -> 'Enhancement Module "
+            "Setup', or run scripts/release/download_enhance_models.py, to "
+            "install the real thing.",
+            model,
+        )
+    log.info(
+        "Enhancement enabled (backend=%s, scale=%d, every_n=%d, max_roi=%dpx, upscale_output=%s). "
+        "ROIs will be enhanced in a background thread.",
+        enhancer.backend, scale, every_n, max_roi_px, upscale_output,
+    )
+    return enhancer
+
+
+def _log_encryption_notice(password, key_file) -> None:
+    if not password and not key_file:
+        log.warning(
+            "encrypt=True but no password or key file provided. "
+            "Segments will not be encrypted until one is supplied."
+        )
+        return
+    log.info("Encryption enabled (AES-256-GCM, %s mode).",
+             "key file" if key_file else "password")
+
+
+def _log_mode2_guards(clean_seconds, clean_frames, post_warmup_frames,
+                      lag_seconds, lag_frames) -> None:
+    log.info("Mode2 clean background guard: %.1fs (%d consecutive frames)",
+             clean_seconds, clean_frames)
+    log.info("Mode2 post-warmup background quarantine: 1.0s (%d frames)",
+             post_warmup_frames)
+    log.info("Mode2 clean background capture lag: %.1fs (%d frames)",
+             lag_seconds, lag_frames)
+
+
 def run_pipeline(
     input_source,
     camera_id: str = "cam_00",
@@ -644,20 +721,9 @@ def run_pipeline(
     if verbose:
         log.info("Verbose logging ON: per-frame progress and per-segment detail.")
     if mode == "mode2":
-        log.info(
-            "Mode2 clean background guard: %.1fs (%d consecutive frames)",
-            mode2_clean_seconds,
-            mode2_clean_frames,
-        )
-        log.info(
-            "Mode2 post-warmup background quarantine: 1.0s (%d frames)",
-            mode2_post_warmup_guard_frames,
-        )
-        log.info(
-            "Mode2 clean background capture lag: %.1fs (%d frames)",
-            mode2_background_lag_seconds,
-            mode2_background_lag_frames,
-        )
+        _log_mode2_guards(mode2_clean_seconds, mode2_clean_frames,
+                          mode2_post_warmup_guard_frames,
+                          mode2_background_lag_seconds, mode2_background_lag_frames)
 
     subtractor = BackgroundSubtractor(method=bg_method)
     # Mode 2/3 do extra per-frame compositing work; ultrafast encoding keeps
@@ -738,27 +804,8 @@ def run_pipeline(
              getattr(encoder, "roi_qp", False), mode)
     initialize_database(db_path)
 
-    obj_filter: ObjectFilter | None = None
-    if object_filter is None:
-        # Auto: classify with YOLO whenever the model shipped, so every run
-        # (Start, Auto-compress, Demo) labels people and vehicles for search.
-        object_filter = _yolo_model_available()
-    if object_filter:
-        obj_filter = ObjectFilter(
-            confidence=filter_confidence, device="auto",
-            use_pose=use_pose_classification, pose_confidence=pose_confidence,
-        )
-        if obj_filter.active:
-            log.info(
-                "ObjectFilter active (YOLOv8-nano, conf=%.2f). "
-                "Leaves/shadows/false MOG2 detections will be discarded.",
-                filter_confidence,
-            )
-        else:
-            log.warning(
-                "ObjectFilter requested but ultralytics not available. "
-                "running in pass-through mode (all boxes kept)."
-            )
+    obj_filter = _build_object_filter(
+        object_filter, filter_confidence, use_pose_classification, pose_confidence)
 
     enhancer: Enhancer | None = None
     _enhance_executor: ThreadPoolExecutor | None = None
@@ -767,49 +814,16 @@ def run_pipeline(
     _last_enhanced_patches = []         # enhanced ROI patches from the last completed pass
     _last_patches_frame = 0             # frame counter when those patches were produced
     if enhance or upscale_output:
-        _enh_device = None if enhance_device == "auto" else enhance_device
-        # enhance_model is the user's explicit pick among the 6 real backends
-        # plus bicubic (see Enhancer.backend / enhancer.py's model registry).
-        # "bicubic" means bicubic-only (use_nn=False skips loading any model
-        # at all, instead of requesting one and quietly running it anyway).
-        # Any other value asks for real AI upscaling; Enhancer still falls
-        # back to bicubic transparently if that model's package/weights
-        # aren't installed, but we check for that below and say so instead
-        # of only logging it as an INFO aside.
-        enhancer = Enhancer(
-            scale=enhance_scale,
-            device=_enh_device,
-            use_nn=(enhance_model != "bicubic"),
-            model=enhance_model,
-        )
-        if enhance_model != "bicubic" and enhancer.backend == "bicubic":
-            log.warning(
-                "%s was requested but is not active (its package/model "
-                "weights are missing). This run is using plain bicubic "
-                "upscaling instead - see DEV.md -> 'Enhancement Module "
-                "Setup', or run scripts/release/download_enhance_models.py, to "
-                "install the real thing.",
-                enhance_model,
-            )
+        enhancer = _build_enhancer(
+            enhance_scale, enhance_device, enhance_model, enhance_every_n,
+            enhance_max_roi_px, upscale_output)
         # One worker thread. Enhancement is a serial CPU task so more workers
         # would fight over cores and slow everything down further.
         if enhance:
             _enhance_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="enhance")
-        log.info(
-            "Enhancement enabled (backend=%s, scale=%d, every_n=%d, max_roi=%dpx, upscale_output=%s). "
-            "ROIs will be enhanced in a background thread.",
-            enhancer.backend, enhance_scale, enhance_every_n, enhance_max_roi_px, upscale_output,
-        )
 
     if encrypt:
-        if not encrypt_password and not encrypt_key_file:
-            log.warning(
-                "encrypt=True but no password or key file provided. "
-                "Segments will not be encrypted until one is supplied."
-            )
-        else:
-            _kmode = "key file" if encrypt_key_file else "password"
-            log.info("Encryption enabled (AES-256-GCM, %s mode).", _kmode)
+        _log_encryption_notice(encrypt_password, encrypt_key_file)
 
     demo_writer: DemoMetadataWriter | None = None
     if demo:

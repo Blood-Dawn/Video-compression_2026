@@ -60,11 +60,11 @@ the same model loaded through `ultralytics`/torch on a real sample clip.
 
 ## Verification
 
-- `tests/test_onnx_detection_parity.py::test_onnx_matches_torch_on_cdnet_clip`
+- `tests/engine/test_onnx_detection_parity.py::test_onnx_matches_torch_on_cdnet_clip`
   (a pre-existing, previously-unnoticed-failing local test) now passes; it
   failed with `class-set parity 0/6` before this fix, confirmed by
   `git stash` + re-run.
-- New `tests/test_onnx_input_shape_and_coords.py` (7 tests, no real weights
+- New `tests/engine/test_onnx_input_shape_and_coords.py` (7 tests, no real weights
   needed, runs in CI) directly covers both bugs with a fake ONNX session.
 - Manual before/after on `data/samples/cdnet_mp4/baseline/baseline_highway.mp4`
   (`run_pipeline(..., object_filter=True, filter_confidence=0.30)`):

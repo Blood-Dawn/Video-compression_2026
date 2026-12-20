@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Mirrors tests/test_network_guidance.py on the Python side.
+ * Mirrors tests/server/test_network_guidance.py on the Python side.
  *
  * NOTE: this test has NEVER BEEN RUN. There is no JDK, Android SDK, or Gradle
  * in the environment where this module was written, so it has not been compiled

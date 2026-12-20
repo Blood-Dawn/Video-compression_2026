@@ -16,7 +16,7 @@ push endpoint. This is held by the design, not by a check that could be
 forgotten: the route has **no input that names a device**. It acts only on
 the device whose token authenticated the request.
 
-23 attack tests in `tests/test_push_endpoint_isolation.py` back this up, each
+23 attack tests in `tests/server/test_push_endpoint_isolation.py` back this up, each
 written as device B going after device A's endpoint. All 23 were refused. To
 show the tests have teeth, two realistic bugs were planted and then removed:
 

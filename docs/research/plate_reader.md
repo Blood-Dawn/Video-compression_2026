@@ -161,7 +161,7 @@ If neither is installed, the API still answers `200 OK` and returns a `warnings`
 
 ## Tests
 
-`tests/test_plate_reader.py` covers:
+`tests/engine/test_plate_reader.py` covers:
 
 - Plate-text normalisation (case, length bounds, punctuation stripping).
 - Verdict scoring (high / medium / low / uncertain decision boundaries).

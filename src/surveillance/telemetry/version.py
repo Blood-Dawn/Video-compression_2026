@@ -26,7 +26,7 @@ import re
 # (2.2.0-beta -> "2.2.1.dev0"). A same-number beta correctly outranks a
 # same-number dev build, so leaving this at the tagged number makes the
 # update check report that release as newer forever.
-# tests/test_version_consistency.py pins this value and trips on the last
+# tests/repo/test_version_consistency.py pins this value and trips on the last
 # published tag.
 APP_VERSION = "3.4.0"
 

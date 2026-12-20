@@ -36,7 +36,7 @@ how a local dev/source checkout (`uv run python run_gui.py`) gets its
   (`float4_e2m1fn`), but the `[enhance]` extra pins `ml_dtypes 0.4.1` via
   `tb-nightly`, and `import onnx` then crashes. 1.16/1.17 export fine.
 
-- **Parity:** `tests/test_onnx_detection_parity.py` asserts the ONNX backend
+- **Parity:** `tests/engine/test_onnx_detection_parity.py` asserts the ONNX backend
   agrees with ultralytics on detection class-sets and counts (within a 1-frame /
   30% tolerance) on `data/samples/cdnet_mp4/baseline/baseline_highway.mp4`. It
   skips cleanly when `yolov8n.onnx` or the clip is absent (e.g. on CI, where the

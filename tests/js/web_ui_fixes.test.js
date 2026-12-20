@@ -3,7 +3,7 @@
  *
  * node --test suite for the S12 to S14 dashboard fixes. Each script runs in a
  * vm context with a small DOM stand-in, the way the browser loads it as a
- * classic script. Run through pytest (tests/test_web_ui_correctness.py).
+ * classic script. Run through pytest (tests/server/test_web_ui_correctness.py).
  */
 'use strict';
 

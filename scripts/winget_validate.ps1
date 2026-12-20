@@ -78,5 +78,5 @@ else {
     Write-Host 'winget not found on PATH.' -ForegroundColor Yellow
     Write-Host 'Install "App Installer" from the Microsoft Store, then re-run,' -ForegroundColor Yellow
     Write-Host "or validate with wingetcreate: wingetcreate validate $WingetDir" -ForegroundColor Yellow
-    Write-Host 'Skipping the live validate step (manifest files were still checked structurally by tests/test_winget_manifest.py).' -ForegroundColor Yellow
+    Write-Host 'Skipping the live validate step (manifest files were still checked structurally by tests/repo/test_winget_manifest.py).' -ForegroundColor Yellow
 }

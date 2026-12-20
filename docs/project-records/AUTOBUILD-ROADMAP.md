@@ -81,7 +81,7 @@ merge and update the planner's percentComplete instead.
 `SVCS-Mobile-0.8.0-beta.apk`. The actual mobile app's
 `mobile/android/app/build.gradle.kts` (on `origin/mobile`) sets
 `versionName = "0.9.0-beta"` / `versionCode = 12`, which matches
-`docs/SYSTEM-ARCHITECTURE.md`'s own statement that "the Android app is at
+`docs/architecture/SYSTEM-ARCHITECTURE.md`'s own statement that "the Android app is at
 version 0.9.0-beta". The release notes' APK filename/version is one release
 behind reality. Fix as part of Milestone 0 (cheap, no code risk) rather than
 carrying a wrong filename into the next real release.
@@ -175,7 +175,7 @@ Nothing in Milestones 1-2 (or the mobile halves of 6-8) can be verified on
 - **Files:** `docs/release-notes-v2.2.0-beta.md`.
 - **Definition of done:** the mobile artifact line reads
   `SVCS-Mobile-0.9.0-beta.apk`, matching `mobile/android/app/build.gradle.kts`
-  `versionName` and `docs/SYSTEM-ARCHITECTURE.md`.
+  `versionName` and `docs/architecture/SYSTEM-ARCHITECTURE.md`.
 - **Dependency:** 0.a. **Size:** S.
 
 ### 0.d - Log the MediaMTX zip-slip/checksum gap in `docs/BLOCKERS.md`
@@ -212,7 +212,7 @@ blocked by `3.1, 3.2`).
 - **Files:** `mobile/android/app/src/main/java/org/svcs/mobile/ui/ServerSettingsViewModel.kt`
   (the `save()` / `onCredentialsSaved` / `sessionEpoch` interaction),
   `data/TokenStore.kt`.
-- **Root cause already identified in `docs/CHANGES-SUMMER-2026.md`** ("What is
+- **Root cause already identified in `docs/project-records/CHANGES-SUMMER-2026.md`** ("What is
   broken right now"): `save()` runs in `viewModelScope` while
   `onCredentialsSaved` bumps `sessionEpoch` and tears that scope down
   mid-write, so the write to `TokenStore` (Keystore-backed DataStore) can be
@@ -473,7 +473,7 @@ parallel with Milestones 1-3.
   the spec for a new `src/utils/event_webhook.py` that reuses that guard
   (same SSRF posture: block cloud metadata hosts, resolve-then-check DNS,
   refuse redirects and embedded credentials - see
-  `docs/SYSTEM-ARCHITECTURE.md` section 5 for the exact guard shape already
+  `docs/architecture/SYSTEM-ARCHITECTURE.md` section 5 for the exact guard shape already
   proven out for ntfy).
 - **Definition of done:** a written spec (doc or detailed PR description)
   naming the function signatures, the timeout, and exactly which checks are
@@ -547,7 +547,7 @@ parallel with Milestones 1-3.
   (and accompanying test) confirms one device cannot register or read
   another device's endpoint - same per-device isolation model as the
   existing bearer-token scheme described in
-  `docs/SYSTEM-ARCHITECTURE.md` section 4.
+  `docs/architecture/SYSTEM-ARCHITECTURE.md` section 4.
 - **Dependency:** none beyond Milestone 0. **Size:** M.
 
 ### 5.h - External pentest and ingest/upload fuzzing (planner 3.14 + 3.15)
@@ -683,7 +683,7 @@ parallel with Milestones 1-3.
 
 ### 8.c - Mobile polish: METRICS tab decision, preview scope, thumbnail policy verification (planner outline, week 9)
 - **Files:** `MetricsScreen.kt`/`MetricsViewModel.kt`, preview/thumbnail
-  handling per `docs/SYSTEM-ARCHITECTURE.md` section 4's stated policy
+  handling per `docs/architecture/SYSTEM-ARCHITECTURE.md` section 4's stated policy
   (thumbnails in-memory only, preview scoped to already-compressed
   mp4/mkv/mov/webm).
 - **Definition of done:** a decision (keep/cut/redesign) on the METRICS tab
@@ -775,6 +775,6 @@ Author: written by an AI planning agent at the request of Kheiven D'Haiti
 `docs/project-records/PLANNER-FALL-2026.md`, `week3.local.json`,
 `docs/BLOCKERS.md`, `docs/plans/BLOCKERS.md`,
 `docs/RELEASE-CHECKLIST.md`, `docs/release-notes-v2.2.0-beta.md`,
-`docs/SYSTEM-ARCHITECTURE.md`, and direct inspection of the code and git
+`docs/architecture/SYSTEM-ARCHITECTURE.md`, and direct inspection of the code and git
 history on `main`, `mobile`, and `app` as of that date. No application code
 was written or modified to produce this document.

@@ -1,5 +1,5 @@
 /*
- * Dialog accessibility for the dashboard overlays (redesign 2026-11, see docs/REDESIGN.md).
+ * Dialog accessibility for the dashboard overlays (redesign 2026-11, see docs/redesign/REDESIGN.md).
  * When one of the overlays below opens: the page behind it becomes inert, focus moves into
  * the dialog, and Escape closes it by clicking its own close button. When it closes, focus
  * returns to whatever opened it. The first-run setup dialog is excluded from Escape because

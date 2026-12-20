@@ -1,10 +1,10 @@
-"""Pure-logic tests for scripts/complexity_ratchet.py (radon is not needed)."""
+"""Pure-logic tests for scripts/dev/complexity_ratchet.py (radon is not needed)."""
 
 import importlib.util
 from pathlib import Path
 
 _SPEC = importlib.util.spec_from_file_location(
-    "complexity_ratchet", Path(__file__).resolve().parents[2] / "scripts" / "complexity_ratchet.py"
+    "complexity_ratchet", Path(__file__).resolve().parents[2] / "scripts" / "dev" / "complexity_ratchet.py"
 )
 ratchet = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(ratchet)

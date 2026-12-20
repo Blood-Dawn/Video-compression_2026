@@ -930,11 +930,11 @@ encoding, denoise, encoder-level ROI, and VMAF measurement. Disk-budget
 auto-purge retention shipped, closing what competitor research had flagged as
 the single biggest gap against other NVR products, off by default and never
 touching original footage. One codebase began producing two builds, Server and
-Field (see `docs/BUILD-AND-RELEASE.md`). The plate reader moved to an
+Field (see `docs/build/BUILD-AND-RELEASE.md`). The plate reader moved to an
 in-process ONNX backend so it ships in one environment rather than clobbering
 OpenCV. Universal multi-vendor format support landed through an FFmpeg decode
 fallback, so vendor containers such as `.dav`, `.g64`, and `.mxf` ingest
-correctly (see `docs/SYSTEM-ARCHITECTURE.md`).
+correctly (see `docs/architecture/SYSTEM-ARCHITECTURE.md`).
 
 **July 16: quality-targeted compression.** Rather than picking a CRF value and
 hoping, the encoder began searching for the smallest file that still met a
@@ -965,7 +965,7 @@ pass that cut the APK from 27.5 MB to 4.39 MB, an events tab with a
 drag-to-draw zone editor, chunked resumable upload from the phone's gallery,
 and finally, at 0.9.0, push notifications that arrive while the app is closed,
 delivered through a self-hosted ntfy topic rather than a third-party push
-service (see `docs/SYSTEM-ARCHITECTURE.md`).
+service (see `docs/architecture/SYSTEM-ARCHITECTURE.md`).
 
 **A test-isolation bug worth recording on its own.** For a stretch of this
 period, every full test run was silently unpairing every phone that had ever
@@ -984,7 +984,7 @@ along with it.
 correctly across an app restart, phone uploads do not survive the app being
 killed mid-transfer, and the mobile app has almost no automated test coverage
 of its own. All three are the stated priorities for the next round of work.
-See `docs/CHANGES-SUMMER-2026.md` for the
+See `docs/project-records/CHANGES-SUMMER-2026.md` for the
 full narrative walkthrough of this period, including the per-round numbers and
 the reading guide by subsystem, and `docs/project-records/2026-08-31-Progress-Report-Grp-16.md`
 for the team's formal weekly report covering the same window.

@@ -8,8 +8,8 @@
 ## How to reproduce
 
 ```
-pwsh scripts/run_tests.ps1        # Windows daily driver (primary)
-scripts/run_tests.sh              # Linux / CI
+pwsh scripts/dev/run_tests.ps1        # Windows daily driver (primary)
+scripts/dev/run_tests.sh              # Linux / CI
 ```
 
 Both sync the environment with the documented extras first, then run `pytest tests/` with the project config (`basetemp=.pytest_tmp`, `--tb=short -ra` from `pyproject.toml`), tee to a timestamped log under `logs/`, and print the summary.
@@ -22,7 +22,7 @@ Both sync the environment with the documented extras first, then run `pytest tes
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260531_204215.log` |
 | Result | **513 passed, 3 skipped, 0 failed, 0 errors** (130 s) |
 | Env | Windows 11, Python 3.11.9, opencv-contrib-python 4.10.0.84, `.venv` |
@@ -35,7 +35,7 @@ The 3 skips are the real-webcam hardware tests (`SVCS_TEST_WEBCAM=1` to run) - i
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_185738.log` |
 | Result | **1226 passed, 4 skipped, 0 failed** (250 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
@@ -60,7 +60,7 @@ reviewed, and green.
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_182046.log` |
 | Result | **1210 passed, 4 skipped, 0 failed** (196 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
@@ -69,7 +69,7 @@ R4 Phase 5 (plate-reader solution, see docs/research/RESEARCH-PLATES.md +
 docs/testing/PLATES-VALIDATION.md) added an in-process ONNX ALPR backend
 (`_FastPlateOcrBackend`: fast-plate-ocr + open-image-models, MIT, torch-free)
 that installs alongside opencv-contrib in ONE env via a `--no-deps` recipe
-(`scripts/install_plates.ps1`) - empirically validated in a throwaway venv. It
+(`scripts/dev/install_plates.ps1`) - empirically validated in a throwaway venv. It
 is auto-selected first and degrades gracefully when absent, so CI needs no OCR
 package. `test_plate_backend_order.py` grew ONNX order + adapter tests (a test
 caught a real bbox-parsing bug). Skips unchanged (3 webcam + 1 opt-in Docker).
@@ -78,7 +78,7 @@ caught a real bbox-parsing bug). Skips unchanged (3 webcam + 1 opt-in Docker).
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_175731.log` |
 | Result | **1202 passed, 4 skipped, 0 failed** (197 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
@@ -97,7 +97,7 @@ holds. Skips unchanged (3 webcam + 1 opt-in Docker build).
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_173148.log` |
 | Result | **1188 passed, 4 skipped, 0 failed** (195 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
@@ -116,7 +116,7 @@ never purged mid-write, inf/nan guards on the policy, and a locked
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_164336.log` |
 | Result | **1163 passed, 4 skipped, 0 failed** (222 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
@@ -136,7 +136,7 @@ on inf/1e999 (would 500), and inert ROI grid aging (`<= 0` never fired; now a
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_013219.log` |
 | Result | **1139 passed, 4 skipped, 0 failed** (216 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
@@ -152,7 +152,7 @@ route guard moved to 71 routes (blueprints stay at 17). Skips unchanged
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Result | **1025 passed, 4 skipped, 0 failed** (~200 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
 
@@ -170,7 +170,7 @@ opt-in Docker build (the live-save test runs when the corpus is present).
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` (syncs `enhance + crash-reporting`, no `plates`; cv2 sanity-checked) |
+| Command | `scripts/dev/run_tests.ps1` (syncs `enhance + crash-reporting`, no `plates`; cv2 sanity-checked) |
 | Timestamp | 2026-05-31 20:02, log `logs/pytest_20260531_200154.log` |
 | Result | **26 failed, 487 passed, 3 skipped, 5 errors** (516 collected, 130 s) |
 | OS / env | Windows 11, Python 3.11.9, opencv-contrib-python 4.10.0.84, `.venv` |
@@ -197,7 +197,7 @@ What the proper provisioning changed vs the stale 2026-05-14 log (48 failed):
 2. **`tests/storage/test_object_type_queries.py`** - `temp_db` fixture now uses `tmp_path` (no system `%TEMP%`, no manual `os.remove`); dropped unused `os`/`tempfile` imports.
 3. **`tests/engine/test_pipeline.py`** - the two mode2 mock encoders' `begin_segment` now absorb `**kwargs` (the `encrypt*` params).
 
-Expected effect: the 6 WinError-32 issues and the 2 mode2 `encrypt` tests go green → ~8 of 31 resolved. **Re-run `scripts/run_tests.ps1` to confirm**, then paste the new summary.
+Expected effect: the 6 WinError-32 issues and the 2 mode2 `encrypt` tests go green → ~8 of 31 resolved. **Re-run `scripts/dev/run_tests.ps1` to confirm**, then paste the new summary.
 
 ### Decisions
 
@@ -209,7 +209,7 @@ Expected effect: the 6 WinError-32 issues and the 2 mode2 `encrypt` tests go gre
 - DB connection-close (`schema.py`): 6 WinError-32 tests.
 - mode2 `encrypt` kwarg mocks: 2 tests.
 - mode2 CRF code bug + mode2/mode3 test assertions (D1): 2 tests.
-- → ~10 of 31 addressed. **Re-run `scripts/run_tests.ps1` to confirm.**
+- → ~10 of 31 addressed. **Re-run `scripts/dev/run_tests.ps1` to confirm.**
 
 Still open after a confirming run: `crash_reporting` (14, real test-isolation), `gui_api` default_output_dir (2, stale) + segments isolation (2), `mode_size_hierarchy` mode3 (3, D2). All mechanical except D2.
 
@@ -259,7 +259,7 @@ Also note `test_gui_api.py::TestApiSegments::test_empty_list_when_no_db` / `test
 
 ## NEW finding (2026-05-31 re-baseline) - OpenCV / easyocr conflict breaks cv2
 
-Running `scripts/run_tests.ps1` with `--extra plates` (the first version of the script) **made things worse, not better**: 8 test files failed at *collection* with `AttributeError: module 'cv2' has no attribute 'createBackgroundSubtractorMOG2'`. Root cause, confirmed:
+Running `scripts/dev/run_tests.ps1` with `--extra plates` (the first version of the script) **made things worse, not better**: 8 test files failed at *collection* with `AttributeError: module 'cv2' has no attribute 'createBackgroundSubtractorMOG2'`. Root cause, confirmed:
 
 - The `[plates]` extra installs **easyocr**, which depends on **`opencv-python-headless`**.
 - The project already resolves **`opencv-python`** (uv.lock pins 4.10.0.84).
@@ -282,7 +282,7 @@ Second, latent issue found while diagnosing:
 
 Order of work, smallest-risk first:
 
-1. **Provision the env** (`scripts/run_tests.ps1` syncs deps). Expected to clear all 26 encryption + 14 crash-reporting failures (Category A) outright. *Re-baseline here and record the new number.*
+1. **Provision the env** (`scripts/dev/run_tests.ps1` syncs deps). Expected to clear all 26 encryption + 14 crash-reporting failures (Category A) outright. *Re-baseline here and record the new number.*
 2. **Gate optional-dep tests** with `importorskip` so a casual checkout (no `[crash-reporting]`) skips rather than fails.
 3. **Fix the Windows handle leaks** (Category B): close SQLite connections in fixtures; route stray `tempfile` usage through `tmp_path`. ~6 tests.
 4. **Update the stale tests** (Category C): output-dir resolution order, the `encrypt` kwarg on the mock encoder, the test-isolation DB path. ~6 tests. For the `veryfast`→`ultrafast` preset: **ask first** whether the change was intentional before editing the assertion.

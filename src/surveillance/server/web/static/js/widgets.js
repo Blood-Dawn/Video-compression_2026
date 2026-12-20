@@ -1,5 +1,5 @@
 /*
- * Keyboard and screen reader support for two custom controls (redesign 2026-11, see docs/REDESIGN.md).
+ * Keyboard and screen reader support for two custom controls (redesign 2026-11, see docs/redesign/REDESIGN.md).
  *
  * 1. The four mode cards (.preset-card) are a radio group: one tab stop, arrow keys move the
  *    choice, Space or Enter picks it. State comes from the existing "selected" class, so the

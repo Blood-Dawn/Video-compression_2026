@@ -27,7 +27,7 @@ A real, separately-uv-sync'd worktree (a genuinely distinct install, its
 own venv and dependency resolution) was also run manually for this same
 round trip against a real sample clip; that is not automated here since it
 depends on a sibling checkout that will not exist in CI, but the result is
-recorded in docs/ENCRYPTION-VERIFICATION.md.
+recorded in docs/security/ENCRYPTION-VERIFICATION.md.
 
 Author: Bloodawn (KheivenD), 2026-09-30 (encryption portability verification).
 """

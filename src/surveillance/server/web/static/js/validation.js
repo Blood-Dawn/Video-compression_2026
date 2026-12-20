@@ -1,5 +1,5 @@
 /*
- * Accessible validation state (redesign 2026-11, see docs/REDESIGN.md).
+ * Accessible validation state (redesign 2026-11, see docs/redesign/REDESIGN.md).
  * The browser's :user-invalid styling does not set aria-invalid on its own. This keeps the
  * two in step, and only after the user has interacted with the field, so a screen reader
  * does not announce an error the moment someone tabs into an empty required field.

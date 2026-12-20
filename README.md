@@ -54,7 +54,7 @@ than standard compression, on an ordinary PC with no GPU.
 
 The dashboard runs locally at `http://localhost:5000` and stays on this
 machine unless you bind it to the network with a password. How it all fits
-together: [docs/SYSTEM-ARCHITECTURE.md](docs/SYSTEM-ARCHITECTURE.md).
+together: [docs/architecture/SYSTEM-ARCHITECTURE.md](docs/architecture/SYSTEM-ARCHITECTURE.md).
 
 ## The Android app
 

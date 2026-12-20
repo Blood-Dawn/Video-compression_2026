@@ -656,5 +656,5 @@ cited inline above; full source lists per topic:
 
 ## 3.0 dev addendum (2026-11-24)
 
-Encrypted clip playback and the storage cap notification are scoped in docs/ANDROID-3.0-SCOPE.md.
+Encrypted clip playback and the storage cap notification are scoped in docs/plans/ANDROID-3.0-SCOPE.md.
 

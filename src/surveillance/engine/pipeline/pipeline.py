@@ -787,7 +787,7 @@ def run_pipeline(
                 "%s was requested but is not active (its package/model "
                 "weights are missing). This run is using plain bicubic "
                 "upscaling instead - see DEV.md -> 'Enhancement Module "
-                "Setup', or run scripts/download_enhance_models.py, to "
+                "Setup', or run scripts/release/download_enhance_models.py, to "
                 "install the real thing.",
                 enhance_model,
             )

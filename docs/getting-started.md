@@ -31,7 +31,7 @@ produces the ONNX detector weights, which are not committed to the repo (see
 `docs/build/onnx-models.md`). Rebuilds after that are fast again since Docker
 caches that step.
 
-See [`BUILD-AND-RELEASE.md`](BUILD-AND-RELEASE.md).
+See [`BUILD-AND-RELEASE.md`](build/BUILD-AND-RELEASE.md).
 
 **From source**
 ```bash
@@ -55,7 +55,7 @@ You can feed SVCS three ways - pick whichever matches your setup:
 - **A single file**, by dropping it into `data/` and selecting it in the
   dashboard.
 
-See [`SYSTEM-ARCHITECTURE.md`](SYSTEM-ARCHITECTURE.md) for the full per-camera guide,
+See [`SYSTEM-ARCHITECTURE.md`](architecture/SYSTEM-ARCHITECTURE.md) for the full per-camera guide,
 including cloud-locked cameras (Ring/Nest/Arlo).
 
 ---
@@ -79,9 +79,9 @@ setup. Original files are never modified.
 
 ## 4. Where to go next
 
-- **Cameras:** [`SYSTEM-ARCHITECTURE.md`](SYSTEM-ARCHITECTURE.md) - RTSP/ONVIF,
+- **Cameras:** [`SYSTEM-ARCHITECTURE.md`](architecture/SYSTEM-ARCHITECTURE.md) - RTSP/ONVIF,
   watch-folder profiles, and the bridge path for cloud-locked cameras.
-- **Server deployment & auth:** [`BUILD-AND-RELEASE.md`](BUILD-AND-RELEASE.md).
+- **Server deployment & auth:** [`BUILD-AND-RELEASE.md`](build/BUILD-AND-RELEASE.md).
 - **Privacy:** usage stats are **off by default** and never include footage,
   filenames, or paths - opt in from the first-run banner if you'd like to help.
 

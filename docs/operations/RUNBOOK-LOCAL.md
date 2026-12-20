@@ -112,7 +112,7 @@ restart, so a re-pair can silently revert. See the project note on it.
 ## 5. Run the tests
 
 ```powershell
-pwsh scripts/run_tests.ps1
+pwsh scripts/dev/run_tests.ps1
 ```
 
 Or a targeted run. Always give a UNIQUE basetemp: two runs sharing one corrupt

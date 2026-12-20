@@ -3,7 +3,7 @@
 **Author:** Jorge Sanchez
 **Date:** April 11, 2026
 **Branch:** feature/benchmarking-milestone2
-**Test:** `tests/test_pipeline_stress.py`
+**Test:** `tests/engine/test_pipeline_stress.py`
 
 ---
 
@@ -17,7 +17,7 @@ A 1-hour simulated footage stress test was run against the pipeline using a loop
 
 | Parameter | Value |
 |---|---|
-| Test script | `tests/test_pipeline_stress.py` |
+| Test script | `tests/engine/test_pipeline_stress.py` |
 | Simulated duration | 1 hour (3,600 seconds) |
 | Source | Looped test clip (CDnet baseline scene) |
 | Resolution | 320x240 (CDnet standard) |
@@ -113,4 +113,4 @@ A 1-hour simulated footage stress test was run against the pipeline using a loop
 
 - The 30% foreground activity rate is a conservative estimate for a base-entry surveillance camera. In practice, overnight hours will have lower activity, pushing the effective compression ratio higher.
 - CDnet resolution (320x240) underestimates storage for real 1080p deployments. A 1080p stream produces approximately 9x more raw pixels. However, H.264 compression efficiency also scales with resolution, so the compression ratio advantage is expected to hold.
-- Full stress test output available in `tests/test_pipeline_stress.py`.
+- Full stress test output available in `tests/engine/test_pipeline_stress.py`.

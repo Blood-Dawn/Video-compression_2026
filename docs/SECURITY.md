@@ -161,7 +161,7 @@ actually does. Read this as the description of record.
   transient read error (an antivirus scanner or sync client holding the file on
   Windows) turned into a write containing only the new token, unpairing every
   other device with no error anywhere. Reproduced in
-  `tests/test_device_tokens_durability.py`. Verification stays lenient so one
+  `tests/server/test_device_tokens_durability.py`. Verification stays lenient so one
   corrupt record cannot lock out every other device, but it skips the
   `last_used_at` touch when records were dropped.
 * **Bind-exposure warning** (`bind_exposure_warning`, M0.8). Any bind that is not

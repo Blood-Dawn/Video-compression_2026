@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit
  * Shape of GET /api/capabilities.
  *
  * The server side of this contract is pinned by
- * `tests/test_mobile_client_contract.py`, which asserts every field read here
+ * `tests/server/test_mobile_client_contract.py`, which asserts every field read here
  * is present. A rename on the server breaks the app on a user's phone where it
  * cannot be hot-fixed, so it must fail in the Python suite first.
  *

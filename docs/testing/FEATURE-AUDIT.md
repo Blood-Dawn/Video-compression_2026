@@ -2,7 +2,7 @@
 
 Date: 2026-06-05. Branch `app`, version 2.1.0.dev0. Method: live server on
 127.0.0.1, exercised through the Preview MCP (browser) and direct API calls
-against the running app, plus the automated `tests/test_end_to_end_smoke.py`
+against the running app, plus the automated `tests/server/test_end_to_end_smoke.py`
 (every read-only route returns non-5xx JSON). A real compression was run on a
 generated 4 s clip and its output validated with ffprobe.
 
@@ -19,7 +19,7 @@ FOLLOW-UP = tracked below / in another task.
 | CRF / codec / verbose controls | Browser: inputs present; sent to `/api/start` | PASS | `crf-input`, `codec-select`, `verbose-toggle` all present and wired. |
 | START a real compress (mode0) | API: POST `/api/start` on a 4 s clip, poll `/api/status` | PASS | Finished; status returned to not-running. |
 | Output segment appears | API: `/api/segments` + on disk + ffprobe | PASS | `outputs/audit/audit_*.mp4` written; ffprobe reports `h264 320x240` (mode0 = H.264 per TASK 1.6). |
-| Per-mode codec | ffprobe on output | PASS | mode0 produced H.264. Full per-mode matrix proven by `tests/test_real_videos.py` (R2.2). |
+| Per-mode codec | ffprobe on output | PASS | mode0 produced H.264. Full per-mode matrix proven by `tests/engine/test_real_videos.py` (R2.2). |
 | Verbose logging | API: compress with `verbose:true`; unit test | PASS | Adds per-frame/per-segment detail (FIX 7); `test_verbose_logging.py` asserts more records. |
 | METRICS: system metrics + per-mode CPU | API: `/api/system_metrics` | PASS | `cpu_pct` live; `mode_avgs` present (historical flagged, FIX 2). |
 | METRICS: segments table | API: `/api/segments` | PASS | Populates after a run. |
@@ -34,7 +34,7 @@ FOLLOW-UP = tracked below / in another task.
 | Dependency status | API: `/api/setup/dependencies` | PASS | ffmpeg, ffprobe, mediamtx, onnx_model all resolve. |
 | Factory reset | API: POST `/api/setup/reset` | PASS | Clears state, returns to first-run (FIX 2). |
 | LIBRARY: tab + grid + detail + compress | Browser + API | FIXED in R2.3 | The tab, thumbnails, detail player, and compress-this all work when pointed at a folder with videos; the default folder is the (empty) output dir, so it showed "No videos" and looked broken. R2.3 adds a Browse folder picker, search, filters, a clear empty state, and persists the last folder. |
-| Read-only API surface (28 routes) | `tests/test_end_to_end_smoke.py` | PASS | No route 5xxs on a clean install. |
+| Read-only API surface (28 routes) | `tests/server/test_end_to_end_smoke.py` | PASS | No route 5xxs on a clean install. |
 
 ## Findings and fixes
 
@@ -57,12 +57,12 @@ FOLLOW-UP = tracked below / in another task.
   folder picker); the Library in R2.3 offers both a native folder dialog and a
   typed path so remote/Docker users can still point at a folder.
 - Real per-mode/per-codec proof on real footage is the job of
-  `tests/test_real_videos.py` (R2.2); it runs the CDnet corpus through every mode
+  `tests/engine/test_real_videos.py` (R2.2); it runs the CDnet corpus through every mode
   and asserts valid + smaller + correct codec.
 
 ## Real-video integration test (R2.2)
 
-`tests/test_real_videos.py` runs the real pipeline on the CDnet clips in
+`tests/engine/test_real_videos.py` runs the real pipeline on the CDnet clips in
 `data/samples/cdnet_mp4` (or set `SVCS_TEST_VIDEO_DIR` to point at any folder of
 clips). It picks one clip per scene-type subfolder, trims a short window from
 each to keep runtime bounded, and runs every clip through every mode, asserting
@@ -71,7 +71,7 @@ uncompressed size, and uses the correct per-mode codec (mode0/1 = H.264,
 mode2/3 = AV1). It SKIPS cleanly when no clips are present (the corpus is
 git-LFS, absent on CI).
 
-Run `uv run --no-sync pytest tests/test_real_videos.py -s` to see real
+Run `uv run --no-sync pytest tests/engine/test_real_videos.py -s` to see real
 compression ratios per clip and mode, and confirm each mode + codec works on
 real footage. A sample run (8 scene types, 3 s window) validated 29 segments in
 ~21 s, with ratios versus raw ranging from ~65x (busy PTZ pan, mode1) to
@@ -81,7 +81,7 @@ Tune breadth with `SVCS_TEST_VIDEO_MAX` and the window with
 
 ## Auto-compress live-save tests (R3.1e)
 
-`tests/test_autocompress.py` covers the auto-compress engine. The CI-safe,
+`tests/server/test_autocompress.py` covers the auto-compress engine. The CI-safe,
 deterministic core is the watched-folder simulation: a recorder "saving" a file
 into the watched folder is exactly the trigger, so the tests copy/write a clip
 into a temp folder and assert the daemon compresses it.

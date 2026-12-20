@@ -208,7 +208,7 @@ suite - scope not justified given the timeline.
 ### Decision criteria for codec change
 
 Any codec change must pass:
-- All 14 `tests/test_data_integrity.py` tests (foreground MAE ≤ 3.0, zero loss events)
+- All 14 `tests/engine/test_data_integrity.py` tests (foreground MAE ≤ 3.0, zero loss events)
 - CDnet F-measure regression test on ≥10 representative scenes
 - Real-time encode gate: ≥ 25 fps at 720p on the target COTS hardware
 - NDAA / legal clearance from sponsor

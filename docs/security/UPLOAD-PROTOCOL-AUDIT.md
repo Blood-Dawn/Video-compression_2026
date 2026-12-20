@@ -67,7 +67,7 @@ All three in `src/surveillance/server/routes/ingest_bp.py`:
 
 ## Tests
 
-`tests/test_chunked_upload.py` gained two regression tests (all 10 in that
+`tests/server/test_chunked_upload.py` gained two regression tests (all 10 in that
 file pass, plus the pre-existing 28 in `test_mobile_client_contract.py` and
 `tests/security/test_ingest_filename_normalization.py`):
 

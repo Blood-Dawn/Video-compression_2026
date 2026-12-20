@@ -164,7 +164,7 @@ Medium term (post-capstone / M4 planning):
    a smaller JPEG alternative with better PSNR. Roughly 0.3 fps encode is acceptable for single
    frames.
 
-Any codec change must pass: all 14 `tests/test_data_integrity.py` tests (foreground MAE at or
+Any codec change must pass: all 14 `tests/engine/test_data_integrity.py` tests (foreground MAE at or
 below 3.0, zero loss events); a CDnet F-measure regression test on 10 or more representative
 scenes; a real-time encode gate of 25 fps or better at 720p on target COTS hardware; and NDAA /
 legal clearance from the sponsor.
@@ -282,7 +282,7 @@ Additional references collected but not discussed above:
 ### 1.7 Mode size hierarchy: honest findings
 
 Added 2026-05-02 after the question "each mode should lower file size incrementally, like
-mode 3 < mode 2 < mode 1 < mode 0". `tests/test_mode_size_hierarchy.py` runs the real pipeline
+mode 3 < mode 2 < mode 1 < mode 0". `tests/engine/test_mode_size_hierarchy.py` runs the real pipeline
 end to end across all four modes and prints measured bytes.
 
 > **Update 2026-05-31 (M0 TASK 0.3): the design changed and the numbers below are historical.**
@@ -371,7 +371,7 @@ area at 1080p, Mode 3 sparse is consistently 5 to 20x smaller than Mode 0 becaus
   objects. Loss condition: small frames with many objects (per-file container overhead dominates)
   or very short segments.
 
-**What the tests do assert.** `tests/test_mode_size_hierarchy.py` enforces only invariants that
+**What the tests do assert.** `tests/engine/test_mode_size_hierarchy.py` enforces only invariants that
 hold across all reasonable scenes: every mode runs end to end without raising; every mode produces
 output smaller than the uncompressed raw bytes; Mode 3 produces a sparse directory with
 `manifest.json` plus at least one `object_*.mp4`; every produced `.mp4` is decodable by OpenCV
@@ -1036,7 +1036,7 @@ If neither is installed the API still answers `200 OK` and returns a `warnings` 
 package to install. SR still runs (Real-ESRGAN bicubic fallback) so the operator can at least see an
 upscaled clip.
 
-`tests/test_plate_reader.py` covers plate-text normalisation (case, length bounds, punctuation
+`tests/engine/test_plate_reader.py` covers plate-text normalisation (case, length bounds, punctuation
 stripping); verdict scoring decision boundaries; pipeline plumbing on a synthetic .mp4 with a stub
 OCR backend (no PaddleOCR install needed for CI); consensus voting picking the repeated read;
 low-confidence reads being dropped before voting; `min_consensus_votes` filtering singleton reads;
@@ -1548,7 +1548,7 @@ superseded by the later mode settings described in section 1.
 
 ### 11.3 One-hour pipeline stress test
 
-Source: `stress_test_results.md`, `tests/test_pipeline_stress.py`. The test
+Source: `stress_test_results.md`, `tests/engine/test_pipeline_stress.py`. The test
 looped a 320x240 CDnet baseline clip for one simulated hour at 30 fps, using
 60-second segments, MOG2 `varThreshold=16`, foreground CRF 18, background CRF
 45, a standard x86 CPU, and Python `tracemalloc`.

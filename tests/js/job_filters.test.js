@@ -4,7 +4,7 @@
  * node --test suite for src/surveillance/server/web/static/js/job_filters.js (the pure filter and
  * sort logic behind the Recent Jobs list). Run directly with
  *   node --test tests/js
- * or through pytest (tests/test_job_filters_js.py runs it when node exists).
+ * or through pytest (tests/server/test_job_filters_js.py runs it when node exists).
  *
  * Author: Bloodawn (KheivenD), 2026-12-06 (Recent Jobs filter and sort).
  */

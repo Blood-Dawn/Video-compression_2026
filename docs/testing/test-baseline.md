@@ -194,8 +194,8 @@ What the proper provisioning changed vs the stale 2026-05-14 log (48 failed):
 ### Fixes applied this session (TASK 0.3, partial)
 
 1. **`src/surveillance/storage/db/schema.py` - `get_connection()` now closes connections.** Converted to a `@contextmanager` that commits on success, rolls back on error, and closes in `finally`. Root-cause fix for all 6 `WinError 32` failures *and* a real production connection leak. All 22 call sites already use `with get_connection(...)`, so no caller changes needed. **Verify by re-running the suite.**
-2. **`tests/test_object_type_queries.py`** - `temp_db` fixture now uses `tmp_path` (no system `%TEMP%`, no manual `os.remove`); dropped unused `os`/`tempfile` imports.
-3. **`tests/test_pipeline.py`** - the two mode2 mock encoders' `begin_segment` now absorb `**kwargs` (the `encrypt*` params).
+2. **`tests/storage/test_object_type_queries.py`** - `temp_db` fixture now uses `tmp_path` (no system `%TEMP%`, no manual `os.remove`); dropped unused `os`/`tempfile` imports.
+3. **`tests/engine/test_pipeline.py`** - the two mode2 mock encoders' `begin_segment` now absorb `**kwargs` (the `encrypt*` params).
 
 Expected effect: the 6 WinError-32 issues and the 2 mode2 `encrypt` tests go green → ~8 of 31 resolved. **Re-run `scripts/run_tests.ps1` to confirm**, then paste the new summary.
 

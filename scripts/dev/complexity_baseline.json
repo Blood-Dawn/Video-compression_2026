@@ -8,7 +8,7 @@
   "src/surveillance/engine/enhancement/plate_reader.py::PlateReader.read_plates_from_video": 21,
   "src/surveillance/engine/motion/tuning_experiment.py::main": 23,
   "src/surveillance/engine/pipeline/content_detect.py::analyze_video": 23,
-  "src/surveillance/engine/pipeline/pipeline.py::run_pipeline": 129,
+  "src/surveillance/engine/pipeline/pipeline.py::run_pipeline": 74,
   "src/surveillance/events/push_notify.py::_check_url": 20,
   "src/surveillance/events/track_events.py::EventEngine.step": 20,
   "src/surveillance/events/zones_config.py::save_camera_config": 18,

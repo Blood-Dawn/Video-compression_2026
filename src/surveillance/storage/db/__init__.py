@@ -36,22 +36,12 @@ Author: Bloodawn (KheivenD), 2026-05-14 (audit split).
 from __future__ import annotations
 
 
-# ── Shared constants ──────────────────────────────────────────────────────
-# Default database filename. Override via the db_path argument on every
-# function so callers are always explicit. This constant exists only for
-# backward compatibility; new code should pass db_path explicitly.
-DB_NAME = "metadata.db"
-
-# Type alias for a row returned from the segments table.
-# (id, timestamp, camera_id, target_detected, roi_count, file_size,
-#  duration, file_path, object_type) + the v2 enhanced-metadata columns
-# are appended on the right; we keep the alias narrow for callers that
-# only consume the legacy columns.
-SegmentRow = tuple[int, str, str, int, int, int, float, str, str]
+# DB_NAME and SegmentRow live in ``models`` so that schema and queries can
+# import them without importing this package back (an import cycle).
+from surveillance.storage.db.models import DB_NAME, SegmentRow  # noqa: E402,F401
 
 
 # ── Public re-exports ─────────────────────────────────────────────────────
-# Import order matters: schema first (queries depends on get_connection).
 from surveillance.storage.db.schema import get_connection, initialize_database  # noqa: E402
 from surveillance.storage.db.queries import (  # noqa: E402
     insert_segment,

@@ -308,6 +308,27 @@ def purge_once(output_dir: str, policy: dict | None = None,
     return summary
 
 
+def _preview_by_age(stats, cutoff: float, gone: set, out: dict) -> None:
+    for p, size, mtime in stats:
+        if mtime < cutoff:
+            gone.add(p)
+            out["by_age"] += 1
+            out["bytes"] += size
+
+
+def _preview_by_size(stats, budget: float, gone: set, out: dict) -> None:
+    """Oldest-first, among files not already chosen, until under the budget."""
+    rest = [(p, s) for (p, s, _m) in stats if p not in gone]
+    total = sum(s for _, s in rest)
+    for p, s in rest:
+        if total <= budget:
+            break
+        gone.add(p)
+        out["by_size"] += 1
+        out["bytes"] += s
+        total -= s
+
+
 def preview_purge(output_dir: str, policy: dict | None = None, now: float | None = None) -> dict:
     """What a purge would delete right now, without deleting anything.
 
@@ -331,23 +352,9 @@ def preview_purge(output_dir: str, policy: dict | None = None, now: float | None
         stats = _purge_candidates(comp_dir, now)
         gone = set()
         if max_age_days > 0:
-            cutoff = now - max_age_days * 86400
-            for p, size, mtime in stats:
-                if mtime < cutoff:
-                    gone.add(p)
-                    out["by_age"] += 1
-                    out["bytes"] += size
+            _preview_by_age(stats, now - max_age_days * 86400, gone, out)
         if max_total_gb > 0 and pol.get("on_full", "delete_oldest") == "delete_oldest":
-            rest = [(p, s) for (p, s, _m) in stats if p not in gone]
-            total = sum(s for _, s in rest)
-            budget = max_total_gb * _GB
-            for p, s in rest:
-                if total <= budget:
-                    break
-                gone.add(p)
-                out["by_size"] += 1
-                out["bytes"] += s
-                total -= s
+            _preview_by_size(stats, max_total_gb * _GB, gone, out)
         out["count"] = len(gone)
     except Exception as exc:  # noqa: BLE001
         log.debug("Retention preview failed: %s", exc)

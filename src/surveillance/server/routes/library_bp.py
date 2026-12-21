@@ -460,6 +460,19 @@ def api_library_set_folder():
     return jsonify({"ok": True, "folder": str(folder)})
 
 
+def _lower_arg(name: str, default: str = "") -> str:
+    """A query parameter, stripped and lower-cased; empty falls back to default."""
+    return (request.args.get(name, default) or default).strip().lower()
+
+
+def _filter_by_label_and_mode(items: list, label: str, mode: str) -> list:
+    if label:
+        items = [i for i in items if label in i["labels"]]
+    if mode:
+        items = [i for i in items if i["mode"] == mode]
+    return items
+
+
 @library_bp.route("/api/library/videos", methods=["GET"])
 def api_library_videos():
     """List videos in a folder, with search / filters / sort, paginated.
@@ -480,14 +493,13 @@ def api_library_videos():
     folder is remembered so the Library reopens where the user left off.
     """
     folder = _resolve_folder(request.args.get("folder", ""))
-    q = (request.args.get("q", "") or "").strip().lower()
-    ext_raw = (request.args.get("ext", "") or "").strip().lower()
-    allowed_exts = _parse_ext_filter(ext_raw)
+    q = _lower_arg("q")
+    allowed_exts = _parse_ext_filter(_lower_arg("ext"))
     min_size = _int_arg("min_size")
     max_size = _int_arg("max_size")
-    sort = (request.args.get("sort", "date") or "date").strip().lower()
-    order = (request.args.get("order", "desc") or "desc").strip().lower()
-    kind = (request.args.get("kind", "all") or "all").strip().lower()
+    sort = _lower_arg("sort", "date")
+    order = _lower_arg("order", "desc")
+    kind = _lower_arg("kind", "all")
     if kind not in ("all", "original", "compressed"):
         kind = "all"
     page = max(1, _int_arg("page", 1))
@@ -499,9 +511,9 @@ def api_library_videos():
 
     # Recurse by default so a parent folder finds nested clips (the walk is
     # capped). ``recursive=0`` lists the top level only.
-    recursive = (request.args.get("recursive", "1") or "1").strip() not in ("0", "false", "no")
+    recursive = _lower_arg("recursive", "1") not in ("0", "false", "no")
     # refresh=1 forces a rebuild past the cache TTL.
-    force = (request.args.get("refresh", "") or "").strip() in ("1", "true", "yes")
+    force = _lower_arg("refresh") in ("1", "true", "yes")
 
     listing = _cached_listing(folder, recursive, force=force)
     all_items = listing["items"]
@@ -517,15 +529,11 @@ def api_library_videos():
     # Detected labels (person, vehicle ...) and the mode that made each clip.
     # label / mode are optional filters; without them only the page shown is
     # looked up.
-    label_f = (request.args.get("label", "") or "").strip().lower()
-    mode_f = (request.args.get("mode", "") or "").strip().lower()
+    label_f = _lower_arg("label")
+    mode_f = _lower_arg("mode")
     from surveillance.server.services import library_labels as _ll
     if label_f or mode_f:
-        items = _ll.attach(items)
-        if label_f:
-            items = [i for i in items if label_f in i["labels"]]
-        if mode_f:
-            items = [i for i in items if i["mode"] == mode_f]
+        items = _filter_by_label_and_mode(_ll.attach(items), label_f, mode_f)
 
     total = len(items)
     start = (page - 1) * page_size
@@ -542,6 +550,24 @@ def api_library_videos():
         "recursive": recursive, "truncated": truncated,
         "videos": page_items,
     })
+
+
+def _scan_dir_entries(base: Path):
+    """(subdirectories, count of video files) directly inside ``base``."""
+    dirs = []
+    video_count = 0
+    # scandir answers is_dir()/is_file() without a stat per entry.
+    with os.scandir(base) as it:
+        entries = sorted(it, key=lambda e: e.name.lower())
+    for entry in entries:
+        try:
+            if entry.is_dir():
+                dirs.append({"name": entry.name, "path": entry.path})
+            elif entry.is_file() and _suffix(entry.name) in VIDEO_EXTS:
+                video_count += 1
+        except OSError:
+            continue
+    return dirs, video_count
 
 
 @library_bp.route("/api/library/list_dirs", methods=["GET"])
@@ -576,22 +602,10 @@ def api_library_list_dirs():
     if not base.is_dir():
         return jsonify({"error": "not a directory", "path": str(base)}), 400
 
-    dirs = []
-    video_count = 0
-    # scandir answers is_dir()/is_file() without a stat per entry.
     try:
-        with os.scandir(base) as it:
-            entries = sorted(it, key=lambda e: e.name.lower())
+        dirs, video_count = _scan_dir_entries(base)
     except OSError as exc:
         return jsonify({"error": str(exc), "path": str(base)}), 200
-    for entry in entries:
-        try:
-            if entry.is_dir():
-                dirs.append({"name": entry.name, "path": entry.path})
-            elif entry.is_file() and _suffix(entry.name) in VIDEO_EXTS:
-                video_count += 1
-        except OSError:
-            continue
 
     parent = str(base.parent) if base.parent != base else None
     # On Windows a drive root's parent is itself; expose "" so the UI can go to
@@ -820,6 +834,26 @@ def _password_only(view):
     return wrapper
 
 
+def _move_one_to_trash(raw, folder: str, moved: list, failed: list) -> None:
+    """Move one requested path into its trash folder, noting the outcome."""
+    p = _safe_video(raw if isinstance(raw, str) else "", folder, destructive=True)
+    if p is None:
+        failed.append({"path": raw if isinstance(raw, str) else "",
+                       "error": "not a video file"})
+        return
+    trash = p.parent / TRASH_DIRNAME
+    try:
+        trash.mkdir(exist_ok=True)
+        target = _unique_trash_target(trash, p.name)
+        p.replace(target)
+    except OSError as exc:
+        log.warning("Library: could not move %s to trash: %s", p.name, exc)
+        failed.append({"path": str(p), "error": "could not move the file"})
+        return
+    log.info("Library: moved %s to %s", p.name, trash)
+    moved.append({"path": str(p), "trash": str(target)})
+
+
 @library_bp.route("/api/library/delete", methods=["POST"])
 @_password_only
 def api_library_delete():
@@ -843,22 +877,7 @@ def api_library_delete():
 
     moved, failed = [], []
     for raw in paths:
-        p = _safe_video(raw if isinstance(raw, str) else "", folder, destructive=True)
-        if p is None:
-            failed.append({"path": raw if isinstance(raw, str) else "",
-                           "error": "not a video file"})
-            continue
-        trash = p.parent / TRASH_DIRNAME
-        try:
-            trash.mkdir(exist_ok=True)
-            target = _unique_trash_target(trash, p.name)
-            p.replace(target)
-        except OSError as exc:
-            log.warning("Library: could not move %s to trash: %s", p.name, exc)
-            failed.append({"path": str(p), "error": "could not move the file"})
-            continue
-        log.info("Library: moved %s to %s", p.name, trash)
-        moved.append({"path": str(p), "trash": str(target)})
+        _move_one_to_trash(raw, folder, moved, failed)
 
     if moved:
         _reset_library_cache()

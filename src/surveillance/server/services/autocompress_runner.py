@@ -193,6 +193,74 @@ def _security_cam_alert(record: dict) -> None:
         log.debug("Security cam alert skipped: %s", exc)
 
 
+def _note_error(message: str, errors, shared: bool = True) -> None:
+    """Record a failure for the status display and this pass's own error list.
+
+    last_error is a shared display field that a concurrent pass can also
+    write, so a pass builds its job-history entry from its own ``errors``
+    list, never from a before/after diff of last_error.
+    """
+    if shared:
+        with _ac_lock:
+            _ac_status["last_error"] = message
+    if errors is not None:
+        errors.append(message)
+
+
+def _new_outputs(comp_dir, camera_id: str, before) -> list:
+    """Files this run wrote for this source.
+
+    SEC-012: only NEW files whose name carries THIS source's camera_id count,
+    so a concurrent or leftover file in compressed/ can never be
+    mis-attributed as this source's output. The glob is case-insensitive on
+    Windows, so startswith stays the real test.
+    """
+    after = _camera_outputs(comp_dir, camera_id)
+    return [
+        p for p in (after - before)
+        if p.suffix.lower() in wf.SUPPORTED_EXTENSIONS and p.name.startswith(camera_id)
+    ]
+
+
+def _size_or_zero(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
+def _discard_if_not_smaller(src: Path, src_bytes: int, new_files) -> bool:
+    """Delete this run's outputs when they are not smaller than the source.
+
+    True means the outputs were discarded and the caller should stop.
+    """
+    try:
+        out_total = sum(p.stat().st_size for p in new_files if p.exists())
+    except OSError:
+        out_total = 0
+    if not (src_bytes > 0 and out_total >= src_bytes):
+        return False
+    log.warning("Auto-compress output for %s is not smaller than the source "
+                "(%d >= %d bytes); keeping the original and discarding the "
+                "output.", src.name, out_total, src_bytes)
+    for p in new_files:
+        try:
+            p.unlink()
+        except OSError as exc:
+            log.warning("Could not remove oversized output %s: %s", p.name, exc)
+    return True
+
+
+def _append_integrity_entry(comp_dir, output: Path) -> None:
+    """Best effort: a manifest failure must never fail a finished compress."""
+    try:
+        from surveillance.storage.integrity import append_manifest
+        if append_manifest(comp_dir, output) is None:
+            log.warning("Integrity manifest entry could not be written for %s", output.name)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Integrity manifest skipped for %s: %s", output.name, exc)
+
+
 def _process_one(
     src: Path,
     output_dir: str,
@@ -224,10 +292,7 @@ def _process_one(
 
     # Source size before anything happens (the original may be deleted later),
     # so the batch job-history entry can report real space savings.
-    try:
-        src_bytes = src.stat().st_size
-    except OSError:
-        src_bytes = 0
+    src_bytes = _size_or_zero(src)
 
     # Snapshot the output folder so we can identify exactly what this run wrote.
     before = _camera_outputs(comp_dir, camera_id)
@@ -248,13 +313,7 @@ def _process_one(
     except Exception as exc:  # noqa: BLE001
         # Leave the .processing marker so the next scan retries (crash-resume).
         log.error("Auto-compress failed for %s: %s", src.name, exc)
-        with _ac_lock:
-            _ac_status["last_error"] = f"{src.name}: {exc}"
-        # Per-pass error collection: last_error is a shared display field that a
-        # concurrent pass can also write, so the pass's own job-history entry is
-        # built from THIS list, never from a before/after diff of last_error.
-        if errors is not None:
-            errors.append(f"{src.name}: {exc}")
+        _note_error(f"{src.name}: {exc}", errors, shared=True)
         return None
 
     # SEC-011: if the run was interrupted (daemon stop / shutdown), the output
@@ -271,11 +330,7 @@ def _process_one(
     # in compressed/ can never be mis-attributed as this source's output (and
     # then gate its deletion).
     # The glob is case-insensitive on Windows, so startswith stays the real test.
-    after = _camera_outputs(comp_dir, camera_id)
-    new_files = [
-        p for p in (after - before)
-        if p.suffix.lower() in wf.SUPPORTED_EXTENSIONS and p.name.startswith(camera_id)
-    ]
+    new_files = _new_outputs(comp_dir, camera_id, before)
 
     # This file has now been attempted; mark it ingested so it is not retried in
     # a loop regardless of whether it produced output (e.g. an ROI mode on a
@@ -290,10 +345,7 @@ def _process_one(
     output = max(new_files, key=lambda p: p.stat().st_mtime if p.exists() else 0)
     if not _verify_output(output):
         log.warning("Auto-compress output failed verification: %s", output.name)
-        with _ac_lock:
-            _ac_status["last_error"] = f"unverified output for {src.name}"
-        if errors is not None:
-            errors.append(f"unverified output for {src.name}")
+        _note_error(f"unverified output for {src.name}", errors, shared=True)
         return None
 
     # Never keep a "compressed" copy that is not smaller than its source. Mode 0
@@ -302,19 +354,7 @@ def _process_one(
     # disk and, with delete_original on, would swap the original for a bigger
     # file. Drop this run's own outputs and leave the source untouched. The
     # file stays marked ingested, so it is not retried in a loop.
-    try:
-        out_total = sum(p.stat().st_size for p in new_files if p.exists())
-    except OSError:
-        out_total = 0
-    if src_bytes > 0 and out_total >= src_bytes:
-        log.warning("Auto-compress output for %s is not smaller than the source "
-                    "(%d >= %d bytes); keeping the original and discarding the "
-                    "output.", src.name, out_total, src_bytes)
-        for p in new_files:
-            try:
-                p.unlink()
-            except OSError as exc:
-                log.warning("Could not remove oversized output %s: %s", p.name, exc)
+    if _discard_if_not_smaller(src, src_bytes, new_files):
         return None
 
     entry = cidx.record(src, output, preset=preset, mode=encode_kwargs.get("mode", mode))
@@ -324,20 +364,12 @@ def _process_one(
     # verification so the manifest never vouches for a broken file. Best-effort:
     # a hash/write failure must never fail a compress that already succeeded.
     # Author: Bloodawn (KheivenD), 2026-08-16 (R5 TASK 5.8).
-    try:
-        from surveillance.storage.integrity import append_manifest
-        if append_manifest(comp_dir, output) is None:
-            log.warning("Integrity manifest entry could not be written for %s", output.name)
-    except Exception as exc:  # noqa: BLE001
-        log.warning("Integrity manifest skipped for %s: %s", output.name, exc)
+    _append_integrity_entry(comp_dir, output)
 
     if delete_original:
         _safe_delete_original(src, output, comp_dir, watch_root)
 
-    try:
-        out_bytes = output.stat().st_size
-    except OSError:
-        out_bytes = 0
+    out_bytes = _size_or_zero(output)
     record = {
         "source": str(src), "output": str(output.resolve()),
         "when": entry.get("when"), "preset": preset,

@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-from surveillance.storage.db import DB_NAME
+from surveillance.storage.db.models import DB_NAME
 
 # Columns added after the original M1 table, in the order they were added.
 # initialize_database() adds whichever ones an older database is missing.

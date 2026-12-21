@@ -116,6 +116,46 @@ def _probe_has_audio(path: Path) -> bool:
         return False
 
 
+def _sample_foreground(src, max_src_frames: int, step: int, bg_method: str,
+                       width: int, height: int):
+    """Foreground fraction per analyzed (post-warmup) frame, plus frame size."""
+    subtractor = BackgroundSubtractor(method=bg_method)
+    fg_fracs = []
+    src_idx = 0
+    warmed = 0
+    while src_idx < max_src_frames:
+        ok, frame = src.read()
+        if not ok or frame is None:
+            break
+        if src_idx % step == 0:
+            if width == 0 or height == 0:
+                height, width = frame.shape[:2]
+            mask = subtractor.apply(frame)
+            warmed += 1
+            if warmed > WARMUP_FRAMES:  # discard MOG2 warmup
+                total = mask.shape[0] * mask.shape[1]
+                fg = int(cv2.countNonZero(mask))
+                fg_fracs.append(fg / total if total else 0.0)
+        src_idx += 1
+    return fg_fracs, width, height
+
+
+def _foreground_stats(fg_fracs: list):
+    """(mean, activity fraction, mean of active frames, variance) of the fractions."""
+    n = len(fg_fracs)
+    if not n:
+        return 0.0, 0.0, 0.0, 0.0
+    mean_fg = sum(fg_fracs) / n
+    active_flags = [f >= ACTIVE_PIXEL_FRAC for f in fg_fracs]
+    n_active = sum(active_flags)
+    active_fg = (
+        sum(f for f, a in zip(fg_fracs, active_flags) if a) / n_active
+        if n_active else 0.0
+    )
+    variance = sum((f - mean_fg) ** 2 for f in fg_fracs) / n
+    return mean_fg, n_active / n, active_fg, variance
+
+
 def analyze_video(
     path,
     max_seconds: float = DEFAULT_MAX_SECONDS,
@@ -152,45 +192,15 @@ def analyze_video(
 
         # Take every Nth source frame to approximate sample_fps.
         step = max(1, int(round(src_fps / max(0.1, sample_fps))))
-        max_src_frames = int(max_seconds * src_fps)
-
-        subtractor = BackgroundSubtractor(method=bg_method)
-        fg_fracs = []          # foreground fraction per analyzed (post-warmup) frame
-        src_idx = 0
-        warmed = 0
-        while src_idx < max_src_frames:
-            ok, frame = src.read()
-            if not ok or frame is None:
-                break
-            if src_idx % step == 0:
-                if width == 0 or height == 0:
-                    h, w = frame.shape[:2]
-                    width, height = w, h
-                mask = subtractor.apply(frame)
-                warmed += 1
-                if warmed > WARMUP_FRAMES:  # discard MOG2 warmup
-                    total = mask.shape[0] * mask.shape[1]
-                    fg = int(cv2.countNonZero(mask))
-                    fg_fracs.append(fg / total if total else 0.0)
-            src_idx += 1
+        fg_fracs, width, height = _sample_foreground(
+            src, int(max_seconds * src_fps), step, bg_method, width, height)
     finally:
         src.release()
 
     frames_analyzed = len(fg_fracs)
     seconds_analyzed = (frames_analyzed * step / src_fps) if frames_analyzed else 0.0
 
-    if frames_analyzed:
-        mean_fg = sum(fg_fracs) / frames_analyzed
-        active_flags = [f >= ACTIVE_PIXEL_FRAC for f in fg_fracs]
-        n_active = sum(active_flags)
-        activity_frac = n_active / frames_analyzed
-        active_fg = (
-            sum(f for f, a in zip(fg_fracs, active_flags) if a) / n_active
-            if n_active else 0.0
-        )
-        variance = sum((f - mean_fg) ** 2 for f in fg_fracs) / frames_analyzed
-    else:
-        mean_fg = activity_frac = active_fg = variance = 0.0
+    mean_fg, activity_frac, active_fg, variance = _foreground_stats(fg_fracs)
 
     return ContentSignals(
         width=width,

@@ -104,6 +104,50 @@ def load_camera_config(camera_id: str, path_override: Path | None = None) -> dic
     }
 
 
+def _clamp01(v):
+    try:
+        return min(1.0, max(0.0, float(v)))
+    except (TypeError, ValueError):
+        return None
+
+
+def _quad(vals):
+    """Four values clamped into 0..1, or None when the shape is wrong."""
+    if not isinstance(vals, (list, tuple)) or len(vals) != 4:
+        return None
+    out = [_clamp01(v) for v in vals]
+    return None if None in out else out
+
+
+def _clean_named(items, geometry_key: str) -> list:
+    """Keep entries that have a non-blank id and a valid four value geometry."""
+    kept = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        q = _quad(item.get(geometry_key))
+        if q and str(item.get("id", "")).strip():
+            kept.append({"id": str(item["id"]).strip(), geometry_key: q})
+    return kept
+
+
+def _clean_config(cfg: dict) -> dict:
+    """Validated shape of one camera's config: junk entries are dropped."""
+    try:
+        loiter = min(3600.0, max(1.0, float(cfg.get("loiter_s", 30.0))))
+    except (TypeError, ValueError):
+        loiter = 30.0
+    return {
+        "exclude": [q for q in (_quad(r) for r in cfg.get("exclude", []) or []) if q],
+        "lines": _clean_named(cfg.get("lines"), "line"),
+        "zones": _clean_named(cfg.get("zones"), "rect"),
+        "loiter_s": loiter,
+        "class_filter": [str(c).strip().lower()
+                         for c in (cfg.get("class_filter") or [])
+                         if str(c).strip()][:20],
+    }
+
+
 def save_camera_config(camera_id: str, cfg: dict,
                        path_override: Path | None = None) -> dict:
     """Validate + persist one camera's config. Returns the stored shape.
@@ -111,41 +155,7 @@ def save_camera_config(camera_id: str, cfg: dict,
     Geometry values are clamped into 0..1; junk entries are dropped rather
     than stored, so the pipeline never has to defend against them again.
     """
-    def _clamp(v):
-        try:
-            return min(1.0, max(0.0, float(v)))
-        except (TypeError, ValueError):
-            return None
-
-    def _quad(vals):
-        if not isinstance(vals, (list, tuple)) or len(vals) != 4:
-            return None
-        out = [_clamp(v) for v in vals]
-        return None if None in out else out
-
-    clean = {"exclude": [], "lines": [], "zones": [],
-             "loiter_s": 30.0, "class_filter": []}
-    for rect in cfg.get("exclude", []) or []:
-        q = _quad(rect)
-        if q:
-            clean["exclude"].append(q)
-    for ln in cfg.get("lines", []) or []:
-        if isinstance(ln, dict):
-            q = _quad(ln.get("line"))
-            if q and str(ln.get("id", "")).strip():
-                clean["lines"].append({"id": str(ln["id"]).strip(), "line": q})
-    for zn in cfg.get("zones", []) or []:
-        if isinstance(zn, dict):
-            q = _quad(zn.get("rect"))
-            if q and str(zn.get("id", "")).strip():
-                clean["zones"].append({"id": str(zn["id"]).strip(), "rect": q})
-    try:
-        clean["loiter_s"] = min(3600.0, max(1.0, float(cfg.get("loiter_s", 30.0))))
-    except (TypeError, ValueError):
-        clean["loiter_s"] = 30.0
-    clean["class_filter"] = [str(c).strip().lower()
-                             for c in (cfg.get("class_filter") or [])
-                             if str(c).strip()][:20]
+    clean = _clean_config(cfg)
 
     with _lock:
         data = _load_all(path_override, quarantine=True)

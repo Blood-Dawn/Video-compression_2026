@@ -470,6 +470,336 @@ def _refreshed_background(clean_background, current_bg_frame, enhancer, upscale)
     return fresh if fresh.shape == current_bg_frame.shape else current_bg_frame
 
 
+class _SegmentStats:
+    """Running metadata for the segment that is currently open.
+
+    Colors and brightness are running tallies, not per-frame lists: in modes
+    1-3 a segment stays open until it has enough buffered frames, which on a
+    quiet live camera can mean hours of skipped frames in between.
+    """
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.all_classes: set = set()      # stored YOLO classes seen
+        self.first_seen: dict = {}         # class -> seconds into the segment
+        self.colors: Counter = Counter()   # dominant_color label -> samples
+        self.motion_vecs: list = []        # (dx, dy) vectors for detect_scene_type
+        self.prev_centroids: list = []     # previous frame's centroids
+        self.brightness_sum = 0.0
+        self.brightness_n = 0
+        self.pose_confirmed = 0            # pose-verified person detections
+
+    def note_classes(self, labels, t_seconds: float) -> None:
+        """Remember stored classes seen in this segment and when each first showed up."""
+        for c in _storable_classes(labels):
+            self.all_classes.add(c)
+            self.first_seen.setdefault(c, round(float(t_seconds), 1))
+
+    def observe_frame(self, frame, regions) -> None:
+        # Brightness is sampled on every frame, not only frames with
+        # detections, so a quiet daytime segment is still tagged "day".
+        self.brightness_sum += _mean_brightness(frame)
+        self.brightness_n += 1
+        if not regions:
+            return
+        for r in regions:
+            color = detect_dominant_color(frame, r.x, r.y, r.w, r.h)
+            if color != "unknown":
+                self.colors[color] += 1
+        centroids = [(r.x + r.w // 2, r.y + r.h // 2) for r in regions]
+        if self.prev_centroids:
+            self.motion_vecs.extend(_compensate_camera_motion(
+                _match_motion_vectors(centroids, self.prev_centroids)))
+        self.prev_centroids = centroids
+
+    def summary(self, target_frames: int, frame_w: int, frame_h: int) -> dict:
+        """Keyword arguments for ROIEncoder.finish_segment."""
+        classes = self.all_classes
+        tod = (_time_of_day_from_mean(self.brightness_sum / self.brightness_n)
+               if self.brightness_n else "unknown")
+        return dict(
+            # Sorted so the stored JSON is stable from run to run.
+            object_classes=json.dumps(sorted(classes)) if classes else None,
+            # When each class first appeared, in seconds from the start of
+            # this clip, so a search result can jump straight to the moment.
+            detection_times=(json.dumps(self.first_seen, sort_keys=True)
+                             if self.first_seen else None),
+            dominant_color=self.colors.most_common(1)[0][0] if self.colors else None,
+            scene_type=detect_scene_type(self.motion_vecs, target_frames, frame_w, frame_h),
+            time_of_day=tod,
+            vehicle_count=sum(1 for c in classes if c in _VEHICLE_CLASSES),
+            person_count=sum(1 for c in classes if c in _PERSON_CLASSES),
+            pose_verified_person_count=self.pose_confirmed,
+        )
+
+
+class _AsyncEnhancer:
+    """Sharpen foreground ROIs in a background thread every N frames.
+
+    Each enhance frame submits its eligible ROIs to a one-thread pool and
+    immediately reuses the previous completed result, which hides the
+    super-resolution latency behind decoding the next frames. Only ROIs that
+    are small enough (<= max_roi_px; huge boxes cost area and add little over
+    bicubic) and large enough (>= 16 px; tiny chips gain nothing) are sent.
+    """
+
+    def __init__(self, enhancer, every_n: int, max_roi_px: int) -> None:
+        self.enhancer = enhancer
+        self.every_n = max(1, every_n)
+        self.max_roi_px = max_roi_px
+        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="enhance")
+        self.future: Future | None = None
+        self.frame_counter = 0      # counts post-warmup frames with regions
+        self.patches: list = []     # enhanced ROI patches from the last completed pass
+        self.patches_frame = 0      # frame counter when those patches were produced
+
+    def step(self, frame, regions):
+        """Possibly submit this frame, then paste the freshest patches on it."""
+        self.frame_counter += 1
+        # Counter starts at 1, so frames 1, 1+N, 1+2N... are enhanced;
+        # N=1 means every frame.
+        if (self.frame_counter - 1) % self.every_n == 0:
+            self._submit(frame, regions)
+        # Paste only where an object is still present and only while fresh.
+        if self.patches and (self.frame_counter - self.patches_frame) <= 3 * self.every_n:
+            frame = _paste_patches(frame, self.patches, regions)
+        return frame
+
+    def _submit(self, frame, regions) -> None:
+        eligible = [r for r in regions
+                    if 16 <= r.w <= self.max_roi_px and 16 <= r.h <= self.max_roi_px]
+        if not eligible:
+            return
+        # Collect the previous result before submitting the next.
+        if self.future is not None and self.future.done():
+            try:
+                self.patches = self.future.result()
+                self.patches_frame = self.frame_counter
+            except Exception as exc:  # noqa: BLE001 - any SR backend error; enhancement is optional
+                log.debug("Enhancement error (ignored): %s", exc)
+        self.future = _submit_enhancement(
+            self.executor, self.future, frame, eligible, self.enhancer)
+
+    def shutdown(self) -> None:
+        """Cancel pending work. cancel_futures needs Python 3.9."""
+        try:
+            self.executor.shutdown(wait=False, cancel_futures=True)
+        except TypeError:
+            self.executor.shutdown(wait=False)
+
+
+class _Mode2Plate:
+    """Mode 2's clean background plate and the quiet-gap bookkeeping behind it.
+
+    Mode 2 needs a clean background to paste the moving patches on. It used
+    to come only from a gap with no detections; a scene that never goes fully
+    quiet (a swaying branch, busy road) never had one, so mode 2 was patches
+    on black and looked exactly like mode 3. The running average in ``accum``
+    learns every pixel only while it is background (mask == 0), so it
+    converges to a clean plate even when something is always moving.
+
+    The clean keyframe is chosen when a quiet gap ends, not during it. That
+    lets us pick a frame from before the detected object re-entered the
+    scene, instead of the last skipped frame that may still hold a missed
+    object. Nothing is learned during warmup or the first second after it,
+    where the detector is most likely to briefly miss an object on screen.
+    """
+
+    def __init__(self, fps, clean_frames: int, lag_frames: int, guard_frames: int) -> None:
+        self.clean_frames = clean_frames
+        self.lag_frames = lag_frames
+        self.guard_frames = guard_frames
+        self.last_clean = None
+        self.accum = None
+        self._dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+        self._refresh_frames = max(1, int(round((fps or 25) * 10)))
+        self._frames_since = 0
+        self._streak = 0
+        self._buffer = deque(maxlen=max(1, lag_frames + 1))
+
+    def learn(self, frame, mask) -> None:
+        self.accum = _update_background_plate(self.accum, frame, mask, self._dilate)
+
+    def track(self, frame, target_detected, post_warmup_count, segment_open,
+              current_bg_frame, enhancer, upscale_output):
+        """Advance the quiet-gap state for one frame; return the segment's background."""
+        if post_warmup_count <= self.guard_frames:
+            self._streak = 0
+            self._buffer.clear()
+        elif target_detected:
+            if self._streak >= self.clean_frames and self._buffer:
+                lag_index = max(0, len(self._buffer) - self.lag_frames - 1)
+                self.last_clean = self._buffer[lag_index].copy()
+                self._frames_since = 0
+                if segment_open and current_bg_frame is not None:
+                    current_bg_frame = _refreshed_background(
+                        self.last_clean, current_bg_frame, enhancer, upscale_output)
+            self._streak = 0
+            self._buffer.clear()
+        else:
+            self._streak += 1
+            # No copy needed: every read returns a fresh array and a skipped
+            # frame is never modified after this point.
+            self._buffer.append(frame)
+        # No quiet gap for a while: refresh the plate from the learned
+        # background so lighting changes still show up.
+        self._frames_since += 1
+        if (segment_open and current_bg_frame is not None and self.accum is not None
+                and self._frames_since >= self._refresh_frames):
+            self._frames_since = 0
+            refreshed = cv2.convertScaleAbs(self.accum)
+            if upscale_output and enhancer is not None:
+                refreshed = enhancer.upscale_frame(refreshed)
+            if refreshed.shape == current_bg_frame.shape:
+                current_bg_frame = refreshed
+        return current_bg_frame
+
+
+def _classify_regions(obj_filter, frame, raw_regions, stats, t_seconds):
+    """Run the YOLO gate; return (kept regions, {id(region): label text}).
+
+    The gate drops leaves, shadows and false detections. Tiny boxes are
+    passed through unfiltered by ObjectFilter so real targets that are
+    briefly small are not silently dropped. When ``stats`` is given (a
+    segment is open) the labels also feed that segment's metadata.
+    """
+    if obj_filter is None:
+        return raw_regions, {}
+    regions = obj_filter.filter(frame, raw_regions)
+    detected = getattr(obj_filter, "last_detected_classes", {})
+    labels = {}
+    for i, r in enumerate(regions):
+        names = detected.get(i) or ()
+        if names:
+            labels[id(r)] = ", ".join(sorted(names))
+    if stats is not None and hasattr(obj_filter, "last_detected_classes"):
+        for names in obj_filter.last_detected_classes.values():
+            stats.note_classes(names, t_seconds)
+        # Pose-verified subset of person detections (planner 6.11).
+        if hasattr(obj_filter, "pose_confirmed_count"):
+            stats.pose_confirmed += obj_filter.pose_confirmed_count()
+    return regions, labels
+
+
+def _step_events(engine, append_events, regions, frame_w, frame_h, t, output_dir,
+                 camera_id) -> bool:
+    """Feed one frame to the behavior event engine. False means it failed."""
+    try:
+        boxes = [(r.x / frame_w, r.y / frame_h,
+                  (r.x + r.w) / frame_w, (r.y + r.h) / frame_h)
+                 for r in regions]
+        events = engine.step(boxes, t=t)
+        if events:
+            for e in events:
+                log.info("EVENT %s at %s: track %s (%s) dir=%s",
+                         e["kind"], e["geometry_id"], e["track_id"],
+                         e.get("label") or "?", e.get("direction"))
+            append_events(output_dir, events, camera_id=camera_id)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Event engine disabled for this run: %s", exc)
+        return False
+    return True
+
+
+def _overlay_time_text(overlays, is_live, frame_index, fps):
+    """Clock text for the frame overlay: wall clock when live, else clip time."""
+    if not overlays:
+        return None
+    if is_live:
+        return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    secs = int(frame_index / fps) if fps > 0 else 0
+    return f"{secs // 3600:02d}:{secs % 3600 // 60:02d}:{secs % 60:02d}"
+
+
+def _log_progress(frame_index, total_frames, segment_index) -> None:
+    if total_frames > 0:
+        log.info("Progress: frame %d/%d (%.0f%%), segment %d",
+                 frame_index, total_frames, 100.0 * frame_index / total_frames,
+                 segment_index + 1)
+    else:
+        log.info("Progress: %d frames processed, segment %d",
+                 frame_index, segment_index + 1)
+
+
+def _build_object_filter(object_filter, confidence, use_pose, pose_confidence):
+    """Create the YOLO object filter, or None when it is switched off."""
+    if object_filter is None:
+        # Auto: classify with YOLO whenever the model shipped, so every run
+        # (Start, Auto-compress, Demo) labels people and vehicles for search.
+        object_filter = _yolo_model_available()
+    if not object_filter:
+        return None
+    obj_filter = ObjectFilter(
+        confidence=confidence, device="auto",
+        use_pose=use_pose, pose_confidence=pose_confidence,
+    )
+    if obj_filter.active:
+        log.info(
+            "ObjectFilter active (YOLOv8-nano, conf=%.2f). "
+            "Leaves/shadows/false MOG2 detections will be discarded.",
+            confidence,
+        )
+    else:
+        log.warning(
+            "ObjectFilter requested but ultralytics not available. "
+            "running in pass-through mode (all boxes kept)."
+        )
+    return obj_filter
+
+
+def _build_enhancer(scale, device, model, every_n, max_roi_px, upscale_output):
+    """Create the Enhancer and warn when the requested model is not active."""
+    # model is the user's explicit pick among the real backends plus bicubic.
+    # "bicubic" means bicubic-only (use_nn=False skips loading any model at
+    # all). Any other value asks for real AI upscaling; Enhancer still falls
+    # back to bicubic if that model's package or weights are missing, and we
+    # say so here instead of only logging it as an INFO aside.
+    enhancer = Enhancer(
+        scale=scale,
+        device=None if device == "auto" else device,
+        use_nn=(model != "bicubic"),
+        model=model,
+    )
+    if model != "bicubic" and enhancer.backend == "bicubic":
+        log.warning(
+            "%s was requested but is not active (its package/model "
+            "weights are missing). This run is using plain bicubic "
+            "upscaling instead - see DEV.md -> 'Enhancement Module "
+            "Setup', or run scripts/release/download_enhance_models.py, to "
+            "install the real thing.",
+            model,
+        )
+    log.info(
+        "Enhancement enabled (backend=%s, scale=%d, every_n=%d, max_roi=%dpx, upscale_output=%s). "
+        "ROIs will be enhanced in a background thread.",
+        enhancer.backend, scale, every_n, max_roi_px, upscale_output,
+    )
+    return enhancer
+
+
+def _log_encryption_notice(password, key_file) -> None:
+    if not password and not key_file:
+        log.warning(
+            "encrypt=True but no password or key file provided. "
+            "Segments will not be encrypted until one is supplied."
+        )
+        return
+    log.info("Encryption enabled (AES-256-GCM, %s mode).",
+             "key file" if key_file else "password")
+
+
+def _log_mode2_guards(clean_seconds, clean_frames, post_warmup_frames,
+                      lag_seconds, lag_frames) -> None:
+    log.info("Mode2 clean background guard: %.1fs (%d consecutive frames)",
+             clean_seconds, clean_frames)
+    log.info("Mode2 post-warmup background quarantine: 1.0s (%d frames)",
+             post_warmup_frames)
+    log.info("Mode2 clean background capture lag: %.1fs (%d frames)",
+             lag_seconds, lag_frames)
+
+
 def run_pipeline(
     input_source,
     camera_id: str = "cam_00",
@@ -644,20 +974,9 @@ def run_pipeline(
     if verbose:
         log.info("Verbose logging ON: per-frame progress and per-segment detail.")
     if mode == "mode2":
-        log.info(
-            "Mode2 clean background guard: %.1fs (%d consecutive frames)",
-            mode2_clean_seconds,
-            mode2_clean_frames,
-        )
-        log.info(
-            "Mode2 post-warmup background quarantine: 1.0s (%d frames)",
-            mode2_post_warmup_guard_frames,
-        )
-        log.info(
-            "Mode2 clean background capture lag: %.1fs (%d frames)",
-            mode2_background_lag_seconds,
-            mode2_background_lag_frames,
-        )
+        _log_mode2_guards(mode2_clean_seconds, mode2_clean_frames,
+                          mode2_post_warmup_guard_frames,
+                          mode2_background_lag_seconds, mode2_background_lag_frames)
 
     subtractor = BackgroundSubtractor(method=bg_method)
     # Mode 2/3 do extra per-frame compositing work; ultrafast encoding keeps
@@ -738,78 +1057,22 @@ def run_pipeline(
              getattr(encoder, "roi_qp", False), mode)
     initialize_database(db_path)
 
-    obj_filter: ObjectFilter | None = None
-    if object_filter is None:
-        # Auto: classify with YOLO whenever the model shipped, so every run
-        # (Start, Auto-compress, Demo) labels people and vehicles for search.
-        object_filter = _yolo_model_available()
-    if object_filter:
-        obj_filter = ObjectFilter(
-            confidence=filter_confidence, device="auto",
-            use_pose=use_pose_classification, pose_confidence=pose_confidence,
-        )
-        if obj_filter.active:
-            log.info(
-                "ObjectFilter active (YOLOv8-nano, conf=%.2f). "
-                "Leaves/shadows/false MOG2 detections will be discarded.",
-                filter_confidence,
-            )
-        else:
-            log.warning(
-                "ObjectFilter requested but ultralytics not available. "
-                "running in pass-through mode (all boxes kept)."
-            )
+    obj_filter = _build_object_filter(
+        object_filter, filter_confidence, use_pose_classification, pose_confidence)
 
     enhancer: Enhancer | None = None
-    _enhance_executor: ThreadPoolExecutor | None = None
-    _enhance_future: Future | None = None
-    _enhance_frame_counter = 0          # counts post-warmup frames for N-frame sampling
-    _last_enhanced_patches = []         # enhanced ROI patches from the last completed pass
-    _last_patches_frame = 0             # frame counter when those patches were produced
+    enh = None
     if enhance or upscale_output:
-        _enh_device = None if enhance_device == "auto" else enhance_device
-        # enhance_model is the user's explicit pick among the 6 real backends
-        # plus bicubic (see Enhancer.backend / enhancer.py's model registry).
-        # "bicubic" means bicubic-only (use_nn=False skips loading any model
-        # at all, instead of requesting one and quietly running it anyway).
-        # Any other value asks for real AI upscaling; Enhancer still falls
-        # back to bicubic transparently if that model's package/weights
-        # aren't installed, but we check for that below and say so instead
-        # of only logging it as an INFO aside.
-        enhancer = Enhancer(
-            scale=enhance_scale,
-            device=_enh_device,
-            use_nn=(enhance_model != "bicubic"),
-            model=enhance_model,
-        )
-        if enhance_model != "bicubic" and enhancer.backend == "bicubic":
-            log.warning(
-                "%s was requested but is not active (its package/model "
-                "weights are missing). This run is using plain bicubic "
-                "upscaling instead - see DEV.md -> 'Enhancement Module "
-                "Setup', or run scripts/release/download_enhance_models.py, to "
-                "install the real thing.",
-                enhance_model,
-            )
+        enhancer = _build_enhancer(
+            enhance_scale, enhance_device, enhance_model, enhance_every_n,
+            enhance_max_roi_px, upscale_output)
         # One worker thread. Enhancement is a serial CPU task so more workers
         # would fight over cores and slow everything down further.
         if enhance:
-            _enhance_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="enhance")
-        log.info(
-            "Enhancement enabled (backend=%s, scale=%d, every_n=%d, max_roi=%dpx, upscale_output=%s). "
-            "ROIs will be enhanced in a background thread.",
-            enhancer.backend, enhance_scale, enhance_every_n, enhance_max_roi_px, upscale_output,
-        )
+            enh = _AsyncEnhancer(enhancer, enhance_every_n, enhance_max_roi_px)
 
     if encrypt:
-        if not encrypt_password and not encrypt_key_file:
-            log.warning(
-                "encrypt=True but no password or key file provided. "
-                "Segments will not be encrypted until one is supplied."
-            )
-        else:
-            _kmode = "key file" if encrypt_key_file else "password"
-            log.info("Encryption enabled (AES-256-GCM, %s mode).", _kmode)
+        _log_encryption_notice(encrypt_password, encrypt_key_file)
 
     demo_writer: DemoMetadataWriter | None = None
     if demo:
@@ -820,19 +1083,8 @@ def run_pipeline(
     # ── Streaming state ───────────────────────────────────────────────────────
     # FFmpeg is opened at segment start and frames are piped one by one as they
     # are read, so encoding and decoding overlap and nothing is buffered.
-    last_clean_background = None
-    # Mode 2 needs a clean background plate to paste the moving patches on.
-    # It used to come ONLY from a gap with no detections; a scene that never
-    # goes fully quiet (a swaying branch, busy road) never had one, so mode 2
-    # was patches on black and looked exactly like mode 3. This running
-    # average learns every pixel only while it is background (mask == 0), so
-    # it converges to a clean plate even when something is always moving.
-    _bg_accum             = None
-    _bg_dilate            = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
-    _bg_refresh_frames    = max(1, int(round((fps or 25) * 10)))
-    _frames_since_bg      = 0
-    clean_frame_streak    = 0
-    clean_frame_buffer    = deque(maxlen=max(1, mode2_background_lag_frames + 1))
+    plate = _Mode2Plate(fps, mode2_clean_frames, mode2_background_lag_frames,
+                        mode2_post_warmup_guard_frames)
     post_warmup_frame_count = 0
     source_frame_index    = -1
     frames_in_segment     = 0          # frames written to current open pipe
@@ -849,38 +1101,12 @@ def run_pipeline(
     _is_live_source = not (isinstance(input_source, str) and os.path.isfile(input_source))
     object_only           = (mode == "mode3")
 
-    # ── Per-segment metadata accumulators ────────────────────────────────────
-    # Colors and brightness are running tallies, not per-frame lists: in modes
-    # 1-3 a segment stays open until it has enough *buffered* frames, which on
-    # a quiet live camera can mean hours of skipped frames in between.
-    _seg_all_classes: set = set()        # union of YOLO classes seen (stored ones only)
-    _seg_first_seen: dict = {}           # class -> seconds into the segment it first appeared
-    _seg_colors: Counter = Counter()     # dominant_color label -> sample count
-    _seg_motion_vecs: list = []          # (dx, dy) vectors for detect_scene_type
-    _seg_prev_centroids: list = []       # previous frame's centroids
-    _seg_brightness_sum = 0.0            # sum of per-frame mean brightness
-    _seg_brightness_n = 0
-    _seg_pose_confirmed = 0              # pose-verified person detections (6.11)
-
-    def _note_classes(labels, t_seconds: float) -> None:
-        """Remember stored classes seen in this segment and when each first showed up."""
-        for c in _storable_classes(labels):
-            _seg_all_classes.add(c)
-            _seg_first_seen.setdefault(c, round(float(t_seconds), 1))
+    stats = _SegmentStats()
 
     def _open_new_segment(first_frame, first_regions, start_frame_index: int = 0):
         """Open FFmpeg pipe for a new segment.  Returns the background frame used."""
-        nonlocal segment_start_background, _seg_all_classes, _seg_colors, _seg_motion_vecs
-        nonlocal _seg_first_seen
-        nonlocal _seg_prev_centroids, _seg_brightness_sum, _seg_brightness_n, _seg_pose_confirmed
-        _seg_all_classes = set()
-        _seg_first_seen = {}
-        _seg_colors = Counter()
-        _seg_motion_vecs = []
-        _seg_prev_centroids = []
-        _seg_brightness_sum = 0.0
-        _seg_brightness_n = 0
-        _seg_pose_confirmed = 0
+        nonlocal segment_start_background
+        stats.reset()
 
         # Mode 0 keeps one predictable CRF for the whole segment instead of
         # switching to the heavier background CRF because the opening frame
@@ -892,7 +1118,7 @@ def run_pipeline(
         if obj_filter is not None and hasattr(obj_filter, "last_detected_classes"):
             obj_type = obj_filter.classify_detected_objects()
             for labels in obj_filter.last_detected_classes.values():
-                _note_classes(labels, 0.0)
+                stats.note_classes(labels, 0.0)
         else:
             obj_type = "unknown"
 
@@ -901,7 +1127,7 @@ def run_pipeline(
             # The written frames may be upscaled; the background must match
             # them whichever source it came from.
             segment_start_background = _segment_background(
-                last_clean_background, _bg_accum, first_frame,
+                plate.last_clean, plate.accum, first_frame,
                 enhancer if upscale_output else None)
             bg = segment_start_background
         # Pass source path so the encoder can mux audio back in after encoding.
@@ -945,34 +1171,13 @@ def run_pipeline(
             segment_index += 1
             return
 
-        _dom_color = _seg_colors.most_common(1)[0][0] if _seg_colors else None
-
         # Use the source's frame_w/frame_h, not the last-read frame: that frame
         # is None when the segment closes because the source hit EOF.
-        _scene = detect_scene_type(_seg_motion_vecs, target_frames_this_segment, frame_w, frame_h)
+        meta = stats.summary(target_frames_this_segment, frame_w, frame_h)
+        _dom_color, _scene, _tod = meta["dominant_color"], meta["scene_type"], meta["time_of_day"]
+        _vcount, _pcount = meta["vehicle_count"], meta["person_count"]
 
-        _tod = (_time_of_day_from_mean(_seg_brightness_sum / _seg_brightness_n)
-                if _seg_brightness_n else "unknown")
-
-        _vcount = sum(1 for c in _seg_all_classes if c in _VEHICLE_CLASSES)
-        _pcount = sum(1 for c in _seg_all_classes if c in _PERSON_CLASSES)
-
-        # Sorted so the stored JSON is stable from run to run.
-        _obj_cls_json = json.dumps(sorted(_seg_all_classes)) if _seg_all_classes else None
-        # When each class first appeared, in seconds from the start of this
-        # clip, so a search result can jump straight to the moment.
-        _times_json = json.dumps(_seg_first_seen, sort_keys=True) if _seg_first_seen else None
-
-        out = encoder.finish_segment(
-            object_classes = _obj_cls_json,
-            detection_times = _times_json,
-            dominant_color = _dom_color,
-            scene_type     = _scene,
-            time_of_day    = _tod,
-            vehicle_count  = _vcount,
-            person_count   = _pcount,
-            pose_verified_person_count = _seg_pose_confirmed,
-        )
+        out = encoder.finish_segment(**meta)
         log.info("Saved segment %d: %s [type=%s color=%s scene=%s %s]",
                  segment_index + 1, out["file_path"],
                  getattr(encoder, "_stream_object_type", "?"),
@@ -1023,28 +1228,12 @@ def run_pipeline(
 
             mask             = subtractor.apply(frame)
             if mode == "mode2" and source_frame_index % 2 == 0:
-                _bg_accum = _update_background_plate(_bg_accum, frame, mask, _bg_dilate)
+                plate.learn(frame, mask)
             raw_regions      = subtractor.get_foreground_regions(mask)
 
-            # YOLO classification gate: drop leaves/shadows/false detections.
-            # Tiny boxes (< min_box_px) are passed through unfiltered by ObjectFilter
-            # so real targets that are briefly small don't get silently dropped.
-            _region_labels: dict = {}
-            if obj_filter is not None:
-                regions = obj_filter.filter(frame, raw_regions)
-                for _i, _r in enumerate(regions):
-                    _cls = getattr(obj_filter, "last_detected_classes", {}).get(_i) or ()
-                    if _cls:
-                        _region_labels[id(_r)] = ", ".join(sorted(_cls))
-                # Accumulate YOLO labels for this segment's metadata
-                if segment_open and hasattr(obj_filter, "last_detected_classes"):
-                    for labels in obj_filter.last_detected_classes.values():
-                        _note_classes(labels, frames_in_segment / max(fps, 1.0))
-                    # Pose-verified subset of person detections (planner 6.11).
-                    if hasattr(obj_filter, "pose_confirmed_count"):
-                        _seg_pose_confirmed += obj_filter.pose_confirmed_count()
-            else:
-                regions = raw_regions
+            regions, _region_labels = _classify_regions(
+                obj_filter, frame, raw_regions, stats if segment_open else None,
+                frames_in_segment / max(fps, 1.0))
 
             # R5 TASK 5.6: exclude-zone mask. A region dropped here never
             # becomes foreground at all - no event, no ROI bits - which is
@@ -1056,44 +1245,16 @@ def run_pipeline(
 
             # R5 TASK 5.7: behavior events on tracked objects (line-crossing,
             # loitering, direction), recorded to <output_dir>/events.jsonl.
-            if _event_engine is not None:
-                try:
-                    _boxes_n = [(r.x / frame_w, r.y / frame_h,
-                                 (r.x + r.w) / frame_w, (r.y + r.h) / frame_h)
-                                for r in regions]
-                    _evts = _event_engine.step(
-                        _boxes_n, t=source_frame_index / max(fps, 1.0))
-                    if _evts:
-                        for _e in _evts:
-                            log.info("EVENT %s at %s: track %s (%s) dir=%s",
-                                     _e["kind"], _e["geometry_id"],
-                                     _e["track_id"], _e.get("label") or "?",
-                                     _e.get("direction"))
-                        _append_events(output_dir, _evts, camera_id=camera_id)
-                except Exception as _eexc:  # noqa: BLE001
-                    log.warning("Event engine disabled for this run: %s", _eexc)
-                    _event_engine = None
+            if _event_engine is not None and not _step_events(
+                    _event_engine, _append_events, regions, frame_w, frame_h,
+                    source_frame_index / max(fps, 1.0), output_dir, camera_id):
+                _event_engine = None
 
             has_regions = len(regions) > 0
 
             # ── Per-frame metadata accumulation ──────────────────────────────
             if segment_open:
-                # Sampled on every frame, not only frames with detections, so
-                # a quiet daytime segment is still tagged "day".
-                _seg_brightness_sum += _mean_brightness(frame)
-                _seg_brightness_n += 1
-
-            if segment_open and has_regions:
-                for r in regions:
-                    color = detect_dominant_color(frame, r.x, r.y, r.w, r.h)
-                    if color != "unknown":
-                        _seg_colors[color] += 1
-
-                curr_centroids = [(r.x + r.w // 2, r.y + r.h // 2) for r in regions]
-                if _seg_prev_centroids:
-                    _seg_motion_vecs.extend(_compensate_camera_motion(
-                        _match_motion_vectors(curr_centroids, _seg_prev_centroids)))
-                _seg_prev_centroids = curr_centroids
+                stats.observe_frame(frame, regions)
 
             # --- WARMUP GATE ---
             if source_frame_index < effective_warmup:
@@ -1116,13 +1277,7 @@ def run_pipeline(
 
             # Verbose: progress every 100 frames to the SSE log and console.
             if verbose and post_warmup_frame_count % 100 == 0:
-                if total_frames > 0:
-                    _p = 100.0 * source_frame_index / total_frames
-                    log.info("Progress: frame %d/%d (%.0f%%), segment %d",
-                             source_frame_index, total_frames, _p, segment_index + 1)
-                else:
-                    log.info("Progress: %d frames processed, segment %d",
-                             source_frame_index, segment_index + 1)
+                _log_progress(source_frame_index, total_frames, segment_index)
 
             # Optional: enhance foreground ROIs before encoding.
             #
@@ -1138,36 +1293,8 @@ def run_pipeline(
             # The async pattern: submit this frame to the executor, then
             # immediately use the *previous* completed result for encoding.
             # This hides the SR latency behind decoding the next frames.
-            if _enhance_executor is not None and regions:
-                _enhance_frame_counter += 1
-                # Counter starts at 1, so frames 1, 1+N, 1+2N... are enhanced;
-                # N=1 means every frame (the old "% N == 1" never fired for 1).
-                is_enhance_frame = (_enhance_frame_counter - 1) % max(1, enhance_every_n) == 0
-
-                if is_enhance_frame:
-                    # Collect the eligible ROIs for this frame
-                    eligible = [
-                        r for r in regions
-                        if 16 <= r.w <= enhance_max_roi_px and 16 <= r.h <= enhance_max_roi_px
-                    ]
-
-                    if eligible:
-                        # Collect the previous result before submitting the next.
-                        if _enhance_future is not None and _enhance_future.done():
-                            try:
-                                _last_enhanced_patches = _enhance_future.result()
-                                _last_patches_frame = _enhance_frame_counter
-                            except Exception as _e:  # noqa: BLE001 - any SR backend error; enhancement is optional
-                                log.debug("Enhancement error (ignored): %s", _e)
-
-                        _enhance_future = _submit_enhancement(
-                            _enhance_executor, _enhance_future, frame, eligible, enhancer)
-
-                # Paste the latest enhanced patches onto THIS frame, only where an
-                # object is still present and only while they are fresh.
-                if _last_enhanced_patches and (
-                        _enhance_frame_counter - _last_patches_frame) <= 3 * max(1, enhance_every_n):
-                    frame = _paste_patches(frame, _last_enhanced_patches, regions)
+            if enh is not None and regions:
+                frame = enh.step(frame, regions)
 
             mode_decision = get_mode_decision(mode, regions)
 
@@ -1185,42 +1312,9 @@ def run_pipeline(
             # the detected object re-entered the scene, instead of the final
             # skipped frame that may still contain a missed object.
             if mode == "mode2":
-                in_post_warmup_quarantine = (
-                    post_warmup_frame_count <= mode2_post_warmup_guard_frames
-                )
-                if in_post_warmup_quarantine:
-                    clean_frame_streak = 0
-                    clean_frame_buffer.clear()
-                elif mode_decision.target_detected:
-                    if clean_frame_streak >= mode2_clean_frames and clean_frame_buffer:
-                        lag_index = max(
-                            0,
-                            len(clean_frame_buffer) - mode2_background_lag_frames - 1,
-                        )
-                        last_clean_background = clean_frame_buffer[lag_index].copy()
-                        _frames_since_bg = 0
-                        if segment_open and current_bg_frame is not None:
-                            current_bg_frame = _refreshed_background(
-                                last_clean_background, current_bg_frame,
-                                enhancer, upscale_output)
-                    clean_frame_streak = 0
-                    clean_frame_buffer.clear()
-                else:
-                    clean_frame_streak += 1
-                    # No copy needed: every read returns a fresh array and a
-                    # skipped frame is never modified after this point.
-                    clean_frame_buffer.append(frame)
-                # No quiet gap for a while: refresh the plate from the
-                # learned background so lighting changes still show up.
-                _frames_since_bg += 1
-                if (segment_open and current_bg_frame is not None and _bg_accum is not None
-                        and _frames_since_bg >= _bg_refresh_frames):
-                    _frames_since_bg = 0
-                    plate = cv2.convertScaleAbs(_bg_accum)
-                    if upscale_output and enhancer is not None:
-                        plate = enhancer.upscale_frame(plate)
-                    if plate.shape == current_bg_frame.shape:
-                        current_bg_frame = plate
+                current_bg_frame = plate.track(
+                    frame, mode_decision.target_detected, post_warmup_frame_count,
+                    segment_open, current_bg_frame, enhancer, upscale_output)
 
             if mode_decision.target_detected:
                 target_frames_this_segment += 1
@@ -1253,13 +1347,7 @@ def run_pipeline(
 
             boxes = [r.to_tuple() for r in regions]
             box_labels = [_region_labels.get(id(r), "") for r in regions] if overlays else None
-            if not overlays:
-                time_text = None
-            elif _is_live_source:
-                time_text = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            else:
-                _ts = int(source_frame_index / fps) if fps > 0 else 0
-                time_text = f"{_ts // 3600:02d}:{_ts % 3600 // 60:02d}:{_ts % 60:02d}"
+            time_text = _overlay_time_text(overlays, _is_live_source, source_frame_index, fps)
             if upscale_output and enhance_scale > 1 and boxes:
                 s = enhance_scale
                 boxes = [(x * s, y * s, w * s, h * s) for x, y, w, h in boxes]
@@ -1325,11 +1413,8 @@ def run_pipeline(
 
         # Shut down the enhancement thread pool. Cancel any pending work.
         # cancel_futures was added in Python 3.9; use try/except for 3.8 compat.
-        if _enhance_executor is not None:
-            try:
-                _enhance_executor.shutdown(wait=False, cancel_futures=True)
-            except TypeError:
-                _enhance_executor.shutdown(wait=False)
+        if enh is not None:
+            enh.shutdown()
 
         report = encoder.get_storage_report()
         log.info("Storage report: " + str(report))

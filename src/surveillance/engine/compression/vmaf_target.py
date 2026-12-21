@@ -288,6 +288,51 @@ def interpolate_crf(measurements: list[tuple[int, float]], target: float,
     return (lo + hi) // 2
 
 
+_UNAVAILABLE = object()
+
+
+def _extract_samples(src: Path, offsets, sample_seconds: float, workdir: Path) -> list:
+    cut: list[Path] = []
+    for i, off in enumerate(offsets):
+        dest = workdir / f"s{i}.mp4"
+        if _extract_sample(src, off, sample_seconds, dest):
+            cut.append(dest)
+    return cut
+
+
+def _probe_crfs(cut, codec, preset, workdir, target, lo, hi, max_probes,
+                measurements: list, result):
+    """Bisect-style search for the largest CRF that still meets the target.
+
+    Fills ``measurements`` and ``result.probes``. Returns (crf, vmaf) for the
+    best probe, None when nothing met the target, or _UNAVAILABLE when the
+    very first measurement could not be made.
+    """
+    best: tuple[int, float] | None = None   # largest CRF meeting target
+    probe_lo, probe_hi = lo, hi
+    for _ in range(max(1, int(max_probes))):
+        crf = interpolate_crf(measurements, target, probe_lo, probe_hi)
+        crf = max(lo, min(hi, int(crf)))
+        if any(m[0] == crf for m in measurements):
+            break                                   # already probed; converged
+        vmaf = _measure_crf(cut, crf, codec, preset, workdir)
+        if vmaf is None:
+            if not measurements:
+                return _UNAVAILABLE
+            break                                   # keep what we have
+        measurements.append((crf, vmaf))
+        result.probes += 1
+        if vmaf >= target:
+            if best is None or crf > best[0]:
+                best = (crf, vmaf)
+            probe_lo = crf                          # can afford more CRF
+        else:
+            probe_hi = crf                          # too far
+        if probe_hi - probe_lo <= 1:
+            break
+    return best
+
+
 def find_crf_for_target(
     source,
     codec: str,
@@ -330,40 +375,17 @@ def find_crf_for_target(
 
         workdir = Path(tempfile.mkdtemp(prefix="svcs_vmaf_target_"))
         try:
-            cut: list[Path] = []
-            for i, off in enumerate(offsets):
-                dest = workdir / f"s{i}.mp4"
-                if _extract_sample(src, off, sample_seconds, dest):
-                    cut.append(dest)
+            cut = _extract_samples(src, offsets, sample_seconds, workdir)
             if not cut:
                 result.fallback_reason = "could not extract samples"
                 return result
 
             measurements: list[tuple[int, float]] = []
-            best: tuple[int, float] | None = None   # largest CRF meeting target
-            probe_lo, probe_hi = lo, hi
-
-            for _ in range(max(1, int(max_probes))):
-                crf = interpolate_crf(measurements, target, probe_lo, probe_hi)
-                crf = max(lo, min(hi, int(crf)))
-                if any(m[0] == crf for m in measurements):
-                    break                                   # already probed; converged
-                vmaf = _measure_crf(cut, crf, codec, preset, workdir)
-                if vmaf is None:
-                    if not measurements:
-                        result.fallback_reason = "VMAF measurement unavailable"
-                        return result
-                    break                                   # keep what we have
-                measurements.append((crf, vmaf))
-                result.probes += 1
-                if vmaf >= target:
-                    if best is None or crf > best[0]:
-                        best = (crf, vmaf)
-                    probe_lo = crf                          # can afford more CRF
-                else:
-                    probe_hi = crf                          # too far
-                if probe_hi - probe_lo <= 1:
-                    break
+            best = _probe_crfs(cut, codec, preset, workdir, target, lo, hi,
+                               max_probes, measurements, result)
+            if best is _UNAVAILABLE:
+                result.fallback_reason = "VMAF measurement unavailable"
+                return result
 
             result.measurements = measurements
             if best is not None:

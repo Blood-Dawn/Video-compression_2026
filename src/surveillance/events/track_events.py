@@ -134,45 +134,7 @@ class EventEngine:
         """
         labels = list(labels or [""] * len(boxes))
         boxes = [tuple(b) for b in boxes]
-        # Pass 1: greedy IOU matching. Pass 2: a center-distance fallback for
-        # fast movers - an object that moves more than its own width between
-        # frames has ZERO overlap with itself, and without the fallback every
-        # such step minted a fresh track (and a fresh crossing event) instead
-        # of continuing the old one.
-        unmatched = list(range(len(boxes)))
-        pairs = []
-        pending = []
-        for tr in self.tracks:
-            best_j, best_v = -1, self.iou_threshold
-            for j in unmatched:
-                v = _iou(tr.box, boxes[j])
-                if v > best_v:
-                    best_j, best_v = j, v
-            if best_j >= 0:
-                pairs.append((tr, best_j))
-                unmatched.remove(best_j)
-            else:
-                pending.append(tr)
-        for tr in pending:
-            tw = max(tr.box[2] - tr.box[0], tr.box[3] - tr.box[1])
-            reach = max(tw * 2.5, 0.05)  # a couple of body-widths per frame
-            tc = _center(tr.box)
-            best_j, best_d = -1, reach
-            for j in unmatched:
-                c = _center(boxes[j])
-                d = ((c[0] - tc[0]) ** 2 + (c[1] - tc[1]) ** 2) ** 0.5
-                if d < best_d:
-                    best_j, best_d = j, d
-            if best_j >= 0:
-                pairs.append((tr, best_j))
-                unmatched.remove(best_j)
-            else:
-                tr.misses += 1
-                # Loitering demands CONTINUOUS observed presence: a coasting
-                # (miss-frame) track cannot vouch that the object stayed in
-                # the zone, so its dwell clock resets rather than silently
-                # surviving the gap and firing on re-acquisition.
-                tr.zone_entered_at.clear()
+        pairs, unmatched = self._match_tracks(boxes)
         for tr, j in pairs:
             tr.box = boxes[j]
             tr.label = labels[j] or tr.label
@@ -195,6 +157,56 @@ class EventEngine:
             events.extend(self._line_events(tr, t))
             events.extend(self._loiter_events(tr, t))
         return events
+
+    def _match_tracks(self, boxes: list):
+        """Pair live tracks with this frame's boxes; return (pairs, unmatched indexes).
+
+        Pass 1: greedy IOU matching. Pass 2: a center-distance fallback for
+        fast movers - an object that moves more than its own width between
+        frames has ZERO overlap with itself, and without the fallback every
+        such step minted a fresh track (and a fresh crossing event) instead
+        of continuing the old one.
+        """
+        unmatched = list(range(len(boxes)))
+        pairs = []
+        pending = []
+        for tr in self.tracks:
+            best_j, best_v = -1, self.iou_threshold
+            for j in unmatched:
+                v = _iou(tr.box, boxes[j])
+                if v > best_v:
+                    best_j, best_v = j, v
+            if best_j >= 0:
+                pairs.append((tr, best_j))
+                unmatched.remove(best_j)
+            else:
+                pending.append(tr)
+        for tr in pending:
+            best_j = self._nearest_box(tr, boxes, unmatched)
+            if best_j >= 0:
+                pairs.append((tr, best_j))
+                unmatched.remove(best_j)
+            else:
+                tr.misses += 1
+                # Loitering demands CONTINUOUS observed presence: a coasting
+                # (miss-frame) track cannot vouch that the object stayed in
+                # the zone, so its dwell clock resets rather than silently
+                # surviving the gap and firing on re-acquisition.
+                tr.zone_entered_at.clear()
+        return pairs, unmatched
+
+    @staticmethod
+    def _nearest_box(tr, boxes: list, unmatched: list) -> int:
+        tw = max(tr.box[2] - tr.box[0], tr.box[3] - tr.box[1])
+        reach = max(tw * 2.5, 0.05)  # a couple of body-widths per frame
+        tc = _center(tr.box)
+        best_j, best_d = -1, reach
+        for j in unmatched:
+            c = _center(boxes[j])
+            d = ((c[0] - tc[0]) ** 2 + (c[1] - tc[1]) ** 2) ** 0.5
+            if d < best_d:
+                best_j, best_d = j, d
+        return best_j
 
     # ── behaviors ────────────────────────────────────────────────────────
     def _debounced(self, tr: Track, kind: str, gid: str, t: float) -> bool:

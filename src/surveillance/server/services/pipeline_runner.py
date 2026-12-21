@@ -306,6 +306,35 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
         log.info("Pipeline stopped.")
 
 
+def _fresh_outputs(out_dir: Path, cam: str, started: float) -> list:
+    """(mtime, path) of non-empty videos this camera wrote since the run began."""
+    vid_exts = {".mp4", ".mkv", ".avi", ".mov", ".webm"}
+    found = []
+    for p in out_dir.glob(f"{cam}_*"):
+        if p.suffix.lower() not in vid_exts:
+            continue
+        try:
+            if not p.is_file():
+                continue
+            st = p.stat()
+        except OSError:
+            continue
+        if st.st_mtime >= started - 2.0 and st.st_size > 0:
+            found.append((st.st_mtime, p))
+    return found
+
+
+def _has_video_stream(path: Path) -> bool:
+    """True when ffprobe decodes a video stream from ``path``."""
+    from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
+    probe = subprocess.run(
+        [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, timeout=30,
+    )
+    return probe.returncode == 0 and "video" in (probe.stdout or "")
+
+
 def _record_compressed_outputs(config: dict) -> None:
     """Pair a completed file-input run's outputs with their source in the
     compressed index, so the Library classifies them as "compressed".
@@ -333,20 +362,7 @@ def _record_compressed_outputs(config: dict) -> None:
         with _state_lock:
             started = float(_status.get("start_time") or 0.0)
         from surveillance.storage import compressed_index as cidx
-        from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
-        vid_exts = {".mp4", ".mkv", ".avi", ".mov", ".webm"}
-        candidates = []  # (mtime, path)
-        for p in out_dir.glob(f"{cam}_*"):
-            if p.suffix.lower() not in vid_exts:
-                continue
-            try:
-                if not p.is_file():
-                    continue
-                st = p.stat()
-            except OSError:
-                continue
-            if st.st_mtime >= started - 2.0 and st.st_size > 0:
-                candidates.append((st.st_mtime, p))
+        candidates = _fresh_outputs(out_dir, cam, started)
         if not candidates:
             return
         # Mode 0 skips the encoder's bitrate cap, so a low-bitrate source can be
@@ -363,12 +379,7 @@ def _record_compressed_outputs(config: dict) -> None:
                         src.name, out_total, src_size)
             return "larger"
         output = max(candidates, key=lambda c: c[0])[1]
-        probe = subprocess.run(
-            [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-select_streams", "v:0",
-             "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(output)],
-            capture_output=True, text=True, timeout=30,
-        )
-        if probe.returncode != 0 or "video" not in (probe.stdout or ""):
+        if not _has_video_stream(output):
             log.warning("Not indexing unverified output %s", output.name)
             return
         cidx.record(src, output, mode=config.get("mode"), output_bytes=out_total)

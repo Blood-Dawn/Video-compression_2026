@@ -68,6 +68,28 @@ def _output_size(entry: dict, on_disk: int) -> int:
     return recorded if recorded > 0 else on_disk
 
 
+def _entry_sizes(e):
+    """(output path, source bytes, output bytes) for a countable index entry, else None."""
+    out = (e or {}).get("output") or ""
+    sig = (e or {}).get("signature") or ""
+    if not out or not sig:
+        return None
+    # One stat per entry: is_file() followed by stat() paid for two.
+    try:
+        st = Path(out).stat()
+    except (OSError, ValueError):
+        return None
+    if not stat.S_ISREG(st.st_mode):
+        return None
+    osz = _output_size(e, st.st_size)
+    ssz = _parse_source_size(sig)
+    # A source size of 0 means the signature was written for a file that
+    # could not be stat'd; counting it would overstate the saving.
+    if ssz <= 0 or osz <= 0:
+        return None
+    return out, ssz, osz
+
+
 def measured_savings() -> dict:
     """Real source-versus-output totals over files SVCS compressed.
 
@@ -86,23 +108,10 @@ def measured_savings() -> dict:
         entries = []
 
     for e in entries:
-        out = (e or {}).get("output") or ""
-        sig = (e or {}).get("signature") or ""
-        if not out or not sig:
+        sizes = _entry_sizes(e)
+        if sizes is None:
             continue
-        # One stat per entry: is_file() followed by stat() paid for two.
-        try:
-            st = Path(out).stat()
-        except (OSError, ValueError):
-            continue
-        if not stat.S_ISREG(st.st_mode):
-            continue
-        osz = _output_size(e, st.st_size)
-        ssz = _parse_source_size(sig)
-        # A source size of 0 means the signature was written for a file that
-        # could not be stat'd; counting it would overstate the saving.
-        if ssz <= 0 or osz <= 0:
-            continue
+        out, ssz, osz = sizes
         files += 1
         source_bytes += ssz
         output_bytes += osz

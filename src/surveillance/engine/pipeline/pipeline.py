@@ -657,6 +657,72 @@ class _Mode2Plate:
         return current_bg_frame
 
 
+def _classify_regions(obj_filter, frame, raw_regions, stats, t_seconds):
+    """Run the YOLO gate; return (kept regions, {id(region): label text}).
+
+    The gate drops leaves, shadows and false detections. Tiny boxes are
+    passed through unfiltered by ObjectFilter so real targets that are
+    briefly small are not silently dropped. When ``stats`` is given (a
+    segment is open) the labels also feed that segment's metadata.
+    """
+    if obj_filter is None:
+        return raw_regions, {}
+    regions = obj_filter.filter(frame, raw_regions)
+    detected = getattr(obj_filter, "last_detected_classes", {})
+    labels = {}
+    for i, r in enumerate(regions):
+        names = detected.get(i) or ()
+        if names:
+            labels[id(r)] = ", ".join(sorted(names))
+    if stats is not None and hasattr(obj_filter, "last_detected_classes"):
+        for names in obj_filter.last_detected_classes.values():
+            stats.note_classes(names, t_seconds)
+        # Pose-verified subset of person detections (planner 6.11).
+        if hasattr(obj_filter, "pose_confirmed_count"):
+            stats.pose_confirmed += obj_filter.pose_confirmed_count()
+    return regions, labels
+
+
+def _step_events(engine, append_events, regions, frame_w, frame_h, t, output_dir,
+                 camera_id) -> bool:
+    """Feed one frame to the behavior event engine. False means it failed."""
+    try:
+        boxes = [(r.x / frame_w, r.y / frame_h,
+                  (r.x + r.w) / frame_w, (r.y + r.h) / frame_h)
+                 for r in regions]
+        events = engine.step(boxes, t=t)
+        if events:
+            for e in events:
+                log.info("EVENT %s at %s: track %s (%s) dir=%s",
+                         e["kind"], e["geometry_id"], e["track_id"],
+                         e.get("label") or "?", e.get("direction"))
+            append_events(output_dir, events, camera_id=camera_id)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Event engine disabled for this run: %s", exc)
+        return False
+    return True
+
+
+def _overlay_time_text(overlays, is_live, frame_index, fps):
+    """Clock text for the frame overlay: wall clock when live, else clip time."""
+    if not overlays:
+        return None
+    if is_live:
+        return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    secs = int(frame_index / fps) if fps > 0 else 0
+    return f"{secs // 3600:02d}:{secs % 3600 // 60:02d}:{secs % 60:02d}"
+
+
+def _log_progress(frame_index, total_frames, segment_index) -> None:
+    if total_frames > 0:
+        log.info("Progress: frame %d/%d (%.0f%%), segment %d",
+                 frame_index, total_frames, 100.0 * frame_index / total_frames,
+                 segment_index + 1)
+    else:
+        log.info("Progress: %d frames processed, segment %d",
+                 frame_index, segment_index + 1)
+
+
 def _build_object_filter(object_filter, confidence, use_pose, pose_confidence):
     """Create the YOLO object filter, or None when it is switched off."""
     if object_filter is None:
@@ -1165,25 +1231,9 @@ def run_pipeline(
                 plate.learn(frame, mask)
             raw_regions      = subtractor.get_foreground_regions(mask)
 
-            # YOLO classification gate: drop leaves/shadows/false detections.
-            # Tiny boxes (< min_box_px) are passed through unfiltered by ObjectFilter
-            # so real targets that are briefly small don't get silently dropped.
-            _region_labels: dict = {}
-            if obj_filter is not None:
-                regions = obj_filter.filter(frame, raw_regions)
-                for _i, _r in enumerate(regions):
-                    _cls = getattr(obj_filter, "last_detected_classes", {}).get(_i) or ()
-                    if _cls:
-                        _region_labels[id(_r)] = ", ".join(sorted(_cls))
-                # Accumulate YOLO labels for this segment's metadata
-                if segment_open and hasattr(obj_filter, "last_detected_classes"):
-                    for labels in obj_filter.last_detected_classes.values():
-                        stats.note_classes(labels, frames_in_segment / max(fps, 1.0))
-                    # Pose-verified subset of person detections (planner 6.11).
-                    if hasattr(obj_filter, "pose_confirmed_count"):
-                        stats.pose_confirmed += obj_filter.pose_confirmed_count()
-            else:
-                regions = raw_regions
+            regions, _region_labels = _classify_regions(
+                obj_filter, frame, raw_regions, stats if segment_open else None,
+                frames_in_segment / max(fps, 1.0))
 
             # R5 TASK 5.6: exclude-zone mask. A region dropped here never
             # becomes foreground at all - no event, no ROI bits - which is
@@ -1195,23 +1245,10 @@ def run_pipeline(
 
             # R5 TASK 5.7: behavior events on tracked objects (line-crossing,
             # loitering, direction), recorded to <output_dir>/events.jsonl.
-            if _event_engine is not None:
-                try:
-                    _boxes_n = [(r.x / frame_w, r.y / frame_h,
-                                 (r.x + r.w) / frame_w, (r.y + r.h) / frame_h)
-                                for r in regions]
-                    _evts = _event_engine.step(
-                        _boxes_n, t=source_frame_index / max(fps, 1.0))
-                    if _evts:
-                        for _e in _evts:
-                            log.info("EVENT %s at %s: track %s (%s) dir=%s",
-                                     _e["kind"], _e["geometry_id"],
-                                     _e["track_id"], _e.get("label") or "?",
-                                     _e.get("direction"))
-                        _append_events(output_dir, _evts, camera_id=camera_id)
-                except Exception as _eexc:  # noqa: BLE001
-                    log.warning("Event engine disabled for this run: %s", _eexc)
-                    _event_engine = None
+            if _event_engine is not None and not _step_events(
+                    _event_engine, _append_events, regions, frame_w, frame_h,
+                    source_frame_index / max(fps, 1.0), output_dir, camera_id):
+                _event_engine = None
 
             has_regions = len(regions) > 0
 
@@ -1240,13 +1277,7 @@ def run_pipeline(
 
             # Verbose: progress every 100 frames to the SSE log and console.
             if verbose and post_warmup_frame_count % 100 == 0:
-                if total_frames > 0:
-                    _p = 100.0 * source_frame_index / total_frames
-                    log.info("Progress: frame %d/%d (%.0f%%), segment %d",
-                             source_frame_index, total_frames, _p, segment_index + 1)
-                else:
-                    log.info("Progress: %d frames processed, segment %d",
-                             source_frame_index, segment_index + 1)
+                _log_progress(source_frame_index, total_frames, segment_index)
 
             # Optional: enhance foreground ROIs before encoding.
             #
@@ -1316,13 +1347,7 @@ def run_pipeline(
 
             boxes = [r.to_tuple() for r in regions]
             box_labels = [_region_labels.get(id(r), "") for r in regions] if overlays else None
-            if not overlays:
-                time_text = None
-            elif _is_live_source:
-                time_text = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            else:
-                _ts = int(source_frame_index / fps) if fps > 0 else 0
-                time_text = f"{_ts // 3600:02d}:{_ts % 3600 // 60:02d}:{_ts % 60:02d}"
+            time_text = _overlay_time_text(overlays, _is_live_source, source_frame_index, fps)
             if upscale_output and enhance_scale > 1 and boxes:
                 s = enhance_scale
                 boxes = [(x * s, y * s, w * s, h * s) for x, y, w, h in boxes]

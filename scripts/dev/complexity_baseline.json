@@ -14,15 +14,9 @@
   "src/surveillance/events/zones_config.py::save_camera_config": 18,
   "src/surveillance/media/watchfolder.py::run_watchfolder": 16,
   "src/surveillance/server/routes/demo_bp.py::api_demo_history": 17,
-  "src/surveillance/server/routes/library_bp.py::api_library_delete": 17,
-  "src/surveillance/server/routes/library_bp.py::api_library_list_dirs": 16,
-  "src/surveillance/server/routes/library_bp.py::api_library_videos": 23,
-  "src/surveillance/server/routes/savings_bp.py::measured_savings": 23,
   "src/surveillance/server/security/device_tokens.py::note_device": 17,
   "src/surveillance/server/security/path_safety.py::is_safe_input_source": 20,
-  "src/surveillance/server/services/autocompress_runner.py::_process_one": 27,
   "src/surveillance/server/services/gui_state_persist.py::_load_gui_state": 16,
   "src/surveillance/server/services/job_history.py::record_job": 16,
-  "src/surveillance/server/services/pipeline_runner.py::_record_compressed_outputs": 22,
-  "src/surveillance/server/services/retention.py::preview_purge": 20
+  "src/surveillance/server/services/pipeline_runner.py::_record_compressed_outputs": 22
 }

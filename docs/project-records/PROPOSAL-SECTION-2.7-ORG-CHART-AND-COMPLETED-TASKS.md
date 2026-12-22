@@ -62,7 +62,7 @@ flowchart TB
 
 ## 2. Table 4.4 - Tasks and Sub-Tasks Completed to Date
 
-Compiled from `docs/archive/ROADMAP-SPRING-2026.md`, `docs/CHANGES-SUMMER-2026.md`,
+Compiled from `docs/archive/ROADMAP-SPRING-2026.md`, `docs/project-records/CHANGES-SUMMER-2026.md`,
 and `docs/project-records/PLANNER-FALL-2026.md`. Organized by the three periods
 of work completed before this proposal's submission date (Sep 13, 2026).
 
@@ -78,7 +78,7 @@ of work completed before this proposal's submission date (Sep 13, 2026).
 
 Per-mode codec selection (H.264 for Modes 0-1, AV1 for Modes 2-3) was
 implemented afterward, in the May 2026 "codec law" fix described in
-`docs/CHANGES-SUMMER-2026.md` - it is listed under Summer 2026 below, not as
+`docs/project-records/CHANGES-SUMMER-2026.md` - it is listed under Summer 2026 below, not as
 a Spring capstone deliverable.
 
 **Completed tasks by owner (Spring):**
@@ -144,7 +144,7 @@ each person already held in the spring").
 ## Sources
 
 - `docs/archive/ROADMAP-SPRING-2026.md` - per-person Spring done/open tables
-- `docs/CHANGES-SUMMER-2026.md` - summer round-by-round changelog
+- `docs/project-records/CHANGES-SUMMER-2026.md` - summer round-by-round changelog
 - `docs/project-records/PLANNER-FALL-2026.md` - Week 1 task IDs and completion dates
 - `ROADMAP.md` - Fall 2026 ownership table and Fig. 6.1 equivalent org context
 

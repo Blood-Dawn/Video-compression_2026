@@ -2,7 +2,7 @@
 
 Audit of the resumable chunked-upload protocol the mobile app uses
 (`POST /api/upload/begin`, `POST /api/upload/chunk`, `GET /api/upload/status`,
-`POST /api/upload/finish`, all in `src/gui/routes/ingest_bp.py`), against the
+`POST /api/upload/finish`, all in `src/surveillance/server/routes/ingest_bp.py`), against the
 question the planner task asked: does `/api/upload/status` return an offset a
 client can actually resume from safely?
 
@@ -45,7 +45,7 @@ cached in-memory value.
 
 ## Fixes (this audit)
 
-All three in `src/gui/routes/ingest_bp.py`:
+All three in `src/surveillance/server/routes/ingest_bp.py`:
 
 1. **UPL-001 (fsync)**: `api_upload_chunk` now does `fh.flush(); os.fsync(fh.fileno())`
    after every chunk write, inside the new lock (below), so a chunk's 200
@@ -67,7 +67,7 @@ All three in `src/gui/routes/ingest_bp.py`:
 
 ## Tests
 
-`tests/test_chunked_upload.py` gained two regression tests (all 10 in that
+`tests/server/test_chunked_upload.py` gained two regression tests (all 10 in that
 file pass, plus the pre-existing 28 in `test_mobile_client_contract.py` and
 `tests/security/test_ingest_filename_normalization.py`):
 

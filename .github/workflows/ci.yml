@@ -111,13 +111,13 @@ jobs:
           uv run vulture
 
       # Complexity ratchet. Fails when a function above radon complexity 15 is
-      # new or scores higher than scripts/complexity_baseline.json. Existing
+      # new or scores higher than scripts/dev/complexity_baseline.json. Existing
       # hotspots are recorded there and are not blocked. radon is CI-only.
       - name: Complexity ratchet (radon)
         if: runner.os == 'Linux'
         run: |
           uv pip install radon==6.0.1
-          uv run python scripts/complexity_ratchet.py
+          uv run python scripts/dev/complexity_ratchet.py
 
       # Dependency audit against the committed requirements.txt (exported from
       # uv.lock). Blocking: fails on any known advisory. On 2026-11-09 the lock
@@ -129,14 +129,16 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           uv pip install pip-audit==2.10.1
-          uv run pip-audit -r requirements.txt --no-deps --disable-pip
+          # GHSA-rr9w-vmjp-9cg9 (pillow 13.0.0) has no fixed release yet. Remove
+          # this ignore as soon as pillow ships a fix and the lock is upgraded.
+          uv run pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       # Project pytest config (basetemp=.pytest_tmp, --tb=short -ra) comes
       # from pyproject.toml. Coverage is reported; once the first run prints
       # a number, set --cov-fail-under in pyproject to that floor (ratchet up,
       # never down) so coverage can't silently regress.
       - name: Run test suite
-        run: uv run pytest tests/ --cov=src --cov-report=term-missing
+        run: uv run pytest tests/ --cov=surveillance --cov-report=term-missing
 
   # Android JVM unit tests and a debug build of mobile/android (added
   # 2026-09-24, once ServerSettingsViewModelTest stopped flaking). Builds

@@ -153,7 +153,7 @@ version 0.9.0-beta.
 I then checked every branch against its remote. All six tracked branches report
 zero unpushed commits, and `mobile` and `app` both sit at commit `faeebd1`
 matching their remotes. Three consolidation documents written on August 17 are
-present on disk but not yet committed: `docs/RESEARCH.md` at 1,540 lines,
+present on disk but not yet committed: `docs/research/RESEARCH.md` at 1,540 lines,
 `docs/SECURITY.md` at 405 lines, and `docs/archive/PROJECT-HISTORY.md` at 872
 lines. Committing those is scheduled as task 2.2.
 
@@ -226,13 +226,13 @@ account of every change from May through August covering what changed, why, and
 what it means for each member's subsystem, with a before-and-after metrics
 table, the current list of known defects, and a reading guide mapping each
 person's area to the files they should open first. Expected outcome:
-`docs/CHANGES-SUMMER-2026.md` committed and pushed, reducing team ramp-up from
+`docs/project-records/CHANGES-SUMMER-2026.md` committed and pushed, reducing team ramp-up from
 reading a commit log to reading one document. It also becomes source material
 for the final report, since it records the reasoning behind decisions and not
 only the outcomes.
 
 **Task 2.2: Commit the stranded documentation and re-verify push status**
-`docs/RESEARCH.md`, `docs/SECURITY.md`, and `docs/archive/PROJECT-HISTORY.md`
+`docs/research/RESEARCH.md`, `docs/SECURITY.md`, and `docs/archive/PROJECT-HISTORY.md`
 total roughly 2,800 lines and exist only on my machine. Commit them and confirm
 all branches clean. Expected outcome: no project documentation exists in only
 one place.

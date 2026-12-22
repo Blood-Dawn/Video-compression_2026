@@ -29,6 +29,8 @@ import org.svcs.mobile.compress.SizePresets
 import org.svcs.mobile.compress.VideoCodecChoice
 import org.svcs.mobile.compress.AUDIO_RESERVE_BPS
 import org.svcs.mobile.compress.bitrateForTargetSize
+import org.svcs.mobile.compress.minimumReachableBytes
+import org.svcs.mobile.compress.targetSizeReachable
 import org.svcs.mobile.compress.CompressionHistoryStore
 import org.svcs.mobile.compress.estimateOutputBytes
 import org.svcs.mobile.compress.capToSourceBitrate
@@ -192,6 +194,18 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
         return estimateOutputBytes(videoBps, audioBps, s.durationMs)
     }
 
+    /** For a size limit this clip is too long to meet, the smallest size
+     *  that can be promised; null when the limit is reachable or unknown. */
+    fun unreachableLimitMinBytes(s: CompressState = _state.value): Long? {
+        val target = (s.mode as? CompressionMode.TargetSize)?.preset ?: return null
+        if (s.durationMs <= 0) return null
+        // Already under the limit: the source-bitrate cap keeps it there.
+        if (s.pickedSizeBytes in 1..target.maxBytes) return null
+        val audioBps = if (s.sourceHasAudio && !s.removeAudio) AUDIO_RESERVE_BPS else 0
+        if (targetSizeReachable(target, s.durationMs, audioBps)) return null
+        return minimumReachableBytes(s.durationMs, audioBps)
+    }
+
     private data class Plan(val videoBps: Int, val maxShortSidePx: Int?, val audioBps: Int)
 
     private fun plan(s: CompressState): Plan {
@@ -239,6 +253,18 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
 
     init {
         refreshLifetime()
+        // The job outlives this ViewModel (Back, process death), so follow the
+        // unique work itself rather than one request id: a new ViewModel picks
+        // a running job back up with its progress, Cancel and result.
+        WorkManager.getInstance(getApplication())
+            .getWorkInfosForUniqueWorkFlow(CompressionWorker.UNIQUE_WORK_NAME)
+            .onEach { infos ->
+                pickTrackedWork(infos, activeWorkId)?.let { info ->
+                    activeWorkId = info.id
+                    applyWorkInfo(info)
+                }
+            }
+            .launchIn(viewModelScope)
     }
 
     fun setSmartCompress(enabled: Boolean) {
@@ -252,6 +278,9 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
     fun startCompress() {
         val s = _state.value
         val uri = s.pickedUri ?: return
+        // The limit would be broken, not met: the screen says so and keeps
+        // the button off, and this guards any other caller.
+        if (unreachableLimitMinBytes(s) != null) return
         val (bitrateBps, shortSidePx) = plan(s)
         val outputName = "SVCS_${s.pickedName?.substringBeforeLast('.') ?: "compressed"}_" +
             "${System.currentTimeMillis()}.mp4"
@@ -288,19 +317,18 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
             )
         }
 
-        val workManager = WorkManager.getInstance(getApplication())
-        workManager.enqueueUniqueWork(
+        // KEEP, not REPLACE: a job still running (perhaps started before this
+        // ViewModel existed) is never cancelled by a second start. The
+        // unique-work flow in init reports whichever job is actually running.
+        WorkManager.getInstance(getApplication()).enqueueUniqueWork(
             CompressionWorker.UNIQUE_WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
+            ExistingWorkPolicy.KEEP,
             request,
         )
-        workManager.getWorkInfoByIdFlow(request.id)
-            .onEach { info -> if (info != null) applyWorkInfo(info) }
-            .launchIn(viewModelScope)
     }
 
     fun cancel() {
-        activeWorkId?.let { WorkManager.getInstance(getApplication()).cancelWorkById(it) }
+        WorkManager.getInstance(getApplication()).cancelUniqueWork(CompressionWorker.UNIQUE_WORK_NAME)
     }
 
     fun reset() {
@@ -385,3 +413,13 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
         }.getOrNull() ?: -1L
     }
 }
+
+/**
+ * The compression job the screen should show: the one still running, else
+ * the one this screen started (so its result or failure still lands). An
+ * old finished job nobody here started is left alone, so opening the app
+ * does not replay yesterday's result.
+ */
+internal fun pickTrackedWork(infos: List<WorkInfo>, trackedId: UUID?): WorkInfo? =
+    infos.firstOrNull { !it.state.isFinished }
+        ?: trackedId?.let { id -> infos.firstOrNull { it.id == id } }

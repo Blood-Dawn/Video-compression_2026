@@ -51,11 +51,11 @@ the Defense Innovation Unit (DIU) / NIWC Pacific.
 2. **Find motion.** OpenCV MOG2 background subtraction marks what changed. CLAHE lifts contrast at night.
 3. **Confirm it.** YOLOv8n on ONNX Runtime (CPU) checks that the motion is a person or vehicle and not leaves or rain. Detections carry over 5 frames to save CPU.
 4. **Encode by activity.** FFmpeg gets raw frames on stdin. Each segment with a detected person or vehicle is encoded at the mode's foreground CRF (Mode 0: 26, Mode 1: 18, Mode 2: 23, Mode 3: 38), and segments with nothing in them drop to CRF 40. For file inputs the output bitrate is capped at the source's own bitrate, so a file never grows. An optional ROI setting (x264 and x265 only) also lowers quality inside the frame for grid cells that have stayed static, through FFmpeg's `addroi` filter.
-5. **Index and check.** Every clip lands in a SQLite index with its events. PSNR, SSIM and VMAF are available for benchmarks (`src/utils/metrics.py`), and an optional VMAF target can pick the CRF for a file before it is encoded.
+5. **Index and check.** Every clip lands in a SQLite index with its events. PSNR, SSIM and VMAF are available for benchmarks (`src/surveillance/telemetry/metrics.py`), and an optional VMAF target can pick the CRF for a file before it is encoded.
 
 The codec is picked per mode: H.264 for Modes 0 and 1, SVT-AV1 for Modes 2
 and 3, with NVENC when a supported GPU is present. Full detail:
-[docs/SYSTEM-ARCHITECTURE.md](docs/SYSTEM-ARCHITECTURE.md).
+[docs/architecture/SYSTEM-ARCHITECTURE.md](docs/architecture/SYSTEM-ARCHITECTURE.md).
 
 ## The four modes
 

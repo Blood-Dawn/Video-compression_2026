@@ -24,17 +24,14 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import gui.services.autocompress_runner as ac  # noqa: E402
-from utils import compressed_index as cidx  # noqa: E402
+import surveillance.server.services.autocompress_runner as ac  # noqa: E402
+from surveillance.storage import compressed_index as cidx  # noqa: E402
 
 
 @pytest.fixture()
 def iso(tmp_path, monkeypatch):
     monkeypatch.setattr(cidx._paths, "state_file", lambda name: tmp_path / name)
-    try:
-        from gui.services import gui_state_persist as gsp
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.services import gui_state_persist as gsp
+    from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
     # Trust a non-empty file as a "valid" output for these logic tests.
     monkeypatch.setattr(ac, "_verify_output",
@@ -106,6 +103,6 @@ def test_real_output_is_attributed_and_deletes_when_opted_in(iso, monkeypatch):
 
 
 def test_audio_mux_runs_with_timeout():
-    import compression.roi_encoder as roi
+    import surveillance.engine.compression.roi_encoder as roi
     src = inspect.getsource(roi)
     assert "timeout=300" in src, "SEC-007: audio-mux subprocess.run lost its timeout"

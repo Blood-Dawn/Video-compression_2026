@@ -47,7 +47,7 @@ default or stays behind the documented recipe.
 
 ## Decision
 - **Add an in-process ONNX ALPR backend** (`_FastPlateOcrBackend`) to
-  `src/enhancement/plate_reader.py`, conforming to the existing `_OcrBackend`
+  `src/surveillance/engine/enhancement/plate_reader.py`, conforming to the existing `_OcrBackend`
   interface, lazy-imported and fully optional. Auto-selected FIRST in "auto"
   (it is torch-free and coexists), falling back to easyocr/paddle/tesseract/none
   exactly as today. Optionally uses `open-image-models` to detect+crop plates in

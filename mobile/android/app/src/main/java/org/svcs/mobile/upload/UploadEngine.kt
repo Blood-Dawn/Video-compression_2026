@@ -31,7 +31,7 @@ import org.svcs.mobile.net.SvcsApiClient
  *    video) returns [UploadOutcome.Failed].
  *
  * The server's error strings used below come from
- * `src/gui/routes/ingest_bp.py`; they are the contract this classifies on.
+ * `src/surveillance/server/routes/ingest_bp.py`; they are the contract this classifies on.
  *
  * Author: Jorge Sanchez, 2026-09-27 (Fall 4.3).
  */

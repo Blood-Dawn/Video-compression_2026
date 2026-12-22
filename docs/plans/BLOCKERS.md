@@ -17,7 +17,7 @@ Reconciled against `origin/main` plus the integration branch. Victor's original
 entries (planner 3.14 and 4.9) are kept, with what is now true marked on each.
 
 **Event webhook (planner 4.9).** `src/utils/event_webhook.py`,
-`src/gui/routes/webhook_bp.py` and `tests/test_event_webhook.py` landed, with the
+`src/gui/routes/webhook_bp.py` and `tests/events/test_event_webhook.py` landed, with the
 SSRF guard shared with push (`push_notify`). This closes the "outbound webhook"
 gap in the R4 Phase 3 table below for behavior events and job completion. The
 design record, with a section listing where the code differs from it, is
@@ -26,20 +26,20 @@ design record, with a section listing where the code differs from it, is
 | Item | Severity | Status | Notes |
 |------|----------|--------|-------|
 | DNS rebinding between validation and connect (push AND webhook) | Low | **FIXED on main** | `push_notify.validate_push_url` returns the validated addresses and `push_notify.pin_resolution` pins the connection to them. `push_notify._post` and `event_webhook._post` both use the pair, so the host is resolved once. The shared `check_outbound_url` is not pinned and is only for one-off checks that make no request. |
-| Webhook config routes accepted a device token | Medium | **Being fixed on the integration branch** | `webhook_bp` gates saving the config and the test route on `_require_password_auth()` so a stolen phone token cannot redirect deliveries or make the server send a request. Covered by `tests/test_webhook_routes.py`. |
+| Webhook config routes accepted a device token | Medium | **Being fixed on the integration branch** | `webhook_bp` gates saving the config and the test route on `_require_password_auth()` so a stolen phone token cannot redirect deliveries or make the server send a request. Covered by `tests/server/test_webhook_routes.py`. |
 | `events.jsonl` and the webhook payload persist every key they are given | Low (latent) | Open | `event_log.append_events` does `rec = dict(ev)` and `event_webhook.publish_events` does `payload = dict(ev)`. The allowlist described in the spec does not exist in code yet, so "no PII beyond the class label" holds only because no producer sends extra keys. Fix: one shared `EVENT_FIELDS` in `event_log.py`, applied before writing and before sending. |
 
 **Pentest findings (planner 3.14, 2026-10-03).** From
 `docs/security/PENTEST-2026-10-03.md`. None is reachable without a credential.
-Re-check with `.\venv\Scripts\python.exe scripts/pentest_probe.py`, which exits
+Re-check with `.\venv\Scripts\python.exe scripts/dev/pentest_probe.py`, which exits
 non-zero while any check fails.
 
 | Item | Severity | Status | Notes |
 |------|----------|--------|-------|
-| PT-01: a device token can factory-reset, revoking every paired phone | Medium | **FIXED** | `api_setup_reset` in `src/gui/routes/setup_bp.py` calls `tokens_bp._require_password_auth()` first. Tests in `tests/test_reset.py`. |
-| PT-02: no anti-framing or `nosniff` headers (clickjacking past SEC-001) | Medium | **FIXED** | `src/gui/security_headers.py`, installed by `create_app()`, sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. Tests in `tests/test_security_headers.py`. |
-| PT-03: oversized `path` is an unhandled `OSError` 500 | Low | **FIXED** | `library_bp._safe_video` guards both `resolve()` and `p.is_file()`, and returns None for an over long name. Tests in `tests/test_library_safe_video_oserror.py`. |
-| PT-04: no body cap on single-shot `/api/upload` | Low | **FIXED** | `src/gui/app.py` sets `MAX_CONTENT_LENGTH` to 8 GB, the same as the chunked cap, `utils.upload_limits.max_upload_bytes()`. Tests in `tests/test_upload_size_cap.py`; the pentest probe now passes. |
+| PT-01: a device token can factory-reset, revoking every paired phone | Medium | **FIXED** | `api_setup_reset` in `src/gui/routes/setup_bp.py` calls `tokens_bp._require_password_auth()` first. Tests in `tests/server/test_reset.py`. |
+| PT-02: no anti-framing or `nosniff` headers (clickjacking past SEC-001) | Medium | **FIXED** | `src/gui/security_headers.py`, installed by `create_app()`, sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. Tests in `tests/server/test_security_headers.py`. |
+| PT-03: oversized `path` is an unhandled `OSError` 500 | Low | **FIXED** | `library_bp._safe_video` guards both `resolve()` and `p.is_file()`, and returns None for an over long name. Tests in `tests/server/test_library_safe_video_oserror.py`. |
+| PT-04: no body cap on single-shot `/api/upload` | Low | **FIXED** | `src/gui/app.py` sets `MAX_CONTENT_LENGTH` to 8 GB, the same as the chunked cap, `utils.upload_limits.max_upload_bytes()`. Tests in `tests/server/test_upload_size_cap.py`; the pentest probe now passes. |
 | IPv4-mapped IPv6 metadata address accepted as a pipeline `input_source` | Medium | **FIXED (found 2026-10-20)** | `path_safety.is_safe_input_source` checked `ip.is_link_local`, which is `False` for `::ffff:169.254.169.254` on Python 3.11 and 3.12 (changed in 3.13), so the probe saw `POST /api/start` with `http://[::ffff:169.254.169.254]/t` return 200. `is_safe_input_source` now unwraps `ipv4_mapped` first, as `push_notify` does, and also blocks legacy numeric spellings and a trailing dot. The probe check passes again. |
 
 ### R4 Phase 5 - ONNX plate reader: install recipe + maintenance (2026-07-04)
@@ -50,7 +50,7 @@ ONE env (validated: docs/testing/PLATES-VALIDATION.md). Residual owner/maintenan
 
 | Item | Why | Action |
 |------|-----|--------|
-| `--no-deps` is not resolver-enforced | fast-plate-ocr / open-image-models pin `opencv-python-headless`; we install them with `--no-deps` so the contrib cv2 is used instead. A version bump can change their cv2/numpy expectations without the resolver catching it. | Re-run `scripts/install_plates.ps1 -Verify` after any upgrade of those packages; re-audit their `Requires-Dist`. |
+| `--no-deps` is not resolver-enforced | fast-plate-ocr / open-image-models pin `opencv-python-headless`; we install them with `--no-deps` so the contrib cv2 is used instead. A version bump can change their cv2/numpy expectations without the resolver catching it. | Re-run `scripts/dev/install_plates.ps1 -Verify` after any upgrade of those packages; re-audit their `Requires-Dist`. |
 | Bundling models in the exe | The default ONNX weights download from the Hugging Face hub on first use. Bundling them in the installer needs each model's individual license checked (the frameworks are MIT but weights may differ). | Owner verifies model licenses, then adds the model files to the PyInstaller `datas` + `hiddenimports` (fast_plate_ocr, open_image_models, rich) for an offline-capable plate build. |
 | EasyOCR legacy path | Still supported but requires a separate venv (its opencv-python-headless clobbers contrib). | Documented in pyproject `[plates]`; prefer the ONNX recipe. |
 
@@ -89,14 +89,14 @@ distribution) is built, but parts are NOT pytest-coverable and need the owner:
 
 | Item | Why gated | What's ready | Owner action |
 |------|-----------|--------------|--------------|
-| **winget public submission** | submission is the owner's GitHub action; Microsoft prefers a code-signed installer | `installer/winget/` manifest (3 files), `scripts/winget_validate.ps1`, `docs/releases/winget-submission.md`, structural test green | publish a Release with the asset, run `winget_validate.ps1 -Recompute` to fix the SHA, then `wingetcreate submit` (steps in winget-submission.md) |
-| **winget InstallerSha256** | must match the EXACT released asset | SHA computed against the current `dist/` installer. **STALE as of 2026-07-16:** the manifests now say 2.2.0.dev0 (to match pyproject, which the version-bump commit missed) but the SHA still belongs to the 2.1.0.dev0 asset, since no 2.2.0 installer has been built. The structural test only checks the 64-hex format, so it cannot catch this. | rebuild the installer for the current app, then `pwsh scripts/winget_validate.ps1 -Recompute`, BEFORE any winget submission |
+| **winget public submission** | submission is the owner's GitHub action; Microsoft prefers a code-signed installer | `installer/winget/` manifest (3 files), `scripts/release/winget_validate.ps1`, `docs/releases/winget-submission.md`, structural test green | publish a Release with the asset, run `winget_validate.ps1 -Recompute` to fix the SHA, then `wingetcreate submit` (steps in winget-submission.md) |
+| **winget InstallerSha256** | must match the EXACT released asset | SHA computed against the current `dist/` installer. **STALE as of 2026-07-16:** the manifests now say 2.2.0.dev0 (to match pyproject, which the version-bump commit missed) but the SHA still belongs to the 2.1.0.dev0 asset, since no 2.2.0 installer has been built. The structural test only checks the 64-hex format, so it cannot catch this. | rebuild the installer for the current app, then `pwsh scripts/release/winget_validate.ps1 -Recompute`, BEFORE any winget submission |
 | **Install-SVCS.ps1 GUI** | a WPF window cannot be pytest-tested | script parses, `-DryRun`/`-NoGui` verified, structural test (8) green | run it once on Windows and confirm the window + each component |
-| **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/winget_validate.ps1` |
+| **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/release/winget_validate.ps1` |
 
 These are honest gaps, not fake-tested: the manifest is validated structurally
-(`tests/test_winget_manifest.py`) and the script is parse-checked + structurally
-tested (`tests/test_install_script.py`), but the live `winget validate`, the WPF
+(`tests/repo/test_winget_manifest.py`) and the script is parse-checked + structurally
+tested (`tests/repo/test_install_script.py`), but the live `winget validate`, the WPF
 window, and the public submission are owner-run.
 
 **Frozen build verified (2026-06-21).** The PyInstaller bundle was rebuilt for R3
@@ -113,7 +113,7 @@ not rebuilt here; only the frozen bundle was. The winget `InstallerSha256`
 currently reflects the pre-R3 installer and MUST be recomputed against the
 freshly built+published asset: install Inno Setup 6, run
 `. .venv\Scripts\Activate.ps1; installer\build.ps1 -Installer`, then
-`pwsh scripts\winget_validate.ps1 -Recompute`.
+`pwsh scripts\release\winget_validate.ps1 -Recompute`.
 
 ### ✅ AUTONOMOUS RUN COMPLETE - every non-gated task M1 → M5b is done (2026-06-03)
 
@@ -159,7 +159,7 @@ Suite green (702 passed). Slim installer **SVCS-Setup-2.0.0.dev0.exe = 210 MB**.
   doorbell; busy multi-object → active_scene). NOT a CNN; keep the interface
   swappable. Add a `/api/detect_content` route (or extend presets_bp) returning
   the recommended preset key + the signals - bumps the route guard tests to 50.
-- `tests/test_content_detect.py`: a CDnet surveillance clip → continuous_cctv;
+- `tests/engine/test_content_detect.py`: a CDnet surveillance clip → continuous_cctv;
   provide a tiny synthetic fixture so CI exercises the logic without LFS clips.
 - The CDnet clips are present locally (data/samples/cdnet_mp4/...).
 
@@ -294,7 +294,7 @@ as the run reaches them:
   a guard, because `-sc_threshold 0` silently disables it and that flag already
   exists in `src/gui/services/hls_runner.py`, where it is CORRECT (HLS wants
   evenly sized segments). Copying the HLS argv into the recording encoder would
-  degrade every recording with no error. `tests/test_scene_change_keyframes.py`
+  degrade every recording with no error. `tests/engine/test_scene_change_keyframes.py`
   now pins this, including a negative control proving the test can fail.
 
   **(b) Content-adaptive GOP from the TASK 5.2 motion signal: REFUTED.** The R5

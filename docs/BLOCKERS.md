@@ -102,8 +102,8 @@ release, or drop the option.
 
 
 - Release-checklist, release-notes, and this blockers doc did not exist on
-  `main` even though `tests/test_release_artifacts.py`,
-  `tests/test_signing_step.py`, and `tests/test_version_consistency.py`
+  `main` even though `tests/repo/test_release_artifacts.py`,
+  `tests/repo/test_signing_step.py`, and `tests/repo/test_version_consistency.py`
   assumed they did (referencing the older `v2.1.0-beta` tag). Written
   2026-09-21 and repointed at the actual current tag, `v2.2.0-beta`.
 - The two blockers files (`docs/BLOCKERS.md` for current gates and
@@ -156,7 +156,7 @@ ONE env (validated: docs/testing/PLATES-VALIDATION.md). Residual owner/maintenan
 
 | Item | Why | Action |
 |------|-----|--------|
-| `--no-deps` is not resolver-enforced | fast-plate-ocr / open-image-models pin `opencv-python-headless`; we install them with `--no-deps` so the contrib cv2 is used instead. A version bump can change their cv2/numpy expectations without the resolver catching it. | Re-run `scripts/install_plates.ps1 -Verify` after any upgrade of those packages; re-audit their `Requires-Dist`. |
+| `--no-deps` is not resolver-enforced | fast-plate-ocr / open-image-models pin `opencv-python-headless`; we install them with `--no-deps` so the contrib cv2 is used instead. A version bump can change their cv2/numpy expectations without the resolver catching it. | Re-run `scripts/dev/install_plates.ps1 -Verify` after any upgrade of those packages; re-audit their `Requires-Dist`. |
 | Bundling models in the exe | The default ONNX weights download from the Hugging Face hub on first use. Bundling them in the installer needs each model's individual license checked (the frameworks are MIT but weights may differ). | Owner verifies model licenses, then adds the model files to the PyInstaller `datas` + `hiddenimports` (fast_plate_ocr, open_image_models, rich) for an offline-capable plate build. |
 | EasyOCR legacy path | Still supported but requires a separate venv (its opencv-python-headless clobbers contrib). | Documented in pyproject `[plates]`; prefer the ONNX recipe. |
 
@@ -181,7 +181,7 @@ cheap Medium/Low findings this session. Genuinely-deferred items:
 | Item | Severity | Why deferred | Proposed approach |
 |------|----------|--------------|-------------------|
 | Dev/notebook dependency CVEs | Medium | `pip-audit` flagged jupyter-server, jupyterlab, mistune, notebook, tornado, bleach, basicsr, idna - all DEV/notebook-only deps, not imported by the runtime app or shipped in the installer. The runtime ones (cryptography, urllib3) were bumped (SEC-008). | Bump the notebook stack in a dedicated `uv lock --upgrade-package` pass when the notebooks are next touched; they are not in the frozen app. |
-| External network penetration test | n/a (process) | A sandboxed code-level pass ran 2026-09-25 in an isolated container (no live network, no production instance touched) and found SEC-017 (see below). A second pass, 2026-10-03, used a repeatable local probe (`scripts/pentest_probe.py`) against the app's own HTTP surface rather than a live LAN bind, and found two more: PT-01 (a device token could factory-reset the server via `/api/setup/reset`) and PT-02 (no anti-framing headers, so a hostile page could iframe the dashboard and ride the browser's cached Basic-Auth credential). Both are fixed - see `docs/security/PENTEST-2026-10-03.md`. A pentest against a real, live-network deployment is still unmet. | Owner runs a pentest against a real deployment before any public/production rollout. |
+| External network penetration test | n/a (process) | A sandboxed code-level pass ran 2026-09-25 in an isolated container (no live network, no production instance touched) and found SEC-017 (see below). A second pass, 2026-10-03, used a repeatable local probe (`scripts/dev/pentest_probe.py`) against the app's own HTTP surface rather than a live LAN bind, and found two more: PT-01 (a device token could factory-reset the server via `/api/setup/reset`) and PT-02 (no anti-framing headers, so a hostile page could iframe the dashboard and ride the browser's cached Basic-Auth credential). Both are fixed - see `docs/security/PENTEST-2026-10-03.md`. A pentest against a real, live-network deployment is still unmet. | Owner runs a pentest against a real deployment before any public/production rollout. |
 | Fuzzing the video-ingest / ffmpeg path | n/a (process) | A real fuzzing campaign (AFL/boofuzz) needs dedicated tooling + time and is not deterministic in CI. | Owner runs a fuzzing pass on the upload/watch-folder/thumbnail path with malformed media corpora. |
 | Live RTSP/ONVIF camera-path testing | n/a (process) | Needs a real camera or a running MediaMTX server; hardware/timing dependent. | Owner exercises the live camera path manually (see `docs/testing/FEATURE-AUDIT.md`). |
 
@@ -199,7 +199,7 @@ deployed instance. Full write-up: `docs/SECURITY.md`, "Pentest pass - 2026-09-25
 
 | Item | Severity | Why deferred | Proposed approach |
 |------|----------|--------------|-------------------|
-| SEC-017: DNS-rebinding TOCTOU bypass of `is_safe_push_url()` (`src/utils/push_notify.py`, reused by `src/utils/event_webhook.py`) | Medium (fixed 2026-09-26) | The guard validated one DNS resolution of the target hostname; the actual outbound request re-resolved the hostname independently, so an attacker-controlled DNS answer could differ between the two lookups and bypass the SSRF block. Proven locally with a mocked resolver, not a live network attack. | Fixed: `validate_push_url()` now returns the addresses it approved and `pin_resolution()` pins the actual connection to them for the request's lifetime, so only one resolution is ever in effect. See `tests/security/test_dns_rebinding.py` and `docs/SECURITY.md` SEC-017. |
+| SEC-017: DNS-rebinding TOCTOU bypass of `is_safe_push_url()` (`src/surveillance/events/push_notify.py`, reused by `src/surveillance/events/event_webhook.py`) | Medium (fixed 2026-09-26) | The guard validated one DNS resolution of the target hostname; the actual outbound request re-resolved the hostname independently, so an attacker-controlled DNS answer could differ between the two lookups and bypass the SSRF block. Proven locally with a mocked resolver, not a live network attack. | Fixed: `validate_push_url()` now returns the addresses it approved and `pin_resolution()` pins the actual connection to them for the request's lifetime, so only one resolution is ever in effect. See `tests/security/test_dns_rebinding.py` and `docs/SECURITY.md` SEC-017. |
 
 Re-verified as still holding with no regressions: CSRF coverage of the
 update/webhook routes, SEC-002/003/004 path-traversal fixes, the
@@ -209,14 +209,14 @@ auth failed-login lockout, and device-token privilege separation. See
 #### External pentest pass + PT-01/PT-02 fixes (2026-10-03)
 
 Follow-up external-facing pass (planner 3.14), using a repeatable probe script
-(`scripts/pentest_probe.py`) run against the app's own HTTP surface rather
+(`scripts/dev/pentest_probe.py`) run against the app's own HTTP surface rather
 than a live network target. Full write-up: `docs/security/PENTEST-2026-10-03.md`.
 Two findings, both fixed the same day:
 
 | Item | Severity | Why open | Fix |
 |------|----------|----------|-----|
-| PT-01: a device token could factory-reset the server | High | `/api/setup/reset` deletes `device_tokens.json` (every paired phone's credential) but, unlike the token-management routes, accepted a Bearer device token instead of requiring the dashboard password. A stolen or leaked phone token could unpair every other phone. | `api_setup_reset` now calls the same `_require_password_auth()` guard the token-management routes already use, refusing a Bearer token with 403. See `tests/test_reset.py`. |
-| PT-02: no anti-framing headers | Medium | The SEC-001 CSRF guard checks the request's Origin, which a same-origin clickjack (the dashboard loaded in a hidden iframe on a hostile page) never fails, so a tricked click could still ride the browser's cached Basic-Auth credential. | `src/gui/security_headers.py` sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: same-origin` on every response. See `tests/test_security_headers.py`. |
+| PT-01: a device token could factory-reset the server | High | `/api/setup/reset` deletes `device_tokens.json` (every paired phone's credential) but, unlike the token-management routes, accepted a Bearer device token instead of requiring the dashboard password. A stolen or leaked phone token could unpair every other phone. | `api_setup_reset` now calls the same `_require_password_auth()` guard the token-management routes already use, refusing a Bearer token with 403. See `tests/server/test_reset.py`. |
+| PT-02: no anti-framing headers | Medium | The SEC-001 CSRF guard checks the request's Origin, which a same-origin clickjack (the dashboard loaded in a hidden iframe on a hostile page) never fails, so a tricked click could still ride the browser's cached Basic-Auth credential. | `src/surveillance/server/security/security_headers.py` sets `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: same-origin` on every response. See `tests/server/test_security_headers.py`. |
 
 One further item this pass surfaced that is NOT yet fixed:
 
@@ -231,14 +231,14 @@ distribution) is built, but parts are NOT pytest-coverable and need the owner:
 
 | Item | Why gated | What's ready | Owner action |
 |------|-----------|--------------|--------------|
-| **winget public submission** | submission is the owner's GitHub action; Microsoft prefers a code-signed installer | `installer/winget/` manifest (3 files), `scripts/winget_validate.ps1`, `docs/releases/winget-submission.md`, structural test green | publish a Release with the asset, run `winget_validate.ps1 -Recompute` to fix the SHA, then `wingetcreate submit` (steps in winget-submission.md) |
-| **winget InstallerSha256** | must match the EXACT released asset | SHA computed against the current `dist/` installer. **STALE as of 2026-07-16:** the manifests now say 2.2.0.dev0 (to match pyproject, which the version-bump commit missed) but the SHA still belongs to the 2.1.0.dev0 asset, since no 2.2.0 installer has been built. The structural test only checks the 64-hex format, so it cannot catch this. | rebuild the installer for the current app, then `pwsh scripts/winget_validate.ps1 -Recompute`, BEFORE any winget submission |
+| **winget public submission** | submission is the owner's GitHub action; Microsoft prefers a code-signed installer | `installer/winget/` manifest (3 files), `scripts/release/winget_validate.ps1`, `docs/releases/winget-submission.md`, structural test green | publish a Release with the asset, run `winget_validate.ps1 -Recompute` to fix the SHA, then `wingetcreate submit` (steps in winget-submission.md) |
+| **winget InstallerSha256** | must match the EXACT released asset | SHA computed against the current `dist/` installer. **STALE as of 2026-07-16:** the manifests now say 2.2.0.dev0 (to match pyproject, which the version-bump commit missed) but the SHA still belongs to the 2.1.0.dev0 asset, since no 2.2.0 installer has been built. The structural test only checks the 64-hex format, so it cannot catch this. | rebuild the installer for the current app, then `pwsh scripts/release/winget_validate.ps1 -Recompute`, BEFORE any winget submission |
 | **Install-SVCS.ps1 GUI** | a WPF window cannot be pytest-tested | script parses, `-DryRun`/`-NoGui` verified, structural test (8) green | run it once on Windows and confirm the window + each component |
-| **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/winget_validate.ps1` |
+| **PSScriptAnalyzer lint** | analyzer not in the CI env | scripts written clean; Write-Host suppressed via attribute | `Install-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer installer/Install-SVCS.ps1, scripts/release/winget_validate.ps1` |
 
 These are honest gaps, not fake-tested: the manifest is validated structurally
-(`tests/test_winget_manifest.py`) and the script is parse-checked + structurally
-tested (`tests/test_install_script.py`), but the live `winget validate`, the WPF
+(`tests/repo/test_winget_manifest.py`) and the script is parse-checked + structurally
+tested (`tests/repo/test_install_script.py`), but the live `winget validate`, the WPF
 window, and the public submission are owner-run.
 
 **Frozen build verified (2026-06-21).** The PyInstaller bundle was rebuilt for R3
@@ -255,7 +255,7 @@ not rebuilt here; only the frozen bundle was. The winget `InstallerSha256`
 currently reflects the pre-R3 installer and MUST be recomputed against the
 freshly built+published asset: install Inno Setup 6, run
 `. .venv\Scripts\Activate.ps1; installer\build.ps1 -Installer`, then
-`pwsh scripts\winget_validate.ps1 -Recompute`.
+`pwsh scripts\release\winget_validate.ps1 -Recompute`.
 
 #### ✅ AUTONOMOUS RUN COMPLETE - every non-gated task M1 → M5b is done (2026-06-03)
 
@@ -293,15 +293,15 @@ Done & pushed: **all of M1 (1.1-1.6)**, **all of M2 (2.1 ONNX, 2.2 torch-optiona
 Suite green (702 passed). Slim installer **SVCS-Setup-2.0.0.dev0.exe = 210 MB**.
 
 **Next: TASK 3.2 (content auto-detection, rule-based).** Depends on 3.1 (done).
-- New `src/pipeline/content_detect.py`: analyze the first ~30 s of a clip,
+- New `src/surveillance/engine/pipeline/content_detect.py`: analyze the first ~30 s of a clip,
   extract foreground-area ratio (reuse MOG2 output), scene-change rate, motion
   variance, resolution, fps, luma/colour, audio presence; a small decision tree
-  maps to a recommended preset *key* from `pipeline/presets.py`
+  maps to a recommended preset *key* from `surveillance/engine/pipeline/presets.py`
   (very-low-foreground+static → continuous_cctv; sparse motion → motion_event/
   doorbell; busy multi-object → active_scene). NOT a CNN; keep the interface
   swappable. Add a `/api/detect_content` route (or extend presets_bp) returning
   the recommended preset key + the signals - bumps the route guard tests to 50.
-- `tests/test_content_detect.py`: a CDnet surveillance clip → continuous_cctv;
+- `tests/engine/test_content_detect.py`: a CDnet surveillance clip → continuous_cctv;
   provide a tiny synthetic fixture so CI exercises the logic without LFS clips.
 - The CDnet clips are present locally (data/samples/cdnet_mp4/...).
 
@@ -434,9 +434,9 @@ as the run reaches them:
   production argv shape (`-g 500`, gop_seconds=20 at 25fps) a synthetic 4s cut
   gets an I-frame at exactly 4.0s. No new code was needed. What was missing was
   a guard, because `-sc_threshold 0` silently disables it and that flag already
-  exists in `src/gui/services/hls_runner.py`, where it is CORRECT (HLS wants
+  exists in `src/surveillance/server/services/hls_runner.py`, where it is CORRECT (HLS wants
   evenly sized segments). Copying the HLS argv into the recording encoder would
-  degrade every recording with no error. `tests/test_scene_change_keyframes.py`
+  degrade every recording with no error. `tests/engine/test_scene_change_keyframes.py`
   now pins this, including a negative control proving the test can fail.
 
   **(b) Content-adaptive GOP from the TASK 5.2 motion signal: REFUTED.** The R5

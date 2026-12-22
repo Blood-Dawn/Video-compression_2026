@@ -18,7 +18,7 @@ authors = [
 
 dependencies = [
     # Core vision and video.
-    # MUST be the -contrib build: src/background_subtraction uses
+    # MUST be the -contrib build: src/surveillance/engine/motion uses
     # cv2.bgsegm.createBackgroundSubtractorGMG (an opencv-contrib-only
     # module) for the GMG method. Plain opencv-python lacks cv2.bgsegm, so
     # a fresh `uv sync` would import-error / skip GMG. Using contrib here
@@ -59,7 +59,7 @@ dependencies = [
     # [torch] (parity/export/the torch detector) or [enhance] (Real-ESRGAN,
     # which depends on torch). Author: Bloodawn (KheivenD), 2026-06-03.
     # AES-256-GCM segment encryption (the ENCRYPT tab in the dashboard).
-    # Was previously imported lazily in src/utils/encryption.py without
+    # Was previously imported lazily in src/surveillance/crypto/encryption.py without
     # being declared here, so a fresh `uv sync` left users without it
     # and the dashboard would fail with:
     #     "[!] Encryption failed: The 'cryptography' package is required"
@@ -135,7 +135,7 @@ enhance = [
 # A resolver `extra` cannot express --no-deps, so the ONNX reader is installed
 # via a recipe/helper, NOT via `uv sync --extra plates`:
 #
-#     scripts/install_plates.ps1                 # Windows helper (recommended)
+#     scripts/dev/install_plates.ps1                 # Windows helper (recommended)
 #   or, by hand (into the SAME env as core):
 #     pip install --no-deps fast-plate-ocr open-image-models
 #     pip install rich "onnxruntime>=1.19.2"     # rich = only missing dep;
@@ -172,15 +172,12 @@ crash-reporting = [
     "sentry-sdk>=2.0.0",
 ]
 
-[project.scripts]
-run-gui = "src.gui.run_gui:main"
-
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src"]
+packages = ["src/surveillance"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -197,7 +194,7 @@ addopts = "--basetemp=.pytest_tmp --tb=short -ra"
 # Lint baseline (2026-09-24 cleanup): the pyflakes rules are clean across
 # src, tests, scripts and installer, and this keeps them that way. Run with
 # `uvx ruff check` (ruff is not a project dependency). Intentional re-exports,
-# such as the gui.app shim that tests/test_gui_state_reexports.py pins, carry
+# such as the gui.app shim that tests/server/test_gui_state_reexports.py pins, carry
 # an explicit `# noqa: F401` instead of a blanket per-file ignore.
 [tool.ruff]
 target-version = "py311"

@@ -32,4 +32,4 @@ Place `yolov8n-pose.onnx` in the repo root, then pass `use_pose_classification=T
 
 ## Tests
 
-`tests/test_pose_onnx_backend.py`, `tests/test_object_filter_pose.py` (fake backends, no model needed), and additions to `tests/test_object_type_queries.py` for combo labels and the new column. Real-model tests skip when `yolov8n-pose.onnx` is absent.
+`tests/engine/test_pose_onnx_backend.py`, `tests/engine/test_object_filter_pose.py` (fake backends, no model needed), and additions to `tests/storage/test_object_type_queries.py` for combo labels and the new column. Real-model tests skip when `yolov8n-pose.onnx` is absent.

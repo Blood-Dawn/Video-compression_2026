@@ -11,9 +11,9 @@ the static read missed.
 ## 0. Hard constraints (non-negotiables)
 
 - `from gui.app import app` must keep working. `run_gui.py:262` and
-  `tests/test_gui_api.py:34` both rely on it.
+  `tests/server/test_gui_api.py:34` both rely on it.
 - `gui.app` module must continue to expose these private names  - 
-  `tests/test_gui_api.py` reaches into all of them via `gui_module.*`:
+  `tests/server/test_gui_api.py` reaches into all of them via `gui_module.*`:
   `_state_lock`, `_status`, `_pipeline_thread`, `_stop_event`,
   `_run_pipeline_thread`, `_demo_lock`, `_demo_state`, `_hls_lock`,
   `_hls_state`, `_hls_frame_ts_dq`, `_hls_segment_latencies`,
@@ -81,7 +81,7 @@ the static read missed.
 
 - **`gui/app.py`** (final, ~80 lines) - Flask `app`, `SECRET_KEY`,
   `create_app()`, blueprint registration, and **re-exports** of every
-  private name tests/test_gui_api.py touches.
+  private name tests/server/test_gui_api.py touches.
 
 ## 3. Proposed file tree
 
@@ -164,12 +164,12 @@ Existing 102 tests are the primary safety net. Run after every commit.
 
 New tests to add alongside the refactor:
 
-- `tests/test_gui_blueprint_registration.py` - asserts route count and
+- `tests/server/test_gui_blueprint_registration.py` - asserts route count and
   each expected endpoint exists.
-- `tests/test_gui_state_reexports.py` - for every re-exported name,
+- `tests/server/test_gui_state_reexports.py` - for every re-exported name,
   asserts `hasattr(gui.app, name)` and that mutation round-trips
   between `gui.app` and `gui.state`.
-- `tests/test_gui_routes_resolve.py` - every URL pattern resolves via
+- `tests/server/test_gui_routes_resolve.py` - every URL pattern resolves via
   `app.url_map.bind(...).match(...)`.
 - `tests/test_gui_sse_smoke.py` - push a log record, GET `/api/logs`,
   assert SSE line received.

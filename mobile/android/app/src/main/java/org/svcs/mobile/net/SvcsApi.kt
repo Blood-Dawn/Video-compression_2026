@@ -11,6 +11,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -24,7 +26,7 @@ import java.util.concurrent.TimeUnit
  * Shape of GET /api/capabilities.
  *
  * The server side of this contract is pinned by
- * `tests/test_mobile_client_contract.py`, which asserts every field read here
+ * `tests/server/test_mobile_client_contract.py`, which asserts every field read here
  * is present. A rename on the server breaks the app on a user's phone where it
  * cannot be hot-fixed, so it must fail in the Python suite first.
  *
@@ -91,7 +93,7 @@ class SvcsApi(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
-        .addInterceptor(AuthInterceptor(token))
+        .addInterceptor(AuthInterceptor(token, baseUrl))
         .let { PinnedTls.apply(it, fingerprint) }
         .apply {
             // HTTP logging is gated by ENABLE_HTTP_LOG (Fall 3.2), not
@@ -610,18 +612,31 @@ class SvcsApi(
 }
 
 /**
- * Attaches the device token to every request.
+ * Attaches the device token to requests for the paired server only.
  *
  * Bearer rather than Basic: the server accepts both, but a token can be revoked
  * for this one device without rotating the dashboard password for every client.
+ * The same client also loads thumbnails and HLS segments, and a playlist may
+ * name an absolute URL on another host, so the token goes only to the host and
+ * port the phone was paired with.
  */
-private class AuthInterceptor(private val token: String) : Interceptor {
+internal class AuthInterceptor(private val token: String, baseUrl: String) : Interceptor {
+    private val paired: HttpUrl? = baseUrl.toHttpUrlOrNull()
+
     override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
-        val req = chain.request().newBuilder()
+        val original = chain.request()
+        if (!isPairedHost(original.url)) return chain.proceed(original)
+        val req = original.newBuilder()
             .header("Authorization", "Bearer $token")
             .header("X-SVCS-Device-Name", phoneDisplayName())
             .build()
         return chain.proceed(req)
+    }
+
+    internal fun isPairedHost(url: HttpUrl): Boolean {
+        val p = paired ?: return false
+        return url.scheme == p.scheme && url.host.equals(p.host, ignoreCase = true) &&
+            url.port == p.port
     }
 }
 

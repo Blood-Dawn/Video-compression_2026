@@ -39,7 +39,7 @@ and by getting the public repository into a state that matches what the team
 actually intends to ship.
 
 Kheiven completed the two tasks that unblock everyone else's ramp-up
-(`docs/CHANGES-SUMMER-2026.md`, and committing the research, security, and
+(`docs/project-records/CHANGES-SUMMER-2026.md`, and committing the research, security, and
 project-history documents that had been sitting locally), then spent the rest
 of the period on a larger repository cleanup that was not on the original
 plan: rewriting the README on both the desktop and mobile branches for a
@@ -143,14 +143,14 @@ and `docs/project-records/PLANNER-FALL-2026.md`.
 Description: The team needed one document that explains what changed over the
 summer and why, rather than a 158-commit log nobody has time to read.
 
-Outcome: `docs/CHANGES-SUMMER-2026.md` written and committed, covering the
+Outcome: `docs/project-records/CHANGES-SUMMER-2026.md` written and committed, covering the
 distribution work, the compression quality changes, the security audit, and
 the mobile app build-out, with a reading guide pointing each member at the
 files relevant to their subsystem.
 
 **Task 2.2: Commit the stranded documentation and re-verify push status (completed)**
 
-Description: `docs/RESEARCH.md`, `docs/SECURITY.md`, and
+Description: `docs/research/RESEARCH.md`, `docs/SECURITY.md`, and
 `docs/archive/PROJECT-HISTORY.md` existed only on my machine as of last
 report.
 

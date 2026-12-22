@@ -8,8 +8,8 @@
 ## How to reproduce
 
 ```
-pwsh scripts/run_tests.ps1        # Windows daily driver (primary)
-scripts/run_tests.sh              # Linux / CI
+pwsh scripts/dev/run_tests.ps1        # Windows daily driver (primary)
+scripts/dev/run_tests.sh              # Linux / CI
 ```
 
 Both sync the environment with the documented extras first, then run `pytest tests/` with the project config (`basetemp=.pytest_tmp`, `--tb=short -ra` from `pyproject.toml`), tee to a timestamped log under `logs/`, and print the summary.
@@ -22,7 +22,7 @@ Both sync the environment with the documented extras first, then run `pytest tes
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260531_204215.log` |
 | Result | **513 passed, 3 skipped, 0 failed, 0 errors** (130 s) |
 | Env | Windows 11, Python 3.11.9, opencv-contrib-python 4.10.0.84, `.venv` |
@@ -35,13 +35,13 @@ The 3 skips are the real-webcam hardware tests (`SVCS_TEST_WEBCAM=1` to run) - i
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_185738.log` |
 | Result | **1226 passed, 4 skipped, 0 failed** (250 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
 
 R4 Phase 6 (universal multi-vendor format support, see docs/UNIVERSAL-FORMATS.md)
-added `src/utils/video_formats.py` (central standard/proprietary/all-ingest
+added `src/surveillance/media/video_formats.py` (central standard/proprietary/all-ingest
 sets), an FFmpeg-pipe decode fallback in `FrameSource` for vendor/DVR containers
 OpenCV cannot demux (forced via `SVCS_FORCE_FFMPEG_DECODE=1`), and widened the
 upload / watch-folder / library / browse gates to the shared set. The phase
@@ -60,7 +60,7 @@ reviewed, and green.
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_182046.log` |
 | Result | **1210 passed, 4 skipped, 0 failed** (196 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
@@ -69,7 +69,7 @@ R4 Phase 5 (plate-reader solution, see docs/research/RESEARCH-PLATES.md +
 docs/testing/PLATES-VALIDATION.md) added an in-process ONNX ALPR backend
 (`_FastPlateOcrBackend`: fast-plate-ocr + open-image-models, MIT, torch-free)
 that installs alongside opencv-contrib in ONE env via a `--no-deps` recipe
-(`scripts/install_plates.ps1`) - empirically validated in a throwaway venv. It
+(`scripts/dev/install_plates.ps1`) - empirically validated in a throwaway venv. It
 is auto-selected first and degrades gracefully when absent, so CI needs no OCR
 package. `test_plate_backend_order.py` grew ONNX order + adapter tests (a test
 caught a real bbox-parsing bug). Skips unchanged (3 webcam + 1 opt-in Docker).
@@ -78,13 +78,13 @@ caught a real bbox-parsing bug). Skips unchanged (3 webcam + 1 opt-in Docker).
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_175731.log` |
 | Result | **1202 passed, 4 skipped, 0 failed** (197 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
 
 R4 Phase 4 (server/field build split, see docs/BUILDS.md) added
-`src/gui/edition.py` (edition resolution), edition-aware
+`src/surveillance/server/edition.py` (edition resolution), edition-aware
 `register_blueprints` (the field build drops RTSP + HLS), template gating of
 the TOOLS tab, run_gui localhost/telemetry enforcement, a parameterized
 `installer/svcs.spec` (`SVCS_BUILD_EDITION`), and `test_edition.py` (14). The
@@ -97,18 +97,18 @@ holds. Skips unchanged (3 webcam + 1 opt-in Docker build).
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_173148.log` |
 | Result | **1188 passed, 4 skipped, 0 failed** (195 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
 
 R4 Phase 3 (competitor gap analysis, see docs/research/RESEARCH-COMPETITORS.md) added
 retention / disk-budget / auto-purge (the #1 table-stakes NVR gap):
-`gui/services/retention.py`, two new routes on `autocompress_bp`
+`surveillance/server/services/retention.py`, two new routes on `autocompress_bp`
 (`/api/retention` GET+POST, `/api/retention/purge_now`; route guard 71 -> 73,
 blueprints stay 17), a daemon hook, and `test_retention.py` (mostly
 deletion-safety guards). The phase review added 5 more: an in-flight
-active-output registry (`utils/active_outputs.py`) so a clip being encoded is
+active-output registry (`surveillance/storage/active_outputs.py`) so a clip being encoded is
 never purged mid-write, inf/nan guards on the policy, and a locked
 `compressed_index.prune_missing`. Skips unchanged (3 webcam + 1 opt-in Docker).
 
@@ -116,7 +116,7 @@ never purged mid-write, inf/nan guards on the policy, and a locked
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_164336.log` |
 | Result | **1163 passed, 4 skipped, 0 failed** (222 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
@@ -136,7 +136,7 @@ on inf/1e999 (would 500), and inert ROI grid aging (`<= 0` never fired; now a
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Log | `logs/pytest_20260704_013219.log` |
 | Result | **1139 passed, 4 skipped, 0 failed** (216 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
@@ -152,7 +152,7 @@ route guard moved to 71 routes (blueprints stay at 17). Skips unchanged
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` |
+| Command | `scripts/dev/run_tests.ps1` |
 | Result | **1025 passed, 4 skipped, 0 failed** (~200 s) |
 | Env | Windows 11, Python 3.11.9, `.venv` |
 
@@ -170,7 +170,7 @@ opt-in Docker build (the live-save test runs when the corpus is present).
 
 | Field | Value |
 |---|---|
-| Command | `scripts/run_tests.ps1` (syncs `enhance + crash-reporting`, no `plates`; cv2 sanity-checked) |
+| Command | `scripts/dev/run_tests.ps1` (syncs `enhance + crash-reporting`, no `plates`; cv2 sanity-checked) |
 | Timestamp | 2026-05-31 20:02, log `logs/pytest_20260531_200154.log` |
 | Result | **26 failed, 487 passed, 3 skipped, 5 errors** (516 collected, 130 s) |
 | OS / env | Windows 11, Python 3.11.9, opencv-contrib-python 4.10.0.84, `.venv` |
@@ -193,15 +193,15 @@ What the proper provisioning changed vs the stale 2026-05-14 log (48 failed):
 
 ### Fixes applied this session (TASK 0.3, partial)
 
-1. **`src/utils/db/schema.py` - `get_connection()` now closes connections.** Converted to a `@contextmanager` that commits on success, rolls back on error, and closes in `finally`. Root-cause fix for all 6 `WinError 32` failures *and* a real production connection leak. All 22 call sites already use `with get_connection(...)`, so no caller changes needed. **Verify by re-running the suite.**
-2. **`tests/test_object_type_queries.py`** - `temp_db` fixture now uses `tmp_path` (no system `%TEMP%`, no manual `os.remove`); dropped unused `os`/`tempfile` imports.
-3. **`tests/test_pipeline.py`** - the two mode2 mock encoders' `begin_segment` now absorb `**kwargs` (the `encrypt*` params).
+1. **`src/surveillance/storage/db/schema.py` - `get_connection()` now closes connections.** Converted to a `@contextmanager` that commits on success, rolls back on error, and closes in `finally`. Root-cause fix for all 6 `WinError 32` failures *and* a real production connection leak. All 22 call sites already use `with get_connection(...)`, so no caller changes needed. **Verify by re-running the suite.**
+2. **`tests/storage/test_object_type_queries.py`** - `temp_db` fixture now uses `tmp_path` (no system `%TEMP%`, no manual `os.remove`); dropped unused `os`/`tempfile` imports.
+3. **`tests/engine/test_pipeline.py`** - the two mode2 mock encoders' `begin_segment` now absorb `**kwargs` (the `encrypt*` params).
 
-Expected effect: the 6 WinError-32 issues and the 2 mode2 `encrypt` tests go green → ~8 of 31 resolved. **Re-run `scripts/run_tests.ps1` to confirm**, then paste the new summary.
+Expected effect: the 6 WinError-32 issues and the 2 mode2 `encrypt` tests go green → ~8 of 31 resolved. **Re-run `scripts/dev/run_tests.ps1` to confirm**, then paste the new summary.
 
 ### Decisions
 
-- **D1 - mode2/mode3 encoder settings. RESOLVED (owner, 2026-05-31).** Design intent is **progressive compression mode0 → mode3**: foreground CRF mode0=18, mode1=18, **mode2=23**, **mode3=38**; preset `ultrafast` for mode2/mode3 (CPU). **This exposed a real code bug:** mode2 was wrongly left at CRF 18 (same as mode0/1), so it wasn't compressing as designed. **FIXED** in `src/pipeline/pipeline.py` (added `elif mode == "mode2": resolved_crf = 23`). The mode2 test (CRF 23) now passes against the corrected code; the mode3 test was updated to expect CRF 38 + `ultrafast`. *Follow-up:* `docs/research/mode_size_hierarchy.md` is now outdated (it documents mode2 as always-largest-at-CRF-18); update it to the progressive-CRF design (the doc itself anticipated this at its line 98).
+- **D1 - mode2/mode3 encoder settings. RESOLVED (owner, 2026-05-31).** Design intent is **progressive compression mode0 → mode3**: foreground CRF mode0=18, mode1=18, **mode2=23**, **mode3=38**; preset `ultrafast` for mode2/mode3 (CPU). **This exposed a real code bug:** mode2 was wrongly left at CRF 18 (same as mode0/1), so it wasn't compressing as designed. **FIXED** in `src/surveillance/engine/pipeline/pipeline.py` (added `elif mode == "mode2": resolved_crf = 23`). The mode2 test (CRF 23) now passes against the corrected code; the mode3 test was updated to expect CRF 38 + `ultrafast`. *Follow-up:* `docs/research/mode_size_hierarchy.md` is now outdated (it documents mode2 as always-largest-at-CRF-18); update it to the progressive-CRF design (the doc itself anticipated this at its line 98).
 - **D2 - mode3 per-object sparse output. OPEN.** The per-object `mode3_sparse/` rewrite isn't in `app` (only a stale `.pyc`; nothing imports it). Current `app` mode3 = single object-only mp4. Either recover the sparse rewrite from whatever branch has it (and keep the 3 `test_mode_size_hierarchy` tests), or ratify single-object-only mode3 as the truth (update the 3 tests). **Needs owner input.**
 
 ### Fixes applied this session - updated tally
@@ -209,7 +209,7 @@ Expected effect: the 6 WinError-32 issues and the 2 mode2 `encrypt` tests go gre
 - DB connection-close (`schema.py`): 6 WinError-32 tests.
 - mode2 `encrypt` kwarg mocks: 2 tests.
 - mode2 CRF code bug + mode2/mode3 test assertions (D1): 2 tests.
-- → ~10 of 31 addressed. **Re-run `scripts/run_tests.ps1` to confirm.**
+- → ~10 of 31 addressed. **Re-run `scripts/dev/run_tests.ps1` to confirm.**
 
 Still open after a confirming run: `crash_reporting` (14, real test-isolation), `gui_api` default_output_dir (2, stale) + segments isolation (2), `mode_size_hierarchy` mode3 (3, D2). All mechanical except D2.
 
@@ -259,7 +259,7 @@ Also note `test_gui_api.py::TestApiSegments::test_empty_list_when_no_db` / `test
 
 ## NEW finding (2026-05-31 re-baseline) - OpenCV / easyocr conflict breaks cv2
 
-Running `scripts/run_tests.ps1` with `--extra plates` (the first version of the script) **made things worse, not better**: 8 test files failed at *collection* with `AttributeError: module 'cv2' has no attribute 'createBackgroundSubtractorMOG2'`. Root cause, confirmed:
+Running `scripts/dev/run_tests.ps1` with `--extra plates` (the first version of the script) **made things worse, not better**: 8 test files failed at *collection* with `AttributeError: module 'cv2' has no attribute 'createBackgroundSubtractorMOG2'`. Root cause, confirmed:
 
 - The `[plates]` extra installs **easyocr**, which depends on **`opencv-python-headless`**.
 - The project already resolves **`opencv-python`** (uv.lock pins 4.10.0.84).
@@ -267,8 +267,8 @@ Running `scripts/run_tests.ps1` with `--extra plates` (the first version of the 
 
 Second, latent issue found while diagnosing:
 
-- `src/background_subtraction/background_subtraction.py:180` calls **`cv2.bgsegm.createBackgroundSubtractorGMG`** - a **contrib-only** module - but `pyproject.toml:17` declares plain `opencv-python` (no contrib). It only ever worked because `opencv-contrib-python` was manually installed into the old `venv`. A clean install per `pyproject` would not have `bgsegm` at all (the GMG background-subtraction method would crash at runtime).
-- Also: `src/pipeline/pipeline.py:658` uses `cv2.imshow` (HighGUI) in a preview path - fine for a desktop build, but it means a pure-headless OpenCV would break that preview. The preview is optional; core processing doesn't need HighGUI.
+- `src/surveillance/engine/motion/background_subtraction.py:180` calls **`cv2.bgsegm.createBackgroundSubtractorGMG`** - a **contrib-only** module - but `pyproject.toml:17` declares plain `opencv-python` (no contrib). It only ever worked because `opencv-contrib-python` was manually installed into the old `venv`. A clean install per `pyproject` would not have `bgsegm` at all (the GMG background-subtraction method would crash at runtime).
+- Also: `src/surveillance/engine/pipeline/pipeline.py:658` uses `cv2.imshow` (HighGUI) in a preview path - fine for a desktop build, but it means a pure-headless OpenCV would break that preview. The preview is optional; core processing doesn't need HighGUI.
 
 **Fixes:**
 - **Immediate (done in the script):** `run_tests.ps1`/`.sh` no longer install `[plates]` by default; they sync `enhance + crash-reporting` only, then sanity-check that `cv2` is whole before running. Plate-reader tests get `importorskip` and are validated in a dedicated environment. → **TASK 0.3b** below.
@@ -282,7 +282,7 @@ Second, latent issue found while diagnosing:
 
 Order of work, smallest-risk first:
 
-1. **Provision the env** (`scripts/run_tests.ps1` syncs deps). Expected to clear all 26 encryption + 14 crash-reporting failures (Category A) outright. *Re-baseline here and record the new number.*
+1. **Provision the env** (`scripts/dev/run_tests.ps1` syncs deps). Expected to clear all 26 encryption + 14 crash-reporting failures (Category A) outright. *Re-baseline here and record the new number.*
 2. **Gate optional-dep tests** with `importorskip` so a casual checkout (no `[crash-reporting]`) skips rather than fails.
 3. **Fix the Windows handle leaks** (Category B): close SQLite connections in fixtures; route stray `tempfile` usage through `tmp_path`. ~6 tests.
 4. **Update the stale tests** (Category C): output-dir resolution order, the `encrypt` kwarg on the mock encoder, the test-isolation DB path. ~6 tests. For the `veryfast`→`ultrafast` preset: **ask first** whether the change was intentional before editing the assertion.
@@ -294,7 +294,7 @@ Net: of 48 failures, **40 are a one-command env fix**, ~6 are mechanical test up
 
 ## Resolved decision - encoder preset
 
-**`ultrafast` is intentional; the test is stale.** The committed `src/pipeline/pipeline.py` sets the preset per mode with a documented rationale:
+**`ultrafast` is intentional; the test is stale.** The committed `src/surveillance/engine/pipeline/pipeline.py` sets the preset per mode with a documented rationale:
 
 ```python
 # Mode 2/3 do extra per-frame compositing work; ultrafast encoding keeps
@@ -310,7 +310,7 @@ So mode2/mode3 use `ultrafast` by design (CPU budget during compositing), mode0/
 
 While confirming the preset history, `git status` showed **109 files modified** in the working tree, and the diffs are **purely CRLF↔LF line-ending changes**, not content:
 
-- `git diff --ignore-all-space` on `src/pipeline/pipeline.py` is **empty** - the visible "836 insertions, 836 deletions" is 100% line-ending noise.
+- `git diff --ignore-all-space` on `src/surveillance/engine/pipeline/pipeline.py` is **empty** - the visible "836 insertions, 836 deletions" is 100% line-ending noise.
 - `git ls-files --eol` reports `i/lf  w/crlf` - the index has LF, the working tree has CRLF.
 - There is **no `.gitattributes`** in the repo, so nothing pins line endings; Git + the editor are silently rewriting them on Windows.
 

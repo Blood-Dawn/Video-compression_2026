@@ -15,7 +15,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.csrf import is_cross_origin  # noqa: E402
+from surveillance.server.security.csrf import is_cross_origin  # noqa: E402
 
 # A representative set of state-changing POSTs across blueprints.
 STATE_CHANGING_POSTS = [
@@ -33,7 +33,7 @@ STATE_CHANGING_POSTS = [
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     return app.test_client()
 
 
@@ -63,11 +63,16 @@ def _contain_the_side_effects(tmp_path, monkeypatch):
 
     Author: Bloodawn (KheivenD), 2026-08-17 (found during R6 Track C).
     """
-    from utils import paths as paths_mod
-    from gui import state as gui_state
+    from surveillance.storage import paths as paths_mod
+    from surveillance.server import state as gui_state
 
     d = tmp_path / "state"
-    d.mkdir()
+    # exist_ok: conftest's _isolate_state_files sends paths.state_file() to
+    # this same tmp_path/"state" and creates it on first use. Pipeline and
+    # HLS threads started by earlier /api/start cases are still running and
+    # call state_file() as they fail, so the folder can already exist by the
+    # time this line runs (WinError 183 on Windows CI).
+    d.mkdir(exist_ok=True)
     monkeypatch.setattr(paths_mod, "data_dir", lambda: d)
 
     with gui_state._state_lock:

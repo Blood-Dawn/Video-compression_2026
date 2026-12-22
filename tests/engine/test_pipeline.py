@@ -440,7 +440,7 @@ class TestMode2Behavior:
         )
 
         # mode2 uses ultrafast (per-frame compositing is CPU-heavy) and a
-        # compression-oriented CRF 23 (mode0/1=18 < mode2=23 < mode3=38).
+        # compression-oriented CRF 23 (mode0=26, mode1=18 < mode2=23 < mode3=38).
         assert encoder_kwargs["preset"] == "ultrafast"
         assert encoder_kwargs["foreground_crf"] == 23
 
@@ -834,7 +834,7 @@ class TestMode3Behavior:
         assert calls["encoded_bboxes_count"] == 3
         assert calls["object_only"] is True
         # mode3 uses ultrafast (CPU) and the most aggressive CRF 38
-        # (mode0/1=18 < mode2=23 < mode3=38).
+        # (mode0=26, mode1=18 < mode2=23 < mode3=38).
         assert calls["init_kwargs"]["preset"] == "ultrafast"
         assert calls["init_kwargs"]["foreground_crf"] == 38
         # run_pipeline now forwards the input source for provenance.

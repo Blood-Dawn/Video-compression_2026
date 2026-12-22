@@ -1,12 +1,9 @@
 [project]
 name = "Video-compression"
-# v2 development line. v1.0.0 is tagged on `main` (sponsor handoff). The
-# productization work on `app` is v2-in-progress.
 version = "3.4.0"
 description = "Open-source selective video compression for static surveillance cameras"
 readme = "README.md"
-# 3.11+ matches CONTRIBUTING.md and the codebase, which already uses
-# 3.10+ syntax (e.g. `str | None` unions). Was wrongly pinned to >=3.9.
+# 3.11+ matches CONTRIBUTING.md; the code uses 3.10+ syntax.
 requires-python = ">=3.11"
 authors = [
     { name = "Kheiven D'Haiti", email = "kdhaiti2024@fau.edu" },

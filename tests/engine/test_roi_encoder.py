@@ -197,16 +197,8 @@ class TestEncodeSegmentErrors:
             encoder.encode_segment([], camera_id="cam_err", fps=10.0)
 
     def test_missing_ffmpeg_raises_actionable_error(self, encoder, monkeypatch):
-        """Fall 3.12: a "Compact" install (installer/svcs.iss does not bundle
-        FFmpeg there) with no FFmpeg on PATH used to surface a bare
-        "[WinError 2]/[Errno 2] ... file specified/directory" from
-        begin_segment() with no indication FFmpeg was the problem. Confirmed
-        by simulation (hid the bundled tools/ffmpeg dir + stripped PATH on a
-        real machine: the pipeline thread's broad except already caught it
-        and /api/status already reported it - not silent - but the message
-        named no culprit). Now begin_segment() raises a RuntimeError that
-        says FFmpeg specifically and names both fixes (install it / use the
-        Full installer)."""
+        """A missing FFmpeg (a Compact install with none on PATH) raises a
+        RuntimeError that names FFmpeg and both fixes, not a bare Errno 2."""
         import subprocess as _subprocess
 
         def _boom(*a, **kw):

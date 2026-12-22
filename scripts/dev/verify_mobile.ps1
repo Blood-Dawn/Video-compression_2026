@@ -184,7 +184,7 @@ Say '[ok]' "device   $target (API $api, $abi)"
 $apkDir = Join-Path $androidDir 'app\build\outputs\apk\debug'
 if (-not $SkipBuild) {
     Say '[build]' 'gradlew assembleDebug (this can take several minutes)'
-    $buildLog = Join-Path $env:TEMP 'svcs_verify_mobile_build.log'
+    $buildLog = Join-Path $env:TEMP ('svcs_verify_mobile_build_{0}_{1}.log' -f $PID, (Get-Date -Format 'yyyyMMddHHmmss'))
     Push-Location $androidDir
     try {
         & $gradlew assembleDebug --console=plain --no-daemon 2>&1 | Out-File -FilePath $buildLog -Encoding ascii

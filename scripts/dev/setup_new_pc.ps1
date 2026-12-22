@@ -44,8 +44,10 @@ Write-Step 'Checking uv...'
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Warn 'uv not found. Installing via winget...'
     & winget install --id astral-sh.uv -e --accept-package-agreements --accept-source-agreements
-    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' +
-                [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    # Machine first, the order Windows itself uses, so a user-writable folder
+    # cannot shadow a system tool for the rest of this session.
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+                [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
         Write-Fail 'uv installed but not on PATH yet. Open a new terminal and re-run.'
     }

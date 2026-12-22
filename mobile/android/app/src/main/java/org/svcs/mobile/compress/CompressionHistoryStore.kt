@@ -54,18 +54,24 @@ data class CompressionRecord(
  *
  * Author: Bloodawn (KheivenD), 2026-09-22 (Fall roadmap Phase 1.5).
  */
-class CompressionHistoryStore(context: Context) {
-    private val file = File(context.filesDir, "compression_history.json")
+class CompressionHistoryStore internal constructor(private val file: File) {
+    constructor(context: Context) : this(File(context.filesDir, "compression_history.json"))
 
-    @Synchronized
-    fun append(record: CompressionRecord) {
-        val all = readAll().toMutableList()
+    private val tmp = File(file.parentFile, file.name + ".tmp")
+
+    fun append(record: CompressionRecord) = synchronized(LOCK) {
+        val all = readAllLocked().toMutableList()
         all.add(0, record) // newest first
         writeAll(all)
     }
 
-    @Synchronized
-    fun readAll(): List<CompressionRecord> {
+    fun readAll(): List<CompressionRecord> = synchronized(LOCK) { readAllLocked() }
+
+    fun delete(outputUri: String) = synchronized(LOCK) {
+        writeAll(readAllLocked().filterNot { it.outputUri == outputUri })
+    }
+
+    private fun readAllLocked(): List<CompressionRecord> {
         if (!file.exists()) return emptyList()
         return try {
             val arr = JSONArray(file.readText())
@@ -77,15 +83,15 @@ class CompressionHistoryStore(context: Context) {
         }
     }
 
-    @Synchronized
-    fun delete(outputUri: String) {
-        writeAll(readAll().filterNot { it.outputUri == outputUri })
-    }
-
+    // Write-then-rename so a kill mid-write cannot leave a truncated file.
     private fun writeAll(records: List<CompressionRecord>) {
         val arr = JSONArray()
         records.forEach { arr.put(toJson(it)) }
-        file.writeText(arr.toString())
+        tmp.writeText(arr.toString())
+        if (!tmp.renameTo(file)) {
+            file.delete()
+            tmp.renameTo(file)
+        }
     }
 
     private fun toJson(r: CompressionRecord): JSONObject = JSONObject().apply {
@@ -137,4 +143,10 @@ class CompressionHistoryStore(context: Context) {
         targetBytes = o.optLong("targetBytes", 0L),
         calibrationFactor = o.optDouble("calibrationFactor", 1.0),
     )
+
+    private companion object {
+        // One monitor for every instance: the worker and two view models each
+        // build their own store over the same file.
+        val LOCK = Any()
+    }
 }

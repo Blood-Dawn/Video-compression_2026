@@ -1,11 +1,10 @@
 // src/context/AuthContext.jsx: signed-in user + their profile (role),
-// available everywhere via useAuth(). Loads the profiles row once a
+// available everywhere via useAuth() (src/context/useAuth.js). Loads the profiles row once a
 // session exists, and keeps both in sync with Supabase's own auth state
 // changes (sign-in, sign-out, token refresh).
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
-
-const AuthContext = createContext(null);
+import { AuthContext } from "./useAuth";
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
@@ -26,7 +25,7 @@ export function AuthProvider({ children }) {
     if (error) {
       // A brand-new user's profile row is created by a database trigger
       // (see supabase/schema.sql) right after sign-up; if this races it,
-      // treat it as "still loading" rather than an error.
+      // leave the profile empty rather than showing an error.
       setProfile(null);
       return;
     }
@@ -66,13 +65,9 @@ export function AuthProvider({ children }) {
     role: profile?.role ?? null,
     loading,
     signOut: () => supabase.auth.signOut(),
+    // Re-read the profile after the user changes it (display name, own role).
+    refreshProfile: () => loadProfile(session?.user?.id),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
-  return ctx;
 }

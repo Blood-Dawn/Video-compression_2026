@@ -227,8 +227,9 @@ def _find_tables(lines: list[str]) -> list[tuple[int, int]]:
 
 def _split_row(line: str) -> list[str]:
     inner = line.strip()
-    assert inner.startswith("|") and inner.endswith("|")
-    return [c.strip() for c in inner[1:-1].split("|")]
+    if not (inner.startswith("|") and inner.endswith("|")):
+        raise ValueError(f"malformed table row: {line!r}")
+    return [c.strip() for c in re.split(r"(?<!\\)\|", inner[1:-1])]
 
 
 def _join_row(cells: list[str]) -> str:
@@ -352,6 +353,10 @@ def cmd_export_flow(args: argparse.Namespace) -> int:
         })
 
     text = json.dumps(tasks, indent=2) + "\n"
+    if args.output and any(t.get("assignedTo") for t in tasks) and not str(args.output).endswith(".local.json"):
+        print("refusing to write e-mail addresses to {}: name the file *.local.json, which "
+              ".gitignore covers".format(args.output), file=sys.stderr)
+        return 2
     if args.output:
         Path(args.output).write_text(text, encoding="utf-8")
         print("wrote {} task object(s) to {}".format(len(tasks), args.output), file=sys.stderr)

@@ -124,18 +124,18 @@ def test_module_app_is_server_by_default():
 def test_index_template_gates_tools_tab(monkeypatch):
     monkeypatch.setenv("SVCS_EDITION", "field")
     html = _make_app("field").test_client().get("/").get_data(as_text=True)
-    assert 'window.SVCS_SERVER_FEATURES = false' in html
+    assert 'name="svcs-server-features" content="false"' in html
     assert "OFFLINE BUILD" in html
     # The TOOLS tab button is hidden; the ENCRYPT button remains.
-    assert "switchTab('tools')" not in html
-    assert "switchTab('encrypt')" in html
+    assert 'data-args-click=\'["tools"]\'' not in html
+    assert 'data-args-click=\'["encrypt"]\'' in html
 
 
 def test_index_template_server_shows_tools(monkeypatch):
     monkeypatch.delenv("SVCS_EDITION", raising=False)
     html = _make_app("server").test_client().get("/").get_data(as_text=True)
-    assert 'window.SVCS_SERVER_FEATURES = true' in html
-    assert "switchTab('tools')" in html
+    assert 'name="svcs-server-features" content="true"' in html
+    assert 'data-args-click=\'["tools"]\'' in html
     assert "OFFLINE BUILD" not in html
 
 

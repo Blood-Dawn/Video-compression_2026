@@ -37,7 +37,7 @@ before there's agreement on the problem.
 ### Submitting code
 
 1. Fork the repo
-2. Create a branch off `mobile` (the active working branch)
+2. Create a branch off `main`
 3. Make your changes. Setup, run and test instructions for the desktop app
    and the Android app are in `DEV.md`.
 4. Run the tests for what you touched: `uv run pytest` for Python,
@@ -63,7 +63,7 @@ PRs are reviewed within 7 days. Smaller PRs get merged faster.
 | Branch | Purpose |
 |---|---|
 | `main` | Public, stable branch. PRs go here. |
-| `mobile` | Active working branch for the desktop app and the Android app under `mobile/android/`. Work lands here first. |
+| `mobile` | Idle since 2026-10-06; do not branch from it. |
 
 The older `dev` and `app` branches no longer exist.
 
@@ -91,8 +91,8 @@ own repository, not a branch here.
 
 ## Tests
 
-About 1,670 Python tests (unit, integration, stress, `tests/security/`) and
-about 100 Android JVM tests. Don't break them; if you change behavior, update the
+About 2,760 Python tests (unit, integration, stress, `tests/security/`) and
+about 170 Android JVM tests. Don't break them; if you change behavior, update the
 affected tests in the same PR, and never weaken or skip one just to get green.
 
 ```

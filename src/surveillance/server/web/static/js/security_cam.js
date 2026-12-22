@@ -68,7 +68,7 @@ function scRender(d) {
   lens.innerHTML = (d.segment_choices || []).map(function (s) {
     const pressed = s === d.segment_seconds;
     return '<button type="button" class="btn btn-ghost seg-pbtn' + (pressed ? " on" : "") +
-      '" aria-pressed="' + pressed + '" onclick="scSetLength(' + s + ')">' + _scEsc(_scLen(s)) + "</button>";
+      '" aria-pressed="' + pressed + '"' + svcsOn('click', 'scSetLength', [s]) + '>' + _scEsc(_scLen(s)) + "</button>";
   }).join("");
   document.getElementById("sc-mode").value = d.mode;
 
@@ -88,7 +88,7 @@ function scRender(d) {
             return '<span class="x-tag' + (t === "person" ? " is-person" : t === "vehicle" ? " is-vehicle" : "") + '">' + _scEsc(t) + "</span>";
           }).join("");
           return '<div class="sc-alert">' +
-            (a.thumb ? '<img class="sc-alert-img" loading="lazy" alt="" src="' + _scEsc(a.thumb) + '">' : '<span class="sc-alert-img"></span>') +
+            (/^\/(?!\/)/.test(a.thumb || "") ? '<img class="sc-alert-img" loading="lazy" alt="" src="' + _scEsc(a.thumb) + '">' : '<span class="sc-alert-img"></span>') +
             '<div><b>' + _scEsc(a.title) + '</b><div class="x-hint x-mono">' + _scEsc(_scWhen(a.when)) + " &middot; " + _scEsc(a.name) + "</div>" +
             (tags ? '<div class="x-tags">' + tags + "</div>" : "") + "</div></div>";
         }).join("")

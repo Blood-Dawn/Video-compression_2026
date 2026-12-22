@@ -220,9 +220,9 @@ def main():
             pass
 
     parser = argparse.ArgumentParser(description="SVCS Web Dashboard")
-    parser.add_argument("--host", default="0.0.0.0",
-                        help="Bind address (default: 0.0.0.0, accessible on LAN). "
-                             "Use 127.0.0.1 to restrict to this machine only.")
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="Bind address (default: 127.0.0.1, this machine only). "
+                             "Use 0.0.0.0 for LAN access; that requires credentials.")
     parser.add_argument("--port", type=int, default=5000, help="Port (default: 5000)")
     parser.add_argument("--no-browser", action="store_true",
                         help="Don't auto-open browser")
@@ -233,8 +233,9 @@ def main():
                         help="Dashboard Basic-Auth username (or set "
                              "SVCS_DASHBOARD_USER). Required for non-localhost binds.")
     parser.add_argument("--password", default=None,
-                        help="Dashboard Basic-Auth password (or set "
-                             "SVCS_DASHBOARD_PASSWORD).")
+                        help="Dashboard Basic-Auth password. Prefer the "
+                             "SVCS_DASHBOARD_PASSWORD environment variable: "
+                             "an argument is visible in the process list.")
     parser.add_argument("--http-on-network", action="store_true",
                         default=os.environ.get("SVCS_HTTP_ON_NETWORK", "").strip().lower()
                         in ("1", "true", "yes"),
@@ -250,12 +251,10 @@ def main():
     # The "field" (offline, local-compression-only) build force-binds to
     # 127.0.0.1 - it has no server surface (no RTSP/HLS, TOOLS hidden) and must
     # never be exposed on the network - and turns telemetry off (offline).
-    try:
-        from surveillance.server.edition import get_edition, is_field
-        _edition = get_edition()
-    except Exception:  # noqa: BLE001
-        _edition = "server"
-        is_field = lambda e=None: False  # noqa: E731
+    # First-party and always bundled: a failure here must stop the launch, not
+    # silently turn the offline build into the server edition.
+    from surveillance.server.edition import get_edition, is_field
+    _edition = get_edition()
     if is_field(_edition):
         if args.host not in ("127.0.0.1", "localhost", "::1"):
             print(f"  [field] offline build: overriding --host {args.host} -> 127.0.0.1 "
@@ -359,10 +358,9 @@ def main():
         Timer(1.2, _open_browser, args=[http_host, args.port]).start()
 
     try:
-        # Same import order as the routes (gui first): with src/ on sys.path,
-        # "surveillance.server.security.tls_cert" is a second module object, and the listener
-        # state set on it is invisible to /api/tokens, which then hands the
-        # phone a plain http URL with no fingerprint.
+        # Import it as surveillance.server.security.tls_cert, the module the
+        # routes read: the listener state is invisible to /api/tokens otherwise,
+        # which then hands the phone a plain http URL with no fingerprint.
         from surveillance.server.security import tls_cert
         _tls = tls_cert.start_https_listener(app, args.host)
         if _tls:

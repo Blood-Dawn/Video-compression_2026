@@ -28,6 +28,9 @@ services:
       - ./outputs:/app/outputs
       # Drop-folder / source media to ingest (read-only).
       - ./data:/app/data:ro
+      # Session secret, paired phones, TLS certificate and settings. Without it
+      # every container rebuild logs everyone out and unpairs every phone.
+      - svcs-state:/app/state
     restart: unless-stopped
     healthcheck:
       # No -f: a 401 (auth challenge) still means the server is up and the auth
@@ -37,3 +40,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+
+volumes:
+  svcs-state:

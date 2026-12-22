@@ -75,6 +75,13 @@ function formatTimestamp(ts) {
     return `${y}-${mo}-${d} ${h}:${mi}:${s}`;
   } catch { return ts; }
 }
+// A number for markup. Anything that is not finite becomes 0, so a stray
+// string from the server can never be parsed as HTML.
+function numText(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? String(n) : '0';
+}
+
 function escHtml(s) {
   return String(s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -409,18 +416,22 @@ function _jobFileButtons(f) {
   if (!f.exists) return '<span class="jf-missing" title="The file is no longer on disk">missing</span>';
   if (f.encrypted) {
     return '<button class="btn-play-sm btn-enc x-act" title="Encrypted. Click to unlock and play" ' +
-      'aria-label="Unlock and play ' + escHtml(f.name) + '" onclick="_jobUnlock(' + i + ')">Unlock</button>' +
+      'aria-label="Unlock and play ' + escHtml(f.name) + '"' + svcsOn('click', '_jobUnlock', [i]) + '>Unlock</button>' +
       '<span class="x-badge is-on" title="Already encrypted">Locked</span>';
   }
   return (f.url
-      ? '<button class="btn-play-sm x-act" aria-label="Play ' + escHtml(f.name) + '" onclick="_jobPlay(' + i + ')">Play</button>'
+      ? '<button class="btn-play-sm x-act" aria-label="Play ' + escHtml(f.name) + '"' + svcsOn('click', '_jobPlay', [i]) + '>Play</button>'
       : '') +
     '<button class="btn-play-sm x-act" title="Encrypt this video" aria-label="Encrypt ' + escHtml(f.name) +
-    '" onclick="_jobEncrypt(' + i + ')">Encrypt</button>';
+    '"' + svcsOn('click', '_jobEncrypt', [i]) + '>Encrypt</button>';
 }
 function _jobPlay(i)    { const f = _jobFileIndex[i]; if (f) playSegment(f.url, f.path); }
 function _jobUnlock(i)  { const f = _jobFileIndex[i]; if (f) promptDecrypt(f.path); }
 function _jobEncrypt(i) { const f = _jobFileIndex[i]; if (f) promptEncryptSegment(f.path); }
+function _clearJobFilters() {
+  _setJobView(window.JobFilters.clearFilters(_jobView));
+}
+
 function _jobShowAll(el, i) {
   const box = document.getElementById('job-files-' + i);
   if (!box) return;
@@ -633,7 +644,7 @@ function _jobBlockHtml(j, ji) {
       '<span class="jf-size">' + (f.exists ? fmtBytes(f.size) : '') + '</span>' +
       _jobFileButtons(f) + '</div>').join('');
   const more = files.length > _JOB_FILES_SHOWN
-    ? '<div class="job-files-more"><a href="#" onclick="_jobShowAll(this,' + ji + ');return false;">+ ' +
+    ? '<div class="job-files-more"><a href="#"' + svcsOn('click', '_jobShowAll', ['$this', ji], { prevent: true }) + '>+ ' +
       (files.length - _JOB_FILES_SHOWN) + ' more</a></div>' : '';
   return '<div class="job-block"><div class="job-row">' +
     '<span class="job-status ' + escHtml(status) + '">' + escHtml(status.toUpperCase()) + '</span>' +
@@ -665,7 +676,7 @@ function _renderJobList() {
   if (!view.length) {
     list.innerHTML = '<div class="jobs-empty">No jobs match these filters. ' +
       '<button type="button" class="btn btn-ghost jf-clear-inline" data-jf-chip="*" ' +
-      'onclick="_setJobView(window.JobFilters.clearFilters(_jobView))">Clear filters</button></div>';
+      'data-on-click="_clearJobFilters">Clear filters</button></div>';
     return;
   }
   _jobFileIndex = [];

@@ -18,7 +18,8 @@ _spec.loader.exec_module(stamp_mod)
 
 @pytest.fixture
 def tree(tmp_path):
-    for rel in ("pyproject.toml", "installer/svcs.iss", "src/surveillance/telemetry/version.py"):
+    for rel in ("pyproject.toml", "installer/svcs.iss", "installer/Install-SVCS.ps1", "uv.lock",
+                "src/surveillance/telemetry/version.py"):
         dest = tmp_path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, dest)
@@ -39,13 +40,19 @@ def test_rejects_unknown_shape():
         stamp_mod.spellings("release-candidate-final")
 
 
-def test_stamp_rewrites_all_three_files(tree):
+def test_stamp_rewrites_every_version_file(tree):
     changed = stamp_mod.stamp("v9.8.7-beta", root=tree)
     assert sorted(changed) == [
+        "installer/Install-SVCS.ps1",
         "installer/svcs.iss",
         "pyproject.toml",
         "src/surveillance/telemetry/version.py",
+        "uv.lock",
     ]
+    ps1 = (tree / "installer/Install-SVCS.ps1").read_text(encoding="utf-8")
+    assert "$Tag = 'v9.8.7-beta'" in ps1
+    assert "$Version = '9.8.7-beta'" in ps1
+    assert 'name = "video-compression"\nversion = "9.8.7b0"' in (tree / "uv.lock").read_text(encoding="utf-8")
     assert 'version = "9.8.7b0"' in (tree / "pyproject.toml").read_text(encoding="utf-8")
     assert '"9.8.7-beta"' in (tree / "installer/svcs.iss").read_text(encoding="utf-8")
     assert 'APP_VERSION = "9.8.7-beta"' in (tree / "src/surveillance/telemetry/version.py").read_text(encoding="utf-8")

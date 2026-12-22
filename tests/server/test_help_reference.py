@@ -45,7 +45,7 @@ def test_help_keeps_network_access(html):
 
 
 def test_help_dependency_check_wired(html):
-    assert "checkDependencies()" in html
+    assert 'data-on-click="checkDependencies"' in html
     assert 'id="help-deps-result"' in html
 
 

@@ -31,7 +31,7 @@ EXPECTED = "3.4.0"
 # this the moment a newer desktop tag ships - if you forget, this test
 # starts failing instead of silently letting APP_VERSION fall behind it
 # again, which is exactly how the update-check nag bug happened.
-_LAST_PUBLISHED_DESKTOP_TAG = "v2.2.3-beta"
+_LAST_PUBLISHED_DESKTOP_TAG = "v3.4.0"
 
 
 def _pyproject_version():
@@ -44,6 +44,21 @@ def _iss_version():
     m = re.search(r'#define\s+MyAppVersion\s+"([^"]+)"', text)
     assert m, "MyAppVersion not found in svcs.iss"
     return m.group(1)
+
+
+def test_install_script_defaults_match_pyproject():
+    text = (ROOT / "installer" / "Install-SVCS.ps1").read_text(encoding="utf-8")
+    version = re.search(r"\[string\]\$Version = '([^']+)'", text).group(1)
+    tag = re.search(r"\[string\]\$Tag = '([^']+)'", text).group(1)
+    assert version == _pyproject_version()
+    assert tag == "v" + version
+
+
+def test_uv_lock_project_version_matches_pyproject():
+    text = (ROOT / "uv.lock").read_text(encoding="utf-8")
+    m = re.search(r'name = "video-compression"\nversion = "([^"]+)"', text)
+    assert m, "project entry not found in uv.lock"
+    assert m.group(1) == _pyproject_version()
 
 
 def test_pyproject_version_is_expected():

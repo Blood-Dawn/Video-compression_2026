@@ -16,9 +16,15 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="." />
         <exclude domain="file" path="datastore" />
+        <exclude domain="file" path="pending_uploads" />
+        <exclude domain="file" path="security_cam" />
+        <exclude domain="file" path="compression_history.json" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="." />
         <exclude domain="file" path="datastore" />
+        <exclude domain="file" path="pending_uploads" />
+        <exclude domain="file" path="security_cam" />
+        <exclude domain="file" path="compression_history.json" />
     </device-transfer>
 </data-extraction-rules>

@@ -150,9 +150,8 @@ out to 210.6 MB, about a 22x drop from the earliest PyTorch-era unpacked
 bundle.
 
 The detection model itself is a nano-sized YOLO network exported to ONNX from
-its original PyTorch checkpoint; the `.onnx` weights are not committed to the
-repository and are either shipped alongside the installer or fetched on first
-run. A parity test asserts the ONNX backend agrees with the original PyTorch
+its original PyTorch checkpoint; the `yolov8n.onnx` weights are committed to the
+repository and shipped alongside every installer, image and AppImage. A parity test asserts the ONNX backend agrees with the original PyTorch
 model on detection results within a small tolerance, and skips cleanly when
 the model or the test clip is not present, such as in a CI environment where
 the model is a build artifact rather than a tracked file.

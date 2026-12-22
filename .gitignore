@@ -254,3 +254,6 @@ mobile/android/build_log.txt
 # Local-only benchmark/footage scratch runs (see DEV.md Section 13)
 data/samples/mode_benchmark/
 data/samples/varied_footage_test/
+
+# pip download leftovers must never ship inside the package
+*.whl

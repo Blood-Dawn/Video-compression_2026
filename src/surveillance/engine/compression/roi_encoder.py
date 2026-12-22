@@ -80,7 +80,7 @@ def _ffmpeg_pipe_process(args: list) -> subprocess.Popen:
 
 from surveillance.engine.motion.background_subtraction import ForegroundRegion
 from surveillance.storage.db import initialize_database, insert_segment, get_connection
-from surveillance.media.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
+from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
 
 
 # ── Corner overlay ────────────────────────────────────────────────────────────
@@ -1372,7 +1372,7 @@ class ROIEncoder:
 
         (
             ffmpeg
-            .input(input_path)
+            .input(input_path, protocol_whitelist="file,pipe")
             .output(str(output_path), **output_kwargs)
             .overwrite_output()
             .run(cmd=ffmpeg_path(), quiet=True)
@@ -1408,10 +1408,16 @@ class ROIEncoder:
     def _probe_has_audio(self, path: str) -> bool:
         """Return True if the file has at least one audio stream."""
         try:
-            probe = ffmpeg.probe(path)
-            return any(s["codec_type"] == "audio" for s in probe["streams"])
-        except Exception:
+            out = subprocess.run(
+                [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error",
+                 "-select_streams", "a", "-show_entries", "stream=index",
+                 "-of", "csv=p=0", str(path)],
+                capture_output=True, text=True, timeout=30, check=True,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            log.warning("Audio probe failed for %s, output will have no audio: %s", path, exc)
             return False
+        return bool(out.stdout.strip())
 
     def _mux_audio_from_source(self, video_path: Path, source_path: str,
                                start_s: float = 0.0) -> None:

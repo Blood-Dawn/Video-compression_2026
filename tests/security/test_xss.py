@@ -1,14 +1,14 @@
 """
 tests/security/test_xss.py  (SEC-014, SEC-D3)
 
-The scanVideos() list builds an inline onclick from a user-controlled FILENAME.
-It must interpolate the filename with jsAttr (which escapes single quotes and
-backslashes), not escHtml (which does not), so a file named
-`x';alert(1);'.mp4` cannot break out of the JS string and execute. This is a
-static guard on the source so the quote-unsafe form cannot be reintroduced; the
-live DOM behaviour is browser-verified during the audit.
+Markup that scripts build from user-controlled text (file names, camera
+URLs) must never turn that text into code. Handlers are wired through
+data-on-* attributes whose arguments travel as escaped JSON (svcsOn), so a
+file named `x';alert(1);'.mp4` stays a plain string. Static guards on the
+source keep the old inline onclick form from coming back.
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -17,16 +17,27 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-
-def test_scan_videos_onclick_uses_quote_safe_escaper():
-    js = (SRC / "surveillance" / "server" / "web" / "static" / "js" / "pipeline.js").read_text(encoding="utf-8")
-    # The onclick value= must use jsAttr (quote-safe), never escHtml.
-    assert "value='${jsAttr(v)}'" in js, "SEC-014: scanVideos onclick lost its quote-safe escaper"
-    assert "value='${escHtml(v)}'" not in js, "SEC-014: scanVideos onclick uses the quote-UNSAFE escHtml"
+JS = SRC / "surveillance" / "server" / "web" / "static" / "js"
 
 
-def test_jsattr_escapes_single_quotes_and_backslashes():
-    js = (SRC / "surveillance" / "server" / "web" / "static" / "js" / "ui.js").read_text(encoding="utf-8")
-    # jsAttr must neutralize the characters that allow a JS-string breakout.
-    assert r".replace(/\\/g" in js, "jsAttr must escape backslashes"
-    assert ".replace(/'/g" in js, "jsAttr must escape single quotes"
+def test_scan_videos_row_passes_the_path_as_a_json_argument():
+    js = (JS / "pipeline.js").read_text(encoding="utf-8")
+    assert "svcsOn('click', 'pickInputSourceVideo', [v])" in js
+    assert "value='${escHtml(v)}'" not in js
+
+
+def test_svcs_on_escapes_quotes_and_angle_brackets_in_attribute_values():
+    js = (JS / "inline_events.js").read_text(encoding="utf-8")
+    for needle in (".replace(/&/g, '&amp;')", ".replace(/\"/g, '&quot;')",
+                   ".replace(/</g, '&lt;')", ".replace(/>/g, '&gt;')"):
+        assert needle in js, f"attrEsc lost {needle}"
+    assert "JSON.stringify(args)" in js
+
+
+def test_no_generated_markup_uses_an_inline_handler_attribute():
+    pattern = re.compile(r"""[\s"'`]on(click|change|input|keydown|focus|blur|toggle|submit|mouse\w+)\s*=\s*\\?["']""")
+    for path in sorted(JS.glob("*.js")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if line.lstrip().startswith(("*", "//")):
+                continue
+            assert not pattern.search(line), f"{path.name}:{n} builds an inline handler"

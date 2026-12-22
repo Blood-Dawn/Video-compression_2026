@@ -26,7 +26,7 @@ import org.svcs.mobile.net.UploadOffset
  * src/surveillance/server/routes/ingest_bp.py (409 with the true offset, 404 for an unknown
  * upload_id, finish checks size then SHA-256), so these exercise the same
  * resume paths a phone hits. The real server's side of the same protocol is
- * covered by tests/server/test_chunked_upload.py and scripts/check_upload_resume.py.
+ * covered by tests/server/test_chunked_upload.py.
  *
  * "Process death" here means: stop one engine run part way, then start a
  * brand new engine with only what would survive (the server's state and the
@@ -262,7 +262,34 @@ class UploadEngineTest {
     }
 
     @Test
+    fun aDiscardedPlaylistFailsOnceInsteadOfResendingTheFile() = runTest {
+        val server = FakeUploadServer(chunkHint = chunk)
+        server.finishDetail = "that file is a playlist, not a video; upload discarded"
+        val store = MemoryCheckpoints()
+
+        val out = engine(server, store).run()
+
+        assertTrue(out is UploadOutcome.Failed)
+        assertEquals(1, server.beginCalls)
+        assertNull(store.load())
+    }
+
+    @Test
+    fun aFinishTimeoutKeepsTheCheckpointSoTheNextRunAsksAgain() = runTest {
+        val server = FakeUploadServer(chunkHint = chunk)
+        server.finishDetail = "timeout"
+        val store = MemoryCheckpoints()
+
+        val out = engine(server, store).run()
+
+        assertTrue(out is UploadOutcome.RetryLater)
+        assertTrue("upload id kept", store.load() != null)
+    }
+
+    @Test
     fun serverErrorStringsAreClassified() {
+        assertTrue(ServerErrors.isDiscarded("that file is a playlist, not a video; upload discarded"))
+        assertFalse(ServerErrors.isDiscarded("incomplete: have 1 of 2 bytes"))
         assertTrue(ServerErrors.isGone("HTTP 404"))
         assertTrue(ServerErrors.isGone("unknown upload_id"))
         assertFalse(ServerErrors.isGone("timeout"))
@@ -369,9 +396,12 @@ private class FakeUploadServer(
         return ChunkResult.Ok(current + bytes.size)
     }
 
+    var finishDetail: String? = null
+
     override fun uploadFinish(uploadId: String, sha256: String): Fetched<UploadFinish> {
         if (unauthorized) return Fetched.Unauthorized
         val p = parts[uploadId] ?: return Fetched.Failed("unknown upload_id")
+        finishDetail?.let { return Fetched.Failed(it) }
         val have = p.bytes.size().toLong()
         if (have != p.size) return Fetched.Failed("incomplete: have $have of ${p.size} bytes")
         val data = p.bytes.toByteArray()

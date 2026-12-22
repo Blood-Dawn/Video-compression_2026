@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
+import { ingestFunctionUrl } from "../lib/ingestUrl";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 
@@ -13,16 +14,8 @@ function randomSecret() {
     .join("");
 }
 
-// Supabase's Edge Function invocation URL: <project>.functions.supabase.co/<fn>.
-// Derived from VITE_SUPABASE_URL so nobody has to type it in twice.
-function ingestFunctionUrl() {
-  const base = import.meta.env.VITE_SUPABASE_URL || "";
-  const host = base.replace("https://", "").replace(".supabase.co", "");
-  return `https://${host}.functions.supabase.co/ingest-job`;
-}
-
 export default function Settings() {
-  const { profile, user } = useAuth();
+  const { profile, user, refreshProfile } = useAuth();
   const [displayName, setDisplayName] = useState(profile?.display_name || "");
   const [savingName, setSavingName] = useState(false);
   const [nameNotice, setNameNotice] = useState("");
@@ -63,6 +56,7 @@ export default function Settings() {
       .eq("id", user.id);
     setSavingName(false);
     setNameNotice(error ? error.message : "Saved.");
+    if (!error) await refreshProfile();
   }
 
   async function handleGenerateToken(e) {
@@ -140,7 +134,7 @@ export default function Settings() {
         </p>
         <Card className="p-4">
           <div className="mb-4 rounded-md bg-slate-50 p-3 font-mono text-sm text-slate-700">
-            {ingestFunctionUrl()}
+            {ingestFunctionUrl() || "Not configured: set VITE_SUPABASE_URL."}
           </div>
 
           <form onSubmit={handleGenerateToken} className="mb-4 flex items-end gap-3">

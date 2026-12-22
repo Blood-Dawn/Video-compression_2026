@@ -20,6 +20,7 @@ from urllib.parse import quote
 
 from flask import request
 
+from surveillance.server.security.path_safety import allowed_media_roots, is_path_allowed
 from surveillance.server.state import _state_lock, _status
 
 
@@ -59,7 +60,11 @@ def _get_archive_db_path() -> Path:
     """metadata.db from an explicit archive folder, else the output folder's."""
     archive_dir = request.args.get("archive_dir", "").strip()
     if archive_dir:
-        return Path(archive_dir).expanduser().resolve() / "metadata.db"
+        folder = Path(archive_dir).expanduser().resolve()
+        # Only folders the app already manages; any other value falls back to
+        # the output folder rather than opening an arbitrary metadata.db.
+        if is_path_allowed(folder, allowed_media_roots()):
+            return folder / "metadata.db"
     return (_output_dir() / "metadata.db").resolve()
 
 

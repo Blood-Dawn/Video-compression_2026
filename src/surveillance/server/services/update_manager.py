@@ -62,6 +62,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from surveillance.server.logging_setup import log
+from surveillance.server.security.path_safety import windows_tool
 from surveillance.telemetry.version import APP_VERSION, is_newer
 
 GITHUB_RELEASES_URL = (
@@ -522,7 +523,7 @@ def install_and_restart(app_exe_path: str | None = None) -> dict:
 
     try:
         helper = subprocess.Popen(
-            ["powershell", "-NoProfile", "-NonInteractive",
+            [windows_tool("powershell"), "-NoProfile", "-NonInteractive",
              "-WindowStyle", "Hidden", "-Command", script],
             creationflags=_CREATE_NO_WINDOW | _CREATE_NEW_PROCESS_GROUP,
             close_fds=True,

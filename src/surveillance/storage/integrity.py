@@ -33,7 +33,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from surveillance.telemetry.tail import iter_lines_backwards
+from surveillance.storage.tail import iter_lines_backwards
 
 MANIFEST_NAME = "MANIFEST.sha256.jsonl"
 _GENESIS = "0" * 64

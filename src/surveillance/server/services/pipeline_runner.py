@@ -119,7 +119,9 @@ def _record_encode_stat(config: dict, success: bool, error: BaseException = None
     re-validates and scrubs everything; this never raises.
     """
     try:
+        from surveillance.engine.pipeline.presets import PRESETS
         from surveillance.telemetry import usage_stats
+        usage_stats.register_preset_keys(PRESETS)
         category = "none"
         if not success:
             name = type(error).__name__.lower() if error is not None else ""

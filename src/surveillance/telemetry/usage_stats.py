@@ -51,6 +51,17 @@ _ALLOWED_FIELDS: dict[str, set[str]] = {
 
 # Categorical vocabularies. A value outside its set is coerced to "other"
 # (or "unknown"), so a stray free-text value can't ride along.
+# Valid preset keys, registered by the layer that owns the preset registry so
+# telemetry never imports the engine. Until registered, every preset is "other".
+_preset_keys: frozenset = frozenset()
+
+
+def register_preset_keys(keys) -> None:
+    """Tell usage stats which preset names may be reported."""
+    global _preset_keys
+    _preset_keys = frozenset(str(k) for k in keys)
+
+
 _VOCAB: dict[str, set[str]] = {
     "mode": {"mode0", "mode1", "mode2", "mode3"},
     "codec": {"auto", "libx264", "libsvtav1", "libaom-av1"},
@@ -128,10 +139,8 @@ def _coerce(field: str, value):
             return v
         return "unknown" if "unknown" in _VOCAB[field] else "other"
     if field == "preset":
-        # Validate against the real preset registry; anything else -> "other".
-        from surveillance.engine.pipeline.presets import PRESETS
         v = str(value).strip()
-        return v if v in PRESETS else "other"
+        return v if v in _preset_keys else "other"
     # Any other string: keep only if it doesn't look like PII/a path.
     if isinstance(value, str):
         return value if not _looks_like_pii(value) else None

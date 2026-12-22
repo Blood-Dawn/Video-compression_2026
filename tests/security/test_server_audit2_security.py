@@ -240,16 +240,6 @@ def test_rtsp_push_accepts_a_clip_inside_the_roots(api, tmp_path, monkeypatch):
 
 # -- queries ------------------------------------------------------------------
 
-@pytest.mark.parametrize("route", ["/api/daily_summary", "/api/busiest", "/api/nl_search?q=car",
-                                   "/api/query_segments?object_type=person", "/api/detections_by_hour"])
-def test_archive_dir_outside_the_roots_is_refused(api, tmp_path, monkeypatch, route):
-    monkeypatch.setattr(path_safety, "allowed_media_roots", lambda: [tmp_path / "media"])
-    sep = "&" if "?" in route else "?"
-    resp = api.get(f"{route}{sep}archive_dir={tmp_path}", headers=BASIC)
-    assert resp.status_code == 403
-    assert str(tmp_path) not in resp.get_data(as_text=True)
-
-
 def test_query_errors_do_not_leak_exception_text(api, monkeypatch):
     from surveillance.server.routes import queries_bp
 

@@ -11,7 +11,8 @@
 anyio==4.14.2
 appnope==0.1.4 ; sys_platform == 'darwin'
 argon2-cffi==25.1.0
-argon2-cffi-bindings==25.1.0
+argon2-cffi-bindings==26.1.0 ; python_full_version >= '3.15'
+argon2-cffi-bindings==26.2.0 ; python_full_version < '3.15'
 arrow==1.4.0
 asttokens==3.0.1
 async-lru==2.3.0
@@ -20,7 +21,7 @@ babel==2.19.0
 beautifulsoup4==4.14.3
 bleach==6.4.0
 blinker==1.9.0
-certifi==2026.10.23
+certifi==2026.11.20
 cffi==2.0.0
 charset-normalizer==3.4.7
 click==8.5.1
@@ -47,7 +48,7 @@ httpx==0.28.1
 idna==3.20
 imageio==2.37.3
 iniconfig==2.3.0
-ipykernel==7.2.0
+ipykernel==7.4.0
 ipython==9.10.1 ; python_full_version < '3.12'
 ipython==9.12.0 ; python_full_version >= '3.12'
 ipython-pygments-lexers==1.1.1
@@ -62,12 +63,12 @@ jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 jupyter==1.1.1
 jupyter-builder==1.2.4
-jupyter-client==8.8.0
+jupyter-client==8.10.0
 jupyter-console==6.6.3
 jupyter-core==5.9.1
 jupyter-events==0.12.0
 jupyter-lsp==2.3.1
-jupyter-server==2.21.1
+jupyter-server==2.21.3
 jupyter-server-terminals==0.5.4
 jupyterlab==4.6.6
 jupyterlab-pygments==0.3.0
@@ -83,12 +84,12 @@ mistune==3.4.0
 nbclient==0.10.4
 nbconvert==7.17.1
 nbformat==5.10.4
-nest-asyncio==1.6.0
+nest-asyncio2==1.7.4
 networkx==3.6.1
 notebook==7.6.5
 notebook-shim==0.2.4
 numpy==1.26.4
-onnxruntime==1.26.0
+onnxruntime==1.32.0
 opencv-contrib-python==4.10.0.84
 overrides==7.7.0 ; python_full_version < '3.12'
 packaging==26.1

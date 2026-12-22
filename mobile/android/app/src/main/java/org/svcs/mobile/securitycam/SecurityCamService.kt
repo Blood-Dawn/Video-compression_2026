@@ -26,6 +26,9 @@ import androidx.lifecycle.LifecycleService
 import java.io.File
 import java.util.concurrent.Executors
 
+/** Recording clip length in seconds until the user picks another. */
+const val DEFAULT_CLIP_SECONDS = 600
+
 /**
  * Records the phone's back camera in fixed-length clips and hands each one to
  * [ClipQueue] for upload to the paired desktop.
@@ -66,7 +69,7 @@ class SecurityCamService : LifecycleService() {
     private val io = Executors.newSingleThreadExecutor()
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
-    private var segmentSeconds = 600
+    private var segmentSeconds = DEFAULT_CLIP_SECONDS
     private var clipEndsAtMs = 0L
     private var stopping = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -84,7 +87,8 @@ class SecurityCamService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_STOP -> beginStop()
-            else -> beginStart(intent?.getIntExtra(EXTRA_SEGMENT_SECONDS, 600) ?: 600)
+            else -> beginStart(intent?.getIntExtra(EXTRA_SEGMENT_SECONDS, DEFAULT_CLIP_SECONDS)
+                    ?: DEFAULT_CLIP_SECONDS)
         }
         return START_NOT_STICKY
     }

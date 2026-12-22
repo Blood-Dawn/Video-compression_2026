@@ -3,7 +3,6 @@ package org.svcs.mobile.crypto
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
-import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -104,9 +103,8 @@ object ClipDecryptor {
             output.delete()
             if (!part.renameTo(output)) throw java.io.IOException("could not save ${output.name}")
             published = true
-        } catch (e: AEADBadTagException) {
-            return Result.WrongKeyOrCorrupt
         } catch (e: javax.crypto.BadPaddingException) {
+            // Includes AEADBadTagException, the GCM tag check.
             return Result.WrongKeyOrCorrupt
         } catch (e: OutOfMemoryError) {
             return Result.TooLarge

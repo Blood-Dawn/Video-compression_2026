@@ -10,44 +10,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Instrumented test for pairing persistence (Week 4 TASK 4.1/4.2).
+ * A phone that pairs once stays paired across restarts and app updates.
  *
- * Diagnosis (4.1): an earlier `main` -> `mobile` merge silently deleted the
- * entire `app/src/main/` source tree for the Android module - including
- * this class's subject, [TokenStore] itself - because `main` had already
- * dropped the whole Android app in an earlier commit and `mobile` had not
- * touched most of those files since the branches' common ancestor, so git's
- * three-way merge applied the deletion with no conflict to flag. The module
- * did not even compile on `mobile` afterward. All 35 silently-deleted files
- * were restored from `mobile`'s pre-merge tip.
+ * Writes a server URL and token through one [TokenStore], then reads them back
+ * through a new instance against the same [android.content.Context]. TokenStore
+ * keeps no in-memory cache, so this matches a process restart, and it runs a
+ * real Android Keystore round trip, which Robolectric cannot do.
  *
- * The existing JVM unit test (ServerSettingsViewModelTest, under
- * app/src/test/) covers the ViewModel layer with a FAKE api, but its own
- * comments flag the save-path assertion as not fully deterministic: TokenStore
- * writes through DataStore's real internal dispatcher, which a
- * kotlinx-coroutines-test virtual clock cannot drive to completion, so that
- * one assertion can read stale state depending on scheduling. That is a test
- * environment limitation, not evidence the write itself is unreliable.
- *
- * This test proves the actual requirement in 4.2 - "a phone that pairs once
- * stays paired across restarts and app updates" - directly and
- * deterministically, on a real device/emulator with a real filesystem and
- * real dispatchers, with none of the virtual-time caveats above:
- *
- *   1. Write a server URL and a token through one [TokenStore] instance.
- *   2. Construct a BRAND NEW [TokenStore] instance against the same real
- *      [android.content.Context] - [TokenStore] keeps no in-memory cache, so
- *      a fresh instance re-reading from the on-disk DataStore file is the
- *      direct on-device equivalent of the app process being killed and
- *      relaunched (a restart or an update both end the process the same
- *      way; neither can leave anything sitting in memory).
- *   3. Confirm the new instance reads back the exact URL and, after a real
- *      Android Keystore round-trip, the exact token - not just "something",
- *      the SAME plaintext that was written, encrypted at rest the whole time.
- *
- * Run with: `./gradlew connectedDebugAndroidTest` against a device or
- * emulator (API 26+, since TokenStore's Keystore usage needs a real
- * hardware-or-software-backed keystore that Robolectric cannot fake).
+ * Run with `./gradlew connectedDebugAndroidTest` on a device or emulator
+ * (API 29+).
  *
  * Author: Bloodawn (KheivenD), Week 4 (4.1/4.2).
  */

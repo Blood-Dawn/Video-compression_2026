@@ -1,5 +1,6 @@
 package org.svcs.mobile.ui.server.library
 
+import org.svcs.mobile.ui.humanBytes
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -182,11 +183,7 @@ fun EncryptedClipsDialog(api: SvcsApiClient, folder: String?, onDismiss: () -> U
     )
 }
 
-private fun humanBytes(b: Long): String = when {
-    b >= 1_048_576 -> String.format("%.1f MB", b / 1_048_576.0)
-    b >= 1024 -> String.format("%.0f KB", b / 1024.0)
-    else -> "$b B"
-}
+
 
 /** The server supplies [clipName]; keep only its last path segment so the output cannot leave [dir]. */
 internal fun clipOutputFile(dir: File, clipName: String): File {

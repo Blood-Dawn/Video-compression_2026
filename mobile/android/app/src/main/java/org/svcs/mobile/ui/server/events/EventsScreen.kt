@@ -46,9 +46,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
  * EVENTS tab (R6 Track A): behavior events + the zone/line editor.
  *
  * The list half polls /api/events/recent; the editor half draws normalized
- * geometry by drag on a 16:9 canvas and POSTs /api/zones. No backdrop frame
- * in v1 - geometry is normalized, so the grid stands in for the scene until
- * a still-frame endpoint exists; the config applies to the NEXT run either
+ * geometry by drag on a 16:9 canvas and POSTs /api/zones. Geometry is
+ * normalized and drawn over a plain grid (the app does not fetch the
+ * server's /api/zones/frame backdrop); the config applies to the NEXT run either
  * way and the API says so.
  *
  * Author: Bloodawn (KheivenD), 2026-08-17 (R6 Track A).

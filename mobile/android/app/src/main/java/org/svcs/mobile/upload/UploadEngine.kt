@@ -8,6 +8,9 @@ import org.svcs.mobile.net.Fetched
 import org.svcs.mobile.net.StartCompressResult
 import org.svcs.mobile.net.SvcsApiClient
 
+/** The server mode an uploaded clip is compressed with. */
+const val AUTO_COMPRESS_MODE = "mode1"
+
 /**
  * The resumable chunked-upload loop, with no Android dependencies (Fall 4.3).
  *
@@ -149,9 +152,9 @@ class UploadEngine(
                 "Uploaded ${fin.filename}. Auto-compress is off; compress it whenever you are ready.",
             )
         }
-        val started = api.startCompress(fin.path, mode = "mode1")
+        val started = api.startCompress(fin.path, mode = AUTO_COMPRESS_MODE)
         val message = if (started is StartCompressResult.Started) {
-            "Uploaded ${fin.filename}; compressing on the server (mode1)."
+            "Uploaded ${fin.filename}; compressing on the server ($AUTO_COMPRESS_MODE)."
         } else {
             "Uploaded ${fin.filename}. Start the compress from the desktop or when the server is free."
         }

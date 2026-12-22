@@ -261,7 +261,6 @@ class SvcsApi(
     override fun setupState(): Fetched<SetupState> =
         getJson("${baseUrl.trimEnd('/')}/api/setup/state")
 
-    /** Newest finished jobs (the M5 notifier polls this with limit=1). */
     override fun encryptedClips(folder: String?): Fetched<EncryptedClips> =
         getJson("${baseUrl.trimEnd('/')}/api/library/encrypted" +
             if (folder.isNullOrBlank()) "" else "?folder=" + java.net.URLEncoder.encode(folder, "UTF-8"))
@@ -270,6 +269,7 @@ class SvcsApi(
         "${baseUrl.trimEnd('/')}/api/library/enc_file?path=" +
             java.net.URLEncoder.encode(path, "UTF-8") + folderSuffix(folder)
 
+    /** Newest finished jobs (the M5 notifier polls this with limit=1). */
     override fun jobsRecent(limit: Int): Fetched<JobsRecent> =
         getJson("${baseUrl.trimEnd('/')}/api/jobs/recent?limit=$limit")
 

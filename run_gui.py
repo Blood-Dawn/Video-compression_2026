@@ -235,6 +235,12 @@ def main():
     parser.add_argument("--password", default=None,
                         help="Dashboard Basic-Auth password (or set "
                              "SVCS_DASHBOARD_PASSWORD).")
+    parser.add_argument("--http-on-network", action="store_true",
+                        default=os.environ.get("SVCS_HTTP_ON_NETWORK", "").strip().lower()
+                        in ("1", "true", "yes"),
+                        help="Also serve plain HTTP on --host. By default a network "
+                             "bind keeps plain HTTP on this machine and reaches the "
+                             "network over HTTPS only (env SVCS_HTTP_ON_NETWORK=1).")
     parser.add_argument("--no-auth", action="store_true",
                         help="Allow a non-localhost bind WITHOUT authentication "
                              "(not recommended on an untrusted network).")
@@ -327,7 +333,7 @@ def main():
     # (or an explicit --no-auth) before we ever call app.run().
     try:
         from surveillance.server.security.auth import (decide_auth, install_basic_auth, AuthConfigError,
-                              bind_exposure_warning)
+                              bind_exposure_warning, plain_http_host)
         decision = decide_auth(args.host, no_auth=args.no_auth,
                                username=args.username, password=args.password)
     except AuthConfigError as exc:
@@ -340,13 +346,17 @@ def main():
         print("  Dashboard auth:  DISABLED via --no-auth - exposed on the "
               f"network at {args.host} with NO login.")
 
-    # M0.8: say it out loud when the bind reaches past the local machine.
-    _exposure = bind_exposure_warning(args.host)
+    # Plain HTTP carries the Basic Auth password in cleartext, so a network
+    # bind keeps it on loopback and the network gets the HTTPS listener only.
+    http_host = plain_http_host(args.host, http_on_network=args.http_on_network)
+
+    # M0.8: say it out loud when plain HTTP reaches past the local machine.
+    _exposure = bind_exposure_warning(http_host)
     if _exposure:
         print(f"\n  [warn] {_exposure}\n")
 
     if not args.no_browser:
-        Timer(1.2, _open_browser, args=[args.host, args.port]).start()
+        Timer(1.2, _open_browser, args=[http_host, args.port]).start()
 
     try:
         # Same import order as the routes (gui first): with src/ on sys.path,
@@ -357,12 +367,20 @@ def main():
         _tls = tls_cert.start_https_listener(app, args.host)
         if _tls:
             print(f"  HTTPS for phones: port {_tls['port']}  fingerprint {_tls['fingerprint'][:16]}...")
-        app.run(host=args.host, port=args.port, debug=False, threaded=True)
+        if http_host != args.host:
+            if _tls:
+                print(f"  Plain HTTP:      this computer only (127.0.0.1:{args.port}). "
+                      f"Other devices use HTTPS on port {_tls['port']}.")
+            else:
+                print("  [warn] HTTPS did not start, so the dashboard is only on this "
+                      "computer.\n         Fix HTTPS (see the log) or pass "
+                      "--http-on-network to serve plain HTTP on the network.")
+        app.run(host=http_host, port=args.port, debug=False, threaded=True)
     except OSError as exc:
         # Port already in use is the most common Flask startup failure.
         # Win32 reports it as WinError 10048; Linux/macOS as EADDRINUSE.
         if "10048" in str(exc) or "Address already in use" in str(exc):
-            print(f"\n  [fatal] Port {args.port} is already in use on {args.host}.")
+            print(f"\n  [fatal] Port {args.port} is already in use on {http_host}.")
             print( "          Either close the other process, or pass a different port:")
             print(f"            python run_gui.py --port {args.port + 1}")
             sys.exit(3)

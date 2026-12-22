@@ -27,7 +27,7 @@ from surveillance.engine.pipeline.modes import VALID_MODES
 
 VALID_CODECS = {"auto", "libsvtav1", "libaom-av1", "libx264"}
 VALID_BG_METHODS = {"MOG2", "KNN", "GMG"}
-_CRF_MIN, _CRF_MAX = 0, 63
+CRF_MIN, CRF_MAX = 0, 63
 
 
 @dataclass(frozen=True)
@@ -213,8 +213,8 @@ def validate_encode_config(cfg: dict) -> None:
     fg = cfg.get("crf")
     bg = cfg.get("background_crf")
     for name, v in (("crf", fg), ("background_crf", bg)):
-        if not isinstance(v, int) or not (_CRF_MIN <= v <= _CRF_MAX):
-            raise ValueError(f"{name} must be an int in [{_CRF_MIN},{_CRF_MAX}], got {v!r}")
+        if not isinstance(v, int) or not (CRF_MIN <= v <= CRF_MAX):
+            raise ValueError(f"{name} must be an int in [{CRF_MIN},{CRF_MAX}], got {v!r}")
     if fg > bg:
         raise ValueError(f"foreground CRF ({fg}) must be <= background CRF ({bg})")
     ss = cfg.get("segment_seconds", 60)

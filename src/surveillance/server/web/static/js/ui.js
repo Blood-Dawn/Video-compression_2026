@@ -203,27 +203,6 @@ function _segCamLabel(s) {
   return (!s.camera_id || s.camera_id === 'cam_00') ? _segDisplayName(s) : s.camera_id;
 }
 
-/**
- * Escape a string so it can be safely embedded inside a JS single-quoted
- * string literal that is itself already inside an HTML attribute. Critical
- * for Windows paths: `escHtml` doesn't touch backslashes, but a path like
- * `C:\Users\kheiven\OneDrive` injected into `onclick="fn('...')"` gets
- * interpreted by the JS parser as containing escape sequences (\U, \D, etc.)
- * which then get silently eaten. Use this helper for any file path or URL
- * passed via inline onclick.
- *
- * Author: Bloodawn (KheivenD), 2026-05-03 (encrypt path-strip bug fix).
- */
-function jsAttr(s) {
-  return String(s)
-    .replace(/\\/g, '\\\\')   // escape backslashes FIRST
-    .replace(/'/g,  "\\'")    // then escape single quotes
-    .replace(/&/g,  '&amp;')  // HTML-attribute-safe
-    .replace(/</g,  '&lt;')
-    .replace(/>/g,  '&gt;')
-    .replace(/"/g,  '&quot;');
-}
-
 // Shared modal + job summaries (R4 Phase 1, docs/research/RESEARCH-UIUX.md)
 // NN/g: after a long wait the user has disengaged, so completion feedback must
 // be an explicit user-dismissed dialog with start/stop/elapsed and what

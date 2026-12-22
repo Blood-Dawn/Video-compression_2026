@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <title>SVCS: Surveillance Video Compression System</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <!-- hls.js 1.7.4 - Apache-2.0, vendored (not CDN, not @latest) so a changed
        or compromised upstream release can never run in the dashboard. See
        static/js/vendor/README.md. -->
@@ -61,9 +58,9 @@
       --amber-text:  #d99a00;   /* readable dim amber text, 7.9:1 */
       --text-bright: #f0f8ff;
       --text-primary: #d8e8f5;       /* alias of --text */
-      --mono:        'Space Mono', monospace;
-      --display:     'Bebas Neue', sans-serif;
-      --body:        'Outfit', sans-serif;
+      --mono:        'Space Mono', ui-monospace, Menlo, Consolas, monospace;
+      --display:     'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
+      --body:        'Outfit', system-ui, 'Segoe UI', sans-serif;
       --radius:      2px;
       --tab-library: #ff9e5e;       /* per-tab accents, see docs/design/DESIGN_SYSTEM.md */
       --tab-autocompress: #ff5fa2;
@@ -2589,7 +2586,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);line-height:1.6;margin-bottom:0.6rem;">
                 Posts alerts to an <b>ntfy</b> topic that you host, so your phone hears about a line
                 crossing or a finished compression even with the SVCS app closed. Nothing goes to a
-                third party: you run the ntfy server, you pick the topic. See docs/PUSH-NOTIFICATIONS.md.
+                third party: you run the ntfy server, you pick the topic. See docs/architecture/PUSH-NOTIFICATIONS.md.
               </div>
               <label class="x-switch"><input type="checkbox" role="switch" id="push-enabled" aria-label="Send alerts to my ntfy topic"/><span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span><span class="x-swtext">Send alerts to my ntfy topic</span></label>
               <div class="config-field">
@@ -3332,7 +3329,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           </div>
         </div>
 
-        <!-- R4 Phase 2 efficiency knobs (docs/RESEARCH-COMPRESSION.md). Staged
+        <!-- R4 Phase 2 efficiency knobs (docs/research/RESEARCH-COMPRESSION.md). Staged
              disclosure: collapsed by default so non-technical operators are
              not shown encoder internals. -->
         <details class="source-advanced" style="margin-top:0.5rem;">

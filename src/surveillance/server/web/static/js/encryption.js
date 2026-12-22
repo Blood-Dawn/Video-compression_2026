@@ -61,7 +61,7 @@ function promptEncryptSegment(filePath) {
 async function doEncryptFile() {
   const filePath = document.getElementById('enc-src-path').value.trim();
   const method   = document.querySelector('input[name="enc-method"]:checked').value;
-  const password = method === 'password' ? (document.getElementById('enc-password').value.trim() || null) : null;
+  const password = method === 'password' ? (document.getElementById('enc-password').value || null) : null;
   const keyFile  = method === 'keyfile'  ? (document.getElementById('enc-keyfile-path').value.trim() || null) : null;
   const statusEl = document.getElementById('enc-encrypt-status');
 
@@ -101,7 +101,7 @@ async function doEncryptFile() {
 async function doDecryptPanel() {
   const filePath = document.getElementById('dec-src-path').value.trim();
   const method   = document.querySelector('input[name="dec-method"]:checked').value;
-  const password = method === 'password' ? (document.getElementById('dec-password').value.trim() || null) : null;
+  const password = method === 'password' ? (document.getElementById('dec-password').value || null) : null;
   const keyFile  = method === 'keyfile'  ? (document.getElementById('dec-keyfile-path').value.trim() || null) : null;
   const statusEl = document.getElementById('enc-decrypt-status');
 
@@ -221,7 +221,7 @@ function _renderArchiveSegments(segments, showToast) {
       : '<span style="color:var(--text-dim)"> - </span>';
 
     const todCell = s.time_of_day
-      ? `${_ARCHIVE_TOD_TAGS[s.time_of_day] || ''} ${escHtml(s.time_of_day)}`
+      ? `${Object.hasOwn(_ARCHIVE_TOD_TAGS, s.time_of_day) ? _ARCHIVE_TOD_TAGS[s.time_of_day] : ''} ${escHtml(s.time_of_day)}`
       : '<span style="color:var(--text-dim)"> - </span>';
 
     const sizeMb = (s.file_size_kb / 1024).toFixed(1);
@@ -235,15 +235,15 @@ function _renderArchiveSegments(segments, showToast) {
       onmousemove="_moveTooltip(event)"
       onmouseleave="_hideTooltip()"
       style="cursor:default;">
-      <td style="color:var(--text-dim)">${formatTimestamp(s.timestamp)}</td>
+      <td style="color:var(--text-dim)">${escHtml(formatTimestamp(s.timestamp))}</td>
       <td title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}</td>
       <td style="color:${modeColor};font-weight:bold;letter-spacing:0.04em;">${escHtml(mode)}</td>
       <td><span class="arc-badge ${typeCls}">${escHtml(s.object_type || 'unknown')}</span></td>
       <td style="font-size:0.75rem">${colorCell}</td>
       <td style="font-size:0.75rem">${sceneCell}</td>
       <td style="font-size:0.75rem">${todCell}</td>
-      <td style="color:var(--amber);text-align:center">${s.roi_count}</td>
-      <td style="color:var(--text-dim)">${s.duration_s}s</td>
+      <td style="color:var(--amber);text-align:center">${Number(s.roi_count) || 0}</td>
+      <td style="color:var(--text-dim)">${Number(s.duration_s) || 0}s</td>
       <td style="color:var(--text-dim)">${sizeMb} MB</td>
       <td style="color:var(--teal);text-align:center">${(s.vehicle_count > 0) ? s.vehicle_count : (typeLower.includes('vehicle') ? '<span title="Detected (legacy segment)" style="opacity:0.6">+</span>' : '<span style="color:var(--text-dim)"> - </span>')}</td>
       <td style="color:var(--yellow);text-align:center">${(s.person_count > 0) ? s.person_count : (typeLower.includes('person') ? '<span title="Detected (legacy segment)" style="opacity:0.6">+</span>' : '<span style="color:var(--text-dim)"> - </span>')}${(s.pose_verified_person_count > 0) ? `<span title="${s.pose_verified_person_count} pose-verified (YOLO keypoints confirmed a human skeleton)" style="color:var(--teal);margin-left:0.25rem;">[P]</span>` : ''}</td>
@@ -286,7 +286,7 @@ function _renderArchiveDaily(rows) {
     `<tr>
       <td style="color:var(--text-dim)">${escHtml(r.date)}</td>
       <td>${escHtml(r.camera_id)}</td>
-      <td style="color:var(--teal)">${r.total_mb} MB</td>
+      <td style="color:var(--teal)">${Number(r.total_mb) || 0} MB</td>
       <td style="color:var(--text-dim)">${r.total_hours}h</td>
       <td colspan="9"></td>
     </tr>`

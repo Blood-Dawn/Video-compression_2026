@@ -130,7 +130,7 @@ def _pwsh():
     ("not a checksum line\n", "SVCS-Setup-1.exe", ""),
 ])
 def test_get_expected_sha256_reads_sums_files(text, sums, name, want):
-    fn = text[text.index("function Get-ExpectedSha256"):text.index("# ── component installers")]
+    fn = text[text.index("function Get-ExpectedSha256"):text.index("# component installers")]
     script = fn + "\n$r = Get-ExpectedSha256 -SumsText @'\n" + sums + "'@ -FileName '" + name + "'\nWrite-Output \"[$r]\"\n"
     r = subprocess.run([_pwsh(), "-NoProfile", "-NonInteractive", "-Command", script],
                        capture_output=True, text=True, timeout=120)

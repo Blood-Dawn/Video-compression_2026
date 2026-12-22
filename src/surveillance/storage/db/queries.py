@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from surveillance.storage.db import DB_NAME, SegmentRow
+from surveillance.storage.db.models import DB_NAME, SegmentRow
 from surveillance.storage.db.schema import get_connection
 
 

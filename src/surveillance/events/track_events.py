@@ -80,6 +80,7 @@ class Track:
     centers: list = field(default_factory=list)
     zone_entered_at: dict = field(default_factory=dict)   # zone id -> time
     emitted: dict = field(default_factory=dict)           # (kind, gid) -> time
+    last_side: dict = field(default_factory=dict)         # line id -> last nonzero side
 
     def direction(self) -> str | None:
         """Dominant compass-ish direction over the track's life, or None."""
@@ -220,13 +221,22 @@ class EventEngine:
 
     def _line_events(self, tr: Track, t: float) -> list:
         if len(tr.centers) < 2:
+            for ln in self.lines:
+                side = _side_of_line(tr.centers[-1], tuple(ln["line"]))
+                if side != 0:
+                    tr.last_side[str(ln["id"])] = side
             return []
         prev_c, cur_c = tr.centers[-2], tr.centers[-1]
         out = []
         for ln in self.lines:
             line = tuple(ln["line"])
-            s1 = _side_of_line(prev_c, line)
+            lid = str(ln["id"])
             s2 = _side_of_line(cur_c, line)
+            # A center exactly on the line has no side. Compare against the last
+            # side it was on, or stepping onto and then off the line fires nothing.
+            s1 = _side_of_line(prev_c, line) or tr.last_side.get(lid, 0)
+            if s2 != 0:
+                tr.last_side[lid] = s2
             if s1 == 0 or s2 == 0 or (s1 > 0) == (s2 > 0):
                 continue
             # The flip above only says the infinite line was crossed. The

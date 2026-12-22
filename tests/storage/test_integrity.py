@@ -107,3 +107,13 @@ def test_cli_verify_exit_codes(tmp_path, capsys):
     assert main(["verify", str(tmp_path)]) == 1
     assert main(["bogus"]) == 2
     capsys.readouterr()
+
+
+def test_non_object_manifest_line_is_reported_not_raised(tmp_path):
+    from surveillance.storage import integrity
+    clip = tmp_path / "a.mp4"
+    clip.write_bytes(b"x" * 10)
+    (tmp_path / integrity.MANIFEST_NAME).write_text("[1, 2]\n", encoding="utf-8")
+    assert integrity.append_manifest(tmp_path, clip) is not None
+    report = integrity.verify_manifest(tmp_path)
+    assert report["ok"] is False and report["chain_broken_at"] == 0

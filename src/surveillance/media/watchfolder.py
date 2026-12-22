@@ -4,8 +4,8 @@ watchfolder.py
 Watchfolder daemon for external video ingestion.
 
 Monitors a drop folder for new video files (body cameras, external sources)
-and automatically feeds them into the compression pipeline. Supports all
-common surveillance and body camera formats: .mp4, .avi, .mov, .mkv, .ts.
+and automatically feeds them into the compression pipeline. The accepted
+extensions come from surveillance.media.video_formats.
 
 Designed to run as a background process alongside the live pipeline.
 Uses polling (no OS-specific file system events) so it works on any platform.

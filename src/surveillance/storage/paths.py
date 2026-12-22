@@ -22,7 +22,7 @@ Why this exists:
 
 Platform map (APP_NAME = "SVCS"):
 
-    Windows:  C:\\Users\\<user>\\AppData\\Local\\SVCS\\<file>
+    Windows:  C:\\Users\\<user>\\AppData\\Local\\SVCS\\SVCS\\<file>
     macOS:    ~/Library/Application Support/SVCS/<file>
     Linux:    ~/.local/share/SVCS/<file>  (XDG_DATA_HOME)
 
@@ -48,8 +48,8 @@ log = logging.getLogger(__name__)
 
 # App identity used by platformdirs
 # The author string lets platformdirs build vendor-prefixed paths on
-# Windows where that's the convention. Set both args to "SVCS" so we
-# land in C:\Users\<user>\AppData\Local\SVCS\ instead of nesting.
+# Windows where that's the convention. With both set to "SVCS"
+# the Windows data dir is C:\Users\<user>\AppData\Local\SVCS\SVCS\.
 APP_NAME = "SVCS"
 APP_AUTHOR = "SVCS"
 
@@ -138,7 +138,7 @@ def state_file(name: str) -> Path:
 
     Example:
         state_file("flask_secret")
-        # -> C:\\Users\\kheiven\\AppData\\Local\\SVCS\\flask_secret  (Windows)
+        # -> C:\\Users\\kheiven\\AppData\\Local\\SVCS\\SVCS\\flask_secret  (Windows)
         # -> ~/Library/Application Support/SVCS/flask_secret         (macOS)
 
     The parent dir is created on first call. The file itself is not

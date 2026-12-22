@@ -2,7 +2,7 @@
 Local RTSP (MediaMTX) server manager singleton, extracted from surveillance/server/app.py
 (TASK 1.2).
 
-The /api/rtsp/* routes (still in app.py until TASK 1.3) drive this single
+The /api/rtsp/* routes in routes/rtsp_bp.py drive this single
 ``_rtsp_mgr`` instance: download the MediaMTX binary, start/stop the server,
 and push a looping file into it for demo streaming. The manager itself lives
 in surveillance.media.rtsp_server; this module just owns the process-wide singleton so the
@@ -21,7 +21,7 @@ from surveillance.storage import paths as _paths
 # Repo root (…/src/surveillance/server/services/rtsp.py -> parents[4]); the legacy tools/ dir.
 _ROOT = Path(__file__).resolve().parents[4]
 
-# FIX 5: download MediaMTX into a WRITABLE per-user tools dir (works in a
+# Download MediaMTX into a WRITABLE per-user tools dir (works in a
 # read-only Program Files install), but still detect an existing binary in the
 # legacy repo tools/ dir, the frozen bundle, or on PATH (handled by the manager).
 _rtsp_mgr = RtspServerManager(

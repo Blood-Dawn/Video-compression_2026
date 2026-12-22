@@ -7,7 +7,7 @@ _demo_state["last_output_root"] are blank, so /api/segments would only walk
 <repo>/outputs/. If the user's last pipeline run or demo wrote to OneDrive/SVCS
 or another folder, those segments would become invisible even though the files
 still exist. We store the last-known roots in a tiny JSON next to the Flask
-secret so they survive a restart. No secrets in this file - just paths.
+secret so they survive a restart. No secrets in this file, only folder paths.
 
 Imports surveillance.server.state (the shared status/demo dicts + their locks) and surveillance.storage.paths.
 

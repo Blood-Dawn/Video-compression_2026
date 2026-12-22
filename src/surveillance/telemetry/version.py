@@ -2,9 +2,8 @@
 Single source of truth for the desktop app's OWN version number, plus the
 comparison logic the in-app update check (planner TASK 3.17) needs.
 
-Before this file, "2.2.0.dev1" was duplicated by hand in pyproject.toml and
-installer/svcs.iss with nothing to catch the two drifting apart. This module
-doesn't remove that duplication (svcs.iss is an Inno Setup script, not
+pyproject.toml and installer/svcs.iss repeat the number
+(svcs.iss is an Inno Setup script, not
 Python, so it can't import this), but it gives the RUNNING APP one place to
 read its own version from, and gives release day one clear rule: bump
 APP_VERSION here, pyproject.toml's version, and svcs.iss's MyAppVersion

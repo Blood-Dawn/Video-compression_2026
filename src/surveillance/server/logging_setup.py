@@ -43,7 +43,7 @@ class _QueueLogHandler(logging.Handler):
         try:
             state._log_queue.put_nowait(item)
         except queue.Full:
-            pass  # drop oldest; client will re-fetch on reconnect
+            pass  # the newest line is dropped from the queue; reconnecting clients read the history
 
 
 # The log file lives in the platform cache dir: an installed app cannot write

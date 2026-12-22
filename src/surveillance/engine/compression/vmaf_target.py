@@ -187,7 +187,7 @@ def _probe_duration(source) -> float | None:
 def sample_offsets(duration: float, samples: int, sample_seconds: float) -> list[float]:
     """Start offsets spread across the clip (not just the head).
 
-    For 3 samples that is roughly 20%/50%/80% of the duration, pulled back so a
+    For 3 samples that is 25%/50%/75% of the duration, pulled back so a
     sample never runs off the end. A clip shorter than one sample yields a single
     sample at 0.
     """

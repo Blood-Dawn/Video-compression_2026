@@ -1,13 +1,13 @@
 """
 Pipeline background-thread runner and the live frame/segment counters,
-extracted from surveillance/server/app.py (TASK 1.2 - last and most thread-heavy module).
+extracted from surveillance/server/app.py.
 
 `_run_pipeline_thread` is the target of the worker thread spawned by
 /api/start. It seeds surveillance.server.state._status, starts the per-mode CPU sampler,
 monkeypatches FrameSource/ROIEncoder to count frames/segments, runs the core
 run_pipeline(), and restores the patches on exit. The rebindable handles
 (_pipeline_thread / _stop_event / _active_encoder) live here and are forwarded
-from surveillance.server.app so the /api/start and /api/stop routes (in app.py until TASK 1.3)
+from surveillance.server.app so the /api/start and /api/stop routes
 and the test suite (which sets gui_module._pipeline_thread = None and
 monkeypatches gui_module._run_pipeline_thread) share one live value.
 

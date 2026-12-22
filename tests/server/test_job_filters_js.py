@@ -68,7 +68,7 @@ def test_toolbar_containers_exist_and_start_hidden():
 
 
 def test_ui_js_reads_full_history_and_uses_the_filters():
-    js = (STATIC / "ui.js").read_text(encoding="utf-8")
+    js = (STATIC / "jobs_panel.js").read_text(encoding="utf-8")
     body = js[js.index("async function loadRecentJobs()"):]
     body = body[:body.index("\n}\n")]
     assert "/api/jobs/recent?limit=100" in body

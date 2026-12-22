@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 JS = Path(__file__).resolve().parents[2] / "src" / "surveillance" / "server" / "web" / "static" / "js" / "library.js"
+TRASH_JS = JS.with_name("library_trash.js")
 HOSTILE = 'x" autofocus onfocus="fetch(\'/api/x\')" y=".mp4'
 
 
@@ -54,7 +55,7 @@ def test_library_checkbox_is_not_built_from_an_html_string():
 
 
 def test_trash_rows_are_built_with_dom_calls_and_keep_paths_out_of_attributes():
-    body = _function(_source(), "_trashRender")
+    body = _function(TRASH_JS.read_text(encoding="utf-8"), "_trashRender")
     assert "innerHTML" not in body
     assert "data-path" not in body and "dataset.path" not in body
     assert 'setAttribute("aria-label", "Select " + i.name)' in body

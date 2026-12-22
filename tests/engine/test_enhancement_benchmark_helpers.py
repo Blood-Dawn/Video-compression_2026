@@ -150,3 +150,66 @@ def test_deltas_are_percent_gain_over_the_baseline_and_ocr_gain_when_known():
     variants["roi_only_sr"].avg_ocr_confidence = 0.75
     d = eb._compute_deltas(variants)
     assert d["ocr_confidence_gain_roi_sr"] == 0.25 and "ocr_confidence_gain_full_sr" not in d
+
+
+def test_crop_scaled_roi_clamps_a_negative_start():
+    import numpy as np
+    from surveillance.engine.enhancement.enhancement_benchmark import _crop_scaled_roi
+    crop = _crop_scaled_roi(np.zeros((400, 400, 3), np.uint8), (-10, 0, 30, 30), 4)
+    assert crop is not None and crop.shape[1] > 0
+
+
+def test_benchmark_releases_the_capture_when_setup_fails(monkeypatch, tmp_path):
+    from surveillance.engine.enhancement import enhancement_benchmark as eb
+
+    class Cap:
+        released = 0
+
+        def isOpened(self):
+            return True
+
+        def get(self, prop):
+            return 0
+
+        def release(self):
+            type(self).released += 1
+
+    clip = tmp_path / "c.mp4"
+    clip.write_bytes(b"x")
+    monkeypatch.setattr(eb.cv2, "VideoCapture", lambda p: Cap())
+
+    def boom(*a, **k):
+        raise RuntimeError("bad scale")
+
+    monkeypatch.setattr(eb, "_resolve_enhancer", boom)
+    with pytest.raises(RuntimeError):
+        eb.benchmark_enhancement(clip, (0, 0, 10, 10))
+    assert Cap.released == 1
+
+
+def test_plate_reader_releases_the_capture_when_the_enhancer_fails(monkeypatch, tmp_path):
+    class Backend:
+        available = True
+        name = "stub"
+
+    class Cap:
+        released = 0
+
+        def isOpened(self):
+            return True
+
+        def get(self, prop):
+            return 0
+
+        def release(self):
+            type(self).released += 1
+
+    monkeypatch.setattr(plate_reader, "_select_backend", lambda *a, **k: Backend())
+    monkeypatch.setattr(plate_reader.cv2, "VideoCapture", lambda p: Cap())
+    clip = tmp_path / "c.mp4"
+    clip.write_bytes(b"x")
+    reader = plate_reader.PlateReader()
+    monkeypatch.setattr(reader, "_make_enhancer", lambda: (_ for _ in ()).throw(ValueError("bad scale")))
+    with pytest.raises(ValueError):
+        reader.read_plates_from_video(clip)
+    assert Cap.released == 1

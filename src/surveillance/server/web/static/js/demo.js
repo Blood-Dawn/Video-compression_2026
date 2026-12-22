@@ -38,17 +38,6 @@ function _syncDemoSrcDisplay() {
 }
 
 // Upload a file chosen directly from the DEMO tab's file picker
-async function _demoPickFile(input) {
-  if (!input.files.length) return;
-  const status = document.getElementById('demo-src-status');
-  if (status) { status.textContent = 'Uploading…'; status.style.color = 'var(--amber)'; }
-  // Reuse the main upload logic
-  await _uploadVideoFile(input.files[0]);
-  // _uploadVideoFile sets #input-source - mirror it
-  _syncDemoSrcDisplay();
-  input.value = '';
-}
-
 // ── Notification system ───────────────────────────────────────
 function pushNotif(title, msg, type, actions, autoDismissMs) {
   // type: 'success' | 'info' | 'error'

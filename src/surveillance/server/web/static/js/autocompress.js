@@ -3,7 +3,7 @@
  *
  * AUTO-COMPRESS tab (R3.1c).
  *
- * Drives the opt-in auto-compress daemon (gui.routes.autocompress_bp): turn ON
+ * Drives the opt-in auto-compress daemon (routes/autocompress_bp.py): turn ON
  * to watch a folder and compress any video saved into it; "Compress existing
  * now" runs one batch pass over the folder. Nothing starts on its own - the
  * daemon starts only when the operator turns it ON here.
@@ -253,11 +253,6 @@ function _acRenderStatus(st) {
     }
   }
   if (st.last_error) _acStatusLine((document.getElementById("ac-status-line")?.textContent || "") + "  (last error: " + st.last_error + ")");
-}
-
-function _esc(s) {
-  return String(s == null ? "" : s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 async function acRefreshStatus() {

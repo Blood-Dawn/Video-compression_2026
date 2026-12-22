@@ -1125,6 +1125,18 @@ class ROIEncoder:
             proc.kill()
         except OSError:
             pass
+        # The partial file has no index and never gets finish_segment's cleanup,
+        # so release the retention guard and drop it here. _stream_path stays set
+        # for a finish_segment that is still unwinding on another thread.
+        self._stream_process = None
+        partial = self._stream_path
+        if _active_outputs is not None:
+            _active_outputs.mark_done(partial)
+        if partial is not None:
+            try:
+                Path(partial).unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def finish_segment(
         self,

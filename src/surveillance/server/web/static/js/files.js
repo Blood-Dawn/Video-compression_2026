@@ -52,7 +52,7 @@ async function loadSegments() {
           ? `<button class="btn-play-sm x-act" title="Encrypt this clip" aria-label="Encrypt clip from ${escHtml(ts)}" ${svcsOn('click', 'promptEncryptSegment', [s.file_path])}>Encrypt</button>`
           : `<span style="color:var(--text-dim);font-size:0.75rem;"> - </span>`;
       const compMb = s.file_size_kb / 1024;
-      const sizeStr = compMb >= 1 ? `${compMb.toFixed(1)} MB` : `${s.file_size_kb} KB`;
+      const sizeStr = compMb >= 1 ? `${compMb.toFixed(1)} MB` : `${numText(s.file_size_kb)} KB`;
       const qualityStr = s.sharpness_label
         ? escHtml(s.sharpness_label.split(' ')[0])
         : '<span style="color:var(--text-dim)"> - </span>';
@@ -74,8 +74,8 @@ async function loadSegments() {
       const tod = s.time_of_day
         ? `${Object.hasOwn(_SEG_TOD_TAGS, s.time_of_day) ? _SEG_TOD_TAGS[s.time_of_day] : ''} ${escHtml(s.time_of_day)}`.trim()
         : dash;
-      const carsStr   = s.vehicle_count > 0 ? Number(s.vehicle_count) : (s.target_detected && (s.object_type || '').includes('vehicle') ? '+' : dash);
-      const peopleStr = s.person_count  > 0 ? Number(s.person_count)  : (s.target_detected && (s.object_type || '').includes('person')  ? '+' : dash);
+      const carsStr   = s.vehicle_count > 0 ? numText(s.vehicle_count) : (s.target_detected && (s.object_type || '').includes('vehicle') ? '+' : dash);
+      const peopleStr = s.person_count  > 0 ? numText(s.person_count)  : (s.target_detected && (s.object_type || '').includes('person')  ? '+' : dash);
       // A legacy "cam_00" camera_id falls back to a name derived from the
       // file path, so recordings are not a wall of identical "cam_00" rows.
       // Author: Bloodawn (KheivenD), 2026-05-03 (UI fix pass).
@@ -106,10 +106,10 @@ async function loadSegments() {
         <td class="c-color">${color}</td>
         <td class="c-scene" style="font-size:0.75rem">${scene}</td>
         <td class="c-light" style="font-size:0.75rem">${tod}</td>
-        <td class="c-motion">${Number(s.roi_count) || 0}</td>
+        <td class="c-motion">${numText(s.roi_count)}</td>
         <td class="c-cars" style="font-weight:bold;color:${s.vehicle_count>0?'var(--teal)':'var(--text-dim)'};">${carsStr}</td>
         <td class="c-people" style="font-weight:bold;color:${s.person_count>0?'var(--yellow)':'var(--text-dim)'};">${peopleStr}</td>
-        <td>${Number(s.duration_s) || 0}s</td>
+        <td>${numText(s.duration_s)}s</td>
         <td>${sizeStr}</td>
         <td style="color:${qualityColor};font-size:0.75rem">${qualityStr}</td>
         <td>${playBtn}</td>
@@ -482,6 +482,8 @@ function promptDecrypt(filePath) {
 
 function closeDecryptModal() {
   document.getElementById('decrypt-overlay').classList.remove('open');
+  // Do not leave the password in the DOM for autofill or the console.
+  document.getElementById('decrypt-password').value = '';
   _decryptTargetPath = null;
 }
 

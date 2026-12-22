@@ -75,6 +75,13 @@ function formatTimestamp(ts) {
     return `${y}-${mo}-${d} ${h}:${mi}:${s}`;
   } catch { return ts; }
 }
+// A number for markup. Anything that is not finite becomes 0, so a stray
+// string from the server can never be parsed as HTML.
+function numText(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? String(n) : '0';
+}
+
 function escHtml(s) {
   return String(s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;')

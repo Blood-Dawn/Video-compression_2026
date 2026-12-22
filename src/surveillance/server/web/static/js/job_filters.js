@@ -212,9 +212,15 @@
 
   // ── Sorting ──────────────────────────────────────────────────────────────
 
+  // Own keys only: a state value such as "constructor" must not reach the
+  // prototype's members.
+  function own(table, key) {
+    return Object.prototype.hasOwnProperty.call(table, key);
+  }
+
   /** Stable, non-mutating sort. Missing values always go last. */
   function sortJobs(jobs, sortKey) {
-    const spec = SORTS[sortKey] || SORTS[DEFAULT_SORT];
+    const spec = own(SORTS, sortKey) ? SORTS[sortKey] : SORTS[DEFAULT_SORT];
     return (jobs || [])
       .map((j, i) => ({ j, i, v: spec.value(j) }))
       .sort((a, b) => {
@@ -259,11 +265,11 @@
       patch: { status: s.status.filter((x) => x !== v) },
     }));
     s.kind.forEach((v) => chips.push({
-      id: 'kind:' + v, label: 'Type: ' + (KINDS[v] || v),
+      id: 'kind:' + v, label: 'Type: ' + (own(KINDS, v) ? KINDS[v] : v),
       patch: { kind: s.kind.filter((x) => x !== v) },
     }));
     s.mode.forEach((v) => chips.push({
-      id: 'mode:' + v, label: 'Mode ' + v + (MODE_NAMES[v] ? ', ' + MODE_NAMES[v] : ''),
+      id: 'mode:' + v, label: 'Mode ' + v + (own(MODE_NAMES, v) ? ', ' + MODE_NAMES[v] : ''),
       patch: { mode: s.mode.filter((x) => x !== v) },
     }));
     if (s.preset) chips.push({ id: 'preset', label: 'Preset: ' + s.preset, patch: { preset: '' } });
@@ -273,7 +279,7 @@
           : s.dateFrom ? 'from ' + s.dateFrom : 'until ' + s.dateTo;
         chips.push({ id: 'date', label: 'Date: ' + label, patch: { range: '', dateFrom: '', dateTo: '' } });
       }
-    } else if (s.range && RANGES[s.range]) {
+    } else if (s.range && own(RANGES, s.range)) {
       chips.push({ id: 'date', label: 'Date: ' + RANGES[s.range], patch: { range: '' } });
     }
     if (_num(s.inMinMB) !== null || _num(s.inMaxMB) !== null) {

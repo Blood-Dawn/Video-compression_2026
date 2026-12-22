@@ -91,20 +91,33 @@ def _sweep_stale_uploads() -> None:
         if not tmp_dir.exists():
             return
         cutoff = time.time() - _UPLOAD_TTL_SECONDS
-        for meta_path in tmp_dir.glob("*.json"):
+        # The sidecar is written once at /begin, so the .part file's mtime is
+        # what shows a resumed upload is still alive. A .part whose sidecar
+        # never got written is swept by its own age.
+        upload_ids = {p.stem for p in tmp_dir.glob("*.json")} | {p.stem for p in tmp_dir.glob("*.part")}
+        for upload_id in upload_ids:
+            meta_path = tmp_dir / f"{upload_id}.json"
+            part_path = tmp_dir / f"{upload_id}.part"
             try:
-                if meta_path.stat().st_mtime >= cutoff:
+                newest = max(p.stat().st_mtime for p in (meta_path, part_path) if p.exists())
+                if newest >= cutoff:
                     continue
-                upload_id = meta_path.stem
-                part_path = meta_path.with_suffix(".part")
-                part_path.unlink(missing_ok=True)
-                meta_path.unlink(missing_ok=True)
+                lock = _lock_for(upload_id)
+                # A chunk being written holds this lock; skip it rather than
+                # delete the file under it.
+                if not lock.acquire(blocking=False):
+                    continue
+                try:
+                    part_path.unlink(missing_ok=True)
+                    meta_path.unlink(missing_ok=True)
+                finally:
+                    lock.release()
                 _forget_lock(upload_id)
                 log.info("Swept stale upload: id=%s (older than %ds)", upload_id, _UPLOAD_TTL_SECONDS)
-            except OSError:
+            except (OSError, ValueError):
                 continue  # one bad entry does not stop the sweep
-    except OSError:
-        pass
+    except OSError as exc:
+        log.debug("Stale upload sweep skipped: %s", exc)
 
 
 def _safe_leaf_name(raw: str, fallback: str = "upload.mp4") -> str:

@@ -35,6 +35,12 @@ async function useCamera(host, path) {
   const pass = (document.getElementById("camera-password") || {}).value || "";
   if (!user && !pass) {
     // No creds: the candidate URL is already complete.
+    // The host came off the LAN in a discovery reply, so only a plain host
+    // name or address and a plain path are accepted here.
+    if (!/^[A-Za-z0-9.\-:\[\]]{1,255}$/.test(String(host)) || !/^\/[^\s"'<>]*$/.test(String(path))) {
+      _camStatus("That camera reported an address that cannot be used.");
+      return;
+    }
     _setInputSource(`rtsp://${host}:554${path}`);
     _camStatus(`Selected ${host}${path}`);
     return;

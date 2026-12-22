@@ -1,5 +1,5 @@
 """
-src/surveillance/telemetry/tail.py - read a growing log file from the end.
+src/surveillance/storage/tail.py - read a growing log file from the end.
 
 events.jsonl and MANIFEST.sha256.jsonl only ever grow, and their readers want
 the newest lines. Reading backwards in fixed blocks makes that cost depend on

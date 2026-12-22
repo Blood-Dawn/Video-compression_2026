@@ -18,12 +18,15 @@ Author: Bloodawn (KheivenD), 2026-08-17 (R5 TASK 5.7).
 from __future__ import annotations
 
 import json
+import logging
 import threading
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from surveillance.telemetry.tail import iter_lines_backwards
+from surveillance.storage.tail import iter_lines_backwards
+
+log = logging.getLogger(__name__)
 
 EVENTS_FILENAME = "events.jsonl"
 _lock = threading.Lock()
@@ -58,7 +61,7 @@ def append_events(output_dir, events: list, camera_id: str = "") -> int:
         from surveillance.events.push_notify import publish_events as _publish
         _publish(events, camera_id=camera_id)
     except Exception:  # noqa: BLE001 - best effort, always
-        pass
+        log.debug("push publish skipped", exc_info=True)
     # Week 3 TASK 3.9: the generic webhook is a separate opt-in sibling of
     # the ntfy push above, same best-effort contract.
     # Own try, so a failure in one notifier can never skip the other.
@@ -66,7 +69,7 @@ def append_events(output_dir, events: list, camera_id: str = "") -> int:
         from surveillance.events.event_webhook import publish_events as _publish_hook
         _publish_hook(events, camera_id=camera_id)
     except Exception:  # noqa: BLE001 - best effort, always
-        pass
+        log.debug("webhook publish skipped", exc_info=True)
     return written
 
 

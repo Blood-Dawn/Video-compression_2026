@@ -21,7 +21,8 @@ from datetime import datetime
 # on machines where the `cryptography` package is not installed.
 try:
     from surveillance.crypto.encryption import encrypt_file as _encrypt_file
-    _CRYPTO_AVAILABLE = True
+    from surveillance.crypto.encryption import is_available as _crypto_installed
+    _CRYPTO_AVAILABLE = _crypto_installed()
 except ImportError:
     _CRYPTO_AVAILABLE = False
 
@@ -241,9 +242,9 @@ _STATIC_SCENE_MIN_FRAMES = 30
 def _ffmpeg_has_encoder(name: str) -> bool:
     """Return True if `ffmpeg -encoders` lists the given encoder name.
 
-    Cached per process. Falls back to False on any error so a missing
-    ffmpeg binary doesn't crash callers - they'll just see "encoder not
-    available" and switch to libx264.
+    A successful listing is cached per process. A timeout or a missing binary
+    returns False without caching, since a cold start of a large FFmpeg under
+    antivirus can be slow and must not pin libx264 for the whole run.
     """
     name = (name or "").strip().lower()
     if not name:
@@ -253,12 +254,14 @@ def _ffmpeg_has_encoder(name: str) -> bool:
     try:
         out = subprocess.check_output(
             [ffmpeg_path(), "-hide_banner", "-encoders"],
-            stderr=subprocess.DEVNULL, timeout=5,
+            stderr=subprocess.DEVNULL, timeout=30,
         ).decode(errors="replace")
-        # Each encoder line looks like " V..... libsvtav1            SVT-AV1 ..."
-        present = any(name in line for line in out.splitlines())
-    except Exception:
-        present = False
+    except (subprocess.SubprocessError, OSError) as exc:
+        log.warning("Could not list FFmpeg encoders (%s); treating %s as unavailable", exc, name)
+        return False
+    # Each encoder line looks like " V..... libsvtav1            SVT-AV1 ..."
+    present = any(len(f) >= 2 and f[1].lower() == name
+                  for f in (line.split() for line in out.splitlines()))
     _ENCODER_CACHE[name] = present
     return present
 
@@ -1125,6 +1128,18 @@ class ROIEncoder:
             proc.kill()
         except OSError:
             pass
+        # The partial file has no index and never gets finish_segment's cleanup,
+        # so release the retention guard and drop it here. _stream_path stays set
+        # for a finish_segment that is still unwinding on another thread.
+        self._stream_process = None
+        partial = self._stream_path
+        if _active_outputs is not None:
+            _active_outputs.mark_done(partial)
+        if partial is not None:
+            try:
+                Path(partial).unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def finish_segment(
         self,

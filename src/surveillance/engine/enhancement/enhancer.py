@@ -34,6 +34,7 @@ Model download:
 import logging
 import os
 import sys
+import threading
 import types
 from pathlib import Path
 
@@ -334,6 +335,9 @@ class Enhancer:
         self._device: str | None = device.strip().lower() if device else None
 
         self._upsampler = None      # cv2.dnn_superres.DnnSuperResImpl, when active
+        # The async ROI worker and the main loop share one Enhancer, and the
+        # backends keep per-call state, so inference is serialized.
+        self._infer_lock = threading.Lock()
         self._rrdb_upsampler = None  # RealESRGANer, when active
         self._onnx_session = None   # onnxruntime.InferenceSession, when active
         self._using_nn  = False
@@ -662,12 +666,13 @@ class Enhancer:
         want = (w * target_scale, h * target_scale)
 
         out = None
-        if self._using_nn and self._upsampler is not None:
-            out = self._upsampler.upsample(frame)
-        elif self._using_nn and self._rrdb_upsampler is not None:
-            out = self._enhance_rrdbnet(frame)
-        elif self._using_nn and self._onnx_session is not None:
-            out = self._enhance_onnx(frame)
+        with self._infer_lock:
+            if self._using_nn and self._upsampler is not None:
+                out = self._upsampler.upsample(frame)
+            elif self._using_nn and self._rrdb_upsampler is not None:
+                out = self._enhance_rrdbnet(frame)
+            elif self._using_nn and self._onnx_session is not None:
+                out = self._enhance_onnx(frame)
 
         if out is None:
             return cv2.resize(frame, want, interpolation=cv2.INTER_CUBIC)
@@ -739,3 +744,23 @@ class Enhancer:
                     )
 
         return out
+
+
+# Tried in order by build_default_enhancer: the best model first, then the ones
+# that need no torch, since the shipped slim build cannot load realesrgan.
+_DEFAULT_MODEL_ORDER = ("realesrgan", "realesrgan_onnx", "fsrcnn", "espcn")
+
+
+def build_default_enhancer(scale: int = 4, device: str | None = None) -> "Enhancer":
+    """An Enhancer using the first model whose weights actually load.
+
+    Falls back to a bicubic Enhancer when none do. ``Enhancer`` alone defaults
+    to realesrgan, which silently degrades to bicubic wherever torch is absent.
+    """
+    fallback = None
+    for model in _DEFAULT_MODEL_ORDER:
+        enhancer = Enhancer(scale=scale, device=device, model=model)
+        if enhancer.backend != "bicubic":
+            return enhancer
+        fallback = fallback or enhancer
+    return fallback

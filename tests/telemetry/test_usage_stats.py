@@ -37,6 +37,16 @@ def _reset_sink(monkeypatch):
     return sent
 
 
+@pytest.fixture(autouse=True)
+def _register_presets(monkeypatch):
+    monkeypatch.setattr(us, "_preset_keys", frozenset({"continuous_cctv", "doorbell", "generic", "archive"}))
+
+
+def test_unregistered_presets_are_reported_as_other(monkeypatch):
+    monkeypatch.setattr(us, "_preset_keys", frozenset())
+    assert us.sanitize_event("encode", {"preset": "doorbell"})["preset"] == "other"
+
+
 # ── consent + enablement ─────────────────────────────────────────────────────
 
 def test_default_is_off(consent_file):

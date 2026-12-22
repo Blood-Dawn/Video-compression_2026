@@ -77,7 +77,7 @@ the GitHub Release instead. Maintainers: see
 If you would rather run from source (any OS), see the "How to run it" section in
 the [README](../README.md): install [uv](https://docs.astral.sh/uv/), run
 `uv sync`, install FFmpeg, and start the dashboard. A
-   [Docker image](../BUILD-AND-RELEASE.md) is also available for server use.
+   [Docker image](../build/BUILD-AND-RELEASE.md) is also available for server use.
 
 ## After installing
 

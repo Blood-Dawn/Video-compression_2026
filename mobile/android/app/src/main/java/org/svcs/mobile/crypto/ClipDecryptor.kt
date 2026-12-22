@@ -11,7 +11,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Opens the .enc clips the desktop writes (src/utils/encryption.py).
+ * Opens the .enc clips the desktop writes (src/surveillance/crypto/encryption.py).
  *
  * Layout: nonce (12) | salt (16) | GCM tag (16) | ciphertext. Password mode
  * derives the key with PBKDF2-HMAC-SHA256, 600,000 iterations. Raw-key mode
@@ -82,10 +82,14 @@ object ClipDecryptor {
             GCMParameterSpec(TAG_SIZE * 8, nonce),
         )
         output.parentFile?.mkdirs()
+        // Plaintext goes to a side file that only becomes the output after the
+        // tag checked out; any failure, not only a bad tag, removes it.
+        val part = File(output.path + ".part")
+        var published = false
         try {
             RandomAccessFile(input, "r").use { src ->
                 src.seek(HEADER_SIZE.toLong())
-                FileOutputStream(output).use { dst ->
+                FileOutputStream(part).use { dst ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {
                         val n = src.read(buf)
@@ -96,12 +100,15 @@ object ClipDecryptor {
                     dst.write(cipher.doFinal(tag))
                 }
             }
-        } catch (e: AEADBadTagException) {
             output.delete()
+            if (!part.renameTo(output)) throw java.io.IOException("could not save ${output.name}")
+            published = true
+        } catch (e: AEADBadTagException) {
             return Result.WrongKeyOrCorrupt
         } catch (e: javax.crypto.BadPaddingException) {
-            output.delete()
             return Result.WrongKeyOrCorrupt
+        } finally {
+            if (!published) part.delete()
         }
         return Result.Ok(output)
     }

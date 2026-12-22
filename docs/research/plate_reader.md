@@ -2,7 +2,7 @@
 
 **Author:** Bloodawn (KheivenD)
 **Added:** 2026-05-02 - post-process AI enhancement upgrade for ROADMAP 5.4 / 6.x.
-**Module:** `src/enhancement/plate_reader.py`
+**Module:** `src/surveillance/engine/enhancement/plate_reader.py`
 **API:** `POST /api/enhance/plates`, `GET /api/enhance/plates/status`
 **GUI:** "▤ READ PLATES" button on the inline preview player.
 
@@ -161,7 +161,7 @@ If neither is installed, the API still answers `200 OK` and returns a `warnings`
 
 ## Tests
 
-`tests/test_plate_reader.py` covers:
+`tests/engine/test_plate_reader.py` covers:
 
 - Plate-text normalisation (case, length bounds, punctuation stripping).
 - Verdict scoring (high / medium / low / uncertain decision boundaries).

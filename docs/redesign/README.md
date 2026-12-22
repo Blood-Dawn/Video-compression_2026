@@ -1,6 +1,6 @@
 # SVCS redesign preview
 
-These are screenshots of the proposed redesign boards (dashboard and Android app). They show the target look so the team can review it without running anything. The build instructions and the checklist of what is already implemented live in docs/REDESIGN.md and docs/DESIGN_SYSTEM.md.
+These are screenshots of the proposed redesign boards (dashboard and Android app). They show the target look so the team can review it without running anything. The build instructions and the checklist of what is already implemented live in docs/redesign/REDESIGN.md and docs/design/DESIGN_SYSTEM.md.
 
 ## Dashboard, desktop
 

@@ -1,0 +1,5 @@
+3.4.0:
+- Scan the dashboard's QR code to pair (Server Mode settings, SCAN QR CODE). No Play Services needed; pasting the link still works
+- Send to desktop: send a compressed video straight to a paired desktop from the COMPRESS result
+- Fixed a crash while typing a partial pairing code
+- The scanner's CANCEL button no longer sits under the gesture bar

@@ -18,7 +18,7 @@ already in the core deps; no extra needed.
 
 The plate reader is optional and is NOT installed through an extra: the
 ``plates`` extra (EasyOCR) replaces opencv-contrib-python with a headless
-build and breaks background subtraction. Use scripts/install_plates.ps1,
+build and breaks background subtraction. Use scripts/dev/install_plates.ps1,
 which installs the ONNX plate reader into the same environment safely
 (see the [plates] note in pyproject.toml).
 
@@ -46,9 +46,9 @@ from threading import Timer
 # Make src/ importable regardless of working directory
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-# Note: do NOT import gui.app at module load time. We want the optional
+# Note: do NOT import surveillance.server.app at module load time. We want the optional
 # `enhance` extra installed first (see _ensure_extras_installed
-# below) so that gui.app's lazy imports of realesrgan find it
+# below) so that surveillance.server.app's lazy imports of realesrgan find it
 # on the first request after a fresh clone.
 # Author: Bloodawn (KheivenD), 2026-05-03.
 
@@ -60,13 +60,13 @@ _UV_LOCK   = _REPO_ROOT / "uv.lock"
 # since the last successful auto-install. It lives in the platform cache
 # dir (e.g. %LOCALAPPDATA%\SVCS on Windows, ~/Library/Caches/SVCS on
 # macOS) so the installed app can write it without needing access to
-# the repo root. Importing src.utils.paths also kicks off a one-time
+# the repo root. Importing surveillance.storage.paths also kicks off a one-time
 # migration of any pre-existing state files from the repo root to the
 # new platform locations.
 # Author: Bloodawn (KheivenD), 2026-05-14 (installer prep).
 try:
     sys.path.insert(0, str(_REPO_ROOT / "src"))
-    from utils.paths import cache_dir as _cache_dir  # noqa: E402
+    from surveillance.storage.paths import cache_dir as _cache_dir  # noqa: E402
     _SYNC_STAMP = _cache_dir() / "uv_sync_stamp"
 except Exception:  # noqa: BLE001
     # If platformdirs isn't installed yet (very first launch on a fresh
@@ -165,7 +165,9 @@ def _ensure_extras_installed(extras: list[str], skip: bool = False) -> None:
         print("         or install the 'enhance' extra yourself: uv sync --extra enhance")
         return
 
-    cmd = [uv, "sync"]
+    # --inexact: only add the extras. A plain sync removes every package not
+    # in uv.lock, which uninstalls the plate reader install_plates.ps1 adds.
+    cmd = [uv, "sync", "--inexact"]
     for ex in extras:
         cmd.extend(["--extra", ex])
     print(f"  [sync] {' '.join(cmd)}")
@@ -243,7 +245,7 @@ def main():
     # 127.0.0.1 - it has no server surface (no RTSP/HLS, TOOLS hidden) and must
     # never be exposed on the network - and turns telemetry off (offline).
     try:
-        from gui.edition import get_edition, is_field
+        from surveillance.server.edition import get_edition, is_field
         _edition = get_edition()
     except Exception:  # noqa: BLE001
         _edition = "server"
@@ -253,21 +255,21 @@ def main():
             print(f"  [field] offline build: overriding --host {args.host} -> 127.0.0.1 "
                   "(the field build is local-only and never binds the network).")
         args.host = "127.0.0.1"
-        # Offline build: hard kill-switch on usage stats (utils.usage_stats
+        # Offline build: hard kill-switch on usage stats (surveillance.telemetry.usage_stats
         # honours SVCS_DISABLE_USAGE_STATS even if consent was previously given).
         os.environ["SVCS_DISABLE_USAGE_STATS"] = "1"
         os.environ.setdefault("SVCS_EDITION", "field")
 
     # ── Crash reporting (opt-in) ────────────────────────────────────────
-    # Wire Sentry BEFORE we import gui.app so unhandled errors during
+    # Wire Sentry BEFORE we import surveillance.server.app so unhandled errors during
     # Flask startup are also captured. The helper is a no-op unless the
     # user has both installed sentry-sdk (via the [crash-reporting] extra)
     # and set SVCS_ENABLE_SENTRY=1 with a valid SENTRY_DSN. The casual
-    # install never phones home. See src/utils/crash_reporting.py for the
+    # install never phones home. See src/surveillance/telemetry/crash_reporting.py for the
     # full PII / scrubbing policy.
     # Author: Bloodawn (KheivenD), 2026-05-14 (audit item: crash reporting).
     try:
-        from utils.crash_reporting import init_crash_reporting
+        from surveillance.telemetry.crash_reporting import init_crash_reporting
         init_crash_reporting()
     except Exception:  # noqa: BLE001
         # Crash reporting must NEVER block the app from launching. If
@@ -279,13 +281,13 @@ def main():
     print(f"  http://{args.host}:{args.port}")
     print(f"{'━'*55}")
     # Make sure the AI extras are installed before we load the Flask app
-    # (gui.app imports modules that lazily reference paddleocr/realesrgan).
+    # (surveillance.server.app imports modules that lazily reference paddleocr/realesrgan).
     # First-run: ~1-3 minutes for the heavy installs; subsequent launches
     # are instant because the stamp file matches.
     # The default install only auto-installs `enhance`.
     # The plate reader is intentionally NOT pulled in here: the `plates`
     # extra swaps in headless OpenCV and breaks background subtraction.
-    # scripts/install_plates.ps1 installs the ONNX reader safely instead.
+    # scripts/dev/install_plates.ps1 installs the ONNX reader safely instead.
     # Author: Bloodawn (KheivenD), 2026-05-14.
     _ensure_extras_installed(["enhance"], skip=args.no_sync)
 
@@ -296,18 +298,18 @@ def main():
     print(f"{'━'*55}\n")
 
     # Import the Flask app NOW (after extras are installed) so any
-    # top-level imports inside gui.app see the new packages. Wrapped
+    # top-level imports inside surveillance.server.app see the new packages. Wrapped
     # with a friendly error message because a missing core dep here
     # used to surface as an opaque ImportError dump.
     # Author: Bloodawn (KheivenD), 2026-05-03 (run_gui hardening).
     try:
         # Use the app factory so the always-on hardware sampler starts (it is
         # no longer started at import time as of the TASK 1.2 gui refactor).
-        from gui.app import create_app  # noqa: E402
+        from surveillance.server.app import create_app  # noqa: E402
         app = create_app()
     except ModuleNotFoundError as exc:
         missing = exc.name or str(exc)
-        print(f"\n  [fatal] Could not import gui.app - missing module: {missing!r}")
+        print(f"\n  [fatal] Could not import surveillance.server.app - missing module: {missing!r}")
         print( "          Most likely a core dependency wasn't installed in this venv.")
         print( "          Try one of:")
         print( "            • uv sync                                  (installs core deps)")
@@ -316,7 +318,7 @@ def main():
         print(f"          Full error: {exc}")
         sys.exit(2)
     except Exception as exc:  # noqa: BLE001
-        print(f"\n  [fatal] Could not import gui.app - {type(exc).__name__}: {exc}")
+        print(f"\n  [fatal] Could not import surveillance.server.app - {type(exc).__name__}: {exc}")
         print( "          Run with PYTHONFAULTHANDLER=1 or python -X dev for more detail.")
         raise
 
@@ -324,7 +326,7 @@ def main():
     # A non-localhost bind exposes the dashboard on the network; require auth
     # (or an explicit --no-auth) before we ever call app.run().
     try:
-        from gui.auth import (decide_auth, install_basic_auth, AuthConfigError,
+        from surveillance.server.security.auth import (decide_auth, install_basic_auth, AuthConfigError,
                               bind_exposure_warning)
         decision = decide_auth(args.host, no_auth=args.no_auth,
                                username=args.username, password=args.password)
@@ -347,7 +349,11 @@ def main():
         Timer(1.2, _open_browser, args=[args.host, args.port]).start()
 
     try:
-        from src.gui import tls_cert
+        # Same import order as the routes (gui first): with src/ on sys.path,
+        # "surveillance.server.security.tls_cert" is a second module object, and the listener
+        # state set on it is invisible to /api/tokens, which then hands the
+        # phone a plain http URL with no fingerprint.
+        from surveillance.server.security import tls_cert
         _tls = tls_cert.start_https_listener(app, args.host)
         if _tls:
             print(f"  HTTPS for phones: port {_tls['port']}  fingerprint {_tls['fingerprint'][:16]}...")

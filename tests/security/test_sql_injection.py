@@ -16,14 +16,8 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from utils.db import (  # noqa: E402
-    get_connection,
-    initialize_database,
-    insert_segment,
-    query_by_type,
-    query_recent_targets,
-    query_segments_by_target_count,
-)
+from surveillance.storage.db import (  # noqa: E402
+    get_connection, initialize_database, insert_segment, query_by_type, query_recent_targets, query_segments_by_target_count)
 
 INJECTIONS = [
     "vehicle'; DROP TABLE segments; --",
@@ -91,8 +85,8 @@ def test_busiest_limit_is_integer_only(tmp_db):
 def test_segments_route_filters_are_parameterized(tmp_path, monkeypatch):
     """The /api/segments route builds its WHERE from fixed fragments + ? params;
     a malicious camera_id must not error or leak the whole table."""
-    import gui.routes.files_bp as fb
-    from gui.app import app
+    import surveillance.server.routes.files_bp as fb
+    from surveillance.server.app import app
 
     # Point the route's output_dir at a tmp dir holding a seeded metadata.db.
     out = tmp_path / "out"

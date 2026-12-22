@@ -10,7 +10,7 @@ installer (or fetched on first run - TASK 2.4).
 
 ## Detection - YOLOv8-nano (DONE, parity-verified)
 
-- **Runtime:** `src/detection/onnx_backend.py` (`YoloOnnxDetector`) - letterbox
+- **Runtime:** `src/surveillance/engine/detection/onnx_backend.py` (`YoloOnnxDetector`) - letterbox
   640 preprocess → ONNX Runtime → decode `(1, 84, 8400)` + class-aware NMS →
   `Detection(class_id, class_name, score, xyxy)` in original-image coordinates.
 - **Selector:** `ObjectFilter(backend="torch" | "onnx" | "auto")`. Default is
@@ -36,7 +36,7 @@ how a local dev/source checkout (`uv run python run_gui.py`) gets its
   (`float4_e2m1fn`), but the `[enhance]` extra pins `ml_dtypes 0.4.1` via
   `tb-nightly`, and `import onnx` then crashes. 1.16/1.17 export fine.
 
-- **Parity:** `tests/test_onnx_detection_parity.py` asserts the ONNX backend
+- **Parity:** `tests/engine/test_onnx_detection_parity.py` asserts the ONNX backend
   agrees with ultralytics on detection class-sets and counts (within a 1-frame /
   30% tolerance) on `data/samples/cdnet_mp4/baseline/baseline_highway.mp4`. It
   skips cleanly when `yolov8n.onnx` or the clip is absent (e.g. on CI, where the
@@ -56,7 +56,7 @@ path is **intentionally deferred**. Reasons:
 - The current export toolchain is already constrained by the `onnx < 1.18` /
   `ml_dtypes 0.4.1` pin above; Real-ESRGAN export wants a newer stack.
 
-**Plan:** add `src/enhancement/onnx_backend.py` mirroring the detector backend
+**Plan:** add `src/surveillance/engine/enhancement/onnx_backend.py` mirroring the detector backend
 (an `RealEsrganOnnx` with the same `Enhancer` interface) in a follow-up, with its
 own parity test on the CDnet clips, then make the `[enhance]` extra ONNX-first.
 Until then, `--enhance` keeps using the PyTorch Real-ESRGAN path.

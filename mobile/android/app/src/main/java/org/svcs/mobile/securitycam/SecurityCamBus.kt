@@ -32,3 +32,22 @@ object SecurityCamBus {
         _status.value = SecurityCamStatus(running = true, clipSeconds = clipSeconds, secondsLeft = clipSeconds)
     }
 }
+
+/** What the screen says when a finished clip could not be queued. */
+const val QUEUE_FAILED_MESSAGE =
+    "A clip could not be queued for upload. It will be retried at the next start."
+
+/**
+ * Runs one clip-queue task. A failure (storage error, WorkManager not ready)
+ * goes to [log] and to the screen instead of disappearing, since the clip
+ * then waits until the next recording run.
+ */
+internal fun runQueueTask(what: String, log: (String, Throwable) -> Unit, block: () -> Unit): Boolean =
+    try {
+        block()
+        true
+    } catch (e: Exception) {
+        log("Could not queue $what", e)
+        SecurityCamBus.update { it.copy(error = QUEUE_FAILED_MESSAGE) }
+        false
+    }

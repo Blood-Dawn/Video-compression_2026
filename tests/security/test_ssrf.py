@@ -16,18 +16,15 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from gui.services.path_safety import is_safe_input_source  # noqa: E402
+from surveillance.server.security.path_safety import is_safe_input_source  # noqa: E402
 
 
 @pytest.fixture()
 def client():
-    from gui.app import app
+    from surveillance.server.app import app
     # Ensure the start routes are idle so they reach the input-source check rather
     # than short-circuiting with a 409 "already running" left by another test.
-    try:
-        from gui.state import _state_lock, _status, _hls_lock, _hls_state
-    except ModuleNotFoundError:  # pragma: no cover
-        from src.gui.state import _state_lock, _status, _hls_lock, _hls_state
+    from surveillance.server.state import _state_lock, _status, _hls_lock, _hls_state
     with _state_lock:
         _status["running"] = False
     with _hls_lock:

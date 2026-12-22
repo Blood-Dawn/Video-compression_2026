@@ -15,11 +15,11 @@ One claim could not be confirmed from documentation and needs a half-day spike b
 
 ## 1. What exists today
 
-The closed-app path in `docs/architecture/PUSH-NOTIFICATIONS.md` works like this. The operator runs an ntfy server and picks a topic. The SVCS server POSTs plain text to that topic URL through `src/utils/push_notify.py`, which has its own SSRF guard (private and LAN addresses allowed, metadata addresses refused, no redirects, DNS pinned for the send). The phone runs the separate ntfy app, subscribed to the same topic. One topic serves every phone.
+The closed-app path in `docs/architecture/PUSH-NOTIFICATIONS.md` works like this. The operator runs an ntfy server and picks a topic. The SVCS server POSTs plain text to that topic URL through `src/surveillance/events/push_notify.py`, which has its own SSRF guard (private and LAN addresses allowed, metadata addresses refused, no redirects, DNS pinned for the send). The phone runs the separate ntfy app, subscribed to the same topic. One topic serves every phone.
 
 Planner 6.9 and 6.10 already added the first half of per-device push:
 
-* `PUT`, `GET` and `DELETE /api/push/endpoint` in `src/gui/routes/push_bp.py`. The route takes no device id. It acts on the device whose Bearer token authenticated the request, and a dashboard password session gets a 403.
+* `PUT`, `GET` and `DELETE /api/push/endpoint` in `src/surveillance/server/routes/push_bp.py`. The route takes no device id. It acts on the device whose Bearer token authenticated the request, and a dashboard password session gets a 403.
 * `device_tokens.set_push_endpoint` and `get_push_endpoint` store one URL per device token, validated by the shared `check_outbound_url` guard (http and https only, no embedded credentials, 2048 characters at most).
 * Victor's review (`docs/security/PUSH-ENDPOINT-REVIEW-2026-10.md`) confirmed one device cannot read or write another's endpoint, and listed five notes for the fan-out. This design adopts all five.
 
@@ -144,6 +144,6 @@ Doing the server half first is the cheaper order: the endpoint, the key, and the
 * ntfy as a UnifiedPush distributor: https://unifiedpush.org/users/distributors/ntfy/
 * ntfy release notes: https://docs.ntfy.sh/releases/
 * Five years of UnifiedPush (state of the ecosystem): https://f-droid.org/2026/01/08/unifiedpush-5-years.html
-* Repository: `docs/architecture/PUSH-NOTIFICATIONS.md`, `docs/security/PUSH-ENDPOINT-REVIEW-2026-10.md`, `src/gui/routes/push_bp.py`, `src/utils/push_notify.py`
+* Repository: `docs/architecture/PUSH-NOTIFICATIONS.md`, `docs/security/PUSH-ENDPOINT-REVIEW-2026-10.md`, `src/surveillance/server/routes/push_bp.py`, `src/surveillance/events/push_notify.py`
 
 Author: Bloodawn (KheivenD), 2026-10-07 (planner 6.2).

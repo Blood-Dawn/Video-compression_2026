@@ -19,6 +19,7 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import java.io.File
@@ -59,6 +60,11 @@ class UploadWorker(
 ) : CoroutineWorker(appContext, params) {
 
     companion object {
+        /** True only for a cancel by the app or user, the one stop after
+         *  which WorkManager does not run this upload again. */
+        internal fun discardOnStop(stopReason: Int): Boolean =
+            stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP
+
         const val UNIQUE_WORK_NAME = "server_upload"
 
         const val KEY_LOCAL_PATH = "local_path"
@@ -184,12 +190,20 @@ class UploadWorker(
                 }
             }
         } catch (e: CancellationException) {
-            // WorkManager cancelled this run (Cancel tapped, constraints lost,
-            // the app uninstalled mid-upload). doWork() unwinds through this
+            // WorkManager stopped this run. doWork() unwinds through this
             // exception instead of returning a Result, so the cleanup() calls
-            // above never run. NonCancellable lets the suspend cleanup still
-            // execute on a job that is itself already cancelled.
-            withContext(NonCancellable) { cleanup(file, checkpoints) }
+            // above never run. Only a real cancel (the user, or the app via
+            // cancelWork) ends the upload: a lost network, a timeout or the
+            // system reclaiming the worker is followed by a retry that must
+            // find the staged file and checkpoint to resume, and for a
+            // Security cam clip the staged file is the only copy.
+            // NonCancellable lets the suspend cleanup run on a job that is
+            // itself already cancelled.
+            if (discardOnStop(stopReason)) {
+                withContext(NonCancellable) { cleanup(file, checkpoints) }
+            } else {
+                Log.i(TAG, "Stopped by the system (reason $stopReason); keeping the upload to resume.")
+            }
             throw e
         } catch (e: Exception) {
             // A DataStore read (serverUrl/token/autoCompressUpload) or

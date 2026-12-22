@@ -5,13 +5,13 @@ use whatever surveillance video format they have from different companies, and
 this software should still work."
 
 ## What changed
-1. **One central format set** - `src/utils/video_formats.py`:
+1. **One central format set** - `src/surveillance/media/video_formats.py`:
    - `STANDARD_VIDEO_EXTS` - containers OpenCV usually opens (mp4/avi/mkv/ts/...).
    - `PROPRIETARY_VIDEO_EXTS` - vendor / DVR / NVR containers + raw elementary
      streams (.dav, .264/.h264, .265/.hevc, .g64, .sdv, .av, .bu, .irf, .mxf,
      .dat, ...).
    - `ALL_INGEST_EXTS` = the union; `is_video_ext()` / `is_proprietary()`.
-2. **FFmpeg decode fallback in FrameSource** - `src/utils/frame_source.py`:
+2. **FFmpeg decode fallback in FrameSource** - `src/surveillance/media/frame_source.py`:
    OpenCV's `VideoCapture` is tried first (fast, the common path, and it must
    actually yield a frame - a probe read guards builds that report `isOpened()`
    True yet fail on read). If OpenCV cannot decode the container, SVCS pipes the
@@ -23,7 +23,7 @@ this software should still work."
    rejected before it reaches the decoder:
    - upload (`gui/state._ALLOWED_EXTENSIONS`),
    - watch-folder (`utils/watchfolder.SUPPORTED_EXTENSIONS`),
-   - library listing (`gui/routes/library_bp.VIDEO_EXTS`),
+   - library listing (`surveillance/server/routes/library_bp.VIDEO_EXTS`),
    - the native file-browser picker filter.
 
 ## Verified

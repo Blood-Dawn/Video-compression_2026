@@ -18,18 +18,19 @@ import org.svcs.mobile.net.EventsRecent
 import org.svcs.mobile.net.FakeSvcsApi
 import org.svcs.mobile.net.Fetched
 import org.svcs.mobile.net.ZoneLine
+import org.svcs.mobile.net.ZoneRect
 import org.svcs.mobile.net.ZonesConfig
 import org.svcs.mobile.net.ZonesConfigResponse
 
 /**
  * JVM tests for EventsViewModel (ROADMAP 3.1).
  *
- * The refresh loop starts in `init`, so the fake's canned response has to be
- * in place before construction; `runCurrent()` then lets that first poll
+ * The refresh loop starts in `start()` (the screen calls it when started), so
+ * tests that need the poll call it; `runCurrent()` then lets that first poll
  * execute without advancing into the next 10s cycle.
  *
- * `vm.viewModelScope.cancel()` after the last `runCurrent()` in every test
- * below is load-bearing, not cleanup theater: the init loop's `delay(10_000)`
+ * `vm.viewModelScope.cancel()` after the last `runCurrent()` in the tests
+ * below is load-bearing, not cleanup theater: the poll loop's `delay(10_000)`
  * is a real pending task on the shared `testDispatcher` scheduler for as
  * long as it's alive, and `runTest {}` tries to drain that scheduler to
  * idle when the test body returns. Since this loop never finishes on its
@@ -61,7 +62,7 @@ class EventsViewModelTest {
     }
 
     @Test
-    fun `init refreshes events once immediately`() = runTest {
+    fun `start refreshes events once immediately`() = runTest {
         val fake = FakeSvcsApi().apply {
             eventsRecentResult = Fetched.Ok(
                 EventsRecent(
@@ -73,8 +74,9 @@ class EventsViewModelTest {
             )
         }
         val vm = EventsViewModel(fake, ioDispatcher = testDispatcher)
+        vm.start()
         testDispatcher.scheduler.runCurrent()
-        vm.viewModelScope.cancel()  // stop the init loop before runTest drains the scheduler
+        vm.viewModelScope.cancel()  // stop the poll loop before runTest drains the scheduler
 
         val s = vm.state.value
         assertEquals(1, s.events.size)
@@ -86,6 +88,7 @@ class EventsViewModelTest {
     fun `unauthorized events surfaces a re-pair message`() = runTest {
         val fake = FakeSvcsApi().apply { eventsRecentResult = Fetched.Unauthorized }
         val vm = EventsViewModel(fake, ioDispatcher = testDispatcher)
+        vm.start()
         testDispatcher.scheduler.runCurrent()
         vm.viewModelScope.cancel()  // stop the init loop before runTest drains the scheduler
 
@@ -134,7 +137,7 @@ class EventsViewModelTest {
             )
         }
         val vm = EventsViewModel(fake, ioDispatcher = testDispatcher)
-        testDispatcher.scheduler.runCurrent()  // drain the init refresh first
+        testDispatcher.scheduler.runCurrent()
 
         vm.onCameraChanged("cam_00")
         vm.loadZones()
@@ -162,5 +165,90 @@ class EventsViewModelTest {
         val (cam, cfg) = fake.saveZonesCalls.first()
         assertEquals("cam_01", cam)
         assertEquals(1, cfg.lines.size)
+    }
+
+    @Test
+    fun `nothing is fetched until the screen starts the poll`() = runTest {
+        val fake = FakeSvcsApi()
+        EventsViewModel(fake, ioDispatcher = testDispatcher)
+        testDispatcher.scheduler.advanceTimeBy(60_000)
+        assertEquals(0, fake.eventsRecentCount)
+    }
+
+    @Test
+    fun `stop ends the poll and a rejected token ends it too`() = runTest {
+        // S22-036, S23-005: the loop used to run for the life of the process.
+        val fake = FakeSvcsApi()
+        val vm = EventsViewModel(fake, ioDispatcher = testDispatcher)
+        vm.start()
+        testDispatcher.scheduler.runCurrent()
+        vm.stop()
+        testDispatcher.scheduler.advanceTimeBy(60_000)
+        assertEquals(1, fake.eventsRecentCount)
+
+        fake.eventsRecentResult = Fetched.Unauthorized
+        vm.start()
+        testDispatcher.scheduler.runCurrent()
+        testDispatcher.scheduler.advanceTimeBy(60_000)
+        assertEquals(2, fake.eventsRecentCount)
+    }
+
+    @Test
+    fun `saveZones keeps the desktop's loiter zones and class filter`() = runTest {
+        // S22-044: SAVE used to send zones = [], loiter_s = 30, class_filter = [].
+        val desktop = ZonesConfig(
+            exclude = listOf(listOf(0.0, 0.0, 0.2, 0.2)),
+            zones = listOf(ZoneRect(id = "porch", rect = listOf(0.1, 0.1, 0.4, 0.4))),
+            loiterS = 45.0,
+            classFilter = listOf("person"),
+        )
+        val fake = FakeSvcsApi().apply {
+            getZonesResult = Fetched.Ok(ZonesConfigResponse(cameraId = "cam_02", config = desktop))
+        }
+        val vm = EventsViewModel(fake, ioDispatcher = testDispatcher)
+        vm.onCameraChanged("cam_02")
+        vm.loadZones()
+        testDispatcher.scheduler.runCurrent()
+        vm.setDrawMode("line")
+        vm.addGeometry(0.0f, 0.5f, 1.0f, 0.5f)
+        vm.saveZones()
+        testDispatcher.scheduler.runCurrent()
+
+        val (_, cfg) = fake.saveZonesCalls.single()
+        assertEquals(desktop.zones, cfg.zones)
+        assertEquals(45.0, cfg.loiterS, 0.0)
+        assertEquals(listOf("person"), cfg.classFilter)
+        assertEquals(1, cfg.lines.size)
+        assertEquals(desktop.exclude, cfg.exclude)
+    }
+
+    @Test
+    fun `saveZones without a load reads the current config first`() = runTest {
+        val fake = FakeSvcsApi().apply {
+            getZonesResult = Fetched.Ok(ZonesConfigResponse(
+                cameraId = "cam_03", config = ZonesConfig(loiterS = 90.0, classFilter = listOf("car"))))
+        }
+        val vm = EventsViewModel(fake, ioDispatcher = testDispatcher)
+        vm.onCameraChanged("cam_03")
+        vm.addGeometry(0.1f, 0.1f, 0.5f, 0.5f)
+        vm.saveZones()
+        testDispatcher.scheduler.runCurrent()
+
+        val (_, cfg) = fake.saveZonesCalls.single()
+        assertEquals(90.0, cfg.loiterS, 0.0)
+        assertEquals(listOf("car"), cfg.classFilter)
+        assertEquals(1, cfg.exclude.size)
+    }
+
+    @Test
+    fun `saveZones refuses when the current config cannot be read`() = runTest {
+        val fake = FakeSvcsApi().apply { getZonesResult = Fetched.Failed("timeout") }
+        val vm = EventsViewModel(fake, ioDispatcher = testDispatcher)
+        vm.onCameraChanged("cam_04")
+        vm.saveZones()
+        testDispatcher.scheduler.runCurrent()
+
+        assertTrue(fake.saveZonesCalls.isEmpty())
+        assertTrue(vm.state.value.editorMessage!!.contains("nothing was saved"))
     }
 }

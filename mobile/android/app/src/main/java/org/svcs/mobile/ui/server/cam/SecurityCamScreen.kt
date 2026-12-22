@@ -17,13 +17,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import org.svcs.mobile.net.SecurityCamClip
 import org.svcs.mobile.securitycam.SecurityCamBus
 import org.svcs.mobile.securitycam.SecurityCamService
@@ -46,7 +46,12 @@ fun SecurityCamScreen(vm: SecurityCamViewModel) {
     val ui by vm.state.collectAsState()
     val cam by SecurityCamBus.status.collectAsState()
     val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.start() }
+    // Poll only while this screen is started: leaving the tab or putting the
+    // app in the background stops the traffic.
+    LifecycleStartEffect(vm) {
+        vm.start()
+        onStopOrDispose { vm.stop() }
+    }
 
     val cameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
         PackageManager.PERMISSION_GRANTED

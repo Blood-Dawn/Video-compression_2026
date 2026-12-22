@@ -64,7 +64,7 @@ the Android app turned from a remote control into a real compressor:
   checksums). F-Droid/IzzyOnDroid metadata is ready under
   `mobile/android/fastlane/`.
 - **Cleanup sweep** (Sep 24): see
-  [docs/CLEANUP-2026-09.md](docs/CLEANUP-2026-09.md). Highlights: CI runs
+  [docs/project-records/CLEANUP-2026-09.md](docs/project-records/CLEANUP-2026-09.md). Highlights: CI runs
   again (it had been pointing at a deleted branch) and now covers Android
   too, `requirements.txt` is generated from `uv.lock`, the Windows download
   links and one-line installer work again, the Android `ui/` package is
@@ -103,19 +103,24 @@ The desktop pipeline in one paragraph: background subtraction (MOG2, KNN or
 GMG) finds moving regions, the YOLOv8n detector confirms which ones are people,
 vehicles or animals, and FFmpeg encodes those regions at high quality while the
 static background is compressed hard or dropped, depending on the recording
-mode (0 to 3). Details: [docs/SYSTEM-ARCHITECTURE.md](docs/SYSTEM-ARCHITECTURE.md).
+mode (0 to 3). Details: [docs/architecture/SYSTEM-ARCHITECTURE.md](docs/architecture/SYSTEM-ARCHITECTURE.md).
 
 ## Repo layout
 
 ```
 run_gui.py            desktop entry point (Dockerfile, AppImage and the frozen exe use it)
-src/                  desktop app (Python)
-  pipeline/           the capture -> detect -> encode loop, modes, presets
-  background_subtraction/, detection/, compression/, enhancement/
-  gui/                Flask app: app.py, routes/ (one blueprint per area),
-                      services/, templates/, static/js
-  utils/              db, ffmpeg resolution, paths, encryption, retention, ...
-tests/                desktop tests (~175 files), tests/security/ for the security guards
+src/surveillance/     the installed Python package (one import path: surveillance.x)
+  engine/             video processing, no Flask: pipeline/ (loop, modes, presets),
+                      motion/, detection/, compression/, enhancement/
+  media/              ffmpeg resolution, frame and multi source, RTSP, ONVIF, watch folder
+  storage/            db, compressed index, paths, integrity, upload limits
+  crypto/, events/, telemetry/
+  server/             Flask app: app.py, routes/ (one blueprint per area),
+                      services/, security/, web/ (templates and static/js)
+  demo/               demo rendering
+tests/                desktop tests, in folders that mirror src/surveillance (engine, media, storage,
+                      crypto, events, telemetry, server, demo), plus security/ (security guards),
+                      js/ (Node suites) and repo/ (release, docs and repo hygiene checks)
 installer/            PyInstaller spec, Inno Setup script, build.ps1, AppImage, winget, one-line installer
 mobile/android/       Android app (Gradle project) and its docs
 docs/                 documentation; docs/README.md is the map
@@ -126,11 +131,9 @@ data/, models/        local test data and model weights (mostly gitignored)
 pyproject.toml, uv.lock   the Python dependency source of truth
 ```
 
-The Python code uses a flat `src/` package that is imported two ways, as
-`gui.x` (when `src/` is on `sys.path`, like `run_gui.py` does) and as
-`src.gui.x`, which is why most modules have a `try: ... except
-ModuleNotFoundError:` import shim. Keep both branches in step when you change
-an import.
+Everything imports as `surveillance.<area>.<module>`. `uv sync` installs the
+package in editable mode; to run a module directly, use
+`uv run python -m surveillance.server.app`.
 
 ## Desktop app (Python)
 
@@ -146,13 +149,13 @@ an import.
    `--extra onnx-export`, `--extra crash-reporting`. Do not use
    `--extra plates` in your main environment: it replaces
    `opencv-contrib-python` and breaks background subtraction. Install the
-   plate reader with `scripts/install_plates.ps1` instead.
-3. Check the machine: `bash scripts/check_deps.sh` (Linux/macOS) or
-   `.\scripts\setup_new_pc.ps1` (Windows, also installs what is missing).
+   plate reader with `scripts/dev/install_plates.ps1` instead.
+3. Check the machine: `bash scripts/dev/check_deps.sh` (Linux/macOS) or
+   `.\scripts\dev\setup_new_pc.ps1` (Windows, also installs what is missing).
 
 OpenCV must be the contrib build (`cv2.bgsegm` provides GMG).
 `requirements.txt` is generated from the lock for pip-only users
-(`python scripts/export_requirements.py`); never edit it by hand, and add
+(`python scripts/release/export_requirements.py`); never edit it by hand, and add
 dependencies in `pyproject.toml` followed by `uv lock`.
 
 ### Run
@@ -160,7 +163,7 @@ dependencies in `pyproject.toml` followed by `uv lock`.
 ```bash
 uv run python run_gui.py                 # dashboard on http://localhost:5000
 uv run python run_gui.py --host 127.0.0.1 --no-browser
-uv run python src/pipeline/pipeline.py --help   # the pipeline without the GUI
+uv run python -m surveillance.engine.pipeline.pipeline --help   # the pipeline without the GUI
 ```
 
 Binding to anything other than localhost requires a dashboard login
@@ -177,7 +180,7 @@ explains how to build the CDnet 2014 and VIRAT sets locally.
 ### Enhancement module (super-resolution) setup
 
 The SR Model dropdown offers 6 real backends plus bicubic, all in
-`src/enhancement/enhancer.py`: ESPCN, FSRCNN, EDSR and LapSRN run through
+`src/surveillance/engine/enhancement/enhancer.py`: ESPCN, FSRCNN, EDSR and LapSRN run through
 OpenCV's `cv2.dnn_superres`; Real-ESRGAN and RealESRNet run through basicsr's
 RRDBNet (`--extra enhance`). Every one of them needs its weights file
 downloaded into `models/` first, or it silently (and honestly - see the SR
@@ -186,8 +189,8 @@ ENHANCE chip and the pipeline log) falls back to bicubic.
 Fetch every model in one step:
 
 ```bash
-uv run python scripts/download_enhance_models.py          # all 6
-uv run python scripts/download_enhance_models.py espcn edsr   # just these
+uv run python scripts/release/download_enhance_models.py          # all 6
+uv run python scripts/release/download_enhance_models.py espcn edsr   # just these
 ```
 
 Or by hand, into `models/`:
@@ -202,8 +205,14 @@ Or by hand, into `models/`:
 | RealESRNet | `RealESRNet_x4plus.pth` (~64 MB) | [xinntao/Real-ESRGAN releases](https://github.com/xinntao/Real-ESRGAN/releases) | BSD-3-Clause |
 
 All redistributed under their original permissive licenses with attribution
-kept in this table; `scripts/download_enhance_models.py` fetches directly
+kept in this table; `scripts/release/download_enhance_models.py` fetches directly
 from these same upstream URLs, it does not re-host anything.
+
+The script pins each source to a commit or release tag and refuses any file
+whose SHA-256 differs from the one it lists (the `.pth` files are pickles,
+so a swapped file would run code). To move to a newer upstream file, change
+the pinned commit, download it once, and replace its hash in `_FILES`. A
+file fetched by hand should be checked against that same hash.
 
 Two real bugs found and fixed 2026-09-24 while wiring this up, worth knowing
 about if SR ever silently stops working again:
@@ -234,9 +243,9 @@ about if SR ever silently stops working again:
 ```bash
 uv run pytest                            # full suite (~2,770 tests, 4 to 6 minutes)
 uv run pytest tests/security             # auth, CSRF, SQLi, XSS, SSRF, traversal, crypto
-uv run pytest tests/test_encoder_r4.py -q   # one file
+uv run pytest tests/engine/test_encoder_r4.py -q   # one file
 uvx ruff check .                         # pyflakes rules, kept clean (config in pyproject)
-python scripts/check_doc_links.py        # after moving or renaming docs
+python scripts/dev/check_doc_links.py        # after moving or renaming docs
 ```
 
 Skips are expected for things this machine lacks: CDnet clips, a webcam, an
@@ -244,13 +253,13 @@ NVIDIA GPU for NVENC, libvmaf. CI (`.github/workflows/ci.yml`) runs the suite
 on Linux and Windows, plus the Android unit tests and a debug build, for every
 push to `main` and `mobile` and every PR to `main`. `web.yml` covers `web/`,
 `appimage.yml` builds the AppImage by hand, and `macos.yml` is a manual
-macOS build. More: [docs/TESTING.md](docs/TESTING.md).
+macOS build. More: [docs/testing/TESTING.md](docs/testing/TESTING.md).
 
 Some tests pin things you might want to move, so check before renaming:
-`tests/test_gui_state_reexports.py` pins the private names re-exported from
+`tests/server/test_gui_state_reexports.py` pins the private names re-exported from
 `gui.app`, the route-registration tests list every Flask route, and the
 release tests read `docs/RELEASE-CHECKLIST.md`, `docs/BLOCKERS.md` and
-`docs/releases/release-notes-v2.2.0-beta.md`, and `tests/test_download_page.py`
+`docs/releases/release-notes-v2.2.0-beta.md`, and `tests/repo/test_download_page.py`
 checks that the README keeps a `## Download` section with a release tag link. `installer/svcs.spec` has
 PyInstaller hidden imports for modules loaded dynamically.
 
@@ -258,12 +267,12 @@ PyInstaller hidden imports for modules loaded dynamically.
 
 - **Windows installer:** `installer\build.ps1 -Installer` (PyInstaller, then
   Inno Setup), with `-Edition server|field` and `-Sign`. See
-  [docs/BUILD-AND-RELEASE.md](docs/BUILD-AND-RELEASE.md).
+  [docs/build/BUILD-AND-RELEASE.md](docs/build/BUILD-AND-RELEASE.md).
 - **Linux AppImage:** `installer/build.sh`, also built by the manual
   `AppImage` workflow.
 - **Docker:** `docker compose up --build` (set `SVCS_DASHBOARD_PASSWORD`).
 - **Version** lives in three places that must match: `pyproject.toml`,
-  `installer/svcs.iss` and `src/utils/version.py`.
+  `installer/svcs.iss` and `src/surveillance/telemetry/version.py`.
 
 ## Android app (Kotlin)
 
@@ -328,7 +337,7 @@ Android keystore are in [docs/BLOCKERS.md](docs/BLOCKERS.md).
   `dev` and `app` branches no longer exist.
 - **Writing style.** ASCII hyphens only: no em or en dashes anywhere (code,
   comments, UI strings, docs, commit messages).
-  `tests/test_no_unicode_dashes.py` enforces it.
+  `tests/repo/test_no_unicode_dashes.py` enforces it.
 - **Comments explain why**, not what. Notable changes carry a short author
   line: `Author: Bloodawn (KheivenD), YYYY-MM-DD (context).` Keep existing
   author lines when editing.
@@ -357,8 +366,8 @@ many tests.
 ## Where to read next
 
 - [docs/README.md](docs/README.md): the map of every document.
-- [docs/SYSTEM-ARCHITECTURE.md](docs/SYSTEM-ARCHITECTURE.md) and
-  [docs/RESEARCH.md](docs/RESEARCH.md): how the desktop system works and why.
+- [docs/architecture/SYSTEM-ARCHITECTURE.md](docs/architecture/SYSTEM-ARCHITECTURE.md) and
+  [docs/research/RESEARCH.md](docs/research/RESEARCH.md): how the desktop system works and why.
 - [mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md](mobile/android/STANDALONE-COMPRESSOR-ROADMAP.md):
   the Android plan.
 - [ROADMAP.md](ROADMAP.md): the team's Fall 2026 semester plan.

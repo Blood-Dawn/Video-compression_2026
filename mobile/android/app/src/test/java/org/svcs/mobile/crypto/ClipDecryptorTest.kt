@@ -10,7 +10,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * Vectors were written by the desktop's own src/utils/encryption.py, so a pass
+ * Vectors were written by the desktop's own src/surveillance/crypto/encryption.py, so a pass
  * here means the phone opens what the desktop encrypts.
  */
 class ClipDecryptorTest {
@@ -42,6 +42,16 @@ class ClipDecryptorTest {
         val r = ClipDecryptor.decrypt(enc(pwEnc), out, password = "nope".toCharArray())
         assertEquals(ClipDecryptor.Result.WrongKeyOrCorrupt, r)
         assertFalse(out.exists())
+    }
+
+    @Test fun noSideFileIsLeftEitherWay() {
+        val ok = File(tmp.root, "o6.mp4")
+        ClipDecryptor.decrypt(enc(pwEnc), ok, password = "correct horse battery".toCharArray())
+        assertFalse(File(ok.path + ".part").exists())
+        val bad = File(tmp.root, "o7.mp4")
+        ClipDecryptor.decrypt(enc(pwEnc), bad, password = "nope".toCharArray())
+        assertFalse(bad.exists())
+        assertFalse(File(bad.path + ".part").exists())
     }
 
     @Test fun tamperedClipIsRejected() {

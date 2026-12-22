@@ -55,7 +55,7 @@ def test_pick_file_uses_powershell_on_windows_never_sys_executable(monkeypatch):
     monkeypatch.setattr(subprocess, "run", fake_run)
     monkeypatch.setattr(sys, "platform", "win32")
     assert native_dialog.pick_file("enc") == "C:\\clips\\a.mp4.enc"
-    assert seen["cmd"][0] == "powershell"
+    assert Path(seen["cmd"][0]).stem.lower() == "powershell"
     assert "-c" not in seen["cmd"] and sys.executable not in seen["cmd"]
     script = seen["cmd"][-1]
     assert "OpenFileDialog" in script and "*.enc" in script

@@ -27,6 +27,28 @@ from surveillance.storage import paths as _paths
 _GUI_STATE_FILE = _paths.state_file("gui_state.json")
 
 
+def _seed_config(data: dict) -> None:
+    """Copy saved settings into _status without overriding anything already set.
+
+    The caller holds _state_lock. Only paths and settings that nothing real
+    has set yet are seeded. The auto-compress daemon is NOT started here: only
+    its config is restored, and it starts only on an explicit user toggle.
+    """
+    cfg = _status.setdefault("config", {})
+    for key, name in (("output_dir", "output_dir"),
+                      ("encrypted_dir", "encrypted_dir"),
+                      ("library_folder", "library_folder")):
+        value = data.get(key) or ""
+        if value:
+            cfg.setdefault(name, str(value))
+    # Saved auto-compress config (folder/mode/delete flag and the user's
+    # on/off INTENT) and retention policy (max age / max size / enabled).
+    for key in ("autocompress", "retention"):
+        if isinstance(data.get(key), dict):
+            cfg.setdefault(key, data[key])
+    _status.setdefault("setup_complete", bool(data.get("setup_complete", False)))
+
+
 def _load_gui_state() -> None:
     """Seed _status['config'] and _demo_state['last_output_root'] from disk.
 
@@ -41,31 +63,9 @@ def _load_gui_state() -> None:
         data = json.loads(_GUI_STATE_FILE.read_text())
         if not isinstance(data, dict):
             return
-        out_dir = data.get("output_dir") or ""
-        enc_dir = data.get("encrypted_dir") or ""
-        lib_dir = data.get("library_folder") or ""
-        setup_done = bool(data.get("setup_complete", False))
         demo_root = data.get("last_demo_output_root") or ""
-        autoc = data.get("autocompress") if isinstance(data.get("autocompress"), dict) else None
-        retention = data.get("retention") if isinstance(data.get("retention"), dict) else None
         with _state_lock:
-            cfg = _status.setdefault("config", {})
-            if out_dir:
-                # Only seed config.output_dir if nothing real has set it yet.
-                cfg.setdefault("output_dir", str(out_dir))
-            if enc_dir:
-                cfg.setdefault("encrypted_dir", str(enc_dir))
-            if lib_dir:
-                cfg.setdefault("library_folder", str(lib_dir))
-            if autoc is not None:
-                # The saved auto-compress config (folder/mode/delete flag and the
-                # user's on/off INTENT). The daemon is NOT started here - only the
-                # config is restored; it starts only on an explicit user toggle.
-                cfg.setdefault("autocompress", autoc)
-            if retention is not None:
-                # Saved retention policy (R4 Phase 3: max age / max size / enabled).
-                cfg.setdefault("retention", retention)
-            _status.setdefault("setup_complete", setup_done)
+            _seed_config(data)
         if demo_root:
             with _demo_lock:
                 _demo_state.setdefault("last_output_root", str(demo_root))

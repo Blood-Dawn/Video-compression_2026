@@ -43,10 +43,6 @@ _bg_hw_thread: threading.Thread | None = None
 # Author: Bloodawn (KheivenD), 2026-05-14 (installer prep, was 2026-05-03).
 _MODE_AVG_FILE = _paths.state_file("mode_cpu_avgs.json")
 
-# FIX 2: modes that received samples in THIS process run. Persisted averages
-# loaded from disk are flagged ``historical`` so the Metrics panel can show
-# "previous runs" and a fresh install starts with nothing live.
-_session_mode_keys: set = set()
 
 try:
     if _MODE_AVG_FILE.exists():
@@ -76,7 +72,6 @@ def reset_mode_avgs() -> None:
     """
     with _power_lock:
         _power_state["mode_avgs"].clear()
-    _session_mode_keys.clear()
     try:
         if _MODE_AVG_FILE.exists():
             _MODE_AVG_FILE.unlink()
@@ -160,7 +155,6 @@ def _cpu_sampler_loop(mode_key: str, output_dir: str | None = None) -> None:
             # This run sampled the mode, so it is live, not historical.
             "historical": False,
         }
-        _session_mode_keys.add(mode_key)
         # Snapshot for write-out below (drop the transient flag on disk).
         snapshot = {k: {kk: vv for kk, vv in v.items() if kk != "historical"}
                     for k, v in avgs.items()}

@@ -293,7 +293,7 @@ def purge_once(output_dir: str, policy: dict | None = None,
             deleted_paths |= _purge_by_age(stats, comp_dir, now - max_age_days * 86400, summary)
 
         # 2) Size purge (oldest-first) on what remains.
-        if max_total_gb > 0 and pol.get("on_full", "delete_oldest") == "delete_oldest":
+        if max_total_gb > 0 and pol.get("on_full", "stop") == "delete_oldest":
             _purge_by_size(stats, deleted_paths, comp_dir, max_total_gb * _GB, summary)
 
         if deleted_paths:
@@ -353,7 +353,7 @@ def preview_purge(output_dir: str, policy: dict | None = None, now: float | None
         gone = set()
         if max_age_days > 0:
             _preview_by_age(stats, now - max_age_days * 86400, gone, out)
-        if max_total_gb > 0 and pol.get("on_full", "delete_oldest") == "delete_oldest":
+        if max_total_gb > 0 and pol.get("on_full", "stop") == "delete_oldest":
             _preview_by_size(stats, max_total_gb * _GB, gone, out)
         out["count"] = len(gone)
     except Exception as exc:  # noqa: BLE001

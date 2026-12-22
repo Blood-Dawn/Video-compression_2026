@@ -14,6 +14,7 @@ Ported from Victor De Souza Teixeira's planner 4.10 tests and extended.
 
 import base64
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -252,14 +253,14 @@ def test_save_writes_atomically_with_the_same_format(tmp_path, monkeypatch):
     path = tmp_path / "webhook_config.json"
     monkeypatch.setattr(event_webhook, "config_path", lambda: path)
     replaced = []
-    real_replace = event_webhook.os.replace
+    real_replace = os.replace
 
     def spy(src, dst):
         replaced.append((Path(src), Path(dst)))
         assert Path(src).exists(), "temp file must be fully written before the swap"
         return real_replace(src, dst)
 
-    monkeypatch.setattr(event_webhook.os, "replace", spy)
+    monkeypatch.setattr(os, "replace", spy)
     ok, err, _cfg = event_webhook.save_config({
         "enabled": True, "url": "http://192.168.1.20:8123/hook", "secret": "abc"})
     assert ok, err
@@ -278,7 +279,7 @@ def test_failed_write_leaves_the_old_config_intact(tmp_path, monkeypatch):
     def boom(src, dst):
         raise OSError("disk full")
 
-    monkeypatch.setattr(event_webhook.os, "replace", boom)
+    monkeypatch.setattr(os, "replace", boom)
     ok, err, _cfg = event_webhook.save_config({"url": "http://192.168.1.20:8123/b"})
     assert ok is False and "could not save" in err
     assert json.loads(path.read_text(encoding="utf-8"))["url"].endswith("/a")

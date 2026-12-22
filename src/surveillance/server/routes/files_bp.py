@@ -18,6 +18,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from surveillance.server.state import _state_lock, _status, _demo_lock, _demo_state, _ALLOWED_EXTENSIONS
 from surveillance.server.logging_setup import log
 from surveillance.server.security import path_safety as _ps
+from surveillance.server.security.auth import is_loopback_addr
 from surveillance.server.services.db_helpers import _is_empty_db_error
 from surveillance.server.services.cloud_detection import _detect_cloud_root  # noqa: F401 (test seam, see below)
 from surveillance.storage.db import (get_connection)
@@ -546,8 +547,7 @@ def api_browse():
     403: it would pop a dialog on someone else's screen and hold a request
     thread for up to five minutes. Remote users should use /api/upload instead.
     """
-    addr = request.remote_addr or ""
-    if not (addr == "::1" or addr.startswith(("127.", "::ffff:127."))):
+    if not is_loopback_addr(request.remote_addr):
         return jsonify({"error": "Browse opens a file picker on the server's own "
                                  "screen; use Upload from this device."}), 403
     from surveillance.server.native_dialog import pick_file

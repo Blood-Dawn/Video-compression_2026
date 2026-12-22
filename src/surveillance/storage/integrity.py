@@ -86,7 +86,7 @@ def _read_entries(manifest: Path) -> list[dict]:
             # A syntactically broken line is itself manifest tampering; keep a
             # marker entry so verify can report the break at this position.
             obj = {"_malformed": True}
-        entries.append(obj)
+        entries.append(obj if isinstance(obj, dict) else {"_malformed": True})
     return entries
 
 
@@ -106,6 +106,8 @@ def _last_chain(manifest: Path) -> str:
                 try:
                     last = json.loads(line)
                 except json.JSONDecodeError:
+                    return _GENESIS
+                if not isinstance(last, dict):
                     return _GENESIS
                 return str(last.get("chain", _GENESIS))
     except OSError:

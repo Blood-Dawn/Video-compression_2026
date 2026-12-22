@@ -281,6 +281,35 @@ def redact_input_source(src) -> str:
     return scrub_url_credentials(src)
 
 
+def _literal_ip(host: str):
+    """The IP a host spells, or None when it is a real hostname."""
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    # Legacy IPv4 spellings (0xa9fea9fe, 2852039166, 0251.0376.0251.0376,
+    # 169.254.43518) all denote an address to a C resolver.
+    if host and any(c.isdigit() for c in host) and all(c in "0123456789abcdefx." for c in host):
+        try:
+            import socket
+            return ipaddress.IPv4Address(socket.inet_aton(host))
+        except (OSError, ValueError):
+            return None
+    return None
+
+
+def _check_literal_ip(ip) -> "tuple[bool, str]":
+    if ip is None:
+        return True, ""
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    if str(ip) in _INPUT_BLOCKED_HOSTS:
+        return False, "blocked internal host"
+    if ip.is_link_local:               # 169.254.0.0/16, fe80::/10 (metadata)
+        return False, "blocked link-local host"
+    return True, ""
+
+
 def is_safe_input_source(src) -> "tuple[bool, str]":
     """Validate a pipeline/HLS input_source. Returns (ok, reason).
 
@@ -301,28 +330,7 @@ def is_safe_input_source(src) -> "tuple[bool, str]":
         return False, f"scheme not allowed: {scheme}"
     if scheme not in _INPUT_ALLOWED_SCHEMES:
         return False, f"scheme not allowed: {scheme}"
-    # A trailing dot is the fully-qualified spelling of the same name.
-    host = (parsed.hostname or "").lower().rstrip(".")
+    host = (parsed.hostname or "").lower().rstrip(".")   # trailing dot is the same name
     if host in _INPUT_BLOCKED_HOSTS:
         return False, "blocked internal host"
-    ip = None
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        # Legacy IPv4 spellings (0xa9fea9fe, 2852039166, 0251.0376.0251.0376,
-        # 169.254.43518) all denote an address to a C resolver.
-        if host and any(c.isdigit() for c in host) and all(
-                c in "0123456789abcdefx." for c in host):
-            try:
-                import socket
-                ip = ipaddress.IPv4Address(socket.inet_aton(host))
-            except (OSError, ValueError):
-                ip = None                  # a hostname, not a literal IP
-    if ip is not None:
-        if getattr(ip, "ipv4_mapped", None):
-            ip = ip.ipv4_mapped
-        if str(ip) in _INPUT_BLOCKED_HOSTS:
-            return False, "blocked internal host"
-        if ip.is_link_local:               # 169.254.0.0/16, fe80::/10 (metadata)
-            return False, "blocked link-local host"
-    return True, ""
+    return _check_literal_ip(_literal_ip(host))

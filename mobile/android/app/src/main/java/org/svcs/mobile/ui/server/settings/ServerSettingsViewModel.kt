@@ -235,7 +235,8 @@ class ServerSettingsViewModel @JvmOverloads constructor(
                 // The user edited the URL or token while this probe was in
                 // flight. Its result describes credentials that are no longer
                 // on screen, so it must not mark the new ones as tested.
-                if (s.serverUrl.trim() != probedUrl || s.token.trim() != probedToken) {
+                if (s.serverUrl.trim() != probedUrl || s.token.trim() != probedToken ||
+                    s.fingerprint.trim() != probedFp) {
                     return@update s.copy(busy = false)
                 }
                 when (result) {

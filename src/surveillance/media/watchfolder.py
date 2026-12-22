@@ -32,10 +32,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s  %(levelname)s  %(message)s",
-)
 log = logging.getLogger(__name__)
 
 # Supported video file extensions for body cameras and external sources.
@@ -334,6 +330,15 @@ def _resolve_encode_config(video_path: Path, auto_preset: bool, preset):
     }, key
 
 
+# In-process memory so a bad file is not retried on every poll and a dry run
+# does not log the same files each cycle. Not persisted on purpose: a restart
+# or a real run gets a fresh look.
+_MAX_ENCODE_ATTEMPTS = 3
+_encode_failures: dict = {}
+_given_up: set = set()
+_dry_run_seen: set = set()
+
+
 def _find_candidates(watch_dir: Path, recursive: bool, output_dir=None) -> list[Path]:
     """Supported video files under ``watch_dir`` that have no ``.ingested`` sentinel.
 
@@ -426,6 +431,9 @@ def scan_and_ingest(
     log.info(f"Found {len(candidates)} new file(s) in {watch_dir}")
 
     for video_path in candidates:
+        key = _source_key(video_path)
+        if key in _given_up or (dry_run and key in _dry_run_seen):
+            continue
         if _was_interrupted(video_path):
             log.info(f"Resuming after interrupted encode: {video_path.name}")
 
@@ -444,7 +452,7 @@ def scan_and_ingest(
 
         if dry_run:
             log.info(f"[DRY RUN] Would encode {video_path.name} as {camera_id}")
-            _mark_ingested(video_path, output_dir)
+            _dry_run_seen.add(key)
             ingested_count += 1
             continue
 
@@ -464,14 +472,20 @@ def scan_and_ingest(
                 warmup_frames=warmup_frames,
                 **encode_kwargs,
             )
-            _mark_ingested(video_path, output_dir)
+            if not _mark_ingested(video_path, output_dir):
+                # Nowhere to record it: stop offering it to this process, or it
+                # would be re-encoded on every poll.
+                _given_up.add(key)
             _clear_processing(video_path)
             ingested_count += 1
             log.info(f"Done: {video_path.name}")
         except Exception as exc:
-            # Leave the .processing marker in place: the next scan logs a resume
-            # and retries this file rather than silently dropping it.
+            # Leave the .processing marker in place so a later run logs a resume.
+            _encode_failures[key] = _encode_failures.get(key, 0) + 1
             log.error(f"Failed to ingest {video_path.name}: {exc}")
+            if _encode_failures[key] >= _MAX_ENCODE_ATTEMPTS:
+                _given_up.add(key)
+                log.error(f"Giving up on {video_path.name} after {_MAX_ENCODE_ATTEMPTS} attempts")
 
     return ingested_count
 
@@ -590,6 +604,10 @@ def run_watchfolder(
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s  %(levelname)s  %(message)s",
+    )
     parser = argparse.ArgumentParser(
         description=(
             "Watchfolder daemon: auto-ingest external video files into the "

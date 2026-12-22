@@ -225,6 +225,11 @@ _AV1_CRF_CODECS = {"libaom-av1", "libsvtav1", "av1", "av1_nvenc"}
 _AV1_CRF_OFFSET = 5
 
 
+def _is_stream_source(input_source) -> bool:
+    """True for a camera index or a network URL, which cannot be probed or re-read."""
+    return isinstance(input_source, int) or "://" in str(input_source)
+
+
 def _apply_vmaf_target(input_source, codec, resolved_crf: int, target_vmaf,
                        encode_preset: str) -> int:
     """VMAF-targeted rate control (R5 TASK 5.1). Opt-in.
@@ -236,7 +241,7 @@ def _apply_vmaf_target(input_source, codec, resolved_crf: int, target_vmaf,
     convergence) returns resolved_crf unchanged and logs the reason.
     Design: docs/RESEARCH-VMAF-TARGET.md.
     """
-    if target_vmaf is None or isinstance(input_source, int):
+    if target_vmaf is None or _is_stream_source(input_source):
         return resolved_crf
     from surveillance.engine.compression.vmaf_target import find_crf_for_target
     _tv = find_crf_for_target(
@@ -400,21 +405,23 @@ def _resolve_denoise(denoise, mode: str, input_source) -> str:
     wanted = (denoise or "").strip().lower()
     if wanted != "auto":
         return wanted
-    if mode == "mode0" or not isinstance(input_source, (str, os.PathLike)):
+    if (mode == "mode0" or _is_stream_source(input_source)
+            or not isinstance(input_source, (str, os.PathLike))):
         return ""
     try:
         cap = cv2.VideoCapture(str(input_source))
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-        if not cap.isOpened() or total < 10:
+        try:
+            total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            if not cap.isOpened() or total < 10:
+                return ""
+            lumas = []
+            for frac in (0.1, 0.3, 0.5, 0.7, 0.9):
+                cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * frac))
+                ok, frame = cap.read()
+                if ok and frame is not None:
+                    lumas.append(float(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).mean()))
+        finally:
             cap.release()
-            return ""
-        lumas = []
-        for frac in (0.1, 0.3, 0.5, 0.7, 0.9):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * frac))
-            ok, frame = cap.read()
-            if ok and frame is not None:
-                lumas.append(float(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).mean()))
-        cap.release()
     except Exception:  # noqa: BLE001 - probing must never break a compression run
         return ""
     if lumas and (sum(lumas) / len(lumas)) < NIGHT_LUMA_THRESHOLD:
@@ -1034,7 +1041,7 @@ class _PipelineRun:
         self.segment_open = False           # whether an FFmpeg pipe is open
         self.current_bg_frame = None        # background used for the current mode2 segment
         self.mode_label = _MODE_LABELS.get(self.mode, "") if self.o.overlays else ""
-        self._is_live_source = not (isinstance(self.input_source, str)
+        self._is_live_source = not (isinstance(self.input_source, (str, os.PathLike))
                                     and os.path.isfile(self.input_source))
         self.object_only = (self.mode == "mode3")
         self.stats = _SegmentStats()
@@ -1074,7 +1081,8 @@ class _PipelineRun:
         # can line it up: mode1 and mode3 drop frames, so their audio would
         # drift. The audio starts where this segment's first frame sits in
         # the source.
-        src_path = str(self.input_source) if isinstance(self.input_source, str) else None
+        src_path = (str(self.input_source)
+                    if isinstance(self.input_source, (str, os.PathLike)) else None)
         self.encoder.begin_segment(
             frame_shape=first_frame.shape,
             fps=self.fps,

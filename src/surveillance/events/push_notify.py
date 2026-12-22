@@ -476,7 +476,9 @@ def _post(cfg: dict, title: str, message: str, tags: str = "",
     token = cfg.get("token") or ""
     if token:
         req.add_header("Authorization", "Bearer " + _header_safe(token, 512))
-    opener = urllib.request.build_opener(_NoRedirect)
+    # An empty ProxyHandler: an HTTP(S)_PROXY from the environment would send the
+    # request to the proxy, which resolves the host itself and skips the pin.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
     try:
         with pin_resolution(host, addrs):
             with opener.open(req, timeout=timeout) as resp:

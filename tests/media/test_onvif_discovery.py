@@ -74,7 +74,7 @@ HIK_XML = """<?xml version="1.0" encoding="utf-8"?>
 </s:Envelope>"""
 
 
-# ── parsing ──────────────────────────────────────────────────────────────────
+# parsing
 
 def test_parse_reolink_probe_match():
     devices = parse_probe_matches(REOLINK_XML)
@@ -111,7 +111,7 @@ def test_parse_garbage_returns_empty():
     assert parse_probe_matches("<a><b/></a>") == []  # valid xml, no ProbeMatch
 
 
-# ── RTSP URL building ────────────────────────────────────────────────────────
+# RTSP URL building
 
 def test_build_rtsp_url_no_credentials():
     assert build_rtsp_url("192.168.1.50", "/stream1") == "rtsp://192.168.1.50:554/stream1"
@@ -154,7 +154,7 @@ def test_rtsp_candidates_without_address_is_empty():
     assert rtsp_url_candidates(OnvifDevice(address="", xaddr="x")) == []
 
 
-# ── discover() through a fake socket ─────────────────────────────────────────
+# discover() through a fake socket
 
 class _FakeSocket:
     """Yields one ProbeMatch then times out, mimicking a single camera reply."""
@@ -203,7 +203,7 @@ def test_discover_dedupes_repeated_replies(monkeypatch):
     assert len(discover(timeout=0.1)) == 1
 
 
-# ── camera-setup routes ──────────────────────────────────────────────────────
+# camera-setup routes
 
 @pytest.fixture()
 def client():

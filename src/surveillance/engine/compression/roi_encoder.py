@@ -83,7 +83,7 @@ from surveillance.storage.db import initialize_database, insert_segment, get_con
 from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
 
 
-# ── Corner overlay ────────────────────────────────────────────────────────────
+# Corner overlay
 
 def draw_corner_overlay(frame: np.ndarray, mode_label: str, elapsed_s: int,
                         time_text: str | None = None) -> None:
@@ -213,7 +213,7 @@ _ROI_GRID_H = 9
 # cell (>= threshold) is always protected at full quality.
 _ROI_ACTIVE_THRESH = 0.5
 
-# ── Static-scene measurement (R5 TASK 5.2) ────────────────────────────────────
+# Static-scene measurement (R5 TASK 5.2)
 # Is the camera ACTUALLY static? The R4 ROI cannot tell: if the camera shakes or
 # hunts exposure, "background" cells are not really background. This measures
 # staticity from the foreground signal the pipeline already produces, so no
@@ -314,7 +314,6 @@ def _clip_box(box, w: int, h: int) -> tuple[int, int, int, int] | None:
     if x2 > x1 and y2 > y1:
         return x1, y1, x2, y2
     return None
-
 
 
 def _validated_segment_inputs(frames, bboxes_per_frame, background_frame):
@@ -467,7 +466,7 @@ class ROIEncoder:
         self._activity_grid = np.zeros((_ROI_GRID_H, _ROI_GRID_W), dtype=np.float64)
         self._roi_segments_seen = 0
 
-        # ── Static-scene measurement (R5 TASK 5.2) ──
+        # Static-scene measurement (R5 TASK 5.2)
         # Running measure of how static the scene really is: the time-averaged
         # fraction of grid cells lit by foreground. Starts pessimistic (1.0 =
         # "assume moving") so a cold start never reports a static scene.
@@ -618,11 +617,9 @@ class ROIEncoder:
             draw_corner_overlay(out, mode_label, elapsed_s, time_text)
         return out
 
-    # ------------------------------------------------------------------
     # Output-argument builders (R4 Phase 2, docs/RESEARCH-COMPRESSION.md).
     # Pure functions of encoder state so tests can assert the exact FFmpeg
     # arguments without running an encode.
-    # ------------------------------------------------------------------
 
     def build_kwargs_at(self, fps: float) -> dict:
         """Foreground-quality output kwargs at ``fps`` (test/inspection helper)."""
@@ -957,11 +954,9 @@ class ROIEncoder:
             process.wait()
             raise RuntimeError("FFmpeg pipe closed while encoding segment") from exc
 
-    # ------------------------------------------------------------------
     # Streaming API: open → write frames one-by-one → close
     # Use this instead of encode_segment() to avoid buffering all frames
     # in RAM. Encoding runs in parallel with decoding. Much faster.
-    # ------------------------------------------------------------------
 
     def begin_segment(
         self,
@@ -1329,9 +1324,7 @@ class ROIEncoder:
         log.info("Encrypted segment -> %s", enc_path.name)
         return enc_path
 
-    # ------------------------------------------------------------------
     # Legacy API: encode from a pre-written video file path
-    # ------------------------------------------------------------------
 
     def encode_frame_sequence(
         self,

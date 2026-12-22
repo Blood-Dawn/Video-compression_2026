@@ -106,7 +106,7 @@ def test_retention_policy_can_still_be_read_with_a_token(api, bearer):
     assert api.get("/api/retention", headers=bearer).status_code == 200
 
 
-# -- autocompress folder confinement ------------------------------------------
+# autocompress folder confinement
 
 @pytest.mark.parametrize("route", ["/api/autocompress/start", "/api/autocompress/scan_now"])
 def test_autocompress_refuses_a_folder_outside_the_media_roots(api, tmp_path, monkeypatch, route):
@@ -128,7 +128,7 @@ def test_autocompress_error_does_not_echo_the_path(api, tmp_path, monkeypatch):
     assert str(tmp_path) not in resp.get_data(as_text=True)
 
 
-# -- push destination ---------------------------------------------------------
+# push destination
 
 @pytest.fixture()
 def push_store(tmp_path, monkeypatch):
@@ -179,7 +179,7 @@ def test_saving_the_same_topic_keeps_the_stored_token(push_store):
     assert ok and push_store.load_config()["token"] == "tk_secret"
 
 
-# -- /api/start confinement for a device token --------------------------------
+# /api/start confinement for a device token
 
 def test_device_token_start_cannot_choose_an_output_dir_outside_the_roots(api, bearer, tmp_path, monkeypatch):
     safe = tmp_path / "media"
@@ -213,7 +213,7 @@ def test_start_with_a_non_string_output_dir_is_not_a_500(api, value):
     assert resp.status_code == 400
 
 
-# -- rtsp push confinement ----------------------------------------------------
+# rtsp push confinement
 
 def test_rtsp_push_does_not_trust_the_working_directory(api, tmp_path, monkeypatch):
     clip = tmp_path / "secret.mp4"
@@ -238,7 +238,7 @@ def test_rtsp_push_accepts_a_clip_inside_the_roots(api, tmp_path, monkeypatch):
     assert resp.status_code == 409  # got past confinement, RTSP server not running
 
 
-# -- queries ------------------------------------------------------------------
+# queries
 
 def test_query_errors_do_not_leak_exception_text(api, monkeypatch):
     from surveillance.server.routes import queries_bp
@@ -264,7 +264,7 @@ def test_bad_limit_is_a_400_and_a_negative_limit_is_clamped(api, monkeypatch):
     assert seen["limit"] == 1
 
 
-# -- small route fixes --------------------------------------------------------
+# small route fixes
 
 def test_consent_must_be_a_real_boolean(api, monkeypatch):
     from surveillance.telemetry import usage_stats
@@ -294,7 +294,7 @@ def test_security_cam_read_hides_phones_folder_and_alerts_from_a_token(api, bear
     assert {"segment_seconds", "mode", "receiving", "recent"} <= set(limited)
 
 
-# -- throttle -----------------------------------------------------------------
+# throttle
 
 @pytest.fixture()
 def clean_throttle():
@@ -333,7 +333,7 @@ def test_expired_lockouts_are_pruned(clean_throttle):
     assert list(auth._locked_until) == ["10.9.9.8"]
 
 
-# -- host, csrf, loopback -----------------------------------------------------
+# host, csrf, loopback
 
 @pytest.mark.parametrize("header", ["127.0.0.1:80@evil.com", "[::1]@evil.com", "a b", "host/evil",
                                     "127.0.0.1:99999999", ""])
@@ -362,7 +362,7 @@ def test_is_loopback_addr(addr, expected):
     assert auth.is_loopback_addr(addr) is expected
 
 
-# -- input sources ------------------------------------------------------------
+# input sources
 
 @pytest.mark.parametrize("src", [r"\\host\share\a.mp4", "//host/share/a.mp4"])
 def test_unc_input_sources_are_refused(src):
@@ -383,7 +383,7 @@ def test_an_unresolvable_camera_name_is_still_allowed(monkeypatch):
     assert path_safety.is_safe_input_source("rtsp://cam.local/stream")[0] is True
 
 
-# -- secrets in history, push body, installer ---------------------------------
+# secrets in history, push body, installer
 
 @pytest.mark.parametrize("src", ["rtsp://admin:pw@192.168.1.5", "rtsp://admin:pw@192.168.1.5:554/",
                                  "http://u:pw@10.0.0.2:8080", "admin:pw@192.168.1.5"])
@@ -415,7 +415,7 @@ def test_install_refuses_an_installer_swapped_after_verification(tmp_path, monke
     um.reset()
 
 
-# -- error text ---------------------------------------------------------------
+# error text
 
 def test_timelapse_failure_does_not_return_ffmpeg_output(api, tmp_path, monkeypatch):
     from surveillance.server.routes import timelapse_bp

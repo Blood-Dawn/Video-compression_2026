@@ -258,7 +258,7 @@ class ServerSettingsViewModelTest {
         assertEquals(0, fake.savePushConfigCalls.size)
     }
 
-    // ── 7.4: how a cancelled or unsaved re-pair behaves ──────────────────
+    // 7.4: how a cancelled or unsaved re-pair behaves
 
     @Test
     fun `push actions use the saved pairing, never an unsaved draft`() = runTest {
@@ -362,7 +362,7 @@ class ServerSettingsViewModelTest {
         assertEquals("secret-token", vm.state.value.savedToken)
     }
 
-    // ── Certificate pinning: the pairing's trust anchor (S24-002, S25-024) ──
+    // Certificate pinning: the pairing's trust anchor (S24-002, S25-024)
 
     private val goodFp = "ab".repeat(32)
 

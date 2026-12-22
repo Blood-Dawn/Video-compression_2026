@@ -24,7 +24,7 @@ def _tracked() -> set[str]:
     return set(out.stdout.splitlines())
 
 
-# A05-001 --------------------------------------------------------------------
+# A05-001
 
 class _Stop(BaseException):
     pass
@@ -63,7 +63,7 @@ def test_apprun_is_loopback_and_never_syncs():
     assert "SVCS_HOME" not in body
 
 
-# A05-008 --------------------------------------------------------------------
+# A05-008
 
 def test_broken_edition_import_stops_the_launch(monkeypatch):
     import types
@@ -78,7 +78,7 @@ def test_broken_edition_import_stops_the_launch(monkeypatch):
         _load_run_gui().main()
 
 
-# A14-001 --------------------------------------------------------------------
+# A14-001
 
 _OLD_ROOTS = ("enhancement", "gui", "pipeline", "db", "utils", "detection", "compression", "motion")
 _OLD_IMPORT = re.compile(r"^\s*(?:from|import)\s+(?:%s)(?:[.\s]|$)" % "|".join(_OLD_ROOTS), re.M)
@@ -96,7 +96,7 @@ def test_no_pre_move_import_roots_in_scripts_installer_or_ci():
     assert not hits, hits
 
 
-# A14-012 --------------------------------------------------------------------
+# A14-012
 
 _SCRIPT_DOC_REF = re.compile(r"docs/[A-Za-z0-9_./-]+\.md")
 
@@ -114,7 +114,7 @@ def test_doc_paths_named_in_scripts_exist():
     assert not missing, missing
 
 
-# A14-013 --------------------------------------------------------------------
+# A14-013
 
 @pytest.mark.skipif(
     sys.platform == "win32" or shutil.which("bash") is None,
@@ -137,7 +137,7 @@ def test_run_tests_sh_prints_summary_and_keeps_the_failure_code(tmp_path):
     assert "1 failed, 2 passed" in proc.stdout
 
 
-# A14-008 --------------------------------------------------------------------
+# A14-008
 
 def test_powershell_scripts_are_ascii_outside_comments_or_have_a_bom():
     bad = []
@@ -153,7 +153,7 @@ def test_powershell_scripts_are_ascii_outside_comments_or_have_a_bom():
     assert not bad, bad
 
 
-# A14-007 --------------------------------------------------------------------
+# A14-007
 
 def test_install_samples_downloads_tracked_files_pinned_by_hash():
     body = _text("installer/Install-SVCS.ps1")
@@ -169,7 +169,7 @@ def test_install_samples_downloads_tracked_files_pinned_by_hash():
     assert "throw" in block, "must fail loudly when nothing was downloaded"
 
 
-# A14-014 / A05-010 ----------------------------------------------------------
+# A14-014 / A05-010
 
 def test_spec_data_sources_exist():
     spec = _text("installer/svcs.spec")
@@ -205,7 +205,7 @@ def test_unlock_exe_is_not_upx_packed():
     assert "upx=True" not in _text("installer/svcs_unlock.spec")
 
 
-# A14-016 --------------------------------------------------------------------
+# A14-016
 
 def test_every_maintained_script_is_listed_in_the_scripts_readme():
     readme = _text("scripts/README.md")
@@ -217,14 +217,14 @@ def test_every_maintained_script_is_listed_in_the_scripts_readme():
     assert not missing, missing
 
 
-# A05-013 --------------------------------------------------------------------
+# A05-013
 
 def test_wheels_are_gitignored_and_absent_from_src():
     assert "*.whl" in _text(".gitignore").splitlines()
     assert not list((ROOT / "src").rglob("*.whl")) or "*.whl" in _text(".gitignore")
 
 
-# Docker: A14-002, 003, 004, 017 ---------------------------------------------
+# Docker: A14-002, 003, 004, 017
 
 def test_dockerfile_runs_unprivileged():
     users = re.findall(r"^USER\s+(\S+)", _text("Dockerfile"), re.M)

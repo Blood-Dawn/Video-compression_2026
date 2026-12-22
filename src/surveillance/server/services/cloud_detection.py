@@ -199,7 +199,7 @@ def list_destinations() -> "list[dict]":
     return out
 
 
-# ── Cloud storage helpers ─────────────────────────────────────────────────────
+# Cloud storage helpers
 # Priority: school OneDrive → personal OneDrive → Google Drive → local outputs/
 #
 # OneDrive for Desktop syncs <UserFolder>\SVCS\ automatically.

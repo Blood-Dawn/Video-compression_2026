@@ -75,9 +75,7 @@ from surveillance.demo.video_writer import H264Writer
 _BOX_COLOR = (0, 255, 0)
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 
 def format_time_hhmmss(seconds: float) -> str:
@@ -575,9 +573,7 @@ def _write_repeated(writer, frame: np.ndarray, count: int) -> None:
         writer.write(frame)
 
 
-# ---------------------------------------------------------------------------
 # Core render
-# ---------------------------------------------------------------------------
 
 
 def _group_records_by_segment(records: list[dict]) -> dict[int, list[dict]]:
@@ -782,9 +778,7 @@ def render_demo(
     return output_path
 
 
-# ---------------------------------------------------------------------------
 # CLI
-# ---------------------------------------------------------------------------
 
 
 if __name__ == "__main__":

@@ -43,7 +43,7 @@ _stop_event: threading.Event | None = None
 _active_encoder = None   # set by _patched_re_init so stop can abort a hung FFmpeg pipe
 
 
-# ── Frame-count interceptor ───────────────────────────────────────────────────
+# Frame-count interceptor
 # FrameSource.read() is wrapped at runtime so the GUI can count decoded frames
 # without touching the core pipeline code.
 
@@ -69,7 +69,7 @@ def _patch_frame_source(src_obj):
     return src_obj
 
 
-# ── Segment-count interceptor ─────────────────────────────────────────────────
+# Segment-count interceptor
 # ROIEncoder.finish_segment() is the one call every streamed segment goes
 # through (encode_segment() is legacy and never called), so wrapping it is what
 # makes the dashboard's "segments written" counter honest. The same hook
@@ -100,7 +100,7 @@ def _patch_encoder(enc_obj):
     return enc_obj
 
 
-# ── Opt-in usage stats (TASK 5.2) ─────────────────────────────────────────────
+# Opt-in usage stats (TASK 5.2)
 
 def _ingestion_path(input_source) -> str:
     """Classify the source into a coarse, non-identifying ingestion category."""
@@ -145,7 +145,7 @@ def _record_encode_stat(config: dict, success: bool, error: BaseException = None
         pass
 
 
-# ── Pipeline thread runner ────────────────────────────────────────────────────
+# Pipeline thread runner
 
 def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
     """Target function for the pipeline background thread."""

@@ -31,7 +31,7 @@ function xTogglePw(inputId, btn) {
 }
 window.xTogglePw = xTogglePw;
 
-// ── Search: example chips, removable filter chips, result view control ─────
+// Search: example chips, removable filter chips, result view control
 function xSearchExample(btn) {
   const q = document.getElementById("nl-search-q");
   if (!q) return;
@@ -121,7 +121,7 @@ document.addEventListener("DOMContentLoaded", () => {
   xArcRenderChips();
 });
 
-// ── Metrics: slide-over, columns menu, charts, measured savings ────────────
+// Metrics: slide-over, columns menu, charts, measured savings
 function xMetricsOpen() {
   const r = document.getElementById("metrics-right");
   if (r) r.classList.add("is-open");
@@ -309,7 +309,6 @@ window.xMetricsMeasured = xMetricsMeasured;
       const origShow = showMetricsDetail;
       window.showMetricsDetail = function (s) { origShow(s); xMetricsOpen(); };
     }
-    // Columns menu
     const menu = document.getElementById("metrics-colmenu");
     const table = document.getElementById("metrics-table");
     if (menu && table) {
@@ -330,7 +329,7 @@ window.xMetricsMeasured = xMetricsMeasured;
   });
 })();
 
-// ── Tools: section list ────────────────────────────────────────────────────
+// Tools: section list
 // Built from the cards that exist, so a card the page does not have never
 // leaves a dead link. A link opens its card (they are <details>) and scrolls.
 function xBuildToolsNav() {
@@ -374,7 +373,7 @@ function xBuildToolsNav() {
 window.xBuildToolsNav = xBuildToolsNav;
 window.addEventListener("DOMContentLoaded", xBuildToolsNav);
 
-// ── Tools: AI models card ──────────────────────────────────────────────────
+// Tools: AI models card
 // Reads the "models" list that /api/setup/dependencies already returns.
 function _xFmtBytes(n) {
   if (!n) return "";

@@ -35,7 +35,7 @@ _TEMPLATE = SRC / "surveillance" / "server" / "web" / "templates" / "index.html"
 _DEV = ROOT / "DEV.md"
 
 
-# ── the guidance itself ───────────────────────────────────────────────────────
+# the guidance itself
 
 def test_dashboard_help_no_longer_recommends_ngrok():
     assert "ngrok" not in _TEMPLATE.read_text(encoding="utf-8").lower()
@@ -71,7 +71,7 @@ def test_dev_docs_recommend_a_vpn_first():
     assert "WireGuard" in text and "Tailscale" in text
 
 
-# ── the bind classifier ───────────────────────────────────────────────────────
+# the bind classifier
 
 @pytest.mark.parametrize("host", [
     "127.0.0.1", "localhost", "::1",

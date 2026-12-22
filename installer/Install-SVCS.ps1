@@ -66,7 +66,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# ── SVCS theme (dark base, amber accent) ──────────────────────────────────────
+# SVCS theme (dark base, amber accent)
 $Theme = @{
     Bg     = '#0a0e14'
     Panel  = '#11161f'
@@ -97,7 +97,7 @@ $AllComponents = @(
         Desc = 'A couple of CDnet surveillance clips to try compression on.' }
 )
 
-# ── helpers ───────────────────────────────────────────────────────────────────
+# helpers
 
 function Write-Status {
     param([string]$Message, [string]$Color = 'Gray')
@@ -154,7 +154,7 @@ function Get-ExpectedSha256 {
     return $null
 }
 
-# ── component installers ──────────────────────────────────────────────────────
+# component installers
 
 function Install-Core {
     param([switch]$DryRun)
@@ -316,7 +316,7 @@ function Invoke-Components {
     Write-Status 'Done. Launch SVCS from the Start menu, or run the app and open http://127.0.0.1:5000' $Theme.Accent
 }
 
-# ── text menu (-NoGui) ────────────────────────────────────────────────────────
+# text menu (-NoGui)
 
 function Show-ConsoleMenu {
     Write-Status '' 'Gray'
@@ -337,7 +337,7 @@ function Show-ConsoleMenu {
     return $selected.ToArray()
 }
 
-# ── WPF menu (default) ────────────────────────────────────────────────────────
+# WPF menu (default)
 
 function Show-GuiMenu {
     Add-Type -AssemblyName PresentationFramework
@@ -401,7 +401,7 @@ $rows
     return $script:guiResult
 }
 
-# ── main ──────────────────────────────────────────────────────────────────────
+# main
 
 Write-Status '' 'Gray'
 Write-Status 'SVCS installer (Surveillance Video Compression System)' $Theme.Accent

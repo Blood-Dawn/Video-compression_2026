@@ -36,7 +36,7 @@ STATIC = SRC / "surveillance" / "server" / "web" / "static" / "js"
 TEMPLATE = SRC / "surveillance" / "server" / "web" / "templates" / "index.html"
 
 
-# ── node suite ────────────────────────────────────────────────────────────────
+# node suite
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_node_suite_passes():
@@ -47,7 +47,7 @@ def test_node_suite_passes():
     assert proc.returncode == 0, proc.stdout[-4000:] + proc.stderr[-2000:]
 
 
-# ── dashboard wiring ──────────────────────────────────────────────────────────
+# dashboard wiring
 
 def test_job_filters_script_loads_before_ui_js():
     html = TEMPLATE.read_text(encoding="utf-8")
@@ -83,7 +83,7 @@ def test_job_filters_js_has_no_dom_access():
         assert banned not in src, banned
 
 
-# ── job records carry mode and preset ─────────────────────────────────────────
+# job records carry mode and preset
 
 def _capture_record_job(monkeypatch):
     seen = {}

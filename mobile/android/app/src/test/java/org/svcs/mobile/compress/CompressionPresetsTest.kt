@@ -73,7 +73,7 @@ class CompressionPresetsTest {
         assertTrue(SizePresets.custom(-5.0).maxBytes > 0)
     }
 
-    // ── scaledFrameSize: the portrait fix ────────────────────────────────
+    // scaledFrameSize: the portrait fix
 
     @Test
     fun portrait_capsTheWidthNotTheHeight() {
@@ -117,7 +117,7 @@ class CompressionPresetsTest {
         assertEquals(720, h)
     }
 
-    // ── estimateOutputBytes: the COMPRESS screen's "up to" figure ────────
+    // estimateOutputBytes: the COMPRESS screen's "up to" figure
 
     @Test
     fun estimate_isBitrateTimesDuration() {
@@ -137,7 +137,7 @@ class CompressionPresetsTest {
         assertEquals(0L, estimateOutputBytes(6_000_000, 128_000, -5))
     }
 
-    // ── capToSourceBitrate: the "3.5 MB became 32 MB" bug ────────────────
+    // capToSourceBitrate: the "3.5 MB became 32 MB" bug
 
     @Test
     fun capToSource_shrinksAFlatPresetDownToTheSourcesOwnRate() {

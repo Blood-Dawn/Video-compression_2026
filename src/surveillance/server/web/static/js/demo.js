@@ -20,7 +20,7 @@ async function browseFile() {
   }
 }
 
-// ── Demo compare ──────────────────────────────────────────────
+// Demo compare
 let _demoPollTimer = null;
 
 // Keep demo-src-display in sync with sidebar #input-source
@@ -38,7 +38,7 @@ function _syncDemoSrcDisplay() {
 }
 
 // Upload a file chosen directly from the DEMO tab's file picker
-// ── Notification system ───────────────────────────────────────
+// Notification system
 function pushNotif(title, msg, type, actions, autoDismissMs) {
   // type: 'success' | 'info' | 'error'
   // actions: [{label, fn}]
@@ -113,7 +113,7 @@ async function openFolder(folderPath) {
   } catch(e) { console.warn('open_folder failed:', e); }
 }
 
-// ── Demo (sidebar) ────────────────────────────────────────────
+// Demo (sidebar)
 const _DEMO_PHASE_LABELS = {
   start: 'STARTING', pipeline: 'COMPRESSING',
   render: 'RENDERING', stitch: 'STITCHING', done: 'COMPLETE',
@@ -389,7 +389,7 @@ function closeDemoPanel() { _demoHideProgress(); }
 function renderDemoResult(result) { _demoNotifyDone(result); }
 function loadDemoVideo() {}
 
-// ── Demo history (stubs - history UI removed, notifications used instead) ──
+// Demo history (stubs - history UI removed, notifications used instead)
 async function loadDemoHistory() { /* no-op: history shown via notifications */ }
 function _loadHistoryRun(idx) {
   const runs = window._demoHistoryRuns || [];
@@ -397,11 +397,11 @@ function _loadHistoryRun(idx) {
   if (r) renderDemoResult(r);
 }
 
-// ── Archive Search Panel ──────────────────────────────────────
+// Archive Search Panel
 const _COLOR_HEX = {
   red:'#e05252', orange:'#e07840', yellow:'#d4b830', green:'#4caf6e',
   cyan:'#1fd4c8', blue:'#4a90e2', purple:'#9b6bc4',
   white:'#e8e8e8', black:'#444', gray:'#888',
 };
 
-// ── Encryption Manager panel ────────────────────────────────────
+// Encryption Manager panel

@@ -50,7 +50,7 @@ object SvcsIcons {
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r},$cy a$r,$r 0 1,0 ${2 * r},0 a$r,$r 0 1,0 ${-2 * r},0"
 
-    // ── Bottom navigation ────────────────────────────────────────────────
+    // Bottom navigation
     /** Four corner arrows pointing in: squeezing a frame. */
     val Compress = icon(
         "Compress",
@@ -77,7 +77,7 @@ object SvcsIcons {
     )
     val More = icon("More", emptyList(), listOf(circle(5f, 12f, 1.4f), circle(12f, 12f, 1.4f), circle(19f, 12f, 1.4f)))
 
-    // ── Actions ──────────────────────────────────────────────────────────
+    // Actions
     /** Video camera: pick a video. */
     val Video = icon("Video", listOf("M3 6.5h12.5v11H3z", "M15.5 10.5l5.5-3.2v9.4l-5.5-3.2"))
     val Play = icon("Play", emptyList(), listOf("M8 5.5v13l10.5-6.5z"))

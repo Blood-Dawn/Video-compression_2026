@@ -21,9 +21,7 @@ import cv2
 import pytest
 
 
-# ──────────────────────────────────────────────
 # Clip resolution helpers
-# ──────────────────────────────────────────────
 
 CDNET_ROOT = Path("data/samples/cdnet_mp4")
 
@@ -95,9 +93,7 @@ def _find_static_clip() -> str | None:
     return _find_motion_clip()
 
 
-# ──────────────────────────────────────────────
 # Fixtures
-# ──────────────────────────────────────────────
 
 @pytest.fixture(scope="module")
 def motion_clip():
@@ -139,9 +135,7 @@ def _cdnet_clips_by_category() -> list[tuple[str, str]]:
 _CATEGORY_CLIPS = _cdnet_clips_by_category()
 
 
-# ──────────────────────────────────────────────
 # Core detection tests
-# ──────────────────────────────────────────────
 
 def test_detection_not_empty(motion_clip):
     """BackgroundSubtractor finds at least one foreground region within the
@@ -214,9 +208,7 @@ def test_false_positive_rate_on_static_scene(static_clip):
     )
 
 
-# ──────────────────────────────────────────────
 # Parametrized per-category smoke tests
-# ──────────────────────────────────────────────
 
 @pytest.mark.parametrize("category,clip_path", _CATEGORY_CLIPS)
 def test_no_crash_on_cdnet_category(category, clip_path):

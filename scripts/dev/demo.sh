@@ -15,7 +15,7 @@
 
 set -euo pipefail
 
-# ─── Configuration ────────────────────────────────────────────────────────────
+# Configuration
 
 DEFAULT_INPUT="data/samples/test_clip.mp4"
 DEFAULT_CAMERA_ID="cam_demo"
@@ -25,7 +25,7 @@ DEFAULT_METHOD="MOG2"
 DEFAULT_WARMUP=120        # frames before encoding starts
 DEFAULT_MODE="mode0"
 
-# ─── Parse optional overrides from CLI ────────────────────────────────────────
+# Parse optional overrides from CLI
 
 # A leading argument that is not an option is the input path. Anything else
 # starts with an option, so "--mode mode1" must not become the input.
@@ -60,7 +60,7 @@ if [[ -z "$INPUT" ]]; then
   INPUT="$DEFAULT_INPUT"
 fi
 
-# ─── Pre-flight checks ────────────────────────────────────────────────────────
+# Pre-flight checks
 
 # Lives in scripts/ since 2026-09-24; paths below are relative to the repo root.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -87,7 +87,6 @@ fi
 PYTHON_VERSION=$("${PY[@]}" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
 echo "  Python   : $PYTHON_VERSION (${PY[*]})"
 
-# Check FFmpeg
 if ! command -v ffmpeg &> /dev/null; then
   echo ""
   echo "ERROR: ffmpeg not found. Install FFmpeg and ensure it is on PATH."
@@ -109,7 +108,6 @@ else
   echo "  Venv     : none - using system Python"
 fi
 
-# Create output directory
 mkdir -p "$OUTPUT"
 echo "  Output   : $OUTPUT"
 
@@ -122,7 +120,7 @@ if [[ "$INPUT" != "0" && ! -f "$INPUT" ]]; then
   echo ""
 fi
 
-# ─── Launch ───────────────────────────────────────────────────────────────────
+# Launch
 
 echo ""
 echo "  Mode     : $MODE ($(

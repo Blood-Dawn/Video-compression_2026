@@ -46,10 +46,8 @@ import time
 from pathlib import Path
 
 
-# ---------------------------------------------------------------------------
 # Tee: mirror everything written to stdout/stderr into a log file as well.
 # This captures BOTH logging output and print() calls in one place.
-# ---------------------------------------------------------------------------
 
 class _Tee:
     """Write to both the original stream and a file simultaneously."""
@@ -110,9 +108,7 @@ def _setup_tee_logging(log_path: Path):
     return tee
 
 
-# ---------------------------------------------------------------------------
 # Path setup -- make sure src/ and project root are importable
-# ---------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
@@ -122,12 +118,10 @@ from demo_detection import compare_all_methods, print_coverage_report  # noqa: E
 logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)s  %(message)s")
 log = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # Scene manifest
 # Each entry: (category, scene_name, use_night_mode, sample_rate_override)
 # sample_rate_override=None means use the CLI default.
 # lowFramerate clips have very few frames so we use sample_rate 5.
-# ---------------------------------------------------------------------------
 ALL_SCENES = [
     # category               scene                    night   sr_override
     ("baseline",             "highway",               False,  None),
@@ -191,9 +185,7 @@ ALL_SCENES = [
 ]
 
 
-# ---------------------------------------------------------------------------
 # Summary table helpers
-# ---------------------------------------------------------------------------
 
 def _pad(s: str, width: int) -> str:
     return s[:width].ljust(width)
@@ -223,7 +215,6 @@ def print_summary_table(all_results: list):
         cat = entry["category"]
         r   = entry["result"]
 
-        # Blank separator line between categories
         if last_category and cat != last_category:
             print()
         last_category = cat
@@ -253,9 +244,7 @@ def print_summary_table(all_results: list):
     print(SEP + "\n")
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
 def main():
     parser = argparse.ArgumentParser(
@@ -293,9 +282,7 @@ def main():
     )
     args = parser.parse_args()
 
-    # ------------------------------------------------------------------
     # Tee stdout + stderr → log file so nothing is lost to scroll buffer
-    # ------------------------------------------------------------------
     log_path = Path(args.log_file)
     orig_stdout, orig_stderr = sys.stdout, sys.stderr
     tee = _setup_tee_logging(log_path)
@@ -384,9 +371,6 @@ def _run_batch(args) -> list:
             log.exception(f"  FAILED: {category}/{scene} -- {exc}")
             failed_scenes.append(f"{category}/{scene}  [{exc}]")
 
-    # ------------------------------------------------------------------
-    # Final output
-    # ------------------------------------------------------------------
     total_elapsed = time.time() - batch_start
     log.info(f"\nBatch complete: {done} scenes in {total_elapsed/60:.1f} min")
 

@@ -48,7 +48,7 @@ import platformdirs
 
 log = logging.getLogger(__name__)
 
-# ── App identity used by platformdirs ─────────────────────────────────────
+# App identity used by platformdirs
 # The author string lets platformdirs build vendor-prefixed paths on
 # Windows where that's the convention. Set both args to "SVCS" so we
 # land in C:\Users\<user>\AppData\Local\SVCS\ instead of nesting.
@@ -62,7 +62,7 @@ _PDIRS = platformdirs.PlatformDirs(APP_NAME, APP_AUTHOR, roaming=False)
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-# ── Public helpers ────────────────────────────────────────────────────────
+# Public helpers
 
 
 def data_dir() -> Path:
@@ -241,7 +241,7 @@ def default_videos_dir() -> Path:
     return home / "SVCS"
 
 
-# ── One-shot migration from repo-root state files ─────────────────────────
+# One-shot migration from repo-root state files
 # Runs once at module import. If a state file exists in the repo root
 # (from a pre-2026-05-14 install) but NOT in the new platform location,
 # copy it across so the user's saved Flask secret, CPU benchmarks, and

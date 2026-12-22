@@ -132,18 +132,18 @@ val SvcsLightPalette = SvcsPalette(
 
 val LocalSvcsPalette = staticCompositionLocalOf { SvcsDarkPalette }
 
-// ---- Surfaces ----
+// Surfaces
 val SvcsBg: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.bg
 val SvcsSurface: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.surface
 val SvcsSurface2: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.surface2
 val SvcsSurface3: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.surface3
 
-// ---- Borders ----
+// Borders
 val SvcsBorder: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.border
 val SvcsBorderBright: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.borderBright
 val SvcsBorderCtl: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.borderCtl
 
-// ---- Accents ----
+// Accents
 val SvcsAmber: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.amber
 val SvcsAmberDim: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.amberDim
 val SvcsAmberText: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.amberText
@@ -155,12 +155,12 @@ val SvcsBlue: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.cur
 val SvcsOrange: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.orange
 val SvcsRed: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.red
 
-// ---- Text ----
+// Text
 val SvcsText: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.text
 val SvcsTextDim: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.textDim
 val SvcsTextBright: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.textBright
 
-// ---- Translucent accents (alpha baked in) ----
+// Translucent accents (alpha baked in)
 val SvcsAmberGlow: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.amberGlow
 val SvcsTealDim: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.tealDim
 val SvcsGreenDim: Color @Composable @ReadOnlyComposable get() = LocalSvcsPalette.current.greenDim

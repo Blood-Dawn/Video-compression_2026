@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-# ── geometry ─────────────────────────────────────────────────────────────────
+# geometry
 
 
 def _iou(a: tuple, b: tuple) -> float:
@@ -65,7 +65,7 @@ def _in_rect(p: tuple, rect: tuple) -> bool:
             and min(y1, y2) <= p[1] <= max(y1, y2))
 
 
-# ── tracking ─────────────────────────────────────────────────────────────────
+# tracking
 
 
 @dataclass
@@ -125,7 +125,7 @@ class EventEngine:
         self.tracks: list[Track] = []
         self._next_id = 1
 
-    # ── the per-frame step ───────────────────────────────────────────────
+    # the per-frame step
     def step(self, boxes: list, t: float, labels: list | None = None) -> list:
         """Advance one frame. boxes are normalized xyxy; t is seconds.
 
@@ -209,7 +209,7 @@ class EventEngine:
                 best_j, best_d = j, d
         return best_j
 
-    # ── behaviors ────────────────────────────────────────────────────────
+    # behaviors
     def _debounced(self, tr: Track, kind: str, gid: str, t: float) -> bool:
         """True if this event may fire now; records the emission time."""
         key = (kind, gid)

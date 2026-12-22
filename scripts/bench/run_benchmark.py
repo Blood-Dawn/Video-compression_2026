@@ -59,9 +59,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)s  %(me
 log = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
 # CDnet image sequence -> temp video (needed so FFmpeg can encode it)
-# ---------------------------------------------------------------------------
 
 def sequence_to_video(src: FrameSource, output_path: str) -> bool:
     """
@@ -115,7 +113,6 @@ def resolve_input_scenes(input_path: str) -> list:
     """
     path = Path(input_path)
 
-    # Plain file
     if path.is_file():
         return [str(path)]
 
@@ -133,9 +130,7 @@ def resolve_input_scenes(input_path: str) -> list:
     return [str(path)]
 
 
-# ---------------------------------------------------------------------------
 # Baseline encoder: naive full-frame H.264 at default CRF 23
-# ---------------------------------------------------------------------------
 
 ENCODE_TIMEOUT_S = 3600
 
@@ -253,7 +248,6 @@ def encode_selective(
     # Choose CRF based on whether we detected any foreground in this clip
     crf = fg_crf if has_targets else bg_crf
 
-    # Encode using the chosen CRF
     cmd = [
         "ffmpeg", "-y", "-i", input_path,
         "-c:v", "libx264", "-crf", str(crf), "-preset", "veryfast",
@@ -278,9 +272,7 @@ def encode_selective(
     }
 
 
-# ---------------------------------------------------------------------------
 # Quality measurement between original and compressed output
-# ---------------------------------------------------------------------------
 
 def measure_quality(original_path: str, compressed_path: str, num_samples: int = 30) -> dict:
     """
@@ -344,9 +336,7 @@ def measure_quality(original_path: str, compressed_path: str, num_samples: int =
     }
 
 
-# ---------------------------------------------------------------------------
 # One full benchmark run for a single (video, method) pair
-# ---------------------------------------------------------------------------
 
 def benchmark_one(
     input_path: str,
@@ -406,10 +396,10 @@ def benchmark_one(
         baseline_path = str(Path(tmpdir) / "baseline.mp4")
         selective_path = str(Path(tmpdir) / "selective.mp4")
 
-        # --- Baseline encode ---
+        # Baseline encode
         baseline_ok = encode_baseline(encode_input, baseline_path)
 
-        # --- Selective encode ---
+        # Selective encode
         t0 = time.time()
         sel_info = encode_selective(
             encode_input, selective_path,
@@ -430,7 +420,7 @@ def benchmark_one(
         baseline_size = Path(baseline_path).stat().st_size if baseline_ok and Path(baseline_path).exists() else 0
         selective_size = Path(selective_path).stat().st_size if Path(selective_path).exists() else 0
 
-        # --- Quality metrics ---
+        # Quality metrics
         if baseline_ok and baseline_size > 0:
             baseline_quality = measure_quality(encode_input, baseline_path)
         else:
@@ -464,9 +454,7 @@ def benchmark_one(
     }
 
 
-# ---------------------------------------------------------------------------
 # Report printing and CSV export
-# ---------------------------------------------------------------------------
 
 def print_benchmark_table(results: list):
     """
@@ -530,9 +518,7 @@ def save_csv(results: list, csv_path: str):
     log.info(f"CSV saved to: {csv_path}")
 
 
-# ---------------------------------------------------------------------------
 # Entry point
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Selective compression benchmark")

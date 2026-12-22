@@ -67,7 +67,7 @@ def receiver():
         srv.server_close()
 
 
-# -- off by default ----------------------------------------------------------
+# off by default
 
 
 def test_off_by_default(client):
@@ -89,7 +89,7 @@ def test_a_non_object_body_is_refused(client):
     assert resp.status_code == 400
 
 
-# -- strict booleans ---------------------------------------------------------
+# strict booleans
 
 
 @pytest.mark.parametrize("key", ["enabled", "on_jobs", "on_events"])
@@ -111,7 +111,7 @@ def test_boolean_flags_are_saved(client):
     assert cfg["enabled"] is True and cfg["on_jobs"] is False and cfg["on_events"] is True
 
 
-# -- write-only secret -------------------------------------------------------
+# write-only secret
 
 
 def test_secret_is_never_echoed(client):
@@ -133,7 +133,7 @@ def test_omitting_the_secret_keeps_it_and_empty_clears_it(client):
     assert event_webhook.load_config()["secret"] == ""
 
 
-# -- refuses metadata endpoints ----------------------------------------------
+# refuses metadata endpoints
 
 
 @pytest.mark.parametrize("url", [
@@ -159,7 +159,7 @@ def test_the_test_button_refuses_metadata_too(client, url):
     assert data["ok"] is False
 
 
-# -- the test route ----------------------------------------------------------
+# the test route
 
 
 def test_test_route_reaches_an_unsaved_url_and_returns_only_a_status(client, receiver):
@@ -178,7 +178,7 @@ def test_test_route_with_nothing_configured_says_so(client):
     assert data["ok"] is False and "no webhook URL" in data["detail"]
 
 
-# -- password-only writes ----------------------------------------------------
+# password-only writes
 
 
 @pytest.fixture()
@@ -246,7 +246,7 @@ def test_no_credentials_is_401_and_a_token_cannot_read_the_url(guarded):
     assert cl.get("/api/webhook/config", headers=_bearer(token)).status_code == 403
 
 
-# -- atomic write ------------------------------------------------------------
+# atomic write
 
 
 def test_save_writes_atomically_with_the_same_format(tmp_path, monkeypatch):
@@ -305,7 +305,7 @@ def test_concurrent_saves_never_corrupt_the_file(tmp_path, monkeypatch):
     assert json.loads(path.read_text(encoding="utf-8"))["url"].startswith("http://192.168.1.20")
 
 
-# -- the panel ---------------------------------------------------------------
+# the panel
 
 
 def test_panel_is_on_the_page_next_to_the_push_panel(client):

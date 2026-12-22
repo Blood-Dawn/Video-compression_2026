@@ -90,7 +90,7 @@ def _contain_the_side_effects(tmp_path, monkeypatch):
                 gui_state._status["setup_complete"] = prev_setup
 
 
-# ── pure helper ───────────────────────────────────────────────────────────────
+# pure helper
 
 def test_is_cross_origin_logic():
     assert is_cross_origin("http://evil.com", None, "127.0.0.1:5000") is True
@@ -102,7 +102,7 @@ def test_is_cross_origin_logic():
     assert is_cross_origin(None, None, "127.0.0.1:5000") is False
 
 
-# ── route behaviour ─────────────────────────────────────────────────────────────
+# route behaviour
 
 @pytest.mark.parametrize("route", STATE_CHANGING_POSTS)
 def test_cross_origin_post_is_blocked(client, route):

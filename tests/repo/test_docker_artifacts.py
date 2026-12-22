@@ -29,7 +29,7 @@ def _text(p: Path) -> str:
     return p.read_text(encoding="utf-8")
 
 
-# ── Dockerfile ───────────────────────────────────────────────────────────────
+# Dockerfile
 
 def test_dockerfile_exists():
     assert DOCKERFILE.is_file()
@@ -68,7 +68,7 @@ def test_dockerfile_binds_server_scenario():
     assert "EXPOSE 5000" in body
 
 
-# ── docker-compose.yml ───────────────────────────────────────────────────────
+# docker-compose.yml
 
 def test_compose_exists_and_defines_service():
     body = _text(COMPOSE)
@@ -95,7 +95,7 @@ def test_compose_has_healthcheck():
     assert "healthcheck:" in _text(COMPOSE)
 
 
-# ── .dockerignore ────────────────────────────────────────────────────────────
+# .dockerignore
 
 def test_dockerignore_trims_context_but_keeps_model():
     body = _text(DOCKERIGNORE)
@@ -104,7 +104,7 @@ def test_dockerignore_trims_context_but_keeps_model():
     assert "!yolov8n.onnx" in body  # model is re-included despite *.mp4/data rules
 
 
-# ── opt-in real build ────────────────────────────────────────────────────────
+# opt-in real build
 
 @pytest.mark.skipif(
     os.environ.get("SVCS_TEST_DOCKER") != "1" or shutil.which("docker") is None,

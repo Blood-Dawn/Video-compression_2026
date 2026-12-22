@@ -26,7 +26,7 @@ from surveillance.telemetry.logging_config import (  # noqa: E402
 )
 
 
-# ── Fixtures ──────────────────────────────────────────────────────────────
+# Fixtures
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def isolated_logging(tmp_path):
     root.setLevel(saved_level)
 
 
-# ── setup_logging() ───────────────────────────────────────────────────────
+# setup_logging()
 
 
 class TestSetupLogging:
@@ -105,7 +105,7 @@ class TestSetupLogging:
             assert logging.getLogger(noisy).level == logging.WARNING
 
 
-# ── _ConsoleFormatter ─────────────────────────────────────────────────────
+# _ConsoleFormatter
 
 
 class TestConsoleFormatter:
@@ -131,7 +131,7 @@ class TestConsoleFormatter:
         assert "ERROR" in out
 
 
-# ── _JsonFormatter ────────────────────────────────────────────────────────
+# _JsonFormatter
 
 
 class TestJsonFormatter:
@@ -209,7 +209,7 @@ class TestJsonFormatter:
             assert k not in data, f"leaked stdlib attr: {k}"
 
 
-# ── End-to-end smoke ──────────────────────────────────────────────────────
+# End-to-end smoke
 
 
 class TestEndToEnd:

@@ -28,7 +28,6 @@ function setPipelineRunning(running) {
   btnStart.style.pointerEvents = btnStart.disabled ? "none" : "";
   btnStop.disabled  = !running;
 
-  // Disable config fields while running
   const fields = document.querySelectorAll(
     '#input-source, #camera-id, #output-dir, #mode-select, #bg-method, ' +
     '#segment-seconds, #warmup-frames, #detector-size, #enhance-toggle, #enhance-model, ' +
@@ -36,7 +35,6 @@ function setPipelineRunning(running) {
     '#sensitivity-slider, #segment-seconds-slider'
   );
   fields.forEach(f => { f.disabled = running; });
-  // Grey out preset cards while running
   document.querySelectorAll('.preset-card').forEach(c => {
     c.style.pointerEvents = running ? 'none' : '';
     c.style.opacity = running ? '0.6' : '';
@@ -52,7 +50,6 @@ function clearError() {
   document.getElementById('error-banner').classList.remove('show');
 }
 
-// ── Formatting helpers ────────────────────────────────────────
 function fmtNum(n) {
   return n >= 1_000_000 ? (n/1e6).toFixed(1)+'M'
        : n >= 1_000     ? (n/1e3).toFixed(1)+'K'
@@ -229,7 +226,7 @@ function jsAttr(s) {
     .replace(/"/g,  '&quot;');
 }
 
-// ── Shared modal + job summaries (R4 Phase 1, docs/research/RESEARCH-UIUX.md) ─────────
+// Shared modal + job summaries (R4 Phase 1, docs/research/RESEARCH-UIUX.md)
 // NN/g: after a long wait the user has disengaged, so completion feedback must
 // be an explicit user-dismissed dialog with start/stop/elapsed and what
 // happened - not an auto-fading toast. svcsModalShow drives the one static
@@ -342,7 +339,7 @@ async function maybeShowLatestJobSummary(kind) {
   } catch (e) { /* history unavailable - skip the summary quietly */ }
 }
 
-// ── Compression speed (video length against compression time) ─────────────
+// Compression speed (video length against compression time)
 // Under a minute, keep one decimal so a 0.4 s run does not read as "0s".
 function _fmtSecs(s) {
   return s < 60 ? (Math.round(s * 10) / 10).toFixed(1) + 's' : fmtDuration(s);
@@ -405,7 +402,7 @@ async function loadSpeedPanel() {
   } catch (e) { /* panel keeps its previous contents */ }
 }
 
-// ── Recent jobs panel (HOME) ─────────────────────────────────────────────────
+// Recent jobs panel (HOME)
 // One merged list: every finished job, with the video files it produced.
 // Each file has Play (or Unlock when encrypted) and Encrypt, like Metrics.
 const _JOB_FILES_SHOWN = 6;
@@ -468,7 +465,7 @@ function _renderJobsSummary(jobs) {
     (saved > 0 ? ', <b>' + fmtBytes(saved) + '</b> saved' : '');
 }
 
-// ── Recent jobs: filter and sort (pure logic lives in job_filters.js) ─────
+// Recent jobs: filter and sort (pure logic lives in job_filters.js)
 // The full fetched list stays in _allJobs; the toolbar edits _jobView and
 // only the list below it re-renders, so typing in the search box never loses
 // focus when the status poll reloads the jobs.
@@ -698,13 +695,12 @@ async function loadRecentJobs() {
   } catch (e) { /* panel keeps its previous contents */ }
 }
 
-// ── HLS live streaming (task 4.1) ─────────────────────────────
+// HLS live streaming (task 4.1)
 let _hlsInstance = null;
 let _hlsStatusTimer = null;
 
 
-
-// ── One-line "what happened" for the newest run ───────────────────────────────
+// One-line "what happened" for the newest run
 // "45s of video, 1.6 MB, 17.0x smaller, finished in 24s". Built from the job
 // record, so it only states what was measured; a part that is not known (a
 // live camera has no video length to compare with) is left out.

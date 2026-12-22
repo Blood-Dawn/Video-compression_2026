@@ -57,7 +57,7 @@ def _bearer(tok):
     return {"Authorization": f"Bearer {tok}"}
 
 
-# ── pairing ───────────────────────────────────────────────────────────────────
+# pairing
 
 def test_capabilities_is_reachable_with_only_a_token(paired):
     """The pairing screen's Test button: token in, server identity out."""
@@ -95,7 +95,7 @@ def test_native_client_sends_no_origin_and_is_not_csrf_blocked(paired):
         "a native client without Origin was blocked by the CSRF guard")
 
 
-# ── the streaming credential path ─────────────────────────────────────────────
+# the streaming credential path
 
 def test_media_route_accepts_the_same_bearer_token(paired, tmp_path, monkeypatch):
     """ExoPlayer fetches on its OWN connection, so the credential must travel
@@ -129,7 +129,7 @@ def test_every_surface_the_client_uses_rejects_no_credential(paired):
         assert client.get(url).status_code == 401, f"{url} is open"
 
 
-# ── token lifecycle from the phone's point of view ────────────────────────────
+# token lifecycle from the phone's point of view
 
 def test_revoking_the_phone_token_locks_the_phone_out_immediately(paired):
     """The reason tokens exist: a lost phone is cut off without rotating the
@@ -158,7 +158,7 @@ def test_the_phone_cannot_escalate_to_token_management(paired):
                        headers=_bearer(token)).status_code == 403
 
 
-# ── shape stability ───────────────────────────────────────────────────────────
+# shape stability
 
 def test_capabilities_keys_the_client_parses_are_present(paired):
     """The Kotlin data class parses exactly these. A rename breaks the app on a

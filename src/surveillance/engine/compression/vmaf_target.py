@@ -92,7 +92,7 @@ class CrfSearchResult:
         return self.fallback_reason is None
 
 
-# ── helpers ───────────────────────────────────────────────────────────────────
+# helpers
 
 def clamp_target(target: float | None) -> float:
     """Clamp a requested VMAF target into the supported band."""

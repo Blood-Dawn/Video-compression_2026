@@ -35,7 +35,7 @@ def _enhancer_with_x4_model(requested_scale):
     return enh
 
 
-# S04-002 / S04-022 -----------------------------------------------------------
+# S04-002 / S04-022
 
 def test_model_output_is_resized_to_the_requested_scale():
     enh = _enhancer_with_x4_model(2)
@@ -66,7 +66,7 @@ def test_benchmark_crop_matches_baseline_when_model_scale_differs():
     assert sums["roi_only_sr"]["ssim_n"] == 1
 
 
-# S04-023 -------------------------------------------------------------------
+# S04-023
 
 class _BrokenEnhancer:
     backend = "realesrgan-cuda"
@@ -108,7 +108,7 @@ def test_benchmark_warns_when_sr_failed(tmp_path):
     assert any("ROI-only SR failed on 3 of 3" in w for w in res.warnings)
 
 
-# S04-012 -------------------------------------------------------------------
+# S04-012
 
 class _FakeOcr:
     name = "fake-ocr"
@@ -128,7 +128,7 @@ def test_plate_sr_failures_are_reported(tmp_path, monkeypatch):
     assert res.sr_backend == "bicubic"
 
 
-# S04-010 / S04-024 -----------------------------------------------------------
+# S04-010 / S04-024
 
 class _NoOcr:
     name = "none"

@@ -43,9 +43,7 @@ from pathlib import Path
 from surveillance.engine.compression.roi_encoder import ROIEncoder
 
 
-# ---------------------------------------------------------------------------
 # Configuration - override STRESS_DURATION_S for faster CI runs
-# ---------------------------------------------------------------------------
 
 SIMULATED_DURATION_S  = int(os.environ.get("STRESS_DURATION_S", 3600))
 SEGMENT_DURATION_S    = 60
@@ -63,9 +61,7 @@ SEGMENT_INPUT_MB      = (
 MAX_TRANSIENT_OVER_SEGMENT_MB = 75
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def make_synthetic_segment(segment_index: int, has_motion: bool = True):
     """
@@ -94,9 +90,7 @@ def make_synthetic_segment(segment_index: int, has_motion: bool = True):
     return frames, bboxes
 
 
-# ---------------------------------------------------------------------------
 # Stress Test
-# ---------------------------------------------------------------------------
 
 @pytest.mark.slow
 def test_pipeline_stress_one_hour():
@@ -180,7 +174,7 @@ def test_pipeline_stress_one_hour():
 
         total_time = time.time() - start_time
 
-        # --- Assertions ---
+        # Assertions
 
         assert len(errors) == 0, (
             "Pipeline errors during stress test:\n" + "\n".join(errors)

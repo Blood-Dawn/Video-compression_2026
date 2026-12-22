@@ -65,9 +65,7 @@ import numpy as np
 log = logging.getLogger(__name__)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Public dataclasses
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -113,9 +111,7 @@ class BenchmarkResult:
         return d
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Pure-image metric helpers
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def measure_sharpness(image: np.ndarray) -> float:
@@ -176,9 +172,7 @@ def measure_ssim(reference: np.ndarray, candidate: np.ndarray) -> float | None:
         return None
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Variant production helpers
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def _safe_crop(frame: np.ndarray, bbox: tuple[int, int, int, int]) -> np.ndarray:
@@ -256,9 +250,7 @@ def _try_roi_only_sr(crop: np.ndarray, enhancer, scale: int) -> np.ndarray | Non
         return None
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Top-level benchmark
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def _safe_ocr(ocr, image: np.ndarray) -> tuple[float | None, str | None]:

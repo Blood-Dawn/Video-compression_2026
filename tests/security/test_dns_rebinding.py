@@ -67,7 +67,7 @@ def listener():
         srv.server_close()
 
 
-# ── the vulnerability, demonstrated against a naive two-lookup design ────────
+# the vulnerability, demonstrated against a naive two-lookup design
 
 
 def test_a_naive_validate_then_reresolve_design_is_fooled_by_rebinding(monkeypatch):
@@ -110,7 +110,7 @@ def test_a_naive_validate_then_reresolve_design_is_fooled_by_rebinding(monkeypat
     assert connect_ip != str(addrs[0]), "guard was bypassed by the rebinding DNS answer"
 
 
-# ── the fix: pin_resolution closes the gap ───────────────────────────────────
+# the fix: pin_resolution closes the gap
 
 
 def test_pin_resolution_ignores_a_rebound_answer_for_the_pinned_host(monkeypatch):

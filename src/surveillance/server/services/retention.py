@@ -86,7 +86,7 @@ def _finite_int(value, default: int, lo: int, hi: int) -> int:
     return default if f is None else int(f)
 
 
-# ── policy persistence (mirrors autocompress config in gui_state.json) ─────────
+# policy persistence (mirrors autocompress config in gui_state.json)
 
 def get_policy() -> dict:
     """Return the persisted retention policy, merged over the defaults."""
@@ -133,7 +133,7 @@ def set_policy(cfg: dict) -> dict:
 _MIN_SPAN_SECONDS = 6 * 3600
 
 
-# ── helpers ────────────────────────────────────────────────────────────────────
+# helpers
 
 def _compressed_dir(output_dir: str) -> Path | None:
     """Resolve ``<output_dir>/compressed`` WITHOUT creating it, with guards.
@@ -196,7 +196,7 @@ def _delete(path: Path, comp_dir: Path) -> int:
         return 0
 
 
-# ── purge ──────────────────────────────────────────────────────────────────────
+# purge
 
 def _purge_candidates(comp_dir: Path, now: float) -> list:
     """(path, size, mtime) of every file the purge may delete, oldest first.
@@ -376,7 +376,7 @@ def _notify_purge(summary: dict, output_dir: str) -> None:
         pass
 
 
-# ── size cap: stop compressing when full ───────────────────────────────────────
+# size cap: stop compressing when full
 
 def cap_status(output_dir: str, policy: dict | None = None) -> dict:
     """Is the compressed folder at its size cap, and should compressing stop?
@@ -401,7 +401,7 @@ def cap_status(output_dir: str, policy: dict | None = None) -> dict:
     return out
 
 
-# ── estimate (days = disk / bitrate) ────────────────────────────────────────────
+# estimate (days = disk / bitrate)
 
 def _folder_usage(comp_dir: Path):
     """(total bytes, oldest mtime, newest mtime) of the purgeable files in a folder.

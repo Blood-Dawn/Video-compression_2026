@@ -34,9 +34,7 @@ from surveillance.events import push_notify as _push_notify  # noqa: E402
 from surveillance.events import event_webhook as _event_webhook  # noqa: E402
 
 
-# ---------------------------------------------------------------------------
 # Safety fixtures
-# ---------------------------------------------------------------------------
 
 @pytest.fixture(scope="session")
 def _push_config_dir(tmp_path_factory):
@@ -87,9 +85,7 @@ def _isolate_webhook_config(_webhook_config_dir, monkeypatch):
     yield
 
 
-# ---------------------------------------------------------------------------
 # Shared fixtures
-# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def tmp_db(tmp_path):

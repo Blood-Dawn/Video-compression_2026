@@ -84,7 +84,7 @@ function _midTrunc(name, max) {
   return name.slice(0, max - tail - 1) + "…" + name.slice(-tail);
 }
 
-// ── Selection ──────────────────────────────────────────────────────────────
+// Selection
 window._svcsLibrary.sel = new Set();
 
 function _libUpdateSelection() {
@@ -175,7 +175,7 @@ document.addEventListener("keydown", (e) => {
   if (tab && tab.classList.contains("active")) libClearSelection();
 });
 
-// ── Filter chips ───────────────────────────────────────────────────────────
+// Filter chips
 const _LIB_AGE_LABEL = { "1": "Last 24 hours", "7": "Last 7 days", "30": "Last 30 days" };
 
 function _libActiveFilters() {
@@ -545,7 +545,7 @@ async function loadLibrary() {
 }
 window.loadLibrary = loadLibrary;
 
-// ── Folder browser modal (R2.3 follow-up) ───────────────────────────────────
+// Folder browser modal (R2.3 follow-up)
 // A server-side navigator (works in the frozen app + remotely, unlike a native
 // OS dialog). Walks directories via /api/library/list_dirs.
 window._lbPath = "";
@@ -755,7 +755,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 });
 
 
-// ── Trash panel (roadmap 12.4) ─────────────────────────────────────────────
+// Trash panel (roadmap 12.4)
 // Delete only moves videos into a .svcs_trash folder. This panel lists what is
 // there and lets the user put videos back or erase them for good. Erasing asks
 // first, because it is the one thing in the Library that cannot be undone.

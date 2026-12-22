@@ -160,7 +160,7 @@ def _path_under_any(p: Path, roots: list[Path]) -> bool:
     return any(p_res == r or r in p_res.parents for r in roots)
 
 
-# ── request helpers shared by /api/encrypt and /api/decrypt ──────────────────
+# request helpers shared by /api/encrypt and /api/decrypt
 #
 # Each returns (value, error_response). A handler keeps its early returns:
 #     value, err = helper(...)
@@ -222,7 +222,7 @@ def _read_key_file(key_file, safe_roots, route):
         return None, (jsonify({"error": f"Cannot read key file: {e}"}), 400)
 
 
-# ── /api/decrypt ─────────────────────────────────────────────────────────────
+# /api/decrypt
 
 
 def _check_decrypt_source(enc_path):
@@ -415,7 +415,7 @@ def api_decrypt():
     return _decrypted_response(enc_path, out)
 
 
-# ── /api/encrypt ─────────────────────────────────────────────────────────────
+# /api/encrypt
 
 
 def _check_encrypt_source(src_path):

@@ -80,7 +80,7 @@ def test_powershell_parses_the_script():
     assert r.returncode == 0, f"PowerShell parse errors:\n{r.stdout}\n{r.stderr}"
 
 
-# ── Download verification (audit S28-001, S28-002) ───────────────────────────
+# Download verification (audit S28-001, S28-002)
 
 
 def _core_body(t):
@@ -137,7 +137,7 @@ def test_get_expected_sha256_reads_sums_files(text, sums, name, want):
     assert r.stdout.strip() == f"[{want}]", r.stderr
 
 
-# ── Inno Setup script (audit S28-018, S28-019) ───────────────────────────────
+# Inno Setup script (audit S28-018, S28-019)
 
 ISS = ROOT / "installer" / "svcs.iss"
 

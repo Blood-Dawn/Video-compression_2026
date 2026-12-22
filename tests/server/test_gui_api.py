@@ -34,9 +34,7 @@ from surveillance.server.app import app as flask_app
 from surveillance.storage.db import initialize_database, insert_segment
 
 
-# ---------------------------------------------------------------------------
 # Fixtures
-# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def client():
@@ -226,9 +224,7 @@ def stitched_demo_root(tmp_path):
     return root, new_manifest
 
 
-# ---------------------------------------------------------------------------
 # /api/status
-# ---------------------------------------------------------------------------
 
 class TestApiStatus:
     def test_returns_200(self, client):
@@ -254,9 +250,7 @@ class TestApiStatus:
         assert data["fps"] is None
 
 
-# ---------------------------------------------------------------------------
 # /api/start
-# ---------------------------------------------------------------------------
 
 class TestApiStart:
     def test_start_returns_200_and_ok(self, client, fake_pipeline):
@@ -405,9 +399,7 @@ class TestApiStart:
         assert data["running"] is True
 
 
-# ---------------------------------------------------------------------------
 # /api/stop
-# ---------------------------------------------------------------------------
 
 class TestApiStop:
     def test_stop_when_not_running_returns_409(self, client):
@@ -442,9 +434,7 @@ class TestApiStop:
         assert client.get("/api/status").get_json()["running"] is False
 
 
-# ---------------------------------------------------------------------------
 # /api/segments
-# ---------------------------------------------------------------------------
 
 class TestApiSegments:
     def test_returns_200(self, client):
@@ -484,9 +474,7 @@ class TestApiSegments:
         assert timestamps == sorted(timestamps, reverse=True)
 
 
-# ---------------------------------------------------------------------------
 # /api/storage
-# ---------------------------------------------------------------------------
 
 class TestApiStorage:
     def test_returns_200(self, client):
@@ -531,9 +519,7 @@ class TestApiStorage:
         assert data["total_mb"] == round((512_000 + 64_000) / 1e6, 2)
 
 
-# ---------------------------------------------------------------------------
 # /api/demo/status - ROADMAP 5.3
-# ---------------------------------------------------------------------------
 #
 # These tests verify the contract the front-end relies on for the in-browser
 # demo viewer: /api/demo/status echoes the in-memory _demo_state dict, and a
@@ -543,7 +529,6 @@ class TestApiStorage:
 # the inline result panel and the "Watch Now" notification action.
 #
 # Author: Bloodawn (KheivenD)
-# ---------------------------------------------------------------------------
 
 class TestApiDemoStatus:
     """Sanity checks for /api/demo/status used by the in-GUI demo viewer."""
@@ -635,9 +620,7 @@ class TestApiDemoHistory:
         assert isinstance(data, list)
 
 
-# ---------------------------------------------------------------------------
 # /api/hls/latency - ROADMAP 5.1 (rolling end-to-end latency)
-# ---------------------------------------------------------------------------
 #
 # These tests exercise the latency response shape and the bookkeeping the
 # annotator thread does on every new .ts segment. We don't spin up FFmpeg
@@ -646,7 +629,6 @@ class TestApiDemoHistory:
 # rolling average.
 #
 # Author: Bloodawn (KheivenD)
-# ---------------------------------------------------------------------------
 
 class TestApiHlsLatency:
     """Cover the HLS latency endpoint added in ROADMAP 5.1."""
@@ -736,9 +718,7 @@ class TestApiHlsLatency:
         assert gui_module._hls_segment_latencies.maxlen == 20
 
 
-# ---------------------------------------------------------------------------
 # /api/enhance/plates - AI plate reader (Bloodawn / KheivenD, 2026-05-02)
-# ---------------------------------------------------------------------------
 #
 # These tests confirm the routing/validation contract the GUI's READ PLATES
 # button relies on. The PlateReader pipeline itself is exercised in
@@ -784,9 +764,7 @@ class TestApiPlateReader:
         assert "decrypt" in msg
 
 
-# ---------------------------------------------------------------------------
 # /api/enhance/benchmark - SR strategy comparison (Bloodawn / KheivenD)
-# ---------------------------------------------------------------------------
 
 class TestApiEnhanceBenchmark:
     """Validation contract for the SR comparison endpoint.
@@ -829,9 +807,7 @@ class TestApiEnhanceBenchmark:
         assert "decrypt" in (resp.get_json().get("error") or "").lower()
 
 
-# ---------------------------------------------------------------------------
 # OneDrive routing audit regression tests (Bloodawn / KheivenD)
-# ---------------------------------------------------------------------------
 
 class TestDefaultOutputDir:
     """Regression for the output-dir resolution order, updated for FIX 1
@@ -873,9 +849,7 @@ class TestDefaultOutputDir:
         assert "FakeOneDrive" not in result
 
 
-# ---------------------------------------------------------------------------
 # CRF override passthrough - added 2026-05-02 with the Mode 3 redo.
-# ---------------------------------------------------------------------------
 
 class TestStartCrfPassthrough:
     """User-supplied CRF must round-trip into the pipeline config so the

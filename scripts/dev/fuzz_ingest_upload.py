@@ -63,7 +63,7 @@ if str(SRC) not in sys.path:
 SEED_CLIP = ROOT / "data" / "samples" / "parking_input.mp4"
 
 
-# ── shared result shape ──────────────────────────────────────────────────────
+# shared result shape
 
 class Finding:
     """One fuzz result. severity is "info" | "low" | "high"."""
@@ -79,7 +79,7 @@ class Finding:
                 "detail": self.detail}
 
 
-# ── Part 1: the /api/upload endpoint ────────────────────────────────────────
+# Part 1: the /api/upload endpoint
 
 def _make_app_and_client(upload_dir: Path):
     """Register files_bp standalone (no pipeline/detection deps needed) and
@@ -257,7 +257,7 @@ def run_upload_fuzz() -> list[Finding]:
     return findings
 
 
-# ── Part 2: the video decode path (cv2.VideoCapture) ────────────────────────
+# Part 2: the video decode path (cv2.VideoCapture)
 
 _DECODE_PROBE_SRC = """
 import sys
@@ -377,7 +377,7 @@ def run_decode_fuzz(rounds: int, timeout_s: float, seed: int) -> list[Finding]:
     return findings
 
 
-# ── report + CLI ─────────────────────────────────────────────────────────────
+# report + CLI
 
 def _print_summary(findings: list[Finding], title: str) -> None:
     print(f"\n=== {title} ({len(findings)} case(s)) ===")

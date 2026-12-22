@@ -33,9 +33,7 @@ import pytest
 from surveillance.media.frame_source import FrameSource
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def _make_mock_cap(w: int = 640, h: int = 480, fps: float = 30.0, n_frames: int = 60):
     """Return a MagicMock that behaves like cv2.VideoCapture for a live device."""
@@ -71,9 +69,7 @@ _WEBCAM_SKIP = pytest.mark.skipif(
 )
 
 
-# ---------------------------------------------------------------------------
 # Unit tests: FrameSource device-index handling
-# ---------------------------------------------------------------------------
 
 class TestFrameSourceDevice:
     """FrameSource must accept int indices and numeric strings for camera devices."""
@@ -166,9 +162,7 @@ class TestFrameSourceDevice:
         assert src.fps == pytest.approx(30.0)
 
 
-# ---------------------------------------------------------------------------
 # Integration: pipeline runs on mocked device-0 without GPU
-# ---------------------------------------------------------------------------
 
 class TestPipelineWebcamMode:
     """
@@ -227,9 +221,7 @@ class TestPipelineWebcamMode:
             assert frame_count > 0, f"Output segment {mp4.name} has 0 frames"
 
 
-# ---------------------------------------------------------------------------
 # Hardware test: real webcam
-# ---------------------------------------------------------------------------
 
 @pytest.mark.hardware
 class TestWebcamHardware:

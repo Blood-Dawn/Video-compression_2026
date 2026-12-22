@@ -30,9 +30,7 @@ from surveillance.media.ffmpeg import ffmpeg_path, ffmpeg_available, ffprobe_pat
 from surveillance.media.timelapse import clamp_speed, make_timelapse, MIN_SPEED, MAX_SPEED, DEFAULT_SPEED
 
 
-# ---------------------------------------------------------------------------
 # clamp_speed
-# ---------------------------------------------------------------------------
 
 class TestClampSpeed:
     def test_within_range_passes_through(self):
@@ -57,9 +55,7 @@ class TestClampSpeed:
         assert clamp_speed(float("inf")) == DEFAULT_SPEED
 
 
-# ---------------------------------------------------------------------------
 # make_timelapse (real ffmpeg, tiny synthetic clip)
-# ---------------------------------------------------------------------------
 
 def _duration(path) -> float:
     """Container duration in seconds, read with ffprobe."""
@@ -110,9 +106,7 @@ class TestMakeTimelapse:
         assert out.exists() and out.stat().st_size > 0
 
 
-# ---------------------------------------------------------------------------
 # POST /api/timelapse route
-# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def client():

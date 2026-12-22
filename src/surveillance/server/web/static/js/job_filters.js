@@ -74,7 +74,7 @@
     };
   }
 
-  // ── Field readers: every one returns a number, a string, or null ─────────
+  // Field readers: every one returns a number, a string, or null
 
   function _num(v) {
     if (v === null || v === undefined || v === '') return null;
@@ -127,7 +127,7 @@
     return Math.max(0, Math.min(100, (1 - b / a) * 100));
   }
 
-  // ── Dates ────────────────────────────────────────────────────────────────
+  // Dates
 
   /** "2026-12-06" to local-midnight epoch seconds, or null. */
   function _dayStart(ymd) {
@@ -161,7 +161,7 @@
     }
   }
 
-  // ── Filtering ────────────────────────────────────────────────────────────
+  // Filtering
 
   function _inRange(value, minMB, maxMB, scale) {
     const lo = _num(minMB), hi = _num(maxMB);
@@ -210,7 +210,7 @@
     return (jobs || []).filter((j) => matchesJob(j, state, nowSec));
   }
 
-  // ── Sorting ──────────────────────────────────────────────────────────────
+  // Sorting
 
   // Own keys only: a state value such as "constructor" must not reach the
   // prototype's members.
@@ -241,7 +241,7 @@
     return sortJobs(filterJobs(jobs, s, nowSec), s.sort);
   }
 
-  // ── Active filter chips ──────────────────────────────────────────────────
+  // Active filter chips
 
   function _mbText(lo, hi) {
     const a = _num(lo), b = _num(hi);
@@ -307,7 +307,7 @@
     return Array.from(seen).sort((a, b) => a.localeCompare(b));
   }
 
-  // ── Persistence (localStorage JSON) ──────────────────────────────────────
+  // Persistence (localStorage JSON)
 
   /**
    * Rebuild a state from untrusted JSON (an old or hand-edited localStorage

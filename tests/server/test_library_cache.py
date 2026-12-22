@@ -75,7 +75,7 @@ def _url(folder: Path, **kw) -> str:
     return f"/api/library/videos?folder={folder.as_posix()}" + (f"&{q}" if q else "")
 
 
-# ── correctness: the cache must not change any answer ────────────────────────
+# correctness: the cache must not change any answer
 
 def test_listing_matches_the_files_on_disk(client, tmp_path):
     root = _make_tree(tmp_path / "lib", 12)
@@ -156,7 +156,7 @@ def test_extensions_list_reflects_the_whole_folder_not_the_filtered_page(client,
     assert len(d["videos"]) == 1
 
 
-# ── the cache behaviour itself ───────────────────────────────────────────────
+# the cache behaviour itself
 
 def test_second_request_is_served_from_cache(client, tmp_path):
     root = _make_tree(tmp_path / "lib", 300)
@@ -255,7 +255,7 @@ def test_truncation_flag_survives_the_cache(client, tmp_path):
         lib._LIB_CACHE_CAP = original
 
 
-# ── the remembered folder (found during M2.1 device testing) ────────────────
+# the remembered folder (found during M2.1 device testing)
 
 def test_no_folder_request_reopens_the_remembered_folder(client, tmp_path):
     """/api/library/videos promises in its own docstring that "the chosen folder

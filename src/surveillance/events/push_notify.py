@@ -114,7 +114,7 @@ _BLOCKED_IPS = {
 }
 
 
-# -- config -------------------------------------------------------------------
+# config
 
 
 def config_path() -> Path:
@@ -208,7 +208,7 @@ def save_config(data: dict) -> "tuple[bool, str, dict]":
     return True, "", public_config(cfg)
 
 
-# -- URL safety -----------------------------------------------------------------
+# URL safety
 
 
 def _addresses_for(host: str, label: str = "topic") -> "tuple[list, str]":
@@ -437,7 +437,7 @@ def pin_resolution(host: str, addrs: list):
             socket.getaddrinfo = original_getaddrinfo
 
 
-# -- posting --------------------------------------------------------------------
+# posting
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -499,7 +499,7 @@ def _post(cfg: dict, title: str, message: str, tags: str = "",
         return False, f"could not reach the topic: {exc}"
 
 
-# -- the fire-and-forget worker ---------------------------------------------------
+# the fire-and-forget worker
 
 _queue: "queue.Queue" = queue.Queue(maxsize=_MAX_QUEUE)
 _worker_lock = threading.Lock()
@@ -592,7 +592,7 @@ def send_test(topic_url: str = None, token: str = None) -> "tuple[bool, str]":
                  "from your SVCS server.", tags="white_check_mark")
 
 
-# -- message shaping --------------------------------------------------------------
+# message shaping
 
 
 def _event_message(ev: dict) -> "tuple[str, str, str]":
@@ -665,7 +665,7 @@ def _job_message(entry: dict) -> "tuple[str, str, str]":
             "white_check_mark")
 
 
-# -- the two publish entry points --------------------------------------------------
+# the two publish entry points
 
 
 def publish_events(events: list, camera_id: str = "") -> int:

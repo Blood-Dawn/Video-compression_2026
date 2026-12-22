@@ -60,7 +60,7 @@ _WARMUP_FRAMES = 0
 # How many recent compressions to surface in the status panel.
 _RECENT_CAP = 25
 
-# ── Rebindable handles (mirror pipeline_runner) ───────────────────────────────
+# Rebindable handles (mirror pipeline_runner)
 _ac_thread: threading.Thread | None = None
 _ac_stop: threading.Event | None = None
 
@@ -112,7 +112,7 @@ _ac_status = {
 }
 
 
-# ── small helpers ─────────────────────────────────────────────────────────────
+# small helpers
 
 def _is_within(child: Path, parent: Path, parent_resolved: bool = False) -> bool:
     """True if ``child`` is the same as or nested under ``parent`` (resolved).
@@ -181,7 +181,7 @@ def _encode_kwargs_for(video_path: Path, mode: str, preset: str | None) -> dict:
     return {"mode": mode or DEFAULT_MODE}
 
 
-# ── per-file processing ───────────────────────────────────────────────────────
+# per-file processing
 
 def _security_cam_alert(record: dict) -> None:
     """Clips from a paired phone raise an alert that says what was seen."""
@@ -410,7 +410,7 @@ def _safe_delete_original(src: Path, output: Path, comp_dir: Path, watch_root: P
         return False
 
 
-# ── one scan pass ─────────────────────────────────────────────────────────────
+# one scan pass
 
 def _scan_settings(profile, settle_seconds, stable_checks):
     """(recursive, settle_seconds, stable_checks) for a scan pass.
@@ -630,7 +630,7 @@ def _record_batch_job(watch_root, pass_started, attempted, done,
         pass
 
 
-# ── daemon thread ─────────────────────────────────────────────────────────────
+# daemon thread
 
 def _run_autocompress_thread(config: dict, stop_event: threading.Event) -> None:
     """Daemon target: scan the watched folder on a poll loop until stopped."""
@@ -687,7 +687,7 @@ def _enforce_retention(output_dir: str) -> None:
         pass
 
 
-# ── public start/stop/status ──────────────────────────────────────────────────
+# public start/stop/status
 
 def is_running() -> bool:
     return bool(_ac_thread and _ac_thread.is_alive())

@@ -34,7 +34,7 @@ from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 from surveillance.media.frame_source import FrameSource
 
 
-# ── Tunable thresholds ────────────────────────────────────────────────────────
+# Tunable thresholds
 # Kept as module constants (not magic numbers in the tree) so they're easy to
 # re-tune against real footage and easy to assert on in tests. All fractions are
 # of the analyzed window, not the whole clip.

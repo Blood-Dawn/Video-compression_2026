@@ -53,7 +53,7 @@ def client():
     return app.test_client()
 
 
-# ── list_destinations ────────────────────────────────────────────────────────
+# list_destinations
 
 def test_destinations_local_first_custom_last():
     dests = cd.list_destinations()
@@ -92,7 +92,7 @@ def test_destinations_includes_detected_onedrive(monkeypatch, tmp_path):
     assert od[0]["path"].endswith("SVCS")
 
 
-# ── routes ───────────────────────────────────────────────────────────────────
+# routes
 
 def test_route_state_shape(client):
     body = client.get("/api/setup/state").get_json()
@@ -146,7 +146,7 @@ def test_save_setup_choice_and_is_complete(tmp_path, restore_status, isolated_st
         assert gui_state._status["config"]["encrypted_dir"] == str(tmp_path / "e")
 
 
-# ── /api/setup/update_check (Fall 3.17) ──────────────────────────────────────
+# /api/setup/update_check (Fall 3.17)
 
 class _FakeHTTPResponse:
     """Minimal stand-in for what urllib.request.urlopen(...) returns, enough

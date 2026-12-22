@@ -131,7 +131,7 @@ def _count_enhance_calls(monkeypatch):
     return calls
 
 
-# S01-004 -------------------------------------------------------------------
+# S01-004
 
 def test_enhance_every_n_one_enhances_every_frame(monkeypatch, tmp_path):
     _patch(monkeypatch, _frames(6), {})
@@ -172,7 +172,7 @@ def test_start_config_keeps_valid_enhance_every_n():
     assert cfg["enhance_every_n"] == 1
 
 
-# S01-005 -------------------------------------------------------------------
+# S01-005
 
 def test_mode2_upscaled_background_matches_upscaled_frames(monkeypatch, tmp_path):
     log = {}
@@ -188,7 +188,7 @@ def test_mode2_upscaled_background_matches_upscaled_frames(monkeypatch, tmp_path
     assert set(log["backgrounds"]) == {(128, 128, 3)}
 
 
-# S01-001 -------------------------------------------------------------------
+# S01-001
 
 @pytest.mark.parametrize("mode,expected", [
     ("mode0", True), ("mode1", False), ("mode2", True), ("mode3", False),
@@ -254,7 +254,7 @@ def test_mux_has_no_seek_for_first_segment(monkeypatch, tmp_path):
     assert "-ss" not in args
 
 
-# S01-002 -------------------------------------------------------------------
+# S01-002
 
 class _WarmupSource(_Source):
     def get_warmup_frames(self, fallback):
@@ -275,7 +275,7 @@ def test_warmup_frames_are_kept_only_in_mode0(monkeypatch, tmp_path, mode, expec
         0.0 if mode == "mode0" else 0.3)
 
 
-# Review follow-up for PR 99 -------------------------------------------------
+# Review follow-up for PR 99
 
 @pytest.mark.parametrize("url", ["rtsp://cam.local/stream", "http://192.168.1.5/live", "rtmp://h/app/key"])
 def test_live_sources_are_not_remuxed_for_audio(monkeypatch, tmp_path, url):

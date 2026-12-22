@@ -389,7 +389,6 @@ def _update_background_plate(accum, frame, mask, dilate_kernel, alpha=0.03):
     return accum
 
 
-
 NIGHT_LUMA_THRESHOLD = 60.0
 
 
@@ -861,7 +860,7 @@ class _PipelineRun:
             if res is not None:
                 _quietly(f"close {name}", getattr(res, close))
 
-    # -- setup ---------------------------------------------------------------
+    # setup
 
     def _open_source(self) -> None:
         o = self.o
@@ -1063,7 +1062,7 @@ class _PipelineRun:
         self.object_only = (self.mode == "mode3")
         self.stats = _SegmentStats()
 
-    # -- segments ------------------------------------------------------------
+    # segments
 
     def _open_new_segment(self, first_frame, first_regions, start_frame_index: int = 0):
         """Open FFmpeg pipe for a new segment.  Returns the background frame used."""
@@ -1166,7 +1165,7 @@ class _PipelineRun:
         self.target_frames_this_segment = 0
         self.segment_index += 1
 
-    # -- the frame loop ------------------------------------------------------
+    # the frame loop
 
     def run(self) -> None:
         log.info("Pipeline running (streaming encoder, no frame buffer). Press Ctrl+C to stop.")
@@ -1394,7 +1393,7 @@ class _PipelineRun:
             self.current_bg_frame = None
         return True
 
-    # -- teardown ------------------------------------------------------------
+    # teardown
 
     def _teardown(self) -> None:
         try:
@@ -1616,7 +1615,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("--password", default=None, help="Passphrase for AES-256-GCM encryption (PBKDF2).")
     parser.add_argument("--key-file", default=None, help="Path to raw 32-byte AES-256 key file.")
-    # ── R4 Phase 2 encoder knobs (docs/RESEARCH-COMPRESSION.md) ──
+    # R4 Phase 2 encoder knobs (docs/RESEARCH-COMPRESSION.md)
     parser.add_argument("--codec", default=None,
                         help="Encoder: libx264/libx265/libsvtav1/libaom-av1 or "
                              "h264_nvenc/hevc_nvenc/av1_nvenc (GPU). Unknown/missing -> libx264.")

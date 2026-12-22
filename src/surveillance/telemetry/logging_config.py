@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-# ── Console formatter: human-readable single-line ─────────────────────────
+# Console formatter: human-readable single-line
 
 class _ConsoleFormatter(logging.Formatter):
     """Friendly single-line output for the developer terminal."""
@@ -57,7 +57,7 @@ class _ConsoleFormatter(logging.Formatter):
         return f"{ts} {level} {name}  {msg}"
 
 
-# ── JSON-lines formatter: one record per line, machine-readable ───────────
+# JSON-lines formatter: one record per line, machine-readable
 
 class _JsonFormatter(logging.Formatter):
     """Structured output for the rotating log file.
@@ -107,7 +107,7 @@ class _JsonFormatter(logging.Formatter):
         return json.dumps(out, ensure_ascii=False)
 
 
-# ── Public entry point ────────────────────────────────────────────────────
+# Public entry point
 
 
 def setup_logging(
@@ -140,7 +140,7 @@ def setup_logging(
 
     root.setLevel(level.upper())
 
-    # ── Console handler (stderr, human format) ────────────────────────
+    # Console handler (stderr, human format)
     ch = logging.StreamHandler(stream=sys.stderr)
     ch.setLevel(level.upper())
     ch.setFormatter(_ConsoleFormatter())

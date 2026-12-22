@@ -102,7 +102,7 @@ Average Mode 0 saving by CDnet category:
 - **AES-256-GCM** for encrypted exports (12 byte nonce, 16 byte tag), key from PBKDF2-HMAC-SHA256 at 600,000 iterations.
 - **Certificate pinning** on the phone from the pairing QR code.
 - **SSRF and webhook tests** keep alert hooks from reaching where they shouldn't.
-- The dashboard listens on your local network by default and refuses to start there without a login (`--username`/`--password`, or `--no-auth` to opt out). That login is HTTP Basic Auth over plain HTTP on port 5000, so on a network you don't trust run `--host 127.0.0.1` and reach it through a VPN such as WireGuard or Tailscale.
+- The dashboard listens on your local network by default and refuses to start there without a login (`--username`/`--password`, or `--no-auth` to opt out). Other devices reach it over HTTPS on port 5443 with a self-signed certificate. Plain HTTP on port 5000 answers only on this computer, because the login is HTTP Basic Auth and would cross the network in cleartext. Docker and similar setups can opt back in with `--http-on-network`. On a network you don't trust, run `--host 127.0.0.1` and reach it through a VPN such as WireGuard or Tailscale.
 
 ## Download
 

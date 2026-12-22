@@ -2,17 +2,11 @@
   "src/surveillance/engine/compression/layer_encoder.py::LayerSegmentEncoder.add_frame": 30,
   "src/surveillance/engine/compression/roi_encoder.py::ROIEncoder._build_output_kwargs": 17,
   "src/surveillance/engine/compression/roi_encoder.py::ROIEncoder.encode_segment": 19,
-  "src/surveillance/engine/detection/object_filter.py::detect_scene_type": 17,
   "src/surveillance/engine/detection/pose_onnx_backend.py::YoloPoseOnnxDetector.infer": 18,
   "src/surveillance/engine/enhancement/plate_reader.py::PlateReader.read_plates_from_video": 21,
   "src/surveillance/engine/motion/tuning_experiment.py::main": 23,
   "src/surveillance/engine/pipeline/pipeline.py::run_pipeline": 74,
   "src/surveillance/events/push_notify.py::_check_url": 20,
-  "src/surveillance/events/zones_config.py::save_camera_config": 18,
-  "src/surveillance/media/watchfolder.py::run_watchfolder": 16,
-  "src/surveillance/server/routes/demo_bp.py::api_demo_history": 17,
   "src/surveillance/server/security/device_tokens.py::note_device": 17,
-  "src/surveillance/server/security/path_safety.py::is_safe_input_source": 20,
-  "src/surveillance/server/services/gui_state_persist.py::_load_gui_state": 16,
-  "src/surveillance/server/services/job_history.py::record_job": 16
+  "src/surveillance/server/security/path_safety.py::is_safe_input_source": 20
 }

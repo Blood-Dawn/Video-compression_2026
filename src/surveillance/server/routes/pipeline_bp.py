@@ -310,6 +310,34 @@ def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: 
     return config
 
 
+def _resolve_output_dir(data: dict):
+    """(output_dir, None), or (None, error text).
+
+    The folder chosen in Setup is the default, never an implicit cloud folder
+    (see _default_output_dir). A device token's own choice is confined.
+    """
+    raw_out = str(data.get("output_dir") or "").strip()
+    try:
+        if raw_out:
+            raw_out = _confine_for_device_token(raw_out)
+        return str(_safe_output_dir(raw_out or _default_output_dir())), None
+    except ValueError as exc:
+        return None, f"output_dir {_OUTSIDE_MEDIA_ROOTS}" if raw_out else str(exc)
+
+
+def _start_worker(worker) -> bool:
+    """Start the claimed job thread; free the slot if it cannot start."""
+    try:
+        worker.start()
+    except RuntimeError as exc:
+        log.error("Could not start the pipeline thread: %s", exc)
+        with _state_lock:
+            _status["running"] = False
+            _status["error"] = "could not start the pipeline thread"
+        return False
+    return True
+
+
 @pipeline_bp.route("/api/start", methods=["POST"])
 def api_start():
     # _pipeline_thread / _stop_event live in pipeline_runner; assign through
@@ -331,16 +359,9 @@ def api_start():
     # Default output dir: the folder chosen in Setup, else a local default;
     # never an implicit cloud folder (see _default_output_dir).
     # Author: Bloodawn (KheivenD), 2026-05-02.
-    raw_out = str(data.get("output_dir") or "").strip()
-    if raw_out:
-        try:
-            raw_out = _confine_for_device_token(raw_out)
-        except ValueError:
-            return jsonify({"error": f"output_dir {_OUTSIDE_MEDIA_ROOTS}"}), 400
-    try:
-        output_dir = str(_safe_output_dir(raw_out or _default_output_dir()))
-    except ValueError as e:
-        return jsonify({"error": str(e)}), 400
+    output_dir, out_error = _resolve_output_dir(data)
+    if out_error:
+        return jsonify({"error": out_error}), 400
 
     encrypt_key_file, encrypt_error = _validate_encrypt_inputs(data)
     if encrypt_error:
@@ -377,13 +398,7 @@ def api_start():
         _status["last_config"] = config
         _pipeline_runner._stop_event = new_stop
         _pipeline_runner._pipeline_thread = worker
-    try:
-        worker.start()
-    except RuntimeError as exc:
-        log.error("Could not start the pipeline thread: %s", exc)
-        with _state_lock:
-            _status["running"] = False
-            _status["error"] = "could not start the pipeline thread"
+    if not _start_worker(worker):
         return jsonify({"error": "could not start the pipeline thread"}), 500
 
     return jsonify({"ok": True, "job_id": config["job_id"], "config": _public_config(config)})

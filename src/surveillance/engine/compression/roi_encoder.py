@@ -21,7 +21,8 @@ from datetime import datetime
 # on machines where the `cryptography` package is not installed.
 try:
     from surveillance.crypto.encryption import encrypt_file as _encrypt_file
-    _CRYPTO_AVAILABLE = True
+    from surveillance.crypto.encryption import is_available as _crypto_installed
+    _CRYPTO_AVAILABLE = _crypto_installed()
 except ImportError:
     _CRYPTO_AVAILABLE = False
 

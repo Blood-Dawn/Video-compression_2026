@@ -561,7 +561,7 @@ def test_decrypt_download_name_is_header_safe(tmp_path, monkeypatch):
     monkeypatch.setattr(eb, "allowed_media_roots", lambda: [tmp_path])
     key = tmp_path / "k.key"
     key.write_bytes(encryption.generate_key())
-    plain = tmp_path / "\u4e2d\u6587 \"q\".mp4"
+    plain = tmp_path / "\u4e2d\u6587 ;q.mp4"
     plain.write_bytes(b"plain video bytes")
     enc = tmp_path / (plain.name + ".enc")
     encryption.encrypt_file(plain, key=key.read_bytes(), output_path=enc)

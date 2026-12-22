@@ -113,7 +113,7 @@ def _sample_power_state() -> float:
     return cpu
 
 
-def _cpu_sampler_loop(mode_key: str, output_dir: str | None = None) -> None:
+def _cpu_sampler_loop(mode_key: str, output_dir: str | None = None, stop=None) -> None:
     """Background thread: sample CPU/RAM/battery every 2 s while pipeline runs.
 
     On stop, writes a per-clip ``cpu_stats.json`` into ``output_dir`` so
@@ -128,7 +128,8 @@ def _cpu_sampler_loop(mode_key: str, output_dir: str | None = None) -> None:
     cpu_sum = 0.0
     cpu_min = cpu_max = 0.0
     started_at = time.time()
-    while not _cpu_sampler_stop.is_set():
+    stop = stop or _cpu_sampler_stop
+    while not stop.is_set():
         try:
             cpu = _sample_power_state()
         except Exception:  # noqa: BLE001 - psutil errors vary by platform; skip the sample
@@ -139,7 +140,7 @@ def _cpu_sampler_loop(mode_key: str, output_dir: str | None = None) -> None:
             cpu_sum += cpu
             n += 1
         # Non-blocking 1-s wait so we can stop promptly
-        _cpu_sampler_stop.wait(timeout=1.0)
+        stop.wait(timeout=1.0)
 
     if not n:
         return
@@ -203,13 +204,16 @@ def _start_cpu_sampler(mode_key: str, output_dir: str | None = None) -> None:
     rolling average.
     Author: Bloodawn (KheivenD), 2026-05-03 (per-clip CPU stats).
     """
-    global _cpu_sampler_thread
+    global _cpu_sampler_thread, _cpu_sampler_stop
     if not _PSUTIL_OK:
         return
-    _cpu_sampler_stop.clear()
+    # Retire any sampler still running. Each sampler gets its own event: one
+    # shared event that was cleared again would revive the old thread.
+    _stop_cpu_sampler()
+    _cpu_sampler_stop = threading.Event()
     _cpu_sampler_thread = threading.Thread(
         target=_cpu_sampler_loop,
-        args=(mode_key, output_dir),
+        args=(mode_key, output_dir, _cpu_sampler_stop),
         daemon=True,
         name="cpu-sampler",
     )

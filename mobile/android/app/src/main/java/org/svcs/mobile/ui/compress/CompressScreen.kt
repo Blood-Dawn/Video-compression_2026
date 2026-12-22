@@ -73,6 +73,7 @@ import org.svcs.mobile.ui.components.SvcsStat
 import org.svcs.mobile.ui.components.SvcsStatusPill
 import org.svcs.mobile.ui.components.SvcsSwitchRow
 import org.svcs.mobile.ui.components.VideoThumbnail
+import org.svcs.mobile.ui.savedPercent
 import org.svcs.mobile.ui.theme.SvcsAmber
 import org.svcs.mobile.ui.theme.SvcsAmberContainer
 import org.svcs.mobile.ui.theme.SvcsBg
@@ -247,11 +248,14 @@ private fun Step(n: String, label: String, modifier: Modifier) {
 
 // CONFIGURE
 
-private fun qualityBlurb(p: QualityPreset): String = when (p) {
-    QualityPresets.HIGH -> "Keeps the original resolution at about 10 Mbps. For videos you want to keep."
-    QualityPresets.MEDIUM -> "Up to 1080p at about 6 Mbps. A good balance for sharing."
-    QualityPresets.LOW -> "Up to 720p at about 3 Mbps. Smallest files, still fine on a phone screen."
-    else -> ""
+private fun qualityBlurb(p: QualityPreset): String {
+    val mbps = p.targetBitrateBps / 1_000_000
+    return when (p) {
+        QualityPresets.HIGH -> "Keeps the original resolution at about $mbps Mbps. For videos you want to keep."
+        QualityPresets.MEDIUM -> "Up to ${p.maxShortSidePx}p at about $mbps Mbps. A good balance for sharing."
+        QualityPresets.LOW -> "Up to ${p.maxShortSidePx}p at about $mbps Mbps. Smallest files, still fine on a phone screen."
+        else -> ""
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -446,7 +450,7 @@ private fun EstimatePanel(s: CompressState, vm: CompressViewModel) {
             Text(headline, fontFamily = SvcsDisplay, fontSize = 34.sp, lineHeight = 34.sp, color = SvcsTextBright)
             val bound = target?.maxBytes ?: est
             if (bound != null && original > 0 && !warn) {
-                val pct = ((1.0 - bound.toDouble() / original) * 100).toInt()
+                val pct = savedPercent(original, bound)
                 if (pct > 0) {
                     Spacer(Modifier.width(10.dp))
                     Text("-$pct%", fontFamily = SvcsDisplay, fontSize = 24.sp, color = SvcsGreen, modifier = Modifier.padding(bottom = 2.dp))
@@ -540,7 +544,7 @@ private fun DoneView(s: CompressState, vm: CompressViewModel) {
     val before = s.pickedSizeBytes
     val after = s.outputBytes
     val known = before > 0 && after > 0
-    val savedPct = if (known) ((1.0 - after.toDouble() / before) * 100).toInt() else 0
+    val savedPct = if (known) savedPercent(before, after) else 0
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

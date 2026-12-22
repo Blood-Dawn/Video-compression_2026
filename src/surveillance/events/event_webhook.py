@@ -41,7 +41,6 @@ import hashlib
 import hmac
 import json
 import logging
-import os
 import queue
 import threading
 import time
@@ -50,6 +49,7 @@ import urllib.request
 from pathlib import Path
 
 from surveillance.storage import paths as _paths
+from surveillance.storage.private_json import write_private_json
 from surveillance.events.push_notify import (
     _NoRedirect, is_safe_push_url, pin_resolution, strip_paths, validate_push_url)
 
@@ -148,25 +148,9 @@ def _save_config_locked(data: dict) -> "tuple[bool, str, dict]":
     cfg = {"enabled": enabled, "url": url, "secret": secret,
            "on_jobs": on_jobs, "on_events": on_events}
     try:
-        path = config_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
         payload = dict(cfg)
         payload["saved_at"] = time.time()
-        # Write a temp file in the same folder, then swap it in, so a crash
-        # mid-write can never leave a half-written config behind.
-        tmp = path.with_name(path.name + f".{os.getpid()}.{threading.get_ident()}.tmp")
-        try:
-            # Created 0600 up front, so the signing secret is never readable
-            # by other users, even briefly (the mode is a no-op on Windows).
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write(json.dumps(payload, indent=2))
-            os.replace(tmp, path)
-        finally:
-            try:
-                tmp.unlink()
-            except OSError:
-                pass
+        write_private_json(config_path(), payload)
     except OSError as exc:
         return False, f"could not save webhook config: {exc}", public_config(current)
     return True, "", public_config(cfg)

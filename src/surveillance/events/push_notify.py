@@ -54,7 +54,6 @@ import ipaddress
 import json
 import logging
 import ntpath
-import os
 import queue
 import re
 import socket
@@ -66,6 +65,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from surveillance.storage import paths as _paths
+from surveillance.storage.private_json import write_private_json
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +80,7 @@ _POST_TIMEOUT_S = 3.0
 # Serializes pin_resolution()'s process-wide socket.getaddrinfo monkeypatch
 # (see its docstring) across this module and event_webhook, which reuses it.
 _dns_pin_lock = threading.Lock()
+_config_lock = threading.Lock()
 
 DEFAULT_CONFIG = {
     "enabled": False,
@@ -168,11 +169,15 @@ def save_config(data: dict) -> "tuple[bool, str, dict]":
     """
     if not isinstance(data, dict):
         return False, "Request body must be a JSON object", public_config()
+    for key in ("enabled", "on_jobs", "on_events"):
+        # bool("false") is True, so a string would silently turn this on.
+        if key in data and not isinstance(data[key], bool):
+            return False, f"{key} must be true or false", public_config()
     current = load_config()
-    enabled = bool(data.get("enabled", current["enabled"]))
+    enabled = data.get("enabled", current["enabled"])
     topic_url = str(data.get("topic_url", current["topic_url"]) or "").strip()
-    on_jobs = bool(data.get("on_jobs", current["on_jobs"]))
-    on_events = bool(data.get("on_events", current["on_events"]))
+    on_jobs = data.get("on_jobs", current["on_jobs"])
+    on_events = data.get("on_events", current["on_events"])
     prio = str(data.get("priority", current["priority"]) or "").strip().lower()
     if prio not in _VALID_PRIORITIES:
         return False, f"priority must be one of {sorted(_VALID_PRIORITIES - {''})}", public_config(current)
@@ -191,15 +196,10 @@ def save_config(data: dict) -> "tuple[bool, str, dict]":
     cfg = {"enabled": enabled, "topic_url": topic_url, "token": token,
            "on_jobs": on_jobs, "on_events": on_events, "priority": prio}
     try:
-        path = config_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
         payload = dict(cfg)
         payload["saved_at"] = time.time()
-        path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        try:
-            os.chmod(path, 0o600)   # may be a no-op on Windows; best effort
-        except OSError:
-            pass
+        with _config_lock:
+            write_private_json(config_path(), payload)
     except OSError as exc:
         return False, f"could not save push config: {exc}", public_config(current)
     return True, "", public_config(cfg)
@@ -394,16 +394,17 @@ def pin_resolution(host: str, addrs: list):
     calls (from this module and from ``event_webhook``, which reuses this
     same guard) must not overlap.
     """
-    normalized_host = (host or "").lower()
+    normalized_host = (host or "").lower().rstrip(".")
     pinned = []
     for ip in addrs:
         family = socket.AF_INET6 if ip.version == 6 else socket.AF_INET
         pinned.append((family, str(ip)))
 
-    original_getaddrinfo = socket.getaddrinfo
+    original_getaddrinfo = None
 
     def _pinned_getaddrinfo(node, port, family=0, type=0, proto=0, flags=0):
-        if (node or "").lower() != normalized_host:
+        # A trailing dot is the same name, and urllib keeps it when connecting.
+        if (node or "").lower().rstrip(".") != normalized_host:
             return original_getaddrinfo(node, port, family, type, proto, flags)
         try:
             port_num = int(port) if port not in (None, "") else 0
@@ -423,6 +424,9 @@ def pin_resolution(host: str, addrs: list):
         return result
 
     with _dns_pin_lock:
+        # Read the original under the lock, or an overlapping pin captures
+        # the other pin's wrapper and restores it for the rest of the run.
+        original_getaddrinfo = socket.getaddrinfo
         socket.getaddrinfo = _pinned_getaddrinfo
         try:
             yield

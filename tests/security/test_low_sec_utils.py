@@ -47,7 +47,7 @@ def test_webhook_config_is_never_world_readable(tmp_path, monkeypatch):
         seen.append(os.stat(src).st_mode & 0o777)
         real_replace(src, dst)
 
-    monkeypatch.setattr(ew.os, "replace", spy)
+    monkeypatch.setattr(os, "replace", spy)
     monkeypatch.setattr(ew, "is_safe_push_url", lambda url: (True, ""))
     ok, msg, _ = ew._save_config_locked({"url": "https://example.test/hook", "secret": "s3cret"})
     assert seen == [0o600]

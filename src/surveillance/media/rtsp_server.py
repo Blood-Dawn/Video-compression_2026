@@ -59,6 +59,33 @@ MEDIAMTX_SHA256 = {
 _DOWNLOAD_TIMEOUT_S = 30
 _CHUNK = 1 << 16
 RTSP_PORT = 8554
+
+# MediaMTX's built-in defaults listen on every interface and let any host
+# publish or read, so the demo server is pinned to loopback and every other
+# protocol is switched off. Re-check these keys when MEDIAMTX_VERSION changes.
+_LOOPBACK_CONFIG = f"""\
+logLevel: warn
+api: no
+metrics: no
+pprof: no
+playback: no
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+rtsp: yes
+rtspTransports: [tcp]
+rtspAddress: 127.0.0.1:{RTSP_PORT}
+authInternalUsers:
+  - user: any
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+paths:
+  all_others:
+"""
 DEFAULT_STREAM = "live"
 
 
@@ -350,9 +377,10 @@ class RtspServerManager:
         if binary is None:
             raise RuntimeError("MediaMTX binary not found. Run download first.")
 
-        # MediaMTX works fine with no config file; defaults open port 8554
+        config = binary.parent / "svcs-mediamtx.yml"
+        config.write_text(_LOOPBACK_CONFIG, encoding="utf-8")
         proc = subprocess.Popen(
-            [str(binary)],
+            [str(binary), str(config)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             cwd=str(binary.parent),

@@ -304,3 +304,32 @@ def test_rrdbnet_upscales_a_realworld_tiny_roi_when_weights_present(model_id):
     out = e.upscale_frame(tiny)
     assert out.shape == (40, 76, 3)
     assert out.dtype == np.uint8
+
+
+def test_concurrent_upscales_never_overlap_in_the_backend():
+    import threading
+    import time
+
+    active = []
+    overlaps = []
+
+    class _Backend:
+        def upsample(self, frame):
+            active.append(1)
+            if len(active) > 1:
+                overlaps.append(1)
+            time.sleep(0.02)
+            active.pop()
+            return np.repeat(np.repeat(frame, 2, axis=0), 2, axis=1)
+
+    enh = Enhancer(scale=2)
+    enh._using_nn = True
+    enh._upsampler = _Backend()
+    frame = np.zeros((16, 16, 3), np.uint8)
+    threads = [threading.Thread(target=lambda: enh.upscale_frame(frame)) for _ in range(2)]
+    threads += [threading.Thread(target=lambda: enh.upscale_roi(frame, (0, 0, 8, 8)))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert overlaps == []

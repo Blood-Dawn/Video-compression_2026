@@ -223,12 +223,13 @@ def _mac_for_ip(ip: str) -> str | None:
     try:
         import re as _re
         import subprocess as _sp
+        from surveillance.server.security.path_safety import windows_tool
         import sys as _sys
         _MAC_RE = _MAC_RE or _re.compile(r"(?i)\b([0-9a-f]{2}(?:[-:][0-9a-f]{2}){5})\b")
         kw = {"capture_output": True, "text": True, "timeout": 3}
         if _sys.platform == "win32":
             kw["creationflags"] = 0x08000000
-            cmd = ["arp", "-a", ip]
+            cmd = [windows_tool("arp"), "-a", ip]
         else:
             cmd = ["arp", "-n", ip]
         out = _sp.run(cmd, **kw).stdout or ""

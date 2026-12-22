@@ -6,7 +6,9 @@ set -euo pipefail
 HERE="$(dirname "$(readlink -f "${0}")")"
 
 export PATH="${HERE}/usr/bin:${PATH}"
-# utils.ffmpeg also checks the bundle; PATH covers the AppImage case.
-export SVCS_HOME="${HERE}/usr/share/svcs"
+# surveillance.media.ffmpeg also checks the bundle; PATH covers the AppImage case.
 
-exec "${HERE}/usr/venv/bin/python" "${HERE}/usr/share/svcs/run_gui.py" "$@"
+# Loopback by default (a LAN bind needs credentials), and no uv sync because the
+# AppImage mount is read-only. Arguments given by the user come last and win.
+exec "${HERE}/usr/venv/bin/python" "${HERE}/usr/share/svcs/run_gui.py" \
+    --host 127.0.0.1 --no-sync "$@"

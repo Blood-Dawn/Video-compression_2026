@@ -97,7 +97,7 @@ def test_encrypt_page_browse_buttons_ask_for_the_right_kind():
 
 
 def test_compress_this_video_after_upload_starts_the_run():
-    js = (JS / "pipeline.js").read_text(encoding="utf-8")
+    js = (JS / "uploads.js").read_text(encoding="utf-8")
     assert 'data-on-click="startPipeline">Compress this video' in js
     assert "switchTab(\\'home\\')\">Compress this video" not in js
 

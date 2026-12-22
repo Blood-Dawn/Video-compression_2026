@@ -744,3 +744,23 @@ class Enhancer:
                     )
 
         return out
+
+
+# Tried in order by build_default_enhancer: the best model first, then the ones
+# that need no torch, since the shipped slim build cannot load realesrgan.
+_DEFAULT_MODEL_ORDER = ("realesrgan", "realesrgan_onnx", "fsrcnn", "espcn")
+
+
+def build_default_enhancer(scale: int = 4, device: str | None = None) -> "Enhancer":
+    """An Enhancer using the first model whose weights actually load.
+
+    Falls back to a bicubic Enhancer when none do. ``Enhancer`` alone defaults
+    to realesrgan, which silently degrades to bicubic wherever torch is absent.
+    """
+    fallback = None
+    for model in _DEFAULT_MODEL_ORDER:
+        enhancer = Enhancer(scale=scale, device=device, model=model)
+        if enhancer.backend != "bicubic":
+            return enhancer
+        fallback = fallback or enhancer
+    return fallback

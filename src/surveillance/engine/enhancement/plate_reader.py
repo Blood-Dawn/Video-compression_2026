@@ -851,8 +851,8 @@ class PlateReader:
 
     def _make_enhancer(self):
         # Imported here so a status check never pulls in the SR stack.
-        from surveillance.engine.enhancement.enhancer import Enhancer  # type: ignore
-        return Enhancer(scale=self._sr_scale, device=self._device)
+        from surveillance.engine.enhancement.enhancer import build_default_enhancer
+        return build_default_enhancer(self._sr_scale, self._device)
 
     def _crops_for_frame(
         self,

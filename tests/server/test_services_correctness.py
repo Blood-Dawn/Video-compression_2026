@@ -148,7 +148,9 @@ def test_ffmpeg_exit_is_reported_with_its_reason(monkeypatch, tmp_path):
     _quiet_watchers(monkeypatch, hr)
     with hr._hls_lock:
         hr._hls_state.update(running=True, error=None)
-    hr._hls_annotator_thread("0", tmp_path, "Mode 0", threading.Event())
+    stop = threading.Event()
+    monkeypatch.setattr(hr, "_hls_stop_event", stop)
+    hr._hls_annotator_thread("0", tmp_path, "Mode 0", stop)
     with hr._hls_lock:
         state = dict(hr._hls_state)
     assert state["running"] is False
@@ -170,7 +172,9 @@ def test_setup_crash_frees_the_slot(monkeypatch, tmp_path):
     _quiet_watchers(monkeypatch, hr)
     with hr._hls_lock:
         hr._hls_state.update(running=True, error=None)
-    hr._hls_annotator_thread("0", tmp_path, "Mode 0", threading.Event())
+    stop = threading.Event()
+    monkeypatch.setattr(hr, "_hls_stop_event", stop)
+    hr._hls_annotator_thread("0", tmp_path, "Mode 0", stop)
     with hr._hls_lock:
         state = dict(hr._hls_state)
     assert state["running"] is False

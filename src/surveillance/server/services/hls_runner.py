@@ -48,7 +48,35 @@ _hls_thread: threading.Thread | None = None
 _hls_stop_event: threading.Event | None = None
 
 
-_CAMERA_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_CAMERA_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_LIVE_SOURCE_RE = re.compile(r"^(\d+|(rtsps?|rtmp|https?)://.*)$", re.I)
+
+
+def _owns_slot(stop_event) -> bool:
+    """True when this run still owns the single stream slot.
+
+    /api/hls/stop frees the slot at once, but the old annotator thread can sit
+    in a blocked cap.read() for seconds. If a new stream claimed the slot in
+    that window, the old thread must not mark it stopped or write its error.
+    """
+    return _hls_stop_event is None or _hls_stop_event is stop_event
+
+
+def _set_error(stop_event, error: str) -> None:
+    """Record ``error`` unless a newer stream owns the slot or one is already set."""
+    with _hls_lock:
+        if _owns_slot(stop_event):
+            _hls_state["error"] = _hls_state.get("error") or error
+
+
+def _end_slot(stop_event, error: str | None = None) -> None:
+    """Record ``error`` (if any) and release the slot, only for the owning run."""
+    with _hls_lock:
+        if not _owns_slot(stop_event):
+            return
+        if error:
+            _hls_state["error"] = _hls_state.get("error") or error
+        _hls_state["running"] = False
 
 
 def _hls_dir_for(camera_id: str, output_dir: str) -> Path:
@@ -58,7 +86,7 @@ def _hls_dir_for(camera_id: str, output_dir: str) -> Path:
     "../../x" or an absolute path must never get through, whatever the route
     already checked.
     """
-    if not _CAMERA_ID_RE.match(str(camera_id or "")):
+    if not _CAMERA_ID_RE.fullmatch(str(camera_id or "")):
         raise ValueError(f"invalid camera_id: {camera_id!r}")
     base = (Path(output_dir).resolve() / "hls")
     hls_dir = (base / camera_id).resolve()
@@ -67,9 +95,11 @@ def _hls_dir_for(camera_id: str, output_dir: str) -> Path:
     return hls_dir
 
 
-def _watch_first_segment(hls_dir: Path, launch_time: float) -> None:
+def _watch_first_segment(hls_dir: Path, launch_time: float, stop_event=None) -> None:
     deadline = launch_time + 30.0
     while time.time() < deadline:
+        if stop_event is not None and stop_event.is_set():
+            return
         if any(hls_dir.glob("*.ts")):
             latency = round(time.time() - launch_time, 2)
             with _hls_lock:
@@ -204,6 +234,8 @@ def _build_hls_ffmpeg_cmd(w: int, h: int, fps: float, gop: int, playlist: Path) 
         "-s", f"{w}x{h}",
         "-r", str(fps),
         "-i", "pipe:0",
+        # libx264 with yuv420p needs even sides, and a camera can report 853x480.
+        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
         "-c:v", "libx264",
         "-preset", "ultrafast",
         "-tune", "zerolatency",
@@ -337,12 +369,10 @@ def _hls_annotator_thread(
         _hls_annotator_body(input_source, hls_dir, mode_label, stop_event)
     except Exception as exc:  # noqa: BLE001 - any setup or loop failure ends the stream
         log.error("HLS annotator failed: %s", exc, exc_info=True)
-        with _hls_lock:
-            _hls_state["error"] = _hls_state.get("error") or scrub_url_credentials(str(exc))
+        _end_slot(stop_event, scrub_url_credentials(str(exc)))
     finally:
         stop_event.set()
-        with _hls_lock:
-            _hls_state["running"] = False
+        _end_slot(stop_event)
 
 
 def _ffmpeg_stderr_tail(err_file) -> str:
@@ -355,17 +385,16 @@ def _ffmpeg_stderr_tail(err_file) -> str:
     return scrub_url_credentials(lines[-1].strip()) if lines else ""
 
 
-def _end_before_stream(outcome: str, input_source: str) -> None:
+def _end_before_stream(outcome: str, input_source: str, stop_event) -> None:
     """Release the slot when the size probe stopped or failed."""
-    with _hls_lock:
-        if outcome == "failed":
-            _hls_state["error"] = f"Could not determine frame size from: {redact_input_source(input_source)}"
-        _hls_state["running"] = False
+    error = (f"Could not determine frame size from: {redact_input_source(input_source)}"
+             if outcome == "failed" else None)
+    _end_slot(stop_event, error)
     if outcome == "failed":
         log.error("HLS: failed to read first frame for dimension detection")
 
 
-def _launch_hls_ffmpeg(cmd, cap):
+def _launch_hls_ffmpeg(cmd, cap, stop_event):
     """Start FFmpeg reading rawvideo on stdin. Returns (proc, err_file).
 
     On failure the capture is released, the error recorded, the slot freed,
@@ -384,11 +413,26 @@ def _launch_hls_ffmpeg(cmd, cap):
         err_file.close()
         msg = ("ffmpeg not found on PATH" if isinstance(exc, FileNotFoundError)
                else f"could not start ffmpeg: {exc}")
-        with _hls_lock:
-            _hls_state["error"] = msg
-            _hls_state["running"] = False
+        _end_slot(stop_event, msg)
         return None, None
     return proc, err_file
+
+
+def _fit_frame(frame, w: int, h: int):
+    """``frame`` resized to the w x h FFmpeg was told to expect.
+
+    A camera can renegotiate its resolution mid-stream; a frame of another
+    size would desync the rawvideo pipe and garble everything after it.
+    """
+    if frame.shape[0] == h and frame.shape[1] == w:
+        return frame
+    return cv2.resize(frame, (w, h))
+
+
+def _note_source_ended(stop_event, input_source: str) -> None:
+    """A live source that stops yielding frames is a failure the operator should see."""
+    if not stop_event.is_set() and _LIVE_SOURCE_RE.match(str(input_source)):
+        _set_error(stop_event, "stream ended: no more frames from the source")
 
 
 def _draw_motion_boxes(frame, regions, w: int, h: int) -> None:
@@ -421,8 +465,7 @@ def _finish_hls_ffmpeg(proc, err_file, pipe_broke: bool, stop_event) -> None:
         tail = _ffmpeg_stderr_tail(err_file)
         msg = f"ffmpeg exited with code {code}" + (f": {tail}" if tail else "")
         log.error("HLS: %s", msg)
-        with _hls_lock:
-            _hls_state["error"] = _hls_state.get("error") or msg
+        _set_error(stop_event, msg)
     err_file.close()
 
 
@@ -436,9 +479,7 @@ def _hls_annotator_body(
 
     cap, open_error = _open_capture(input_source)
     if open_error:
-        with _hls_lock:
-            _hls_state["error"] = open_error
-            _hls_state["running"] = False
+        _end_slot(stop_event, open_error)
         return
 
     log.info(f"HLS: connected to {redact_input_source(input_source)}")
@@ -449,7 +490,7 @@ def _hls_annotator_body(
     # dimensions, then seek back for files or just continue for live sources.
     w, h, fps, first_frame, outcome = _probe_frame_size(cap, stop_event)
     if outcome != "ok":
-        _end_before_stream(outcome, input_source)
+        _end_before_stream(outcome, input_source, stop_event)
         return
 
     log.info(f"HLS: stream dimensions {w}x{h} @ {fps:.1f} fps")
@@ -472,7 +513,7 @@ def _hls_annotator_body(
 
     # FFmpeg's stderr goes to a temp file (an undrained pipe could stall it)
     # so a failure can be shown instead of the stream silently stopping.
-    proc, err_file = _launch_hls_ffmpeg(cmd, cap)
+    proc, err_file = _launch_hls_ffmpeg(cmd, cap, stop_event)
     if proc is None:
         return
 
@@ -486,7 +527,7 @@ def _hls_annotator_body(
     # Ingest latency: how long FFmpeg takes to produce its first .ts segment.
     threading.Thread(
         target=_watch_first_segment,
-        args=(hls_dir, ffmpeg_launch_time),
+        args=(hls_dir, ffmpeg_launch_time, stop_event),
         daemon=True,
         name="hls-latency-watcher",
     ).start()
@@ -536,7 +577,8 @@ def _hls_annotator_body(
             else:
                 ret, frame = cap.read()
             if not ret or frame is None:
-                break  # EOF or read error
+                _note_source_ended(stop_event, input_source)
+                break
 
             # Stamp the frame-read time for the latency watcher (ROADMAP 5.1).
             # Done as close to cap.read() as possible so the measured latency
@@ -544,6 +586,8 @@ def _hls_annotator_body(
             # Author: Bloodawn (KheivenD)
             with _hls_lock:
                 _hls_frame_ts_dq.append(time.time())
+
+            frame = _fit_frame(frame, w, h)
 
             # Every frame feeds the background model, even during warm-up.
             mask = subtractor.apply(frame)
@@ -565,11 +609,9 @@ def _hls_annotator_body(
 
     except Exception as exc:
         log.error(f"HLS annotator error: {exc}", exc_info=True)
-        with _hls_lock:
-            _hls_state["error"] = scrub_url_credentials(str(exc))
+        _set_error(stop_event, scrub_url_credentials(str(exc)))
     finally:
         cap.release()
         _finish_hls_ffmpeg(proc, err_file, pipe_broke, stop_event)
-        with _hls_lock:
-            _hls_state["running"] = False
+        _end_slot(stop_event)
         log.info("HLS annotator thread finished.")

@@ -1,4 +1,4 @@
-// Browser port of svcs_numbers.py. Keep the two in step: the same cases are checked in both.
+// Browser port of telemetry/result_numbers.py. Keep the two in step: the same cases are checked in both.
 // Loaded as a plain script (adds window.SvcsNumbers) or required from Node.
 // Author: Bloodawn (KheivenD), 2026-11-23 (demo branch, task 13.3 and 13.4).
 (function (root) {

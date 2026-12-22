@@ -5,10 +5,6 @@
  * the other modules and the data-on-* dispatcher can call them.
  * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
  */
-function toggleEncPanel() {
-  switchTab('encrypt');
-}
-
 function encMethodChanged() {
   const pw = document.querySelector('input[name="enc-method"]:checked').value === 'password';
   document.getElementById('enc-password-group').style.display = pw ? '' : 'none';
@@ -367,11 +363,6 @@ async function loadArchiveDaily() {
     spin.style.display = 'none';
   }
 }
-
-// Keep old names alive so any inline onclick references still work
-function runQuery()         { toggleArchivePanel(); setTimeout(runArchiveSearch, 100); }
-function loadBusiest()      { toggleArchivePanel(); setTimeout(loadArchiveBusiest, 100); }
-function loadDailySummary() { toggleArchivePanel(); setTimeout(loadArchiveDaily, 100); }
 
 // UI state helpers
 

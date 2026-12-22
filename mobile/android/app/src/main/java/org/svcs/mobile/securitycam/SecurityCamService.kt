@@ -90,7 +90,9 @@ class SecurityCamService : LifecycleService() {
     }
 
     private fun beginStart(seconds: Int) {
-        if (videoCapture != null) return
+        // videoCapture stays null until the camera provider future completes, so the
+        // wake lock is the marker that a start is already under way.
+        if (videoCapture != null || wakeLock != null) return
         segmentSeconds = seconds.coerceIn(10, 3600)
         stopping = false
         SecurityCamBus.reset(segmentSeconds)

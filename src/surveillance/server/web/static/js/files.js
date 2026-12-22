@@ -492,7 +492,7 @@ function _decryptOverlayClick(evt) {
 async function doDecrypt() {
   const targetPath = _decryptTargetPath;
   if (!targetPath) return;
-  const password = document.getElementById('decrypt-password').value.trim() || null;
+  const password = document.getElementById('decrypt-password').value || null;
   const keyFile  = document.getElementById('decrypt-keyfile').value.trim() || null;
 
   if (!password && !keyFile) {

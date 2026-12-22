@@ -53,7 +53,6 @@ import numpy as np
 
 log = logging.getLogger(__name__)
 
-# Semantic groupings
 _VEHICLE_CLASSES = {"bicycle", "car", "motorcycle", "bus", "truck", "train", "boat", "airplane"}
 _PERSON_CLASSES  = {"person"}
 _ANIMAL_CLASSES  = {"bird", "cat", "dog", "horse", "sheep", "cow",
@@ -97,7 +96,6 @@ def _label_from_classes(classes: set) -> str:
     return "unknown"
 
 
-# Color detection
 # HSV hue ranges for dominant-color labelling.
 # Hue is 0-179 in OpenCV (half of 360°).
 _HUE_RANGES = [
@@ -167,8 +165,6 @@ def detect_dominant_color(frame: np.ndarray, x: int, y: int, w: int, h: int) -> 
 
     return best_label
 
-
-# Scene type detection
 
 def _direction_sectors(motion_vectors) -> tuple[list[int], int]:
     """Bin movement directions into 8 sectors (N, NE, E, SE, S, SW, W, NW).
@@ -365,7 +361,6 @@ class ObjectFilter:
         # True once the classifier has raised; boxes then pass through.
         self.detector_failing = False
 
-    # Model loading
 
     def _load_model(self) -> None:
         # Try ONNX first when requested ("onnx" or "auto"). It falls through to
@@ -451,7 +446,6 @@ class ObjectFilter:
         self._pose_available = True
         log.info("ObjectFilter: YOLOv8-nano-pose confirmation loaded on %s", self._device.upper())
 
-    # Public API
 
     @property
     def active(self) -> bool:
@@ -561,7 +555,6 @@ class ObjectFilter:
         self._suppressed_cells = None
         self._frame_shape = None
 
-    # Classification
 
     @staticmethod
     def _iou(a, b) -> float:
@@ -652,7 +645,6 @@ class ObjectFilter:
 
         return found, pose_confirmed
 
-    # Suppression grid helpers
 
     def _init_suppression(self, shape: tuple) -> None:
         h, w = shape[:2]

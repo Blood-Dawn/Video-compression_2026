@@ -83,8 +83,6 @@ from surveillance.storage.db import initialize_database, insert_segment, get_con
 from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
 
 
-# Corner overlay
-
 def draw_corner_overlay(frame: np.ndarray, mode_label: str, elapsed_s: int,
                         time_text: str | None = None) -> None:
     """Burn a semi-transparent info box into the top-left corner of *frame*.
@@ -1324,7 +1322,6 @@ class ROIEncoder:
         log.info("Encrypted segment -> %s", enc_path.name)
         return enc_path
 
-    # Legacy API: encode from a pre-written video file path
 
     def encode_frame_sequence(
         self,

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/files_bp.py
-
 Segment list, storage stats, media serving, uploads and the hide/cleanup
 actions for the dashboard's metrics table.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).

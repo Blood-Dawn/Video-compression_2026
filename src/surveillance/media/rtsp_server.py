@@ -1,6 +1,4 @@
 """
-src/surveillance/media/rtsp_server.py
-
 Optional local RTSP server manager using MediaMTX (MIT-licensed).
 https://github.com/bluenviron/mediamtx
 
@@ -34,7 +32,6 @@ from typing import Callable
 
 from surveillance.media.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS
 
-# MediaMTX release config
 
 MEDIAMTX_VERSION = "1.9.3"
 _GITHUB_BASE = (
@@ -154,9 +151,6 @@ def _fetch_verified(url: str, dest: Path, expected_sha256: str,
         part.unlink(missing_ok=True)
 
 
-# Manager
-
-
 class UnsafeArchiveError(ValueError):
     """An archive member would land outside the extraction folder, or is a
     link or special file."""
@@ -246,7 +240,6 @@ class RtspServerManager:
         self._server_error: str | None = None
         self._downloading: bool = False
 
-    # paths
 
     @property
     def _exe_name(self) -> str:
@@ -303,7 +296,6 @@ class RtspServerManager:
     def binary_present(self) -> bool:
         return self.resolved_binary() is not None
 
-    # download
 
     def start_download(self, progress_cb: Callable[[str], None] | None = None) -> threading.Thread:
         """Start the download in a daemon thread.  Returns the thread."""
@@ -366,7 +358,6 @@ class RtspServerManager:
         if progress_cb:
             progress_cb("done")
 
-    # server lifecycle
 
     def start(self) -> None:
         """Start MediaMTX.  Raises RuntimeError if not ready or already running."""
@@ -418,7 +409,6 @@ class RtspServerManager:
             return False
         return running
 
-    # push
 
     def push(self, video_path: str, stream_name: str = DEFAULT_STREAM) -> None:
         """Loop video_path into the RTSP server via FFmpeg.
@@ -467,7 +457,6 @@ class RtspServerManager:
             self._push_source = None
             self._push_stream = None
 
-    # state snapshot
 
     def get_state(self) -> dict:
         """Return a JSON-serialisable snapshot of current manager state."""

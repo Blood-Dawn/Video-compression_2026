@@ -1,6 +1,4 @@
 """
-src/surveillance/storage/compressed_index.py
-
 "Already compressed" index for auto-compress (R3.1a).
 
 A small persistent JSON index, under the app-data dir, that answers "have we

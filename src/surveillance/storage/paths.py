@@ -1,6 +1,4 @@
 """
-src/surveillance/storage/paths.py
-
 Platform-aware file paths for SVCS.
 
 Why this exists:
@@ -60,9 +58,6 @@ _PDIRS = platformdirs.PlatformDirs(APP_NAME, APP_AUTHOR, roaming=False)
 # Repo root, used only for the one-shot dev-machine migration below.
 # The file lives in src/surveillance/storage/, so parents[3] is the repo root.
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-
-
-# Public helpers
 
 
 def data_dir() -> Path:

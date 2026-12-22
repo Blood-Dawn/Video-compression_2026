@@ -1054,11 +1054,12 @@ class _PipelineRun:
         mode = self.mode
         self.stats.reset()
 
-        # Mode 0 keeps one predictable CRF for the whole segment instead of
-        # switching to the heavier background CRF because the opening frame
-        # happened to have no detections. Modes 1-3 only open a segment on a
-        # frame that already has detections.
-        has_targets = True if mode == "mode0" else len(first_regions) > 0
+        # The CRF is fixed for the whole segment when it opens. Modes 0 and 2 keep
+        # every frame, so their segments open on whatever frame comes next, often
+        # an empty one; without this a quiet start would apply the heavier
+        # background CRF to the objects that appear later in the same segment.
+        # Modes 1 and 3 only open a segment on a frame that has detections.
+        has_targets = mode in ("mode0", "mode2") or len(first_regions) > 0
 
         # Use real YOLO labels if available, otherwise fall back to unknown
         obj_filter = self.obj_filter
@@ -1292,7 +1293,15 @@ class _PipelineRun:
         if not mode_decision.buffer_frame:
             # Modes 1 and 3: a frame with no activity is not part of any segment
             return True
-        return self._write_frame(frame, regions, region_labels)
+        was_open = self.segment_open
+        keep_going = self._write_frame(frame, regions, region_labels)
+        if self.segment_open and not was_open:
+            # The opening frame was classified before a segment existed to
+            # collect its stats, so count it now.
+            self.stats.observe_frame(frame, regions)
+            if self.obj_filter is not None and hasattr(self.obj_filter, "pose_confirmed_count"):
+                self.stats.pose_confirmed += self.obj_filter.pose_confirmed_count()
+        return keep_going
 
     def _write_frame(self, frame, regions, region_labels) -> bool:
         """Encode one kept frame, opening and closing segments as needed."""

@@ -115,8 +115,8 @@ irm https://raw.githubusercontent.com/Blood-Dawn/Video-compression_2026/main/ins
 ```
 
 The installer is not code signed yet, so first check the download against
-`SHA256SUMS.txt` on the release page (the one-line installer prints the hash
-for you to compare). Windows SmartScreen will then warn ("More info", then
+`SHA256SUMS.txt` on the release page (the one-line installer checks it against
+`SHA256SUMS.txt` itself and stops on a mismatch). Windows SmartScreen will then warn ("More info", then
 "Run anyway"). Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
 
 **Android.** Download `svcs-mobile-v3.4.0-showcase.apk` from the same release.

@@ -262,7 +262,7 @@ macOS build. More: [docs/testing/TESTING.md](docs/testing/TESTING.md).
 
 Some tests pin things you might want to move, so check before renaming:
 `tests/server/test_gui_state_reexports.py` pins the private names re-exported from
-`gui.app`, the route-registration tests list every Flask route, and the
+`surveillance.server.app`, the route-registration tests list every Flask route, and the
 release tests read `docs/RELEASE-CHECKLIST.md`, `docs/BLOCKERS.md` and
 `docs/releases/release-notes-v2.2.0-beta.md`, and `tests/repo/test_download_page.py`
 checks that the README keeps a `## Download` section with a release tag link. `installer/svcs.spec` has
@@ -363,10 +363,9 @@ Organization choices behind the layout, for reference: docs are indexed by
 reader need following [Diataxis](https://diataxis.fr/); the Android `ui/`
 package is split by feature, as Android's
 [app architecture guide](https://developer.android.com/topic/architecture/recommendations)
-recommends for modularity; the Python side keeps its existing flat `src/`
-package rather than a full [src layout](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/)
-migration, because the dual import paths are baked into the frozen build and
-many tests.
+recommends for modularity; the Python side is a [src layout](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/)
+package with a single import path, `surveillance.<area>`, shared by the source
+run, the tests and the frozen build.
 
 ## Where to read next
 

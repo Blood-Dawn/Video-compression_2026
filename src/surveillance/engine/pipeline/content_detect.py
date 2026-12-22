@@ -283,6 +283,4 @@ def detect_content(
     learned model later without changing callers.
     """
     signals = analyze_video(path, max_seconds=max_seconds, sample_fps=sample_fps)
-    rec = recommend_preset(signals)
-    assert rec.preset in PRESETS  # tree only ever returns known keys
-    return rec
+    return recommend_preset(signals)

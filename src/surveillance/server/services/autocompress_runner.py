@@ -70,12 +70,39 @@ _batch_token = 0
 
 # Live status, guarded by its own lock so /status never blocks the scan loop.
 _ac_lock = threading.Lock()
+_start_lock = threading.Lock()
 
 # Files some pass is compressing right now. The daemon and Scan Now can run
 # scan_once at the same time and both list the same clip before either writes
 # its .ingested sentinel, so each pass claims a file before encoding it.
 _in_flight: set[str] = set()
 _in_flight_lock = threading.Lock()
+
+
+# Files whose encode raised, as (resolved path, mtime_ns). A clip that cannot be
+# encoded (corrupt, unsupported codec) fails the same way every poll, so it is
+# skipped until it changes or the daemon restarts, instead of re-running and
+# re-notifying every few seconds.
+_failed: set[tuple[str, int]] = set()
+
+
+def _failed_key(path: Path) -> tuple[str, int]:
+    try:
+        return str(path.resolve()), path.stat().st_mtime_ns
+    except OSError:
+        return str(path), 0
+
+
+def _remember_failure(src, comp_dir, camera_id, before, stop_event) -> None:
+    """After a real encode failure (not a stop): drop partial outputs, skip the file."""
+    if stop_event is not None and stop_event.is_set():
+        return
+    for partial in _new_outputs(comp_dir, camera_id, before):
+        try:
+            partial.unlink()
+        except OSError:
+            pass
+    _failed.add(_failed_key(src))
 
 
 def _claim(path: Path) -> bool:
@@ -311,9 +338,9 @@ def _process_one(
             **encode_kwargs,
         )
     except Exception as exc:  # noqa: BLE001
-        # Leave the .processing marker so the next scan retries (crash-resume).
         log.error("Auto-compress failed for %s: %s", src.name, exc)
         _note_error(f"{src.name}: {exc}", errors, shared=True)
+        _remember_failure(src, comp_dir, camera_id, before, stop_event)
         return None
 
     # SEC-011: if the run was interrupted (daemon stop / shutdown), the output
@@ -523,7 +550,7 @@ def scan_once(
                 _publish(batch_done=batch_done)
                 continue
             try:
-                if wf._already_ingested(f):
+                if wf._already_ingested(f) or _failed_key(f) in _failed:
                     batch_done += 1
                     _publish(batch_done=batch_done)
                     continue
@@ -705,18 +732,21 @@ def start_autocompress(config: dict) -> bool:
     started here, on an explicit user toggle, never on app launch.
     """
     global _ac_thread, _ac_stop, _overlays
-    if is_running():
-        return False
-    _overlays = bool(config.get("overlays", True))
+    with _start_lock:
+        # Check and claim together: the Auto compress tab and Security cam can
+        # both start the daemon, and a lost handle could never be stopped.
+        if is_running():
+            return False
+        _overlays = bool(config.get("overlays", True))
 
-    _persist_config(config, enabled=True)
+        _persist_config(config, enabled=True)
 
-    _ac_stop = threading.Event()
-    _ac_thread = threading.Thread(
-        target=_run_autocompress_thread, args=(config, _ac_stop),
-        name="autocompress", daemon=True,
-    )
-    _ac_thread.start()
+        _ac_stop = threading.Event()
+        _ac_thread = threading.Thread(
+            target=_run_autocompress_thread, args=(config, _ac_stop),
+            name="autocompress", daemon=True,
+        )
+        _ac_thread.start()
     return True
 
 

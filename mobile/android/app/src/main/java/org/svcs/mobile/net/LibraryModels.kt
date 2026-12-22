@@ -2,6 +2,7 @@ package org.svcs.mobile.net
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.svcs.mobile.ui.humanBytes
 
 /**
  * Payload shapes for the read-only M2 surfaces.
@@ -9,6 +10,8 @@ import kotlinx.serialization.Serializable
  * Every field here is pinned server-side by tests/server/test_mobile_client_contract.py
  * and tests/server/test_library_cache.py. A rename on the server must fail in the
  * Python suite, not on a user's phone where it cannot be hot-fixed.
+ *
+ * Some fields have no reader in the app and exist for the contract test.
  *
  * All fields carry defaults and unknown keys are ignored, so a NEWER server can
  * add fields without breaking an installed app.
@@ -45,15 +48,7 @@ data class LibraryItem(
     val isCompressed: Boolean get() = kind == "compressed"
 
     /** "3.6 MB". Surveillance sizes span KB to GB, so pick the unit. */
-    fun humanSize(): String {
-        val b = size.toDouble()
-        return when {
-            b >= 1_073_741_824 -> String.format("%.2f GB", b / 1_073_741_824)
-            b >= 1_048_576 -> String.format("%.1f MB", b / 1_048_576)
-            b >= 1024 -> String.format("%.0f KB", b / 1024)
-            else -> "$size B"
-        }
-    }
+    fun humanSize(): String = humanBytes(size)
 
     /** Leaf name. The server sends a relative subpath for nested files. */
     fun displayName(): String = name.substringAfterLast('/')

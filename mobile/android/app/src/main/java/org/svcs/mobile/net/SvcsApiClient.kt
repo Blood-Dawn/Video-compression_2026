@@ -10,7 +10,8 @@ import okhttp3.OkHttpClient
  * implementation, talking to a real server over OkHttp; [FakeSvcsApi]
  * (test sources) is a scripted double for JVM unit tests.
  *
- * Default parameter values live here only. Kotlin does not allow an
+ * Default parameter values live here only (some newer methods also have
+ * default bodies, so a test double can leave them out). Kotlin does not allow an
  * overriding method to redeclare a default, so [SvcsApi] supplies every
  * argument explicitly; every real call site in the app already does the
  * same, so this changed no call-site behavior.

@@ -145,10 +145,10 @@ class LibraryViewModel(
     fun thumbUrl(item: LibraryItem): String? =
         api?.thumbUrl(item.path, _state.value.folderPath)
 
-    /** Range-enabled playback URL for the in-app player (M4). */
     /** The API client for dialogs that talk to the server directly. */
     fun apiClient(): SvcsApiClient? = api
 
+    /** Range-enabled playback URL for the in-app player (M4). */
     fun fileUrl(item: LibraryItem): String? =
         api?.fileUrl(item.path, _state.value.folderPath)
 

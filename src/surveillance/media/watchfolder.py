@@ -339,6 +339,15 @@ _given_up: set = set()
 _dry_run_seen: set = set()
 
 
+def _note_encode_failure(video_path: Path, key: str, exc: Exception) -> None:
+    """Count a failed encode and stop offering the file after too many."""
+    _encode_failures[key] = _encode_failures.get(key, 0) + 1
+    log.error(f"Failed to ingest {video_path.name}: {exc}")
+    if _encode_failures[key] >= _MAX_ENCODE_ATTEMPTS:
+        _given_up.add(key)
+        log.error(f"Giving up on {video_path.name} after {_MAX_ENCODE_ATTEMPTS} attempts")
+
+
 def _find_candidates(watch_dir: Path, recursive: bool, output_dir=None) -> list[Path]:
     """Supported video files under ``watch_dir`` that have no ``.ingested`` sentinel.
 
@@ -481,11 +490,7 @@ def scan_and_ingest(
             log.info(f"Done: {video_path.name}")
         except Exception as exc:
             # Leave the .processing marker in place so a later run logs a resume.
-            _encode_failures[key] = _encode_failures.get(key, 0) + 1
-            log.error(f"Failed to ingest {video_path.name}: {exc}")
-            if _encode_failures[key] >= _MAX_ENCODE_ATTEMPTS:
-                _given_up.add(key)
-                log.error(f"Giving up on {video_path.name} after {_MAX_ENCODE_ATTEMPTS} attempts")
+            _note_encode_failure(video_path, key, exc)
 
     return ingested_count
 

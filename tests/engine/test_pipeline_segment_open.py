@@ -1,7 +1,5 @@
 """Segment CRF choice and opening-frame stats (audit A01-001, A01-013)."""
 
-import numpy as np
-
 import surveillance.engine.pipeline.pipeline as pp
 from surveillance.engine.pipeline.pipeline import run_pipeline
 from tests.engine.test_pipeline_correctness_s01 import (

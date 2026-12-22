@@ -62,7 +62,8 @@ def test_phone_clip_with_a_person_raises_one_alert_and_one_push(tmp_path, state)
     rec = {"source": str(phone / "clip_001.mp4"), "output": str(out), "mode": "mode1", "when": 1795642817.0}
     alert = sa.maybe_alert(rec, phone)
     assert alert["title"] == "Person detected" and alert["labels"] == ["person"]
-    assert sent == [("Security cam: Person detected", "clip_001.mp4", "bust_in_silhouette")]
+    assert len(sent) == 1 and sent[0][0] == "Security cam: Person detected"
+    assert "clip_001" not in sent[0][1]
     rows = sa.recent_alerts()
     assert rows[0]["name"] == "clip_001.mp4" and rows[0]["thumb"].startswith("/api/library/thumb?path=")
     assert json.loads(f.read_text())[0]["output"] == str(out)

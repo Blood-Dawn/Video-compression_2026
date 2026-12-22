@@ -377,7 +377,14 @@ def api_start():
         _status["last_config"] = config
         _pipeline_runner._stop_event = new_stop
         _pipeline_runner._pipeline_thread = worker
-    worker.start()
+    try:
+        worker.start()
+    except RuntimeError as exc:
+        log.error("Could not start the pipeline thread: %s", exc)
+        with _state_lock:
+            _status["running"] = False
+            _status["error"] = "could not start the pipeline thread"
+        return jsonify({"error": "could not start the pipeline thread"}), 500
 
     return jsonify({"ok": True, "job_id": config["job_id"], "config": _public_config(config)})
 

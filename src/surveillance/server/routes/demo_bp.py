@@ -66,6 +66,10 @@ def api_demo():
 
     resolved_root = str(Path(output_root).resolve())
     with _demo_lock:
+        # Re-check and claim in one hold: two near-simultaneous POSTs can both
+        # pass the early check above.
+        if _demo_state["running"]:
+            return jsonify({"error": "Demo already running"}), 409
         _demo_state.update(running=True, modes=modes, result=None, error=None, status="queued",
                            last_output_root=resolved_root)
 
@@ -73,7 +77,13 @@ def api_demo():
     _save_gui_state()
 
     t = threading.Thread(target=_run_demo_thread, args=(config,), daemon=True, name="demo-worker")
-    t.start()
+    try:
+        t.start()
+    except RuntimeError as exc:
+        # No thread means nothing will ever clear the slot, so give it back.
+        with _demo_lock:
+            _demo_state.update(running=False, status="error", error=f"could not start: {exc}")
+        return jsonify({"error": "could not start the demo thread"}), 500
 
     return jsonify({"ok": True, "modes": modes})
 

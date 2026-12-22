@@ -88,6 +88,10 @@ object PinnedTls {
 /** What the dashboard's Pair QR code carries: svcs://pair?u=<url>&t=<token>[&fp=<hex>]. */
 data class PairingCode(val url: String, val token: String, val fingerprint: String?) {
     companion object {
+        private const val MAX_URL_CHARS = 2048
+        private const val MAX_TOKEN_CHARS = 512
+        private val HTTP_URL = Regex("^https?://", RegexOption.IGNORE_CASE)
+
         /** Null when [code] is not an SVCS pairing link, or its fingerprint is malformed. */
         fun parse(code: String): PairingCode? {
             val raw = code.trim()
@@ -102,6 +106,10 @@ data class PairingCode(val url: String, val token: String, val fingerprint: Stri
             }.toMap()
             val u = q["u"]?.takeIf { it.isNotBlank() } ?: return null
             val t = q["t"]?.takeIf { it.isNotBlank() } ?: return null
+            // A scanned code is untrusted input: an http(s) address of sane length and a
+            // printable token, nothing else.
+            if (u.length > MAX_URL_CHARS || !HTTP_URL.containsMatchIn(u)) return null
+            if (t.length > MAX_TOKEN_CHARS || t.any { it.isISOControl() }) return null
             val fp = PinnedTls.normalize(q["fp"])
             if (q["fp"] != null && fp == null) return null
             return PairingCode(u, t, fp)

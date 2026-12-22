@@ -107,4 +107,15 @@ class PinnedTlsTest {
         assertNull(PairingCode.parse("svcs://pair?t=tok"))                      // no address
         assertNull(PairingCode.parse("svcs://pair?u=http%3A%2F%2Fx&t=t&fp=abc")) // bad fingerprint
     }
+
+    @Test
+    fun pairingLinkWithAnUnsafeAddressOrTokenIsRejected() {
+        assertNull(PairingCode.parse("svcs://pair?u=file%3A%2F%2F%2Fetc%2Fpasswd&t=tok"))   // not http(s)
+        assertNull(PairingCode.parse("svcs://pair?u=ftp%3A%2F%2F10.0.0.2&t=tok"))
+        val longUrl = "http%3A%2F%2F10.0.0.2%2F" + "a".repeat(2100)
+        assertNull(PairingCode.parse("svcs://pair?u=$longUrl&t=tok"))                      // oversized
+        assertNull(PairingCode.parse("svcs://pair?u=http%3A%2F%2F10.0.0.2&t=a%0Ab"))        // control character
+        assertNull(PairingCode.parse("svcs://pair?u=http%3A%2F%2F10.0.0.2&t=" + "t".repeat(513)))
+        assertNotNull(PairingCode.parse("svcs://pair?u=HTTPS%3A%2F%2F10.0.0.2%3A5443&t=tok"))
+    }
 }

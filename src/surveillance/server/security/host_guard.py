@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 import socket
 from functools import lru_cache
 
@@ -33,14 +34,19 @@ from flask import Flask, Response, request
 ENV_ALLOWED_HOSTS = "SVCS_ALLOWED_HOSTS"
 
 
+_HOST_RE = re.compile(r"^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(:\d{1,5})?$")
+
+
 def _hostname_of(host_header: str) -> str:
-    """Strip the port (and IPv6 brackets) from a Host header value."""
-    h = (host_header or "").strip().lower()
-    if h.startswith("["):
-        return h[1:h.find("]")] if "]" in h else h
-    if h.count(":") == 1:
-        h = h.split(":", 1)[0]
-    return h.rstrip(".")
+    """The bare host of a Host header, or "" when the header is malformed.
+
+    Strict on purpose: userinfo, spaces or trailing text are refused rather
+    than guessed at, so an odd header never reads as an IP literal.
+    """
+    m = _HOST_RE.match((host_header or "").strip().lower())
+    if not m:
+        return ""
+    return m.group(1).strip("[]").rstrip(".")
 
 
 @lru_cache(maxsize=1)

@@ -43,9 +43,10 @@ def api_usage_stats():
 def api_usage_stats_consent():
     """Persist the user's opt-in/opt-out decision."""
     data = request.get_json(silent=True)
-    if not data or not isinstance(data, dict) or "consent" not in data:
+    if (not data or not isinstance(data, dict)
+            or not isinstance(data.get("consent"), bool)):
         return jsonify({"error": "Body must be a JSON object with a 'consent' boolean"}), 400
-    consent = bool(data.get("consent"))
+    consent = data["consent"]
     usage_stats.set_consent(consent)
     log.info("Usage stats consent set to %s", consent)
     return jsonify({"ok": True, "consent": consent, "enabled": usage_stats.is_enabled()})

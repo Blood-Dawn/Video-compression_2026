@@ -72,6 +72,24 @@ def _require_password_auth():
     return None
 
 
+_MAX_TTL_DAYS = 3650
+
+
+def _parse_ttl_days(raw):
+    """(days or None, error). Only an absent value means "never expires"."""
+    if raw is None or raw == "":
+        return None, None
+    if isinstance(raw, bool):
+        return None, "ttl_days must be a whole number of days"
+    try:
+        days = int(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None, "ttl_days must be a whole number of days"
+    if not 1 <= days <= _MAX_TTL_DAYS:
+        return None, f"ttl_days must be between 1 and {_MAX_TTL_DAYS}"
+    return days, None
+
+
 @tokens_bp.route("/api/auth/tokens", methods=["GET"])
 def api_list_tokens():
     """List paired devices. Returns metadata only, never hashes or secrets."""
@@ -99,13 +117,9 @@ def api_mint_token():
                      "Revoke an unused device first.",
         }), 409
 
-    ttl_raw = data.get("ttl_days")
-    ttl = None
-    if ttl_raw not in (None, "", False):
-        try:
-            ttl = max(0, int(ttl_raw))
-        except (TypeError, ValueError):
-            ttl = None
+    ttl, ttl_error = _parse_ttl_days(data.get("ttl_days"))
+    if ttl_error:
+        return jsonify({"error": ttl_error}), 400
 
     # An unreadable store is reported, not papered over: minting on a failed
     # read would delete every other paired device.

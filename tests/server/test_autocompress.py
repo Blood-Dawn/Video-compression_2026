@@ -185,6 +185,7 @@ def client(iso, monkeypatch):
     # real default output folder.
     from surveillance.server.routes import autocompress_bp as acbp
     monkeypatch.setattr(acbp, "_default_output_dir", lambda: str(iso / "out"))
+    monkeypatch.setattr(acbp, "allowed_media_roots", lambda: [iso])
     from surveillance.server.app import app
     return app.test_client()
 

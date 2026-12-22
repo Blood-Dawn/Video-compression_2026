@@ -12,6 +12,7 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - path-safety extraction).
 
 import ipaddress
 import os
+import socket
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -44,12 +45,7 @@ def _safe_output_dir(raw: str) -> Path:
     at OneDrive/Google Drive mounts. Instead we block path traversal tricks and
     require the directory to be absolute or resolvable.
     """
-    p = Path(raw).resolve()
-    # Block traversal sequences that survived resolution (should never happen after
-    # resolve(), but guard explicitly)
-    if ".." in p.parts:
-        raise ValueError(f"output_dir contains traversal: {raw!r}")
-    return p
+    return Path(raw).resolve()
 
 
 def _assert_within_output(file_path: str, output_dir: str) -> Path:
@@ -309,7 +305,6 @@ def _literal_ip(host: str):
     # 169.254.43518) all denote an address to a C resolver.
     if host and any(c.isdigit() for c in host) and all(c in "0123456789abcdefx." for c in host):
         try:
-            import socket
             return ipaddress.IPv4Address(socket.inet_aton(host))
         except (OSError, ValueError):
             return None
@@ -340,6 +335,9 @@ def is_safe_input_source(src) -> "tuple[bool, str]":
         return False, "empty input_source"
     if s.isdigit():                       # webcam index
         return True, ""
+    if s.startswith(("\\\\", "//")):
+        # A UNC path makes a Windows host reach out over SMB to a named machine.
+        return False, "network share paths are not allowed"
     parsed = urlparse(s)
     scheme = (parsed.scheme or "").lower()
     if len(scheme) <= 1:                   # "" (relative/abs path) or "c:" drive letter
@@ -351,4 +349,28 @@ def is_safe_input_source(src) -> "tuple[bool, str]":
     host = (parsed.hostname or "").lower().rstrip(".")   # trailing dot is the same name
     if host in _INPUT_BLOCKED_HOSTS:
         return False, "blocked internal host"
-    return _check_literal_ip(_literal_ip(host))
+    literal = _literal_ip(host)
+    if literal is None:
+        return _check_resolved_host(host)
+    return _check_literal_ip(literal)
+
+
+def _check_resolved_host(host: str) -> "tuple[bool, str]":
+    """Refuse a hostname whose DNS answer lands on a blocked or link-local address.
+
+    A name that does not resolve here is allowed: the camera may only be
+    reachable once the stream actually opens.
+    """
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (OSError, UnicodeError):
+        return True, ""
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except (ValueError, IndexError):
+            continue
+        ok, why = _check_literal_ip(ip)
+        if not ok:
+            return False, why
+    return True, ""

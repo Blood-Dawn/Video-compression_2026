@@ -10,17 +10,13 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """
 
 import re
-from pathlib import Path
 
 from flask import Blueprint, jsonify, request
 
-from surveillance.server.state import (_state_lock, _status)
 from surveillance.server.logging_setup import log
 from surveillance.server.services.rtsp import _rtsp_mgr
 from surveillance.server.security.auth import password_only
-
-# Repo root (.../src/surveillance/server/routes/<bp>_bp.py -> parents[4]).
-_ROOT = Path(__file__).resolve().parents[4]
+from surveillance.server.security.path_safety import allowed_media_roots, confine_to_allowed
 
 _STREAM_NAME_RE = re.compile(r"^[a-zA-Z0-9_\-]{1,64}$")
 
@@ -97,16 +93,11 @@ def api_rtsp_push():
     if not _STREAM_NAME_RE.match(stream_name):
         return jsonify({"error": "stream_name must be 1-64 alphanumeric/dash/underscore chars"}), 400
 
-    # video_path must sit under the output dir, data/, or outputs/.
-    with _state_lock:
-        cfg = _status.get("config", {})
-    output_dir = Path(cfg.get("output_dir", str(_ROOT / "outputs"))).resolve()
-    vp = Path(video_path).resolve()
-    data_dir = (_ROOT / "data").resolve()
-    allowed = [output_dir, data_dir, (_ROOT / "outputs").resolve()]
-    if not any(vp == r or r in vp.parents for r in allowed):
-        log.warning("api_rtsp_push: rejected video_path outside allowed roots: %s", vp)
-        return jsonify({"error": "video_path must be inside the output or data directory"}), 403
+    try:
+        vp = confine_to_allowed(video_path, allowed_media_roots())
+    except ValueError:
+        log.warning("api_rtsp_push: rejected video_path outside allowed roots")
+        return jsonify({"error": "video_path must be inside one of your media folders"}), 403
 
     if not vp.exists():
         return jsonify({"error": f"File not found: {vp.name}"}), 400
@@ -116,7 +107,8 @@ def api_rtsp_push():
     try:
         _rtsp_mgr.push(str(vp), stream_name)
     except Exception as exc:  # noqa: BLE001 - report any launch failure to the UI
-        return jsonify({"error": str(exc)}), 500
+        log.error("RTSP push failed: %s", exc, exc_info=True)
+        return jsonify({"error": "Could not start the push, see the server log"}), 500
 
     rtsp_url = f"rtsp://localhost:8554/{stream_name}"
     log.info("RTSP push started: %s -> %s", vp.name, rtsp_url)

@@ -125,17 +125,18 @@ CONDITIONS = {
 }
 
 
-def main():
-    np.random.seed(42)
+def _run_all() -> list:
     results = []
-    print("Running tuning experiments...\n")
     for condition_name, clip_fn in CONDITIONS.items():
         bg_frames, obj_frames = clip_fn()
         for params in MOG2_PARAM_SETS:
             results.append(run_experiment(condition_name, bg_frames, obj_frames, "MOG2", params))
         for params in KNN_PARAM_SETS:
             results.append(run_experiment(condition_name, bg_frames, obj_frames, "KNN", params))
+    return results
 
+
+def _print_table(results) -> None:
     print(f"{'Condition':<18} {'Method':<6} {'varThr':>6} {'hist':>5} {'CLAHE':>6} {'FP%':>7} {'FN%':>7} {'Pass?':>6}")
     print("-" * 75)
     for r in results:
@@ -145,24 +146,30 @@ def main():
         passed = "Y" if r.passes_acceptance() else "N"
         print(f"{r.condition:<18} {r.method:<6} {str(vt):>6} {str(hist):>5} {clahe:>6} {r.fp_rate*100:>6.2f}% {r.fn_rate*100:>6.2f}% {passed:>6}")
 
-    print("\n--- Best MOG2 config per condition ---")
+
+def _print_best(results, method: str, describe) -> None:
+    print(f"\n--- Best {method} config per condition ---")
     for cond in CONDITIONS:
-        cond_results = [r for r in results if r.condition == cond and r.method == "MOG2" and r.passes_acceptance()]
-        if cond_results:
-            best = min(cond_results, key=lambda r: r.fp_rate)
-            print(f"  {cond}: varThreshold={best.params.get('var_threshold')}, history={best.params.get('history')}, CLAHE={'Y' if best.params.get('use_clahe') else 'N'} -> FP={best.fp_rate*100:.2f}%, FN={best.fn_rate*100:.2f}%")
+        passing = [r for r in results
+                   if r.condition == cond and r.method == method and r.passes_acceptance()]
+        if passing:
+            best = min(passing, key=lambda r: r.fp_rate)
+            print(f"  {cond}: {describe(best)} -> FP={best.fp_rate*100:.2f}%, FN={best.fn_rate*100:.2f}%")
         else:
             print(f"  {cond}: No passing config found")
 
-    print("\n--- Best KNN config per condition ---")
-    for cond in CONDITIONS:
-        cond_results = [r for r in results if r.condition == cond and r.method == "KNN" and r.passes_acceptance()]
-        if cond_results:
-            best = min(cond_results, key=lambda r: r.fp_rate)
-            print(f"  {cond}: history={best.params.get('history')}, CLAHE={'Y' if best.params.get('use_clahe') or best.params.get('night_mode') else 'N'} -> FP={best.fp_rate*100:.2f}%, FN={best.fn_rate*100:.2f}%")
-        else:
-            print(f"  {cond}: No passing config found")
 
+def main():
+    np.random.seed(42)
+    print("Running tuning experiments...\n")
+    results = _run_all()
+    _print_table(results)
+    _print_best(results, "MOG2", lambda r: (
+        f"varThreshold={r.params.get('var_threshold')}, history={r.params.get('history')}, "
+        f"CLAHE={'Y' if r.params.get('use_clahe') else 'N'}"))
+    _print_best(results, "KNN", lambda r: (
+        f"history={r.params.get('history')}, "
+        f"CLAHE={'Y' if r.params.get('use_clahe') or r.params.get('night_mode') else 'N'}"))
     print("\nDone.")
     return results
 

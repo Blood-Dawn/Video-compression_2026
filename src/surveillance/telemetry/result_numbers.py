@@ -114,7 +114,7 @@ def plan_segments(duration_s: float | None) -> dict:
     recommended:  half of the video, rounded up to a multiple of 10 seconds. Shown as
                   a suggestion only. Under 20 seconds a half would break the 10 second
                   minimum, so the recommendation is the whole video.
-    presets:      fixed lengths that are shorter than the video, plus Half and Whole.
+    presets:      fixed lengths that are shorter than the video.
     """
     if duration_s is None or duration_s <= 0:
         presets = [{"label": fmt_length(s), "seconds": s} for s in LIVE_PRESETS_S]

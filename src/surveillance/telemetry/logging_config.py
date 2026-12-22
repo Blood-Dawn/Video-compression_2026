@@ -6,7 +6,7 @@ What this does:
     of thing a developer wants to skim while running ``python
     run_gui.py`` in a terminal.
   * File output: JSON Lines, one record per line. Goes to
-    ``<cache_dir>/logs/svcs-YYYYMMDD.log`` with daily rotation.
+    ``<cache_dir>/logs/svcs.log``, rotated daily into dated backups.
     Structured fields make this easy to grep, ship to Sentry / a SaaS
     log aggregator, or post-process with jq.
   * Stdlib ``logging`` everywhere. We deliberately do NOT pull in

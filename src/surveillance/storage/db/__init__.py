@@ -1,12 +1,6 @@
 """
 surveillance.storage.db  -  SQLite metadata index for encoded video segments.
 
-This package used to be a single 333-line ``utils/db.py``. The 2026-05-14
-audit flagged it as a code-smell because schema definition and query
-helpers had no clean boundary, making it hard to reason about which
-functions ran DDL vs. plain reads. The split is purely structural - no
-behavior change.
-
 Layout::
 
     surveillance/storage/db/
@@ -22,9 +16,9 @@ visible::
     from surveillance.storage.db.schema import initialize_database
     from surveillance.storage.db.queries import insert_segment, query_recent_targets
 
-Design notes (preserved from the original module):
+Design notes:
   - All functions accept an explicit ``db_path`` argument so tests can
-    use in-memory or tmp databases without touching the real metadata.db.
+    use temporary databases without touching the real metadata.db.
   - WAL journal mode is enabled on every connection for concurrent-read
     safety (multiple cameras, query tools running alongside the pipeline).
   - An index on (camera_id, timestamp) makes query_recent_targets

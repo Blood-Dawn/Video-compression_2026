@@ -2,7 +2,9 @@
 Cloud-sync root detection and default-output-dir resolution, extracted from
 surveillance/server/app.py (TASK 1.2).
 
-Priority for cloud roots: school OneDrive -> personal OneDrive -> Google Drive
+Cloud roots are only detected so they can be offered; output goes to a local
+folder unless the user opts in. Priority among cloud roots: school OneDrive
+-> personal OneDrive -> Google Drive
 -> local outputs/. OneDrive / Google Drive for Desktop sync a local folder
 automatically, so no cloud API credentials are needed - we just locate the
 local mount via the registry (Windows) or well-known home paths.

@@ -11,8 +11,12 @@ Metrics:
   - Foreground pixel coverage ratio (what fraction of pixels were "kept")
 """
 
+import json
 import os
+import shutil
 import sqlite3
+import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Callable, TypeVar
@@ -66,7 +70,7 @@ def compute_vmaf(reference_path: str, distorted_path: str,
                  model: str = "") -> "float | None":
     """VMAF (0-100, higher is better) between a reference and a distorted clip.
 
-    R4 Phase 2 (docs/RESEARCH-COMPRESSION.md finding 6): offline A/B validation
+    Offline A/B validation
     of encoder-setting changes. NTIA/ITS found VMAF responds only to
     compression-chain artifacts even when the reference itself is an impaired
     camera source, so it is valid for surveillance encodes. Shells out to the
@@ -78,11 +82,6 @@ def compute_vmaf(reference_path: str, distorted_path: str,
     should have the same resolution and frame count; libvmaf pairs frames in
     order.
     """
-    import json
-    import shutil
-    import subprocess
-    import tempfile
-
     from surveillance.media.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS
 
     ref = Path(reference_path).resolve()

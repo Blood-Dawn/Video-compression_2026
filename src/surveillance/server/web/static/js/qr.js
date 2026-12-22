@@ -73,10 +73,7 @@
 
   // Bits
   function utf8Bytes(text) {
-    var s = unescape(encodeURIComponent(text));
-    var out = [];
-    for (var i = 0; i < s.length; i++) out.push(s.charCodeAt(i));
-    return out;
+    return Array.from(new TextEncoder().encode(String(text)));
   }
 
   function appendBits(bits, val, len) {

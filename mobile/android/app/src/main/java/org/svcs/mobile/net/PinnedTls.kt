@@ -1,7 +1,6 @@
 package org.svcs.mobile.net
 
 import okhttp3.OkHttpClient
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -9,6 +8,7 @@ import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
+import org.svcs.mobile.data.sha256Hex
 
 /**
  * HTTPS to a server that has a self-signed certificate, safely.
@@ -35,8 +35,7 @@ object PinnedTls {
     }
 
     fun fingerprintOf(cert: X509Certificate): String =
-        MessageDigest.getInstance("SHA-256").digest(cert.encoded)
-            .joinToString("") { "%02x".format(it) }
+        sha256Hex(cert.encoded)
 
     const val PIN_MISMATCH_DETAIL = "server certificate does not match the pinned fingerprint"
 

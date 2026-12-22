@@ -2,7 +2,6 @@ package org.svcs.mobile.update
 
 import java.io.File
 import java.net.URI
-import java.security.MessageDigest
 
 /**
  * The checks that stand between a GitHub release and the package installer.
@@ -67,21 +66,7 @@ object UpdateSafety {
         installedCurrent.isNotEmpty() && apkSigners.isNotEmpty() &&
             apkSigners.containsAll(installedCurrent)
 
-    fun sha256Hex(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                digest.update(buf, 0, n)
-            }
-        }
-        return hex(digest.digest())
-    }
+    fun sha256Hex(file: File): String = org.svcs.mobile.data.sha256Hex(file)
 
-    fun sha256Hex(bytes: ByteArray): String =
-        hex(MessageDigest.getInstance("SHA-256").digest(bytes))
-
-    private fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
+    fun sha256Hex(bytes: ByteArray): String = org.svcs.mobile.data.sha256Hex(bytes)
 }

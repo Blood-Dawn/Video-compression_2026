@@ -1,5 +1,7 @@
 package org.svcs.mobile.ui.server.library
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,10 +18,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
@@ -40,6 +47,7 @@ import org.svcs.mobile.net.LibraryItem
 import org.svcs.mobile.net.isPlayable
 import org.svcs.mobile.ui.theme.SvcsAmber
 import org.svcs.mobile.ui.theme.SvcsBorder
+import org.svcs.mobile.ui.theme.SvcsBorderCtl
 import org.svcs.mobile.ui.theme.SvcsGreen
 import org.svcs.mobile.ui.theme.SvcsRed
 import org.svcs.mobile.ui.theme.SvcsSurface2
@@ -66,7 +74,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 fun LibraryScreen(vm: LibraryViewModel) {
     val state by vm.state.collectAsState()
     val gridState = rememberLazyGridState()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
 
     // M4: tap-to-play. Local state rather than a nav library on purpose; the
     // player is the only pushed screen the app has.
@@ -109,11 +117,11 @@ fun LibraryScreen(vm: LibraryViewModel) {
     // compression tool: codec, resolution, fps, duration, size, and where a
     // compressed clip came from.
     state.metaFor?.let { item ->
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = vm::dismissMeta,
             confirmButton = {},
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = vm::dismissMeta) {
+                TextButton(onClick = vm::dismissMeta) {
                     Text("CLOSE")
                 }
             },
@@ -198,7 +206,7 @@ fun LibraryScreen(vm: LibraryViewModel) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(top = 6.dp)
-                .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                .horizontalScroll(rememberScrollState()),
         ) {
             KindChip("ALL", state.kind == "all") { vm.setKind("all") }
             KindChip("ORIGINALS", state.kind == "original") { vm.setKind("original") }
@@ -207,8 +215,8 @@ fun LibraryScreen(vm: LibraryViewModel) {
             KindChip("ENCRYPTED", false) { showEncrypted = true }
             KindChip("REFRESH", false) { vm.refresh() }
             // R6 Track B: pick a gallery video, upload resumably, compress.
-            val picker = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+            val picker = rememberLauncherForActivityResult(
+                ActivityResultContracts.GetContent(),
             ) { uri -> if (uri != null) vm.uploadFromPhone(context.contentResolver, uri) }
             KindChip("UPLOAD", false) { picker.launch("video/*") }
         }
@@ -283,11 +291,11 @@ private fun CompressModeDialog(
         Triple("mode3", "MODE 3 - OBJECT ONLY",
             "Records only the detected objects. AV1, smallest file size."),
     )
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {},
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("CANCEL") }
+            TextButton(onClick = onDismiss) { Text("CANCEL") }
         },
         title = { Text("Compress on server", style = MaterialTheme.typography.titleMedium) },
         text = {
@@ -331,9 +339,9 @@ private fun KindChip(label: String, selected: Boolean, onClick: () -> Unit) {
         style = MaterialTheme.typography.labelSmall,
         color = if (selected) SvcsAmber else SvcsTextDim,
         modifier = Modifier
-            .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .minimumInteractiveComponentSize()
-            .border(1.dp, if (selected) SvcsAmber else org.svcs.mobile.ui.theme.SvcsBorderCtl, RoundedCornerShape(2.dp))
+            .border(1.dp, if (selected) SvcsAmber else SvcsBorderCtl, RoundedCornerShape(2.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp),
     )
 }
@@ -356,7 +364,7 @@ private fun ClipTile(
             .fillMaxWidth()
             .border(1.dp, SvcsBorder, RoundedCornerShape(2.dp))
             .background(SvcsSurface2)
-            .clickable(enabled = playable, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Play video", onClick = onPlay),
+            .clickable(enabled = playable, role = Role.Button, onClickLabel = "Play video", onClick = onPlay),
     ) {
         Box(
             Modifier
@@ -368,7 +376,7 @@ private fun ClipTile(
             if (thumbUrl != null) {
                 AsyncImage(
                     imageLoader = imageLoader,
-                    model = ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current)
+                    model = ImageRequest.Builder(LocalContext.current)
                         .data(thumbUrl)
                         // Memory only. See the class note: these are frames of
                         // real people and must not be written to phone storage.
@@ -407,7 +415,7 @@ private fun ClipTile(
                 if (playable) {
                     Text("PLAY", style = MaterialTheme.typography.labelSmall,
                         color = SvcsAmber,
-                        modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onPlay)
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onPlay)
                             .minimumInteractiveComponentSize()
                             .padding(top = 6.dp))
                 }
@@ -419,13 +427,13 @@ private fun ClipTile(
                     Text("COMPRESS", style = MaterialTheme.typography.labelSmall,
                         color = if (compressEnabled) SvcsGreen else SvcsTextDim,
                         modifier = Modifier.clickable(enabled = compressEnabled,
-                            role = androidx.compose.ui.semantics.Role.Button,
+                            role = Role.Button,
                             onClick = onCompress).minimumInteractiveComponentSize().padding(top = 6.dp))
                 }
                 // 0.8.0: per-video metrics (codec, resolution, fps, duration).
                 Text("INFO", style = MaterialTheme.typography.labelSmall,
                     color = SvcsTextDim,
-                    modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onInfo)
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onInfo)
                         .minimumInteractiveComponentSize()
                         .padding(top = 6.dp))
             }

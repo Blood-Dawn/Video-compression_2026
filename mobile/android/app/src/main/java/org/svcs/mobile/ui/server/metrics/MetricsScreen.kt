@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import org.svcs.mobile.ui.components.StatTile
 import org.svcs.mobile.ui.theme.SvcsAmber
 import org.svcs.mobile.ui.theme.SvcsBorder
 import org.svcs.mobile.ui.theme.SvcsGreen
@@ -64,27 +65,27 @@ fun MetricsScreen(vm: MetricsViewModel) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("CPU", s.cpuPct?.let { "${it.toInt()}%" } ?: "n/a", Modifier.weight(1f))
-            Stat("RAM", s.ramPct?.let { "${it.toInt()}%" } ?: "n/a", Modifier.weight(1f))
+            StatTile("CPU", s.cpuPct?.let { "${it.toInt()}%" } ?: "n/a", Modifier.weight(1f))
+            StatTile("RAM", s.ramPct?.let { "${it.toInt()}%" } ?: "n/a", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("BATTERY",
+            StatTile("BATTERY",
                 s.batteryPct?.let { "${it.toInt()}%" } ?: "on mains",
                 Modifier.weight(1f))
-            Stat("PIPELINE", if (s.running) "RUNNING" else "IDLE", Modifier.weight(1f),
+            StatTile("PIPELINE", if (s.running) "RUNNING" else "IDLE", Modifier.weight(1f),
                 accent = if (s.running) SvcsGreen else SvcsTextDim)
         }
 
         Text("STORED FOOTAGE", style = MaterialTheme.typography.labelSmall,
             color = SvcsAmber, modifier = Modifier.padding(top = 10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("TOTAL", s.storageHuman ?: "n/a", Modifier.weight(1f))
-            Stat("SEGMENTS", s.segments?.toString() ?: "n/a", Modifier.weight(1f))
+            StatTile("TOTAL", s.storageHuman ?: "n/a", Modifier.weight(1f))
+            StatTile("SEGMENTS", s.segments?.toString() ?: "n/a", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("HOURS", s.hours?.let { String.format("%.1f", it) } ?: "n/a",
+            StatTile("HOURS", s.hours?.let { String.format("%.1f", it) } ?: "n/a",
                 Modifier.weight(1f))
-            Stat("WITH TARGETS", s.withTargets?.toString() ?: "n/a", Modifier.weight(1f))
+            StatTile("WITH TARGETS", s.withTargets?.toString() ?: "n/a", Modifier.weight(1f))
         }
 
         // Say why the mockup's watts tile is missing, so the gap reads as a
@@ -96,23 +97,5 @@ fun MetricsScreen(vm: MetricsViewModel) {
             color = SvcsTextDim,
             modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
         )
-    }
-}
-
-@Composable
-private fun Stat(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    accent: androidx.compose.ui.graphics.Color = SvcsAmber,
-) {
-    Column(
-        modifier
-            .border(1.dp, SvcsBorder, RoundedCornerShape(2.dp))
-            .background(SvcsSurface2)
-            .padding(12.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = SvcsTextDim)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = accent)
     }
 }

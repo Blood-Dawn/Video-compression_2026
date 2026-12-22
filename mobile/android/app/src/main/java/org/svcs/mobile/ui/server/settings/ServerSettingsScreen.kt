@@ -1,5 +1,10 @@
 package org.svcs.mobile.ui.server.settings
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import org.svcs.mobile.BuildConfig
 import org.svcs.mobile.compress.EncoderCapabilities
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,8 +35,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.svcs.mobile.net.Capabilities
+import org.svcs.mobile.ui.components.SvcsPanel
 import org.svcs.mobile.ui.theme.SvcsGreen
 import org.svcs.mobile.ui.theme.SvcsRed
+import org.svcs.mobile.ui.theme.SvcsTeal
 import org.svcs.mobile.ui.theme.SvcsTextDim
 import org.svcs.mobile.ui.theme.SvcsYellow
 import androidx.compose.ui.platform.LocalContext
@@ -104,12 +111,12 @@ fun ServerSettingsScreen(
             // Since 1.0.0-beta most people never pair a server, and this tab
             // used to open straight onto SERVER ADDRESS / ACCESS TOKEN with no
             // word on why. Say what it's for, and that it's optional.
-            org.svcs.mobile.ui.components.SvcsPanel(
+            SvcsPanel(
                 modifier = Modifier.fillMaxWidth(),
-                accent = org.svcs.mobile.ui.theme.SvcsTeal,
+                accent = SvcsTeal,
                 contentPadding = 12.dp,
             ) {
-                Text("SERVER MODE - OPTIONAL", style = MaterialTheme.typography.labelSmall, color = org.svcs.mobile.ui.theme.SvcsTeal)
+                Text("SERVER MODE - OPTIONAL", style = MaterialTheme.typography.labelSmall, color = SvcsTeal)
                 Text(
                     "Compressing needs none of this. Pair with an SVCS desktop server only " +
                         "if you have one, to also browse its library, watch live cameras and " +
@@ -372,7 +379,7 @@ fun ServerSettingsScreen(
                             checked = state.pushOnEvents,
                             onToggle = vm::togglePushOnEvents,
                         )
-                        androidx.compose.foundation.layout.Row(
+                        Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -413,10 +420,10 @@ fun ServerSettingsScreen(
             // About panel that also carries the licenses the app ships under
             // and bundles (fonts, detection model), which F-Droid reviewers
             // and the OFL/AGPL terms both expect to be findable in the app.
-            org.svcs.mobile.ui.components.SvcsPanel(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SvcsPanel(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
                 Text("ABOUT", style = MaterialTheme.typography.labelSmall, color = SvcsTextDim)
                 Text(
-                    "SVCS Mobile app " + org.svcs.mobile.BuildConfig.VERSION_NAME,
+                    "SVCS Mobile app " + BuildConfig.VERSION_NAME,
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
@@ -442,13 +449,13 @@ fun ServerSettingsScreen(
             // Phase 2: whether this phone's encoders can do region-of-interest
             // encoding (Android 15 FEATURE_Roi). It decides which Smart
             // Compress strategy a job gets, so it is worth being able to see.
-            val encoderLines by androidx.compose.runtime.produceState(initialValue = emptyList<String>()) {
+            val encoderLines by produceState(initialValue = emptyList<String>()) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     EncoderCapabilities.summary(EncoderCapabilities.all())
                 }
             }
             if (encoderLines.isNotEmpty()) {
-                org.svcs.mobile.ui.components.SvcsPanel(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                SvcsPanel(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
                     Text("THIS PHONE'S ENCODERS", style = MaterialTheme.typography.labelSmall, color = SvcsTextDim)
                     encoderLines.forEach { line ->
                         Text(line, style = MaterialTheme.typography.bodySmall, color = SvcsTextDim)
@@ -472,8 +479,8 @@ private fun SettingSwitchRow(
 ) {
     // The whole row is the switch, so TalkBack reads the title with the state
     // and the touch target is the full row, not just the thumb.
-    androidx.compose.foundation.layout.Row(
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -486,7 +493,7 @@ private fun SettingSwitchRow(
                     color = SvcsTextDim)
             }
         }
-        androidx.compose.material3.Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

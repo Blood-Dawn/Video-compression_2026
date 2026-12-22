@@ -5,7 +5,7 @@ Serves the dashboard page.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """
 
-from flask import Blueprint, render_template
+from flask import Blueprint, current_app, render_template
 
 from surveillance.server.edition import get_edition, server_features_enabled, edition_label
 
@@ -17,7 +17,7 @@ def index():
     # The field (offline) build hides the server-making surfaces (TOOLS tab:
     # RTSP server + HLS); the template and JS gate on these. Resolved once:
     # get_edition() can probe up to three edition.txt files.
-    edition = get_edition()
+    edition = current_app.config.get("SVCS_RESOLVED_EDITION") or get_edition()
     return render_template(
         "index.html",
         edition=edition,

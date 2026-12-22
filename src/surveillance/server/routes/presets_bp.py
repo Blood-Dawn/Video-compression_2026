@@ -115,7 +115,7 @@ def api_config_import():
     def _number(cast, key, default, lo=None, hi=None):
         try:
             v = cast(data[key])
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             return default
         if lo is not None:
             v = max(lo, v)

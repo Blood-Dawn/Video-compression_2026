@@ -70,6 +70,11 @@ except ImportError:  # pragma: no cover
     _CRYPTO_AVAILABLE = False
 
 
+def is_available() -> bool:
+    """True when the ``cryptography`` package imported, so callers can report a missing install."""
+    return _CRYPTO_AVAILABLE
+
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------

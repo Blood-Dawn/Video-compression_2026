@@ -324,7 +324,7 @@ fun ServerSettingsScreen(
                                 "crossing, the server posts to an ntfy topic " +
                                 "you host, and the ntfy app on this phone " +
                                 "wakes up for it. Setup is in " +
-                                "docs/PUSH-NOTIFICATIONS.md.",
+                                "docs/architecture/PUSH-NOTIFICATIONS.md.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = SvcsTextDim,
                         )

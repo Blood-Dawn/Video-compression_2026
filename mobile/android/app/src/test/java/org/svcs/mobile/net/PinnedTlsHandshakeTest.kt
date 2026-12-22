@@ -13,6 +13,7 @@ import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -79,6 +80,18 @@ class PinnedTlsHandshakeTest {
         assertThrows(SSLHandshakeException::class.java) {
             get(PinnedTls.fingerprintOf(certOf("good")), port)
         }
+    }
+
+    @Test
+    fun aMismatchIsRecognisedAsAPinMismatchAndMapsToARepair() {
+        val port = serve("other")
+        val e = assertThrows(SSLHandshakeException::class.java) {
+            get(PinnedTls.fingerprintOf(certOf("good")), port)
+        }
+        assertTrue(PinnedTls.isPinMismatch(e))
+        val problem = org.svcs.mobile.ui.serverProblemFor(
+            ProbeResult.Unreachable(PinnedTls.PIN_MISMATCH_DETAIL))!!
+        assertTrue(problem.needsRepair)
     }
 
     @Test

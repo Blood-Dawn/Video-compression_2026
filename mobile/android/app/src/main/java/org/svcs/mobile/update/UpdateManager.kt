@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -37,7 +38,7 @@ data class UpdateState(
 
 /**
  * Fall 3.18: the mobile half of the auto-update pipeline, mirroring the
- * desktop's gui.services.update_manager - check, then a SEPARATE explicit
+ * desktop's surveillance.server.services.update_manager - check, then a SEPARATE explicit
  * download step, then a SEPARATE explicit install step, with the download
  * never trusted until its SHA256 matches the release's own SHA256SUMS.txt.
  * Same reasoning as the 2026-09-24 dishonesty audit: a feature that could
@@ -74,7 +75,7 @@ class UpdateManager(context: Context) {
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     private fun update(block: (UpdateState) -> UpdateState) {
-        _state.value = block(_state.value)
+        _state.update(block)
     }
 
     /** Fall 3.17-equivalent: check only, never downloads. Safe to call from
@@ -82,7 +83,8 @@ class UpdateManager(context: Context) {
     suspend fun checkForUpdate(): UpdateChecker.UpdateCheckResult {
         update { it.copy(phase = UpdatePhase.CHECKING, error = null) }
         val result = withContext(Dispatchers.IO) {
-            UpdateChecker.checkForUpdate(client, BuildConfig.VERSION_NAME)
+            UpdateChecker.checkForUpdate(
+                client, BuildConfig.VERSION_NAME, Build.SUPPORTED_ABIS.toList())
         }
         update {
             it.copy(
@@ -339,7 +341,17 @@ class UpdateManager(context: Context) {
             } catch (e: IllegalArgumentException) {
                 null
             }
-            return installer == "org.fdroid.fdroid"
+            return isStoreManagedInstaller(installer)
         }
+
+        private val STORE_INSTALLERS = setOf(
+            "org.fdroid.fdroid",
+            "org.fdroid.basic",
+            "com.machiav3lli.fdroid",
+            "com.looker.droidify",
+        )
+
+        /** True for F-Droid and its clients, which own updates for what they install. */
+        fun isStoreManagedInstaller(installer: String?): Boolean = installer in STORE_INSTALLERS
     }
 }

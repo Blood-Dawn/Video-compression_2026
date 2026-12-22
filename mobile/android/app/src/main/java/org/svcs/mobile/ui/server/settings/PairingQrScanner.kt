@@ -122,7 +122,11 @@ private fun CameraQrPreview(onResult: (String) -> Unit) {
     DisposableEffect(lifecycleOwner) {
         val providerFuture = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        // The provider future cannot be cancelled; a dismiss before it
+        // completes must stop the listener from binding the camera later.
+        var disposed = false
         providerFuture.addListener({
+            if (disposed) return@addListener
             val p = runCatching { providerFuture.get() }.getOrNull() ?: return@addListener
             provider = p
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
@@ -148,6 +152,7 @@ private fun CameraQrPreview(onResult: (String) -> Unit) {
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
+            disposed = true
             runCatching { provider?.unbindAll() }
             executor.shutdown()
         }

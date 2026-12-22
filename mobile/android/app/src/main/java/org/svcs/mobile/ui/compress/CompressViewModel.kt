@@ -147,7 +147,7 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
      * while the user is still typing a decimal.
      */
     fun setCustomSizeText(text: String) {
-        val mb = text.toDoubleOrNull()
+        val mb = parseMegabytes(text)
         _state.update {
             it.copy(
                 customSizeText = text,
@@ -423,3 +423,7 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
 internal fun pickTrackedWork(infos: List<WorkInfo>, trackedId: UUID?): WorkInfo? =
     infos.firstOrNull { !it.state.isFinished }
         ?: trackedId?.let { id -> infos.firstOrNull { it.id == id } }
+
+/** Locale keyboards type "8,5"; null for anything that is not a finite positive number. */
+internal fun parseMegabytes(text: String): Double? =
+    text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }

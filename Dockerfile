@@ -100,5 +100,7 @@ EXPOSE 5000
 # Auth: provide SVCS_DASHBOARD_USER / SVCS_DASHBOARD_PASSWORD at runtime (see
 # docker-compose.yml), or append --no-auth to override on a trusted network.
 # --no-sync skips the first-run extras auto-install (already provisioned).
+# --http-on-network: the container's port mapping reaches plain HTTP on 5000, so
+# it must listen on every interface inside the container.
 CMD ["uv", "run", "--no-sync", "python", "run_gui.py", \
-     "--host", "0.0.0.0", "--no-browser", "--no-sync"]
+     "--host", "0.0.0.0", "--http-on-network", "--no-browser", "--no-sync"]

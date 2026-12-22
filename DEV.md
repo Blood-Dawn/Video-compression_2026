@@ -138,6 +138,11 @@ uv run python -m surveillance.engine.pipeline.pipeline --help   # the pipeline w
 
 Binding to anything other than localhost requires a dashboard login
 (`--username/--password` or `SVCS_DASHBOARD_USER`/`SVCS_DASHBOARD_PASSWORD`).
+Since 2026-12-15 a network bind keeps plain HTTP (port 5000) on 127.0.0.1 and
+serves the network over HTTPS only (port 5443, self-signed, the certificate
+the phone pins), so the Basic Auth password never crosses the network in
+cleartext. `--http-on-network` or `SVCS_HTTP_ON_NETWORK=1` restores plain HTTP
+on `--host`; the Docker image uses it because its port mapping targets 5000.
 To reach a server from outside your network, use a VPN such as WireGuard or
 Tailscale. Do not port-forward and do not use a public tunnel such as ngrok:
 the dashboard is plain HTTP serving footage of real people.

@@ -96,15 +96,17 @@ def _generate(cert_path: Path, key_path: Path) -> None:
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
         .sign(key, hashes.SHA256())
     )
-    from surveillance.server.security.secret_key import _replace_atomically
-    # Created 0600 from the first byte, then moved into place, so the
-    # unencrypted key is never readable by other local users.
-    _replace_atomically(Path(key_path), key.private_bytes(
+    from surveillance.server.security.secret_key import replace_atomically
+    # Certificate first, key last: a crash in between leaves a pair that does
+    # not match, which _usable detects and regenerates. Each file is created
+    # 0600 from the first byte and moved into place, so the unencrypted key is
+    # never readable by other local users.
+    replace_atomically(Path(cert_path), cert.public_bytes(serialization.Encoding.PEM))
+    replace_atomically(Path(key_path), key.private_bytes(
         serialization.Encoding.PEM,
         serialization.PrivateFormat.PKCS8,
         serialization.NoEncryption(),
     ))
-    cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
 
 
 def fingerprint_of(cert_path: Path) -> str:
@@ -122,7 +124,13 @@ def _usable(cert_path: Path, key_path: Path) -> bool:
         return False
     try:
         from cryptography import x509
+        from cryptography.hazmat.primitives import serialization
         cert = x509.load_pem_x509_certificate(cert_path.read_bytes())
+        key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
+        spki = serialization.PublicFormat.SubjectPublicKeyInfo
+        if (key.public_key().public_bytes(serialization.Encoding.DER, spki)
+                != cert.public_key().public_bytes(serialization.Encoding.DER, spki)):
+            return False
         left = cert.not_valid_after_utc - datetime.datetime.now(datetime.timezone.utc)
         return left > datetime.timedelta(days=_RENEW_BEFORE_DAYS)
     except Exception:  # noqa: BLE001 - unreadable means regenerate

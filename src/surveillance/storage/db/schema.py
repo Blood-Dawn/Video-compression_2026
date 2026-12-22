@@ -131,4 +131,3 @@ def initialize_database(db_path: str | Path = DB_NAME) -> None:
             CREATE INDEX IF NOT EXISTS idx_cam_time
             ON segments(camera_id, timestamp)
         """)
-        conn.commit()

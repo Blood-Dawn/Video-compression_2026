@@ -104,7 +104,6 @@ def insert_segment(
                 detection_times,
             ),
         )
-        conn.commit()
 
 
 def query_recent_targets(

@@ -13,6 +13,7 @@ Author: Bloodawn (KheivenD), 2026-06-03 (FIX 1).
 """
 
 import sys
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -187,7 +188,7 @@ class TestUpdateCheck:
 
         payload = _releases_payload(_release("v999.0.0"))
         monkeypatch.setattr(
-            setup_bp.urllib.request, "urlopen",
+            urllib.request, "urlopen",
             lambda req, timeout=5: _FakeHTTPResponse(payload),
         )
         r = client.get("/api/setup/update_check")
@@ -204,7 +205,7 @@ class TestUpdateCheck:
 
         payload = _releases_payload(_release("v0.0.1"))
         monkeypatch.setattr(
-            setup_bp.urllib.request, "urlopen",
+            urllib.request, "urlopen",
             lambda req, timeout=5: _FakeHTTPResponse(payload),
         )
         body = client.get("/api/setup/update_check").get_json()
@@ -217,7 +218,7 @@ class TestUpdateCheck:
 
         payload = _releases_payload(_release("mobile-v999.0.0"))
         monkeypatch.setattr(
-            setup_bp.urllib.request, "urlopen",
+            urllib.request, "urlopen",
             lambda req, timeout=5: _FakeHTTPResponse(payload),
         )
         body = client.get("/api/setup/update_check").get_json()
@@ -235,7 +236,7 @@ class TestUpdateCheck:
                                "browser_download_url": "https://example.invalid/a.apk"}]
         payload = _releases_payload(apk_only, _release("v0.0.1"))
         monkeypatch.setattr(
-            setup_bp.urllib.request, "urlopen",
+            urllib.request, "urlopen",
             lambda req, timeout=5: _FakeHTTPResponse(payload),
         )
         body = client.get("/api/setup/update_check").get_json()
@@ -247,7 +248,7 @@ class TestUpdateCheck:
 
         payload = _releases_payload(_release("v999.0.0", draft=True))
         monkeypatch.setattr(
-            setup_bp.urllib.request, "urlopen",
+            urllib.request, "urlopen",
             lambda req, timeout=5: _FakeHTTPResponse(payload),
         )
         body = client.get("/api/setup/update_check").get_json()
@@ -260,7 +261,7 @@ class TestUpdateCheck:
             _release("v2.0.0-beta"), _release("v999.0.0"), _release("v0.5.0"),
         )
         monkeypatch.setattr(
-            setup_bp.urllib.request, "urlopen",
+            urllib.request, "urlopen",
             lambda req, timeout=5: _FakeHTTPResponse(payload),
         )
         body = client.get("/api/setup/update_check").get_json()
@@ -274,7 +275,7 @@ class TestUpdateCheck:
         def _boom(req, timeout=5):
             raise urllib.error.URLError("no network")
 
-        monkeypatch.setattr(setup_bp.urllib.request, "urlopen", _boom)
+        monkeypatch.setattr(urllib.request, "urlopen", _boom)
         r = client.get("/api/setup/update_check")
         body = r.get_json()
         assert r.status_code == 200
@@ -285,7 +286,7 @@ class TestUpdateCheck:
         import surveillance.server.routes.setup_bp as setup_bp
 
         monkeypatch.setattr(
-            setup_bp.urllib.request, "urlopen",
+            urllib.request, "urlopen",
             lambda req, timeout=5: _FakeHTTPResponse(b"not json"),
         )
         r = client.get("/api/setup/update_check")
@@ -297,7 +298,7 @@ class TestUpdateCheck:
 
         payload = _releases_payload(_release("v999.0.0", exe_asset=False))
         monkeypatch.setattr(
-            setup_bp.urllib.request, "urlopen",
+            urllib.request, "urlopen",
             lambda req, timeout=5: _FakeHTTPResponse(payload),
         )
         body = client.get("/api/setup/update_check").get_json()

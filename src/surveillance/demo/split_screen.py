@@ -1,3 +1,5 @@
+"""Stitch the per-mode demo outputs into one labelled split-screen video."""
+
 from __future__ import annotations
 
 import argparse

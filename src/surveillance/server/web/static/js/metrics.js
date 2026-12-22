@@ -193,7 +193,7 @@ function _applyHardwareMetrics(d) {
         return `<div style="margin:0.25rem 0;">
           <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-bottom:2px;">
             <span style="color:var(--text-dim);">${modeLabels[k]}</span>
-            <span style="font-family:var(--mono);color:${color};">${a.avg}% avg · ${a.n} samples${histTag}</span>
+            <span style="font-family:var(--mono);color:${color};">${numText(a.avg)}% avg · ${numText(a.n)} samples${histTag}</span>
           </div>
           <div style="height:5px;background:var(--surface3);border-radius:2px;overflow:hidden;">
             <div style="height:100%;width:${pct.toFixed(1)}%;background:${color};border-radius:2px;transition:width 0.6s;"></div>

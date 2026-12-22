@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/compression/vmaf_target.py
-
 VMAF-targeted rate control (R5 TASK 5.1). Design: docs/RESEARCH-VMAF-TARGET.md.
 
 A fixed CRF spends fixed EFFORT, not fixed perceived QUALITY, so every clip is
@@ -91,8 +89,6 @@ class CrfSearchResult:
         """True when the search produced the CRF (not a fixed-CRF fallback)."""
         return self.fallback_reason is None
 
-
-# helpers
 
 def clamp_target(target: float | None) -> float:
     """Clamp a requested VMAF target into the supported band."""

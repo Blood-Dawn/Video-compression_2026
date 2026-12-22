@@ -1,6 +1,4 @@
 """
-src/surveillance/server/logging_setup.py
-
 Logging wiring for the Flask dashboard, extracted from ``surveillance/server/app.py``.
 
 Owns the three handlers (SSE queue, plain file, console), the root logger

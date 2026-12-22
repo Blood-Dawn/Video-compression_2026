@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/library_bp.py
-
 Library / gallery routes (FIX 6).
 
 Browse compressed (or any) videos in-app as a gallery, then send one into the

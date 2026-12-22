@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/retention.py
-
 Retention / disk-budget / auto-purge (R4 Phase 3 - docs/RESEARCH-COMPETITORS.md).
 
 The #1 table-stakes gap vs every NVR (ZoneMinder PurgeWhenFull, Frigate per-tier
@@ -133,8 +131,6 @@ def set_policy(cfg: dict) -> dict:
 _MIN_SPAN_SECONDS = 6 * 3600
 
 
-# helpers
-
 def _compressed_dir(output_dir: str) -> Path | None:
     """Resolve ``<output_dir>/compressed`` WITHOUT creating it, with guards.
 
@@ -195,8 +191,6 @@ def _delete(path: Path, comp_dir: Path) -> int:
         log.warning("Retention: could not delete %s: %s", path.name, exc)
         return 0
 
-
-# purge
 
 def _purge_candidates(comp_dir: Path, now: float) -> list:
     """(path, size, mtime) of every file the purge may delete, oldest first.

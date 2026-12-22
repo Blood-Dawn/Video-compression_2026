@@ -1,6 +1,4 @@
 """
-src/surveillance/config.py
-
 Central place for SVCS defaults that used to be scattered across the
 codebase as in-place literals. The big wins of having this in one file:
 
@@ -22,7 +20,6 @@ Author: Bloodawn (KheivenD), 2026-05-14 (audit cleanup, code smell D).
 
 from __future__ import annotations
 
-# Compression / encoder defaults
 
 # Foreground regions are encoded near-lossless. 18 is "visually
 # indistinguishable from source" for libx264. AV1 / libsvtav1 uses
@@ -73,8 +70,6 @@ def default_codec_for_mode(mode: str) -> str:
 SEGMENT_SECONDS = 60
 
 
-# Background subtraction
-
 # Frame count the background subtractor sees before it starts emitting
 # foreground regions. Lets MOG2/KNN build a stable background model.
 # 120 frames at 25 fps = ~5 seconds of warmup.
@@ -118,7 +113,6 @@ ENHANCE_MAX_ROI_PX = 200
 ENHANCE_SCALE = 4
 
 
-# Encryption
 # Re-export PBKDF2_ITERS so callers don't have to remember which module
 # owns it. NIST 2023 recommendation for PBKDF2-HMAC-SHA256.
 try:
@@ -126,8 +120,6 @@ try:
 except ImportError:  # pragma: no cover
     PBKDF2_ITERS = 600_000
 
-
-# HLS streaming
 
 # Target end-to-end latency for the live preview (ingest → browser).
 # 4 to 6 seconds is normal HLS; lower needs LL-HLS or WebRTC which we
@@ -156,15 +148,11 @@ HLS_IDLE_TIMEOUT_S = 30
 HLS_STARTUP_GRACE_S = 45
 
 
-# CPU sampler
-
 # How often the background CPU/RAM/battery sampler ticks. 1 s is enough
 # resolution for the dashboard chart without burning meaningful CPU on
 # the measurement itself.
 CPU_SAMPLER_INTERVAL_S = 1
 
-
-# Concurrency / timeouts
 
 # Max time to wait for the pipeline thread to drain cleanly after the
 # stop button is pressed. After this we just leave the daemon thread
@@ -179,8 +167,6 @@ FFMPEG_TIMEOUT_S = 60
 CPU_SAMPLER_JOIN_TIMEOUT_S = 4
 
 
-# Storage / database
-
 # Max number of segments to return from /api/segments. The dashboard
 # does its own client-side filtering once it has the list.
 DEFAULT_SEGMENT_LIMIT = 50
@@ -190,8 +176,6 @@ DEFAULT_SEGMENT_LIMIT = 50
 # lock and we want it to wait rather than raise OperationalError.
 SQLITE_BUSY_TIMEOUT_MS = 5_000
 
-
-# GUI / dashboard
 
 # Server-sent events log buffer size. Older messages roll off when the
 # dashboard reconnects after a network blip.

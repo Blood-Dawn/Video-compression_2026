@@ -138,8 +138,6 @@ def _ensure_torchvision_functional_tensor_shim() -> None:
     sys.modules[mod_name] = shim
 
 
-# GPU / device detection helpers (importable by app.py for /api/gpu_info)
-
 def detect_gpu() -> dict:
     """
     Probe the system for GPU acceleration support.
@@ -255,8 +253,6 @@ def best_device() -> str:
     return detect_gpu()["backend"]
 
 
-# Enhancer class
-
 class Enhancer:
     """
     Frame and ROI upscaler backed by a real model for every option the GUI
@@ -348,7 +344,6 @@ class Enhancer:
         elif self.model_id in _ONNX_SR_MODELS:
             self._load_onnx()
 
-    # Internal: ONNX Runtime backend (Real-ESRGAN General x4v3)
 
     _ONNX_TILE = 128      # input tile edge in pixels; bounds memory per run
     _ONNX_PAD = 8         # overlap so tile seams do not show
@@ -403,7 +398,6 @@ class Enhancer:
         out = np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8)
         return cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
 
-    # Internal: dnn_superres backends (ESPCN / FSRCNN / EDSR / LapSRN)
 
     def _load_dnn_superres(self) -> None:
         spec = _DNN_SR_MODELS[self.model_id]
@@ -453,7 +447,6 @@ class Enhancer:
             self._upsampler = None
             self._using_nn = False
 
-    # Internal: RRDBNet backends (Real-ESRGAN / RealESRNet)
 
     def _load_rrdbnet(self) -> None:
         """Attempt to load an RRDBNet checkpoint (Real-ESRGAN or RealESRNet)."""

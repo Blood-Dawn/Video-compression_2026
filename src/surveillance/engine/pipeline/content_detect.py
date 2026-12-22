@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/pipeline/content_detect.py
-
 Rule-based content auto-detection (M3 TASK 3.2).
 
 Given a clip, sample its first ~30 seconds and extract cheap, explainable
@@ -34,7 +32,6 @@ from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 from surveillance.media.frame_source import FrameSource
 
 
-# Tunable thresholds
 # Kept as module constants (not magic numbers in the tree) so they're easy to
 # re-tune against real footage and easy to assert on in tests. All fractions are
 # of the analyzed window, not the whole clip.

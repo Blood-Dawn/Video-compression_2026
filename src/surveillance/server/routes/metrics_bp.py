@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/metrics_bp.py
-
 Host metrics for the dashboard strip: CPU/RAM/battery, GPU and network.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """

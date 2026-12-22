@@ -41,7 +41,6 @@ from __future__ import annotations
 from surveillance.storage.db.models import DB_NAME, SegmentRow  # noqa: E402,F401
 
 
-# Public re-exports
 from surveillance.storage.db.schema import get_connection, initialize_database  # noqa: E402
 from surveillance.storage.db.queries import (  # noqa: E402
     insert_segment,

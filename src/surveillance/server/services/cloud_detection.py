@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/cloud_detection.py
-
 Cloud-sync root detection and default-output-dir resolution, extracted from
 surveillance/server/app.py (TASK 1.2).
 
@@ -199,7 +197,6 @@ def list_destinations() -> "list[dict]":
     return out
 
 
-# Cloud storage helpers
 # Priority: school OneDrive → personal OneDrive → Google Drive → local outputs/
 #
 # OneDrive for Desktop syncs <UserFolder>\SVCS\ automatically.

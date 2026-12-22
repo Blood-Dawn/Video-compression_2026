@@ -1,6 +1,4 @@
 """
-src/surveillance/server/security/security_headers.py
-
 Browser hardening headers on every dashboard response (PT-02, pentest
 2026-10-03).
 

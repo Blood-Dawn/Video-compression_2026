@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/upload_sources.py
-
 Which paired phone sent each uploaded video, so the Library can label it
 "From <phone name>".
 

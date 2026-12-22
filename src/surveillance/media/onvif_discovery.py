@@ -135,6 +135,21 @@ def _trusted_host(advertised: str, source_ip: str | None) -> str:
     return source_ip
 
 
+def _accept_reply(xml_data) -> str | None:
+    """The reply as text, or None when it should not be parsed.
+
+    Any host on the LAN can answer a probe. A real ProbeMatch has no DTD, so
+    one is refused outright, and so is an oversized body: that rules out
+    entity expansion even on an old bundled expat.
+    """
+    if isinstance(xml_data, bytes):
+        xml_data = xml_data.decode("utf-8", "replace")
+    upper = xml_data.upper()
+    if len(xml_data) > MAX_PROBE_REPLY_CHARS or "<!DOCTYPE" in upper or "<!ENTITY" in upper:
+        return None
+    return xml_data
+
+
 def parse_probe_matches(xml_data, source_ip: str | None = None) -> list[OnvifDevice]:
     """Parse a WS-Discovery ProbeMatch(es) SOAP body into OnvifDevice objects.
 
@@ -142,12 +157,8 @@ def parse_probe_matches(xml_data, source_ip: str | None = None) -> list[OnvifDev
     namespace and tag-ordering variations real cameras emit by matching on
     local tag names. Returns [] on unparseable input.
     """
-    if isinstance(xml_data, bytes):
-        xml_data = xml_data.decode("utf-8", "replace")
-    # Any host on the LAN can answer a probe. A real ProbeMatch has no DTD, so
-    # refuse one outright and cap the size: that rules out entity expansion
-    # even on an old bundled expat.
-    if len(xml_data) > MAX_PROBE_REPLY_CHARS or "<!DOCTYPE" in xml_data.upper() or "<!ENTITY" in xml_data.upper():
+    xml_data = _accept_reply(xml_data)
+    if xml_data is None:
         return []
     try:
         root = ET.fromstring(xml_data)

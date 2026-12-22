@@ -23,7 +23,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-VALID_MODES = {"mode0", "mode1", "mode2", "mode3"}
+from surveillance.engine.pipeline.modes import VALID_MODES
+
 VALID_CODECS = {"auto", "libsvtav1", "libaom-av1", "libx264"}
 VALID_BG_METHODS = {"MOG2", "KNN", "GMG"}
 _CRF_MIN, _CRF_MAX = 0, 63

@@ -238,18 +238,9 @@ def detect_scene_type(motion_vectors: list[tuple[float, float]], roi_count: int,
 # COCO classes that are considered "real targets" worth recording.
 # Everything outside this set (potted plant, kite, sports ball, etc.) is
 # treated as a false detection and discarded.
-DEFAULT_TARGET_CLASSES = {
-    # People
-    "person",
-    # Vehicles
-    "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck",
-    "boat",
-    # Animals (relevant for perimeter security)
-    "bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear",
-    "zebra", "giraffe",
-    # Carried items that indicate a person
-    "backpack", "handbag", "suitcase",
-}
+DEFAULT_TARGET_CLASSES = frozenset(
+    _VEHICLE_CLASSES | _PERSON_CLASSES | _ANIMAL_CLASSES | _CARRIED_CLASSES
+)
 
 # Minimum bbox dimension (px) to bother running YOLO on.
 # Boxes smaller than this are too small for meaningful classification.

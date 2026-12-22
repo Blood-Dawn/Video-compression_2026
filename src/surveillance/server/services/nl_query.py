@@ -1,5 +1,5 @@
 """
-src/surveillance/server/services/nl_query.py - structured natural-language search (R5 TASK 5.4).
+src/surveillance/server/services/nl_query.py - structured natural-language search.
 
 Turns a phrase like "red car after 9pm on cam2" into parameterized SQL filters
 over the existing ``segments`` metadata table (object_classes, dominant_color,

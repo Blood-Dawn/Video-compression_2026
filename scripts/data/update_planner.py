@@ -288,7 +288,8 @@ def cmd_check(args: argparse.Namespace) -> int:
     if current == regenerated:
         print("OK: planner Markdown matches planner CSV.")
         return 0
-    print("MISMATCH: docs/project-records/PLANNER-FALL-2026.md is out of sync with docs/project-records/PLANNER-FALL-2026.csv.")
+    print(f"MISMATCH: {MD_PATH.relative_to(REPO_ROOT).as_posix()} is out of sync with "
+          f"{CSV_PATH.relative_to(REPO_ROOT).as_posix()}.")
     print("Run: python scripts/data/update_planner.py sync-md")
     return 1
 

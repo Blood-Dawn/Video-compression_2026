@@ -5,7 +5,7 @@ End-to-end mode-size benchmark.
 
 The user's expectation is "each mode should lower file size incrementally  - 
 mode 3 < mode 2 < mode 1 < mode 0". The reality on real surveillance
-footage is more nuanced: see ``docs/mode_size_hierarchy.md`` for the full
+footage is more nuanced: see ``docs/research/mode_size_hierarchy.md`` for the full
 discussion. These tests lock in the WEAKER invariants that DO hold across
 all reasonable scenes:
 
@@ -14,7 +14,7 @@ all reasonable scenes:
   is smaller than the uncompressed raw bytes the source frames represent.
 * Mode 3 writes a single object-only .mp4 (objects kept, background
   blacked out). The per-object mode3_sparse/ layout was never shipped on
-  the app branch - see docs/test-baseline.md D2.
+  the app branch - see docs/testing/test-baseline.md D2.
 
 This is the test file that exercises the FULL pipeline (FrameSource ->
 BG subtractor -> MOG2 mask -> ROI encoder -> SQLite DB row). It is the
@@ -100,7 +100,7 @@ def _bytes_for_mode(out_dir: Path, mode: str) -> int:
     All four modes (mode 3 included) write a single segment .mp4 into
     out_dir. Mode 3 keeps the moving-object pixels and blacks out the
     background; the per-object ``mode3_sparse/`` layout was never shipped
-    on the app branch (see docs/test-baseline.md D2).
+    on the app branch (see docs/testing/test-baseline.md D2).
     """
     return sum(p.stat().st_size for p in out_dir.glob("*.mp4"))
 
@@ -174,7 +174,7 @@ class TestModeSizeHierarchy:
         """Mode 3 writes a single object-only .mp4 per segment: the moving
         objects are kept and the background is blacked out (compressing to
         near-zero bits). The per-object mode3_sparse/ layout was never
-        shipped on the app branch - see docs/test-baseline.md D2."""
+        shipped on the app branch - see docs/testing/test-baseline.md D2."""
         src = tmp_path / "src.mp4"
         _make_synthetic_clip(src)
 
@@ -206,7 +206,7 @@ class TestModeSizeHierarchy:
     def test_size_report_for_documentation(self, tmp_path, capsys):
         """Print measured bytes per mode so the docs/CI logs always have a
         fresh data point. Does not assert a strict hierarchy - see
-        ``docs/mode_size_hierarchy.md`` for why mode 3 < mode 2 < mode 1 <
+        ``docs/research/mode_size_hierarchy.md`` for why mode 3 < mode 2 < mode 1 <
         mode 0 isn't always true on synthetic clips."""
         src = tmp_path / "src.mp4"
         _make_synthetic_clip(src, w=1280, h=720, n_frames=180)
@@ -227,7 +227,7 @@ class TestModeSizeHierarchy:
         # with significant no-motion frames. Mode 3 should usually be <=
         # mode 2 on a clip with one moving object.
         # These are documented as observations, not contracts - see
-        # docs/mode_size_hierarchy.md. We only enforce a 2x ceiling on
+        # docs/research/mode_size_hierarchy.md. We only enforce a 2x ceiling on
         # mode 3 vs mode 0 to catch dramatic regressions.
         assert sizes["mode3"] < sizes["mode0"] * 3, (
             f"mode3 ({sizes['mode3']}) more than 3x mode0 ({sizes['mode0']}) "

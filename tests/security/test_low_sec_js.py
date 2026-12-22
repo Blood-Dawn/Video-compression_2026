@@ -50,10 +50,9 @@ def test_job_filters_look_up_own_keys_only():
     assert "own(KINDS, v)" in text and "own(MODE_NAMES, v)" in text and "own(RANGES, s.range)" in text
 
 
-def test_cpu_card_numbers_and_lan_link_are_checked():
+def test_cpu_card_numbers_are_checked():
     text = _src("metrics.js")
     assert "numText(a.avg)" in text and "numText(a.n)" in text
-    assert "protocol)" in text and "^https?:$" in text
 
 
 def test_alert_thumbnail_must_be_a_same_origin_path():

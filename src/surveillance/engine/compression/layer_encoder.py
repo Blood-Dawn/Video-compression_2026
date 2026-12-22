@@ -216,13 +216,7 @@ class LayerSegmentEncoder:
             "objects": [],
         }
         preview = np.zeros_like(frame) if self.write_preview else None
-        crop_ext = "jpg" if self.crop_format in {"jpg", "jpeg"} else "png"
-        if crop_ext == "png":
-            crop_params = [int(cv2.IMWRITE_PNG_COMPRESSION), self.png_compression]
-        else:
-            crop_params = [int(cv2.IMWRITE_JPEG_QUALITY), self.crop_quality]
-            if hasattr(cv2, "IMWRITE_JPEG_OPTIMIZE"):
-                crop_params.extend([int(cv2.IMWRITE_JPEG_OPTIMIZE), 1])
+        crop_ext, crop_params = self._crop_encoding()
 
         for region_index, (x, y, w, h) in enumerate(region_tuples):
             x1 = max(0, x)
@@ -231,49 +225,10 @@ class LayerSegmentEncoder:
             y2 = min(frame_h, y + h)
             if x2 <= x1 or y2 <= y1:
                 continue
-
-            crop = frame[y1:y2, x1:x2]
-            binary_mask = None
-            if self.write_masks or preview is not None:
-                mask_crop = mask[y1:y2, x1:x2]
-                if self.fill_mask_holes:
-                    binary_mask = _filled_object_mask(mask_crop, self.mask_close_kernel_size)
-                else:
-                    _, binary_mask = cv2.threshold(mask_crop, 0, 255, cv2.THRESH_BINARY)
-                if not np.any(binary_mask):
-                    binary_mask = np.full((y2 - y1, x2 - x1), 255, dtype=np.uint8)
-
-            object_id = self._object_count
-            stem = f"f{source_frame_index:08d}_o{region_index:02d}"
-            crop_name = f"{stem}.{crop_ext}"
-            crop_path = self._crop_dir / crop_name
-            ok_crop = cv2.imwrite(str(crop_path), crop, crop_params)
-            if not ok_crop:
-                raise RuntimeError(f"Failed to write mode3 crop for {stem}")
-
-            mask_name = None
-            if self.write_masks:
-                assert self._mask_dir is not None
-                assert binary_mask is not None
-                mask_name = f"{stem}.png"
-                mask_path = self._mask_dir / mask_name
-                ok_mask = cv2.imwrite(str(mask_path), binary_mask)
-                if not ok_mask:
-                    raise RuntimeError(f"Failed to write mode3 mask for {stem}")
-
-            fg = binary_mask > 0 if binary_mask is not None else None
-            if preview is not None:
-                assert fg is not None
-                preview[y1:y2, x1:x2][fg] = crop[fg]
-
-            object_record = {
-                "object_id": int(object_id),
-                "bbox": [int(x1), int(y1), int(x2 - x1), int(y2 - y1)],
-                "crop_path": f"crops/{crop_name}",
-                "mask_path": f"masks/{mask_name}" if mask_name is not None else None,
-                "area": int(np.count_nonzero(fg)) if fg is not None else int((x2 - x1) * (y2 - y1)),
-            }
-            frame_record["objects"].append(object_record)
+            frame_record["objects"].append(self._store_object(
+                frame=frame, mask=mask, preview=preview, box=(x1, y1, x2, y2),
+                stem=f"f{source_frame_index:08d}_o{region_index:02d}",
+                crop_ext=crop_ext, crop_params=crop_params))
             self._object_count += 1
 
         if frame_record["objects"]:
@@ -284,6 +239,61 @@ class LayerSegmentEncoder:
             if self._source_start_frame is None:
                 self._source_start_frame = int(source_frame_index)
             self._source_end_frame = int(source_frame_index)
+
+    def _crop_encoding(self):
+        """File extension and OpenCV write params for the configured crop format."""
+        crop_ext = "jpg" if self.crop_format in {"jpg", "jpeg"} else "png"
+        if crop_ext == "png":
+            return crop_ext, [int(cv2.IMWRITE_PNG_COMPRESSION), self.png_compression]
+        crop_params = [int(cv2.IMWRITE_JPEG_QUALITY), self.crop_quality]
+        if hasattr(cv2, "IMWRITE_JPEG_OPTIMIZE"):
+            crop_params.extend([int(cv2.IMWRITE_JPEG_OPTIMIZE), 1])
+        return crop_ext, crop_params
+
+    def _object_mask(self, mask: np.ndarray, box) -> np.ndarray:
+        """Binary foreground mask for one region; a solid box if the mask is empty."""
+        x1, y1, x2, y2 = box
+        mask_crop = mask[y1:y2, x1:x2]
+        if self.fill_mask_holes:
+            binary_mask = _filled_object_mask(mask_crop, self.mask_close_kernel_size)
+        else:
+            _, binary_mask = cv2.threshold(mask_crop, 0, 255, cv2.THRESH_BINARY)
+        if not np.any(binary_mask):
+            binary_mask = np.full((y2 - y1, x2 - x1), 255, dtype=np.uint8)
+        return binary_mask
+
+    def _store_object(self, *, frame, mask, preview, box, stem, crop_ext, crop_params) -> dict:
+        """Write one object's crop (and mask) to disk and return its metadata record."""
+        x1, y1, x2, y2 = box
+        crop = frame[y1:y2, x1:x2]
+        binary_mask = None
+        if self.write_masks or preview is not None:
+            binary_mask = self._object_mask(mask, box)
+
+        crop_name = f"{stem}.{crop_ext}"
+        if not cv2.imwrite(str(self._crop_dir / crop_name), crop, crop_params):
+            raise RuntimeError(f"Failed to write mode3 crop for {stem}")
+
+        mask_name = None
+        if self.write_masks:
+            assert self._mask_dir is not None
+            assert binary_mask is not None
+            mask_name = f"{stem}.png"
+            if not cv2.imwrite(str(self._mask_dir / mask_name), binary_mask):
+                raise RuntimeError(f"Failed to write mode3 mask for {stem}")
+
+        fg = binary_mask > 0 if binary_mask is not None else None
+        if preview is not None:
+            assert fg is not None
+            preview[y1:y2, x1:x2][fg] = crop[fg]
+
+        return {
+            "object_id": int(self._object_count),
+            "bbox": [int(x1), int(y1), int(x2 - x1), int(y2 - y1)],
+            "crop_path": f"crops/{crop_name}",
+            "mask_path": f"masks/{mask_name}" if mask_name is not None else None,
+            "area": int(np.count_nonzero(fg)) if fg is not None else int((x2 - x1) * (y2 - y1)),
+        }
 
     def flush_segment(self, *, camera_id: str, object_type: str = "unknown") -> str | None:
         """

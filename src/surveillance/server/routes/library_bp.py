@@ -22,7 +22,6 @@ clip. Folder defaults to the user's chosen output directory.
 Author: Bloodawn (KheivenD), 2026-06-03 (FIX 6 - library/gallery).
 """
 
-import functools
 import hashlib
 import os
 import re
@@ -39,7 +38,7 @@ from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PRO
 from surveillance.storage import paths as _paths
 from surveillance.storage import compressed_index as _cidx
 from surveillance.server.security import path_safety as _ps
-from surveillance.server.security.auth import SCHEME_BEARER, current_auth_scheme, is_loopback_addr
+from surveillance.server.security.auth import is_loopback_addr, password_only, refuse_device_token
 
 library_bp = Blueprint("library", __name__)
 
@@ -440,8 +439,9 @@ def api_library_set_folder():
     and a GET is outside the CSRF guard (cleanup review S08-011). A device
     token cannot move it and a filesystem root or the home folder is refused.
     """
-    if current_auth_scheme() == SCHEME_BEARER:
-        return jsonify({"error": "only the dashboard can change the library folder"}), 403
+    refusal = refuse_device_token("only the dashboard can change the library folder")
+    if refusal is not None:
+        return refusal
     data = request.get_json(silent=True)
     raw = data.get("folder") if isinstance(data, dict) else None
     if not isinstance(raw, str) or not raw.strip():
@@ -820,18 +820,8 @@ def _unique_trash_target(trash: Path, name: str) -> Path:
         n += 1
 
 
-def _password_only(view):
-    """403 for a paired phone's token on routes that move or erase files.
-
-    The phone app never deletes; only the dashboard password may.
-    """
-    @functools.wraps(view)
-    def wrapper(*args, **kwargs):
-        if current_auth_scheme() == SCHEME_BEARER:
-            return jsonify({"error": "Deleting videos needs the dashboard password, "
-                                     "not a device token."}), 403
-        return view(*args, **kwargs)
-    return wrapper
+_password_only = password_only(
+    message="Deleting videos needs the dashboard password, not a device token.")
 
 
 def _move_one_to_trash(raw, folder: str, moved: list, failed: list) -> None:

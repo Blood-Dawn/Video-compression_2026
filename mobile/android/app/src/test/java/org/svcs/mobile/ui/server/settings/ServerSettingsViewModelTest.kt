@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.svcs.mobile.data.InMemoryCipher
 import org.svcs.mobile.data.TokenCipher
 import org.svcs.mobile.data.TokenStore
 import org.svcs.mobile.net.Capabilities
@@ -59,20 +60,6 @@ class ServerSettingsViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-    }
-
-    /**
-     * Stand-in for the Keystore cipher, which Robolectric cannot provide
-     * (every token write threw KeyStoreException, and 1 or 2 of these cases
-     * failed per run depending on timing). It only has to round-trip; the
-     * real AES-GCM path is covered on a device by TokenStorePersistenceTest.
-     */
-    private object InMemoryCipher : TokenCipher {
-        override fun encrypt(plain: String) = "test:" + plain
-        override fun decrypt(blob: String): String {
-            require(blob.startsWith("test:")) { "not written by this cipher" }
-            return blob.removePrefix("test:")
-        }
     }
 
     /** Builds the ViewModel and waits for init's TokenStore read, which runs

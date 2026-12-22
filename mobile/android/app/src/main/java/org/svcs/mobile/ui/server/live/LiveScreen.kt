@@ -44,6 +44,7 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.ui.PlayerView
 import org.svcs.mobile.security.InputSafety
+import org.svcs.mobile.ui.components.SurfaceCard
 import org.svcs.mobile.ui.theme.SvcsAmber
 import org.svcs.mobile.ui.theme.SvcsBorder
 import org.svcs.mobile.ui.theme.SvcsGreen
@@ -109,7 +110,7 @@ fun LiveScreen(vm: LiveViewModel) {
                 onStart = { vm.start(it) },
             )
 
-            is LiveState.Starting -> Card {
+            is LiveState.Starting -> SurfaceCard {
                 Text("CONNECTING", style = MaterialTheme.typography.titleMedium,
                     color = SvcsAmber)
                 LinearProgressIndicator(
@@ -159,7 +160,7 @@ fun LiveScreen(vm: LiveViewModel) {
             }
 
             is LiveState.Error -> {
-                Card {
+                SurfaceCard {
                     Text("NOT STREAMING", style = MaterialTheme.typography.titleMedium,
                         color = SvcsRed)
                     Text(st.message, style = MaterialTheme.typography.bodyMedium,
@@ -291,7 +292,7 @@ private fun LivePlayerSurface(url: String, vm: LiveViewModel) {
 @Composable
 private fun SourcePrompt(initial: String, onStart: (String) -> Unit) {
     var text by remember(initial) { mutableStateOf(initial) }
-    Card {
+    SurfaceCard {
         Text("CAMERA SOURCE", style = MaterialTheme.typography.labelSmall,
             color = SvcsAmber)
         OutlinedTextField(
@@ -313,16 +314,4 @@ private fun SourcePrompt(initial: String, onStart: (String) -> Unit) {
             modifier = Modifier.padding(top = 10.dp),
         ) { Text("START STREAM") }
     }
-}
-
-@Composable
-private fun Card(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .border(1.dp, SvcsBorder, RoundedCornerShape(2.dp))
-            .background(SvcsSurface2)
-            .padding(12.dp),
-        content = content,
-    )
 }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.svcs.mobile.data.toHex
 
 /** What LIBRARY shows about the one server upload (v1 runs one at a time). */
 data class UploadUpdate(
@@ -138,7 +139,7 @@ class WorkManagerServerUploads(context: Context) : ServerUploads {
         }
         // The worker uploads copy.length(), not the provider's SIZE column,
         // which can be stale for a file that was still being written.
-        val sha = md.digest().joinToString("") { "%02x".format(it) }
+        val sha = md.digest().toHex()
 
         workManager.enqueueUniqueWork(
             UploadWorker.UNIQUE_WORK_NAME,

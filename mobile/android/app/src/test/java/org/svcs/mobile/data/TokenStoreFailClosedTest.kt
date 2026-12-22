@@ -20,14 +20,6 @@ import java.io.IOException
 @RunWith(RobolectricTestRunner::class)
 class TokenStoreFailClosedTest {
 
-    private object InMemoryCipher : TokenCipher {
-        override fun encrypt(plain: String) = "test:" + plain
-        override fun decrypt(blob: String): String {
-            require(blob.startsWith("test:")) { "not written by this cipher" }
-            return blob.removePrefix("test:")
-        }
-    }
-
     private object ThrowingCipher : TokenCipher {
         override fun encrypt(plain: String) = plain
         override fun decrypt(blob: String): String = throw IllegalStateException("key gone")

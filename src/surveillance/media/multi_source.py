@@ -103,7 +103,7 @@ class _StreamReader:
             daemon=True,
         )
         self._thread.start()
-        log.info(f"[{self.cam_id}] Stream opened: {self.source} ({self.width}x{self.height}@{self.fps:.0f}fps)")
+        log.info(f"[{self.cam_id}] Stream opened: {scrub_url_credentials(self.source)} ({self.width}x{self.height}@{self.fps:.0f}fps)")
         return True
 
     def _read_loop(self) -> None:
@@ -237,7 +237,7 @@ class MultiFrameSource:
         return [
             {
                 "cam_id": r.cam_id,
-                "source": r.source,
+                "source": scrub_url_credentials(r.source),
                 "fps": r.fps,
                 "width": r.width,
                 "height": r.height,

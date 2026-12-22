@@ -11,6 +11,7 @@ from flask import Blueprint, jsonify, request, Response
 
 from surveillance.server.state import (_state_lock, _status)
 from surveillance.server.logging_setup import log
+from surveillance.server.security.auth import password_only
 from surveillance.server.security.path_safety import _safe_filename, allowed_media_roots
 from surveillance.server.services.cloud_detection import _detect_onedrive_root
 from surveillance.server.services.db_helpers import _get_db_path
@@ -25,8 +26,10 @@ try:
         decrypt_file as _decrypt_file,
         encrypt_file as _encrypt_file,
         generate_key as _generate_key,
+        is_available as _crypto_installed,
     )
-    _CRYPTO_AVAILABLE = True
+    # The module imports even without cryptography; is_available says whether it works.
+    _CRYPTO_AVAILABLE = _crypto_installed()
 except ImportError:
     _CRYPTO_AVAILABLE = False
     _decrypt_file = _encrypt_file = _generate_key = None
@@ -43,6 +46,7 @@ _STAGE_MAX_AGE_S = 3600                # older staged files are leftovers of a c
 encryption_bp = Blueprint("encryption", __name__)
 
 @encryption_bp.route("/api/keygen", methods=["POST"])
+@password_only
 def api_keygen():
     """Generate a fresh 32-byte AES-256 key and save it as <output_dir>/camera.key.
 
@@ -336,7 +340,8 @@ def _decrypted_response(enc_path, out):
         data = out.read_bytes() if size <= _INLINE_MAX_BYTES else None
     except OSError as e:
         _discard_decrypted(out)
-        return jsonify({"error": f"Could not read decrypted file: {e}"}), 500
+        log.error("Could not read decrypted file: %s", e)
+        return jsonify({"error": "Could not read the decrypted file"}), 500
 
     log.info("Decrypted %s (%d KB); plaintext copy is removed after download",
              enc_path.name, size // 1024)

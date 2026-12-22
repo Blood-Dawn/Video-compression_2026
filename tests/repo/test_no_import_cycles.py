@@ -87,3 +87,22 @@ def test_no_import_cycles():
 def test_cycle_finder_sees_a_cycle():
     graph = {"a": {"b"}, "b": {"c"}, "c": {"a"}, "d": {"a"}}
     assert _cycles(graph, ["a", "b", "c", "d"]) == [["a", "b", "c"]]
+
+
+def _package_edges() -> set[tuple[str, str]]:
+    """(importing subpackage, imported subpackage) for every import, lazy ones included."""
+    edges = set()
+    mods = _modules()
+    for name, targets in _graph(mods).items():
+        for target in targets:
+            a, b = name.split(".")[1:2], target.split(".")[1:2]
+            if a and b and a != b:
+                edges.add((a[0], b[0]))
+    return edges
+
+
+def test_storage_events_and_telemetry_do_not_depend_on_the_engine_or_each_other_upward():
+    edges = _package_edges()
+    assert ("telemetry", "engine") not in edges
+    assert ("storage", "telemetry") not in edges
+    assert ("events", "telemetry") not in edges

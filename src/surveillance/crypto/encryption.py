@@ -65,6 +65,11 @@ except ImportError:  # pragma: no cover
     _CRYPTO_AVAILABLE = False
 
 
+def is_available() -> bool:
+    """True when the ``cryptography`` package imported, so callers can report a missing install."""
+    return _CRYPTO_AVAILABLE
+
+
 NONCE_SIZE    = 12       # GCM standard nonce length (bytes)
 SALT_SIZE     = 16       # Salt length for PBKDF2 (bytes)
 TAG_SIZE      = 16       # GCM authentication tag length (bytes)

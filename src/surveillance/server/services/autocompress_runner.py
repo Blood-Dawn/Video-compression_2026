@@ -276,7 +276,7 @@ def _process_one(
     comp_dir = cidx.compressed_subdir(output_dir)
 
     # Never recompress our own outputs or a clip we already did.
-    if _is_within(src, comp_dir) or cidx.classify(src) == "compressed":
+    if _is_within(src, comp_dir) or cidx.classify(src, root=watch_root) == "compressed":
         return None
     if cidx.is_compressed(src):
         return None
@@ -435,7 +435,7 @@ def _find_candidates(watch_root: Path, recursive: bool, comp_resolved: Path) -> 
             continue
         if wf._already_ingested(f, comp_resolved):
             continue
-        if _is_within(f, comp_resolved, parent_resolved=True) or cidx.classify(f) == "compressed":
+        if _is_within(f, comp_resolved, parent_resolved=True) or cidx.classify(f, root=watch_root) == "compressed":
             continue
         if cidx.is_compressed(f):
             continue

@@ -166,3 +166,23 @@ class TestTimelapseRoute:
         root = Path(__file__).resolve().parents[2] / "data"
         resp = client.post("/api/timelapse", json={"path": str(root / "does_not_exist.mp4")})
         assert resp.status_code == 400
+
+
+class TestFailureHandling:
+    def test_failure_hides_stderr_and_keeps_the_earlier_output(self, tmp_path, monkeypatch):
+        from types import SimpleNamespace
+        from surveillance.media import timelapse
+
+        src = tmp_path / "source.mp4"
+        src.write_bytes(b"x")
+        out = tmp_path / "source_timelapse_8x.mp4"
+        out.write_bytes(b"previous good timelapse")
+        monkeypatch.setattr(
+            timelapse.subprocess, "run",
+            lambda *a, **k: SimpleNamespace(returncode=1, stderr="/secret/internal/path: boom"),
+        )
+        ok, msg = timelapse.make_timelapse(src, out, speed=8.0)
+        assert ok is False
+        assert "/secret" not in msg
+        assert out.read_bytes() == b"previous good timelapse"
+        assert not list(tmp_path.glob("*.partial.mp4"))

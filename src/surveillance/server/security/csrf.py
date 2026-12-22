@@ -36,7 +36,18 @@ def _netloc(url: str) -> str:
         return ""
 
 
-def is_cross_origin(origin, referer, host) -> bool:
+def _differs(url, host, scheme) -> bool:
+    """True when ``url`` is another host, or plain http against an https request.
+
+    Only the downgrade is checked for the scheme: behind a TLS-terminating
+    proxy the server sees http while the browser's Origin says https.
+    """
+    if _netloc(url) != host:
+        return True
+    return scheme == "https" and urlparse(url).scheme.lower() == "http"
+
+
+def is_cross_origin(origin, referer, host, scheme=None) -> bool:
     """True if this looks like a cross-origin browser request (a CSRF risk).
 
     Prefers ``Origin``; falls back to ``Referer``. With neither header the
@@ -44,9 +55,9 @@ def is_cross_origin(origin, referer, host) -> bool:
     """
     host = (host or "").lower()
     if origin:
-        return _netloc(origin) != host
+        return _differs(origin, host, scheme)
     if referer:
-        return _netloc(referer) != host
+        return _differs(referer, host, scheme)
     return False
 
 
@@ -59,6 +70,6 @@ def install_csrf_protection(app: Flask) -> None:
             return None
         if is_cross_origin(request.headers.get("Origin"),
                            request.headers.get("Referer"),
-                           request.host):
+                           request.host, request.scheme):
             return Response("Cross-origin request blocked (CSRF).", 403)
         return None

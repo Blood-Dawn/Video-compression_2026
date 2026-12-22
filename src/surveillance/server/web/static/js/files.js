@@ -16,6 +16,8 @@ function _rawMbOf(s) {
 // encryption.js loads after this file, so keep a local copy of its tags.
 const _SEG_TOD_TAGS = { day: 'DAY', night: 'NGT', dusk_dawn: 'DWN' };
 
+let _lastSegmentsHtml = '';
+
 async function loadSegments() {
   const tbody = document.getElementById('segments-tbody');
   try {
@@ -26,13 +28,14 @@ async function loadSegments() {
       // Empty state (R4 Phase 1, NN/g): explain what will appear and how to
       // make it appear, instead of a bare "no data" label.
       tbody.innerHTML = '<tr><td colspan="16" class="empty-state">No compressed segments yet. Choose a video on Home and press Start. Finished segments appear here.</td></tr>';
+      _lastSegmentsHtml = '';
       _updateLibrarySummary([]);
       _segmentData = [];
       return;
     }
     _segmentData = data.segments;
     _updateCompressionRatio();
-    tbody.innerHTML = data.segments.map((s, idx) => {
+    const html = data.segments.map((s, idx) => {
       const ts = formatTimestamp(s.timestamp);
       const objType = escHtml(s.object_type || 'unknown');
       const isEnc = s.file_path && s.file_path.endsWith('.enc');
@@ -67,7 +70,7 @@ async function loadSegments() {
         : dash;
       // Same text tags as the Search table (_ARCHIVE_TOD_TAGS in encryption.js).
       const tod = s.time_of_day
-        ? `${_SEG_TOD_TAGS[s.time_of_day] || ''} ${escHtml(s.time_of_day)}`.trim()
+        ? `${Object.hasOwn(_SEG_TOD_TAGS, s.time_of_day) ? _SEG_TOD_TAGS[s.time_of_day] : ''} ${escHtml(s.time_of_day)}`.trim()
         : dash;
       const carsStr   = s.vehicle_count > 0 ? numText(s.vehicle_count) : (s.target_detected && (s.object_type || '').includes('vehicle') ? '+' : dash);
       const peopleStr = s.person_count  > 0 ? numText(s.person_count)  : (s.target_detected && (s.object_type || '').includes('person')  ? '+' : dash);
@@ -112,53 +115,19 @@ async function loadSegments() {
         <td>${hideBtn}</td>
       </tr>`;
     }).join('');
+    // Identical markup: leave the DOM alone so focus and open tooltips survive.
+    if (html !== _lastSegmentsHtml) {
+      tbody.innerHTML = html;
+      _lastSegmentsHtml = html;
+    }
     _updateLibrarySummary(data.segments);
-    _updateHomeRecent(data.segments);
   } catch (e) {
     console.error('loadSegments failed:', e);
     if (tbody) {
+      _lastSegmentsHtml = '';
       tbody.innerHTML = `<tr><td colspan="16" class="empty-state">Could not load recordings (${escHtml(e && e.message || String(e))}). They will reload on the next refresh.</td></tr>`;
     }
   }
-}
-
-function _updateHomeRecent(segments) {
-  const tbody = document.getElementById('home-rec-tbody');
-  const count = document.getElementById('home-rec-count');
-  if (!tbody) return;
-  // /api/segments is already newest-first. Every row is shown so the count
-  // in the header matches what can be scrolled to (the parent div has
-  // overflow:auto).
-  // Author: Bloodawn (KheivenD), 2026-05-03 (home-recent scroll fix).
-  if (count) count.textContent = segments.length + ' total';
-  if (!segments.length) {
-    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--text-dim);text-align:center;padding:0.75rem;font-family:var(--mono);font-size:0.75rem;">No recordings yet</td></tr>';
-    return;
-  }
-  // Same hover tooltip as the Metrics tab: idx indexes `_segmentData`,
-  // which holds these same rows in the same order.
-  tbody.innerHTML = segments.map((s, idx) => {
-    const ts = formatTimestamp(s.timestamp);
-    const isEnc = s.file_path && s.file_path.endsWith('.enc');
-    const playBtn = isEnc
-      ? `<button class="btn-play-sm btn-enc" title="Encrypted" ${svcsOn('click', 'promptDecrypt', [s.file_path])}>[ENC]</button>`
-      : s.playable_url
-        ? `<button class="btn-play-sm x-act" aria-label="Play clip from ${escHtml(ts)}" ${svcsOn('click', 'playSegment', [s.playable_url, s.file_path])}>Play</button>`
-        : ' - ';
-    const sizeMb = (s.file_size_kb / 1024);
-    const camDisplay = _segCamLabel(s);
-    return `<tr class="seg-row" data-seg-idx="${idx}"
-      ${svcsOn('mouseenter', '_onSegRowEnter', ['$event', idx])}
-      ${svcsOn('mousemove', '_moveTooltip', ['$event'])}
-      ${svcsOn('mouseleave', '_hideTooltip')}
-      style="border-bottom:1px solid rgba(42,68,102,0.4);cursor:pointer;">
-      <td style="padding:0.25rem 0.5rem;color:var(--text-dim);white-space:nowrap;">${escHtml(formatTimestamp(s.timestamp))}</td>
-      <td style="padding:0.25rem 0.5rem;font-family:var(--mono);font-size:0.75rem;" title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}</td>
-      <td style="padding:0.25rem 0.5rem;"> ${escHtml(s.object_type || ' - ')}</td>
-      <td style="padding:0.25rem 0.5rem;text-align:right;font-family:var(--mono);font-size:0.75rem;">${sizeMb >= 1 ? sizeMb.toFixed(1) + ' MB' : numText(s.file_size_kb) + ' KB'}</td>
-      <td style="padding:0.25rem 0.5rem;text-align:center;">${playBtn}</td>
-    </tr>`;
-  }).join('');
 }
 
 // Space saved on the Metrics tab: the measured figure (real source and output
@@ -523,7 +492,7 @@ function _decryptOverlayClick(evt) {
 async function doDecrypt() {
   const targetPath = _decryptTargetPath;
   if (!targetPath) return;
-  const password = document.getElementById('decrypt-password').value.trim() || null;
+  const password = document.getElementById('decrypt-password').value || null;
   const keyFile  = document.getElementById('decrypt-keyfile').value.trim() || null;
 
   if (!password && !keyFile) {

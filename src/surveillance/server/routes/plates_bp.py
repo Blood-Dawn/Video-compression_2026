@@ -40,6 +40,27 @@ def _import_plate_reader():
     return PlateReader
 
 
+_status_reader = None
+_status_lock = threading.Lock()
+
+
+def _reader_for_status():
+    """One shared PlateReader for status checks.
+
+    Constructing a PlateReader builds the OCR backend (ONNX sessions, or torch
+    models), and the GUI asks for status on every page load. A reader whose OCR
+    backend is missing is rebuilt next time, since that build loads nothing and
+    an install may have finished.
+    """
+    global _status_reader
+    reader_cls = _import_plate_reader()
+    with _status_lock:
+        if (type(_status_reader) is not reader_cls
+                or not getattr(_status_reader, "ocr_available", False)):
+            _status_reader = reader_cls()
+        return _status_reader
+
+
 @plates_bp.route("/api/enhance/plates/status")
 def api_plate_reader_status():
     """Return install/availability info for the plate-reader UI.
@@ -48,9 +69,7 @@ def api_plate_reader_status():
     "Read Plates" button or show a "OCR backend not installed" hint.
     """
     try:
-        PlateReader = _import_plate_reader()
-        reader = PlateReader()
-        return jsonify(reader.status())
+        return jsonify(_reader_for_status().status())
     except Exception as exc:  # noqa: BLE001
         log.warning("Plate reader status check failed: %s", exc)
         return jsonify({
@@ -60,7 +79,7 @@ def api_plate_reader_status():
             "sr_available":  False,
             "sr_scale":      4,
             "device_request":"auto",
-            "error":         str(exc),
+            "error":         "plate reader unavailable",
         })
 
 
@@ -132,7 +151,7 @@ def api_enhance_benchmark():
         )
     except Exception as exc:  # noqa: BLE001
         log.error("Enhancement benchmark failed on %s: %s", file_path, exc, exc_info=True)
-        return jsonify({"error": f"Benchmark failed: {exc}"}), 500
+        return jsonify({"error": "Benchmark failed, see the server log"}), 500
     finally:
         _HEAVY_SLOT.release()
 
@@ -207,7 +226,7 @@ def api_plate_reader():
         )
     except Exception as exc:  # noqa: BLE001
         log.error("Plate reader failed on %s: %s", file_path, exc, exc_info=True)
-        return jsonify({"error": f"Plate reader failed: {exc}"}), 500
+        return jsonify({"error": "Plate reader failed, see the server log"}), 500
     finally:
         _HEAVY_SLOT.release()
 

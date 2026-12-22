@@ -13,16 +13,36 @@ Endpoints:
 Author: Bloodawn (KheivenD), 2026-06-06 (R3.1b - auto-compress blueprint).
 """
 
-from pathlib import Path
-
 from flask import Blueprint, jsonify, request
 
 from surveillance.server.logging_setup import log
+from surveillance.server.security.auth import password_only, refuse_device_token
+from surveillance.server.security.path_safety import allowed_media_roots, confine_to_allowed
 from surveillance.server.services.cloud_detection import _default_output_dir
 from surveillance.server.services import autocompress_runner as ac
 from surveillance.server.services import retention as _retention
 
 autocompress_bp = Blueprint("autocompress", __name__)
+
+
+def _watch_folder(body: dict):
+    """(folder, None) for a watch folder inside the media roots, else (None, error response).
+
+    The folder may be deleted from (delete_original), so it is confined like
+    the library routes instead of trusting any path the client names.
+    """
+    raw = body.get("folder")
+    folder = raw.strip() if isinstance(raw, str) else ""
+    if not folder:
+        return None, (jsonify({"ok": False, "error": "folder is required"}), 400)
+    try:
+        confined = confine_to_allowed(folder, allowed_media_roots())
+    except ValueError:
+        return None, (jsonify({"ok": False, "error": "folder must be inside one of your "
+                               "media folders. Choose the output folder in Settings first."}), 400)
+    if not confined.is_dir():
+        return None, (jsonify({"ok": False, "error": "not a folder"}), 400)
+    return str(confined), None
 
 
 def _output_dir() -> str:
@@ -31,6 +51,7 @@ def _output_dir() -> str:
 
 
 @autocompress_bp.route("/api/autocompress/start", methods=["POST"])
+@password_only
 def api_autocompress_start():
     """Start the auto-compress daemon on a watched folder.
 
@@ -38,11 +59,9 @@ def api_autocompress_start():
     delete_original?}. Refuses if the folder is missing or already running.
     """
     body = request.get_json(silent=True) or {}
-    folder = (body.get("folder") or "").strip()
-    if not folder:
-        return jsonify({"ok": False, "error": "folder is required"}), 400
-    if not Path(folder).is_dir():
-        return jsonify({"ok": False, "error": f"not a folder: {folder}"}), 400
+    folder, error = _watch_folder(body)
+    if error:
+        return error
     if ac.is_running():
         return jsonify({"ok": False, "error": "auto-compress is already running",
                         "status": ac.get_status()}), 409
@@ -66,6 +85,7 @@ def api_autocompress_start():
 
 
 @autocompress_bp.route("/api/autocompress/stop", methods=["POST"])
+@password_only
 def api_autocompress_stop():
     """Signal the auto-compress daemon to stop."""
     stopped = ac.stop_autocompress()
@@ -79,6 +99,7 @@ def api_autocompress_status():
 
 
 @autocompress_bp.route("/api/autocompress/scan_now", methods=["POST"])
+@password_only
 def api_autocompress_scan_now():
     """Run one batch pass: compress every uncompressed clip in the folder now.
 
@@ -87,11 +108,9 @@ def api_autocompress_scan_now():
     the watch daemon is running.
     """
     body = request.get_json(silent=True) or {}
-    folder = (body.get("folder") or "").strip()
-    if not folder:
-        return jsonify({"ok": False, "error": "folder is required"}), 400
-    if not Path(folder).is_dir():
-        return jsonify({"ok": False, "error": f"not a folder: {folder}"}), 400
+    folder, error = _watch_folder(body)
+    if error:
+        return error
 
     try:
         done = ac.scan_once(
@@ -119,6 +138,9 @@ def api_retention():
     ``<output_dir>/compressed``.
     """
     if request.method == "POST":
+        refusal = refuse_device_token()
+        if refusal is not None:
+            return refusal
         body = request.get_json(silent=True) or {}
         pol = _retention.set_policy(body)
         return jsonify({"ok": True, "policy": pol,
@@ -129,6 +151,7 @@ def api_retention():
 
 
 @autocompress_bp.route("/api/retention/purge_now", methods=["POST"])
+@password_only
 def api_retention_purge_now():
     """Run one retention purge immediately over the compressed output.
 

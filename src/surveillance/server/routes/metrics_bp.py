@@ -46,7 +46,7 @@ def api_gpu_info():
     try:
         from surveillance.engine.enhancement.enhancer import detect_gpu  # type: ignore
         info = detect_gpu()
-    except Exception as exc:  # noqa: BLE001 - torch/CUDA probing can raise anything
+    except Exception:  # noqa: BLE001 - torch/CUDA probing can raise anything
         info = {
             "available": False,
             "backend": "cpu",
@@ -54,7 +54,7 @@ def api_gpu_info():
             "cuda_available": False,
             "mps_available": False,
             "will_work": False,
-            "note": f"GPU detection failed: {exc}",
+            "note": "GPU detection failed",
             "mobile_note": "",
         }
     return jsonify(info)

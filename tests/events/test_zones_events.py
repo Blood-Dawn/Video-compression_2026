@@ -128,3 +128,28 @@ def test_events_recent_route_shape(client):
     assert r.status_code == 200
     body = r.get_json()
     assert "events" in body and isinstance(body["events"], list)
+
+
+def test_wrong_shaped_stored_config_loads_as_defaults(tmp_path):
+    import json
+    from surveillance.events import zones_config as zc
+    p = tmp_path / "zones.json"
+    p.write_text(json.dumps({"cam_list": [1, 2], "cam_bad": {"loiter_s": "abc", "lines": "x"}}))
+    for cam in ("cam_list", "cam_bad"):
+        cfg = zc.load_camera_config(cam, path_override=p)
+        assert cfg == {"exclude": [], "lines": [], "zones": [], "loiter_s": 30.0,
+                       "class_filter": []}
+
+
+def test_a_failing_notifier_is_logged_at_debug_and_the_append_still_counts(tmp_path, monkeypatch, caplog):
+    import logging
+    from surveillance.events import event_log, push_notify
+
+    def boom(*a, **k):
+        raise RuntimeError("notifier down")
+
+    monkeypatch.setattr(push_notify, "publish_events", boom)
+    with caplog.at_level(logging.DEBUG, logger=event_log.log.name):
+        n = event_log.append_events(tmp_path, [{"kind": "line_crossing"}], camera_id="c")
+    assert n == 1
+    assert "push publish skipped" in caplog.text

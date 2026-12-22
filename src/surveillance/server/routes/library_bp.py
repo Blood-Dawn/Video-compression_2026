@@ -39,7 +39,7 @@ from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PRO
 from surveillance.storage import paths as _paths
 from surveillance.storage import compressed_index as _cidx
 from surveillance.server.security import path_safety as _ps
-from surveillance.server.security.auth import SCHEME_BEARER, current_auth_scheme
+from surveillance.server.security.auth import SCHEME_BEARER, current_auth_scheme, is_loopback_addr
 
 library_bp = Blueprint("library", __name__)
 
@@ -312,7 +312,8 @@ def _walk_and_classify(folder: Path, recursive: bool) -> dict:
                 truncated = True
                 break
     except OSError as exc:
-        return {"items": [], "exts": [], "truncated": False, "error": str(exc)}
+        log.warning("Library folder walk failed: %s", exc)
+        return {"items": [], "exts": [], "truncated": False, "error": "could not read folder"}
     truncated = truncated or budget.exhausted
 
     _classify_items(items)
@@ -603,7 +604,8 @@ def api_library_list_dirs():
     try:
         dirs, video_count = _scan_dir_entries(base)
     except OSError as exc:
-        return jsonify({"error": str(exc), "path": str(base)}), 200
+        log.warning("Folder listing failed for %s: %s", base, exc)
+        return jsonify({"error": "could not read folder", "path": str(base)}), 200
 
     parent = str(base.parent) if base.parent != base else None
     # On Windows a drive root's parent is itself; expose "" so the UI can go to
@@ -628,7 +630,7 @@ def api_library_browse_folder():
     from surveillance.server.native_dialog import pick_folder_strict, DialogUnavailable
     # The dialog opens on the host's screen, which a phone or another PC on
     # the LAN cannot see.
-    if (request.remote_addr or "") not in ("127.0.0.1", "::1", "localhost"):
+    if not is_loopback_addr(request.remote_addr):
         return jsonify({"path": "", "error": "not_local"})
     try:
         return jsonify({"path": pick_folder_strict("Select a folder of videos")})

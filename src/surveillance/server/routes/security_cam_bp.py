@@ -128,7 +128,13 @@ def _snapshot() -> dict:
 
 @security_cam_bp.route("/api/security-cam", methods=["GET"])
 def api_security_cam_get():
-    return jsonify(_snapshot())
+    snapshot = _snapshot()
+    if current_auth_scheme() == SCHEME_BEARER:
+        # The phone screen reads settings and recent clips. The host path, the
+        # other paired phones and the alert history stay with the password.
+        for key in ("watch_folder", "phones", "alerts"):
+            snapshot.pop(key, None)
+    return jsonify(snapshot)
 
 
 def _start_receiving(folder: Path, mode: str):

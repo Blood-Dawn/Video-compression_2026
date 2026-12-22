@@ -199,6 +199,8 @@ def _crop_scaled_roi(
     """The ROI cut out of an already-upscaled frame, or None if it falls outside."""
     x, y, bw, bh = bbox
     sx, sy, sw, sh = x * scale, y * scale, bw * scale, bh * scale
+    # A negative start would wrap in the slice and return an empty array.
+    sx, sy = max(0, sx), max(0, sy)
     h, w = upscaled.shape[:2]
     sx2, sy2 = min(w, sx + sw), min(h, sy + sh)
     if sx2 <= sx or sy2 <= sy:
@@ -288,8 +290,8 @@ def _resolve_enhancer(enhancer, sr_scale: int, device, warnings: list):
     if enhancer is not None:
         return enhancer
     try:
-        from surveillance.engine.enhancement.enhancer import Enhancer  # type: ignore
-        return Enhancer(scale=sr_scale, device=device)
+        from surveillance.engine.enhancement.enhancer import build_default_enhancer
+        return build_default_enhancer(sr_scale, device)
     except Exception as exc:  # noqa: BLE001
         warnings.append(f"Enhancer construction failed: {exc}; using bicubic only")
         return None
@@ -484,35 +486,36 @@ def benchmark_enhancement(
                              f"OpenCV open failed: {path}")
     frames_total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
-    enhancer = _resolve_enhancer(enhancer, sr_scale, device, warnings)
-    sr_backend = getattr(enhancer, "backend", "bicubic") if enhancer is not None else "bicubic"
+    try:
+        enhancer = _resolve_enhancer(enhancer, sr_scale, device, warnings)
+        sr_backend = getattr(enhancer, "backend", "bicubic") if enhancer is not None else "bicubic"
 
-    ocr, ocr_backend_name = _setup_ocr(run_ocr, ocr_backend, device, warnings)
+        ocr, ocr_backend_name = _setup_ocr(run_ocr, ocr_backend, device, warnings)
 
-    variants, sums = _new_accumulators()
+        variants, sums = _new_accumulators()
 
-    frame_idx = 0
-    examined = 0
-    stride = max(1, int(sample_every_n_frames))
-    cap_max = max(1, int(max_frames))
+        frame_idx = 0
+        examined = 0
+        stride = max(1, int(sample_every_n_frames))
+        cap_max = max(1, int(max_frames))
 
-    while examined < cap_max:
-        if frame_idx % stride != 0:
-            # grab() skips a frame without decoding it into a BGR array.
-            if not cap.grab():
+        while examined < cap_max:
+            if frame_idx % stride != 0:
+                # grab() skips a frame without decoding it into a BGR array.
+                if not cap.grab():
+                    break
+                frame_idx += 1
+                continue
+            ok, frame = cap.read()
+            if not ok or frame is None:
                 break
+
+            _accumulate_frame(frame, roi_box, enhancer, sr_scale, ocr, variants, sums)
+
+            examined += 1
             frame_idx += 1
-            continue
-        ok, frame = cap.read()
-        if not ok or frame is None:
-            break
-
-        _accumulate_frame(frame, roi_box, enhancer, sr_scale, ocr, variants, sums)
-
-        examined += 1
-        frame_idx += 1
-
-    cap.release()
+    finally:
+        cap.release()
 
     _summarize_variants(variants, sums, examined)
     deltas = _compute_deltas(variants)

@@ -59,7 +59,7 @@ function promptEncryptSegment(filePath) {
 async function doEncryptFile() {
   const filePath = document.getElementById('enc-src-path').value.trim();
   const method   = document.querySelector('input[name="enc-method"]:checked').value;
-  const password = method === 'password' ? (document.getElementById('enc-password').value.trim() || null) : null;
+  const password = method === 'password' ? (document.getElementById('enc-password').value || null) : null;
   const keyFile  = method === 'keyfile'  ? (document.getElementById('enc-keyfile-path').value.trim() || null) : null;
   const statusEl = document.getElementById('enc-encrypt-status');
 
@@ -99,7 +99,7 @@ async function doEncryptFile() {
 async function doDecryptPanel() {
   const filePath = document.getElementById('dec-src-path').value.trim();
   const method   = document.querySelector('input[name="dec-method"]:checked').value;
-  const password = method === 'password' ? (document.getElementById('dec-password').value.trim() || null) : null;
+  const password = method === 'password' ? (document.getElementById('dec-password').value || null) : null;
   const keyFile  = method === 'keyfile'  ? (document.getElementById('dec-keyfile-path').value.trim() || null) : null;
   const statusEl = document.getElementById('enc-decrypt-status');
 
@@ -219,7 +219,7 @@ function _renderArchiveSegments(segments, showToast) {
       : '<span style="color:var(--text-dim)"> - </span>';
 
     const todCell = s.time_of_day
-      ? `${_ARCHIVE_TOD_TAGS[s.time_of_day] || ''} ${escHtml(s.time_of_day)}`
+      ? `${Object.hasOwn(_ARCHIVE_TOD_TAGS, s.time_of_day) ? _ARCHIVE_TOD_TAGS[s.time_of_day] : ''} ${escHtml(s.time_of_day)}`
       : '<span style="color:var(--text-dim)"> - </span>';
 
     const sizeMb = (s.file_size_kb / 1024).toFixed(1);
@@ -284,7 +284,7 @@ function _renderArchiveDaily(rows) {
     `<tr>
       <td style="color:var(--text-dim)">${escHtml(r.date)}</td>
       <td>${escHtml(r.camera_id)}</td>
-      <td style="color:var(--teal)">${r.total_mb} MB</td>
+      <td style="color:var(--teal)">${Number(r.total_mb) || 0} MB</td>
       <td style="color:var(--text-dim)">${r.total_hours}h</td>
       <td colspan="9"></td>
     </tr>`

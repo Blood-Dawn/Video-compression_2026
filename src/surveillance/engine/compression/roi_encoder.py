@@ -21,7 +21,8 @@ from datetime import datetime
 # on machines where the `cryptography` package is not installed.
 try:
     from surveillance.crypto.encryption import encrypt_file as _encrypt_file
-    _CRYPTO_AVAILABLE = True
+    from surveillance.crypto.encryption import is_available as _crypto_installed
+    _CRYPTO_AVAILABLE = _crypto_installed()
 except ImportError:
     _CRYPTO_AVAILABLE = False
 
@@ -79,7 +80,7 @@ def _ffmpeg_pipe_process(args: list) -> subprocess.Popen:
 
 from surveillance.engine.motion.background_subtraction import ForegroundRegion
 from surveillance.storage.db import initialize_database, insert_segment, get_connection
-from surveillance.media.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
+from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
 
 
 def draw_corner_overlay(frame: np.ndarray, mode_label: str, elapsed_s: int,
@@ -239,9 +240,9 @@ _STATIC_SCENE_MIN_FRAMES = 30
 def _ffmpeg_has_encoder(name: str) -> bool:
     """Return True if `ffmpeg -encoders` lists the given encoder name.
 
-    Cached per process. Falls back to False on any error so a missing
-    ffmpeg binary doesn't crash callers - they'll just see "encoder not
-    available" and switch to libx264.
+    A successful listing is cached per process. A timeout or a missing binary
+    returns False without caching, since a cold start of a large FFmpeg under
+    antivirus can be slow and must not pin libx264 for the whole run.
     """
     name = (name or "").strip().lower()
     if not name:
@@ -251,12 +252,14 @@ def _ffmpeg_has_encoder(name: str) -> bool:
     try:
         out = subprocess.check_output(
             [ffmpeg_path(), "-hide_banner", "-encoders"],
-            stderr=subprocess.DEVNULL, timeout=5,
+            stderr=subprocess.DEVNULL, timeout=30,
         ).decode(errors="replace")
-        # Each encoder line looks like " V..... libsvtav1            SVT-AV1 ..."
-        present = any(name in line for line in out.splitlines())
-    except Exception:
-        present = False
+    except (subprocess.SubprocessError, OSError) as exc:
+        log.warning("Could not list FFmpeg encoders (%s); treating %s as unavailable", exc, name)
+        return False
+    # Each encoder line looks like " V..... libsvtav1            SVT-AV1 ..."
+    present = any(len(f) >= 2 and f[1].lower() == name
+                  for f in (line.split() for line in out.splitlines()))
     _ENCODER_CACHE[name] = present
     return present
 
@@ -1118,6 +1121,18 @@ class ROIEncoder:
             proc.kill()
         except OSError:
             pass
+        # The partial file has no index and never gets finish_segment's cleanup,
+        # so release the retention guard and drop it here. _stream_path stays set
+        # for a finish_segment that is still unwinding on another thread.
+        self._stream_process = None
+        partial = self._stream_path
+        if _active_outputs is not None:
+            _active_outputs.mark_done(partial)
+        if partial is not None:
+            try:
+                Path(partial).unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def finish_segment(
         self,
@@ -1347,7 +1362,7 @@ class ROIEncoder:
 
         (
             ffmpeg
-            .input(input_path)
+            .input(input_path, protocol_whitelist="file,pipe")
             .output(str(output_path), **output_kwargs)
             .overwrite_output()
             .run(cmd=ffmpeg_path(), quiet=True)
@@ -1383,10 +1398,16 @@ class ROIEncoder:
     def _probe_has_audio(self, path: str) -> bool:
         """Return True if the file has at least one audio stream."""
         try:
-            probe = ffmpeg.probe(path)
-            return any(s["codec_type"] == "audio" for s in probe["streams"])
-        except Exception:
+            out = subprocess.run(
+                [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error",
+                 "-select_streams", "a", "-show_entries", "stream=index",
+                 "-of", "csv=p=0", str(path)],
+                capture_output=True, text=True, timeout=30, check=True,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            log.warning("Audio probe failed for %s, output will have no audio: %s", path, exc)
             return False
+        return bool(out.stdout.strip())
 
     def _mux_audio_from_source(self, video_path: Path, source_path: str,
                                start_s: float = 0.0) -> None:

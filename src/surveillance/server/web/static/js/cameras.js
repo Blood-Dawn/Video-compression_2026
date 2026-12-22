@@ -96,7 +96,7 @@ function showBridgeHelp() {
     + "2. Run a local bridge (Scrypted, Home Assistant, or Frigate) that "
     + "re-exposes the camera as a local RTSP URL, then paste that URL above.\n\n"
     + "SVCS never logs into or scrapes a vendor cloud - the bridge does, on "
-    + "your hardware. See docs/camera-ingestion.md for setup.";
+    + "your hardware. See docs/architecture/camera-ingestion.md for setup.";
   if (typeof pushNotif === "function") {
     pushNotif("Cloud-locked camera?", msg, "info", null, 12000);
   } else {

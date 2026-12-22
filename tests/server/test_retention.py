@@ -159,7 +159,8 @@ def test_size_purge_oldest_first_until_under_budget(iso):
     c = _mkclip(comp, "cam_3.mp4", age_days=1, size=1000)
     budget_gb = 1500 / 1_000_000_000
     summary = ret.purge_once(str(iso / "out"),
-                             policy={"enabled": True, "max_age_days": 0, "max_total_gb": budget_gb})
+                             policy={"enabled": True, "max_age_days": 0, "max_total_gb": budget_gb,
+                                     "on_full": "delete_oldest"})
     assert summary["by_size"] == 2           # must drop the two oldest
     assert not a.exists() and not b.exists()
     assert c.exists()                        # newest kept
@@ -340,7 +341,8 @@ def test_preview_matches_what_purge_removes_by_age_and_size(iso):
     _mkclip(comp, "b.mp4", age_days=5, size=1000)
     _mkclip(comp, "c.mp4", age_days=3, size=1000)
     _mkclip(comp, "d.mp4", age_days=1, size=1000)
-    pol = {"enabled": True, "max_age_days": 10, "max_total_gb": 1500 / 1e9}
+    pol = {"enabled": True, "max_age_days": 10, "max_total_gb": 1500 / 1e9,
+           "on_full": "delete_oldest"}
     pv = ret.preview_purge(str(iso / "out"), pol)
     assert pv["by_age"] == 1
     assert pv["by_size"] == 2          # 3 left (3000 B), budget 1500 B: drop b and c

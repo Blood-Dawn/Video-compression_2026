@@ -183,6 +183,9 @@ def save_config(data: dict) -> "tuple[bool, str, dict]":
         return False, f"priority must be one of {sorted(_VALID_PRIORITIES - {''})}", public_config(current)
     if "token" in data:
         token = str(data.get("token") or "").strip()
+    elif topic_url != current["topic_url"]:
+        # The stored token belongs to the stored URL; never carry it to a new one.
+        token = ""
     else:
         token = current["token"]
 

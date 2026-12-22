@@ -18,7 +18,25 @@ from flask import Blueprint, jsonify, request
 
 from surveillance.events import push_notify
 from surveillance.server.security import device_tokens
-from surveillance.server.security.auth import current_device_id
+from surveillance.server.security.auth import current_device_id, refuse_device_token
+
+_DESTINATION_NEEDS_PASSWORD = ("Changing where push messages go needs the "
+                               "dashboard password, not a device token.")
+
+
+def _changes_destination(data: dict) -> bool:
+    """True when the body names a new topic URL or sends a token.
+
+    A phone may flip the switches (enabled, on_jobs, on_events, priority) and
+    echo back the topic it already has, but it may not repoint alerts, because
+    the stored ntfy token is sent to whatever URL is saved.
+    """
+    if "token" in data:
+        return True
+    if data.get("topic_url") is None:
+        return False
+    saved = str(push_notify.load_config().get("topic_url") or "").strip()
+    return str(data["topic_url"] or "").strip() != saved
 
 push_bp = Blueprint("push", __name__)
 
@@ -32,6 +50,10 @@ def api_push_config():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object"}), 400
+    if _changes_destination(data):
+        refusal = refuse_device_token(_DESTINATION_NEEDS_PASSWORD)
+        if refusal is not None:
+            return refusal
     ok, error, cfg = push_notify.save_config(data)
     if not ok:
         return jsonify({"error": error, "config": cfg}), 400
@@ -43,6 +65,10 @@ def api_push_test():
     """Send one test push synchronously and report the outcome."""
     data = request.get_json(silent=True)
     data = data if isinstance(data, dict) else {}
+    if _changes_destination(data):
+        refusal = refuse_device_token(_DESTINATION_NEEDS_PASSWORD)
+        if refusal is not None:
+            return refusal
     topic_url = data.get("topic_url")
     token = data.get("token")
     ok, detail = push_notify.send_test(

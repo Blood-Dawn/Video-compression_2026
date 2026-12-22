@@ -86,13 +86,21 @@ _CREATE_NO_WINDOW = 0x08000000
 _CREATE_NEW_PROCESS_GROUP = 0x00000200
 
 
+_PS_QUOTES = ("'", "\u2018", "\u2019", "\u201a", "\u201b")
+
+
 def _ps_quote(value) -> str:
     """A PowerShell single-quoted string literal for ``value``.
 
     Single quotes do no $-expansion, so a path holding $ or a backtick cannot
-    turn into code; a single quote inside is escaped by doubling it.
+    turn into code; a single quote inside is escaped by doubling it. PowerShell
+    also reads the typographic quotes U+2018 to U+201B as single quotes, so
+    those are doubled too (a profile folder like "O'Brien" with a curly one).
     """
-    return "'" + str(value).replace("'", "''") + "'"
+    text = str(value)
+    for quote in _PS_QUOTES:
+        text = text.replace(quote, quote * 2)
+    return "'" + text + "'"
 
 # Release asset links come out of the GitHub API's JSON. Only follow one that is
 # https on github.com under this repo's own release download path, and whose
@@ -259,6 +267,7 @@ _state = {
     "latest_version": None,
     "download_url": None,
     "installer_path": None,
+    "installer_sha256": None,
     "bytes_downloaded": 0,
     "bytes_total": 0,
 }
@@ -284,7 +293,7 @@ def reset() -> None:
         _state.update({
             "phase": "idle", "error": None, "latest_version": None,
             "download_url": None, "installer_path": None,
-            "bytes_downloaded": 0, "bytes_total": 0,
+            "installer_sha256": None, "bytes_downloaded": 0, "bytes_total": 0,
         })
 
 
@@ -463,7 +472,7 @@ def _download_and_verify(info: dict) -> None:
         "Update %s downloaded and verified (sha256=%s).",
         info.get("latest_version"), actual,
     )
-    _set(phase="ready", installer_path=str(dest))
+    _set(phase="ready", installer_path=str(dest), installer_sha256=actual)
 
 
 def install_and_restart(app_exe_path: str | None = None) -> dict:
@@ -490,6 +499,17 @@ def install_and_restart(app_exe_path: str | None = None) -> dict:
     if not Path(installer_path).is_file():
         _set(phase="error", error="Verified installer is missing from disk.")
         return {"ok": False, "error": "Verified installer is missing from disk."}
+
+    # The file sits in a user-writable folder between verify and install, so
+    # prove it is still the verified one right before it is launched.
+    try:
+        unchanged = _sha256_file(Path(installer_path)) == state.get("installer_sha256")
+    except OSError:
+        unchanged = False
+    if not unchanged:
+        msg = "The downloaded installer changed after it was verified. Download it again."
+        _set(phase="error", error=msg)
+        return {"ok": False, "error": msg}
 
     if sys.platform != "win32":
         # Nothing Windows-specific to spawn on any other platform; surfaced

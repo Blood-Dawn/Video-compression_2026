@@ -310,6 +310,12 @@ class TestStartDownload:
         assert calls == []  # never even re-checked GitHub
 
 
+def _set_ready(installer):
+    import hashlib
+    um._set(phase="ready", installer_path=str(installer),
+            installer_sha256=hashlib.sha256(installer.read_bytes()).hexdigest())
+
+
 class _AliveHelper:
     """A Popen stand-in still running when install_and_restart() checks it."""
 
@@ -331,7 +337,7 @@ class TestInstallAndRestart:
     def test_refuses_on_non_windows(self, monkeypatch, tmp_path):
         installer = tmp_path / "SVCS-Setup.exe"
         installer.write_bytes(b"x")
-        um._set(phase="ready", installer_path=str(installer))
+        _set_ready(installer)
         monkeypatch.setattr(um.sys, "platform", "linux")
         result = um.install_and_restart()
         assert result["ok"] is False
@@ -340,7 +346,7 @@ class TestInstallAndRestart:
     def test_spawns_detached_helper_on_windows(self, monkeypatch, tmp_path):
         installer = tmp_path / "SVCS-Setup.exe"
         installer.write_bytes(b"x")
-        um._set(phase="ready", installer_path=str(installer))
+        _set_ready(installer)
         monkeypatch.setattr(um.sys, "platform", "win32")
         monkeypatch.setattr(um, "_staging_dir", lambda: tmp_path)
         monkeypatch.setattr(um, "_HELPER_STARTUP_CHECK_S", 0.01)
@@ -368,7 +374,7 @@ class TestInstallAndRestart:
         anything, so the helper must get CREATE_NO_WINDOW instead."""
         installer = tmp_path / "SVCS-Setup.exe"
         installer.write_bytes(b"x")
-        um._set(phase="ready", installer_path=str(installer))
+        _set_ready(installer)
         monkeypatch.setattr(um.sys, "platform", "win32")
         monkeypatch.setattr(um, "_staging_dir", lambda: tmp_path)
         monkeypatch.setattr(um, "_HELPER_STARTUP_CHECK_S", 0.01)
@@ -386,7 +392,7 @@ class TestInstallAndRestart:
     def test_helper_that_dies_at_startup_is_an_error(self, monkeypatch, tmp_path):
         installer = tmp_path / "SVCS-Setup.exe"
         installer.write_bytes(b"x")
-        um._set(phase="ready", installer_path=str(installer))
+        _set_ready(installer)
         monkeypatch.setattr(um.sys, "platform", "win32")
         monkeypatch.setattr(um, "_staging_dir", lambda: tmp_path)
 
@@ -406,7 +412,7 @@ class TestInstallAndRestart:
     def test_popen_failure_sets_error(self, monkeypatch, tmp_path):
         installer = tmp_path / "SVCS-Setup.exe"
         installer.write_bytes(b"x")
-        um._set(phase="ready", installer_path=str(installer))
+        _set_ready(installer)
         monkeypatch.setattr(um.sys, "platform", "win32")
         monkeypatch.setattr(um, "_staging_dir", lambda: tmp_path)
 

@@ -29,7 +29,7 @@ from pathlib import Path
 import cv2
 
 from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
-from surveillance.engine.pipeline.presets import DEFAULT_PRESET, PRESETS, get_preset
+from surveillance.engine.pipeline.presets import DEFAULT_PRESET, get_preset
 from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 from surveillance.media.frame_source import FrameSource
 

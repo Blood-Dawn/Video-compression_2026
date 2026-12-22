@@ -224,25 +224,37 @@ def test_idle_scan_records_no_job(iso):
     assert [j for j in jh.recent_jobs() if j["kind"] == "autocompress"] == []
 
 
-def test_all_failed_pass_recorded_as_error_every_pass(iso, monkeypatch):
-    """Review fix: a pass where every attempted file fails is status='error'
-    (not 'completed'), and the SAME failure on the next pass is recorded again
-    (the old last_error diff missed repeated identical errors)."""
+def test_all_failed_pass_recorded_as_error_and_not_retried(iso, monkeypatch):
+    """A pass where every attempted file fails is status='error' (not
+    'completed'). The same broken clip is not retried on the next pass, so it
+    cannot flood the history and the push and webhook notifications; a new
+    broken clip is still recorded."""
+    calls = []
+
     def _boom(**kw):
+        calls.append(kw["input_source"])
         raise RuntimeError("codec exploded")
     monkeypatch.setattr(ac, "run_pipeline", _boom)
+    ac._failed.clear()
     watch = iso / "watch"
     _mkvid(watch / "corrupt.mp4")
 
     ac.scan_once(str(watch), str(iso / "out"), settle_seconds=0, stable_checks=1)
     ac.scan_once(str(watch), str(iso / "out"), settle_seconds=0, stable_checks=1)
+    assert len(calls) == 1, "a clip that failed must not be retried every pass"
+    assert len([j for j in jh.recent_jobs() if j["kind"] == "autocompress"]) == 1
+
+    _mkvid(watch / "corrupt2.mp4")
+    ac.scan_once(str(watch), str(iso / "out"), settle_seconds=0, stable_checks=1)
 
     jobs = [j for j in jh.recent_jobs() if j["kind"] == "autocompress"]
-    assert len(jobs) == 2, "both failing passes must be persisted"
+    assert len(jobs) == 2
     for j in jobs:
         assert j["status"] == "error"
-        assert "corrupt.mp4" in j["error"] and "codec exploded" in j["error"]
+        assert "codec exploded" in j["error"]
         assert j["counts"] == {"files": 1, "compressed": 0, "skipped": 1, "mode": "mode0"}
+    assert "corrupt2.mp4" in jobs[0]["error"] and "corrupt.mp4" in jobs[1]["error"]
+    ac._failed.clear()
 
 
 def test_exception_escape_resets_batch_fields_and_records(iso, monkeypatch):

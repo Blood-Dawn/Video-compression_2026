@@ -156,11 +156,11 @@ def _save_config_locked(data: dict) -> "tuple[bool, str, dict]":
         # mid-write can never leave a half-written config behind.
         tmp = path.with_name(path.name + f".{os.getpid()}.{threading.get_ident()}.tmp")
         try:
-            tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-            try:
-                os.chmod(tmp, 0o600)   # may be a no-op on Windows; best effort
-            except OSError:
-                pass
+            # Created 0600 up front, so the signing secret is never readable
+            # by other users, even briefly (the mode is a no-op on Windows).
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(payload, indent=2))
             os.replace(tmp, path)
         finally:
             try:

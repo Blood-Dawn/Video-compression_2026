@@ -40,6 +40,7 @@ from xml.etree import ElementTree as ET
 # WS-Discovery multicast endpoint (same for IPv4 ONVIF everywhere).
 WSD_MCAST_ADDR = "239.255.255.250"
 WSD_MCAST_PORT = 3702
+MAX_PROBE_REPLY_CHARS = 64 * 1024
 
 # Well-known RTSP path templates per brand, keyed by a substring that shows up
 # in the ONVIF "name"/"hardware" scope. Data-driven on purpose: adding a brand
@@ -143,6 +144,11 @@ def parse_probe_matches(xml_data, source_ip: str | None = None) -> list[OnvifDev
     """
     if isinstance(xml_data, bytes):
         xml_data = xml_data.decode("utf-8", "replace")
+    # Any host on the LAN can answer a probe. A real ProbeMatch has no DTD, so
+    # refuse one outright and cap the size: that rules out entity expansion
+    # even on an old bundled expat.
+    if len(xml_data) > MAX_PROBE_REPLY_CHARS or "<!DOCTYPE" in xml_data.upper() or "<!ENTITY" in xml_data.upper():
+        return []
     try:
         root = ET.fromstring(xml_data)
     except ET.ParseError:

@@ -91,7 +91,7 @@ def api_detect_content():
 
 @presets_bp.route("/api/config/import", methods=["POST"])
 def api_config_import():
-    """Accept a previously exported SVCS config JSON and store it as last_config.
+    """Accept a previously exported SVCS config JSON and keep it for export.
 
     The front-end applies each returned ``config`` value to its form field;
     absent fields keep their defaults. Credentials (encrypt_password,
@@ -175,8 +175,10 @@ def api_config_import():
         "advanced_open":    _bool("advanced_open"),
     }
 
+    # Not last_config: api_stop reads that to tell a live camera from a file,
+    # and an import must not change how a running job stops.
     with _state_lock:
-        _status["last_config"] = cfg
+        _status["imported_config"] = cfg
 
     log.info("Config imported: mode=%s segment=%ss enhance=%s", cfg["mode"], cfg["segment_seconds"], cfg["enhance"])
     return jsonify({"ok": True, "config": cfg})
@@ -190,7 +192,7 @@ def api_config_export():
     default config values so the operator still gets a valid starting point.
     """
     with _state_lock:
-        cfg = _status.get("last_config") or {}
+        cfg = _status.get("last_config") or _status.get("imported_config") or {}
 
     export = {
         "svcs_config_version": "1.0",

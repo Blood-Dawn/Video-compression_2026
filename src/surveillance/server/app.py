@@ -233,6 +233,10 @@ def create_app() -> Flask:
     # No cloud (OneDrive/Drive/iCloud) folder is created on startup: only
     # /api/setup/choose creates one, when the user picks it.
     start_hw_sampler()
+    # Replay the persisted output paths so the GUI finds the last pipeline and
+    # demo segments after a restart. Here, not at import, so importing the app
+    # never reads the user's saved state.
+    _load_gui_state()
     return app
 
 

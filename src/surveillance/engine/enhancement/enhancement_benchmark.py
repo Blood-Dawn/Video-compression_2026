@@ -312,8 +312,8 @@ def _resolve_enhancer(enhancer, sr_scale: int, device, warnings: list):
     if enhancer is not None:
         return enhancer
     try:
-        from surveillance.engine.enhancement.enhancer import Enhancer  # type: ignore
-        return Enhancer(scale=sr_scale, device=device)
+        from surveillance.engine.enhancement.enhancer import build_default_enhancer
+        return build_default_enhancer(sr_scale, device)
     except Exception as exc:  # noqa: BLE001
         warnings.append(f"Enhancer construction failed: {exc}; using bicubic only")
         return None

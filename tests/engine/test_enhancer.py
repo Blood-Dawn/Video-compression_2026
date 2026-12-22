@@ -333,3 +333,30 @@ def test_concurrent_upscales_never_overlap_in_the_backend():
     for t in threads:
         t.join()
     assert overlaps == []
+
+
+def test_default_enhancer_takes_the_first_model_that_loads(monkeypatch):
+    from surveillance.engine.enhancement import enhancer as em
+    built = []
+
+    class FakeEnhancer:
+        def __init__(self, scale=4, device=None, model="bicubic"):
+            built.append(model)
+            self.backend = "bicubic" if model in ("realesrgan", "realesrgan_onnx") else f"{model}-cpu"
+
+    monkeypatch.setattr(em, "Enhancer", FakeEnhancer)
+    assert em.build_default_enhancer(4, None).backend == "fsrcnn-cpu"
+    assert built == ["realesrgan", "realesrgan_onnx", "fsrcnn"]
+
+
+def test_default_enhancer_falls_back_to_bicubic_when_nothing_loads(monkeypatch):
+    from surveillance.engine.enhancement import enhancer as em
+
+    class Bicubic:
+        backend = "bicubic"
+
+        def __init__(self, **k):
+            pass
+
+    monkeypatch.setattr(em, "Enhancer", Bicubic)
+    assert em.build_default_enhancer().backend == "bicubic"

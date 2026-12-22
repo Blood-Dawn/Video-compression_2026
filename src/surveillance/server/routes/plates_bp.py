@@ -62,7 +62,7 @@ def api_plate_reader_status():
             "sr_available":  False,
             "sr_scale":      4,
             "device_request":"auto",
-            "error":         str(exc),
+            "error":         "plate reader unavailable",
         })
 
 
@@ -134,7 +134,7 @@ def api_enhance_benchmark():
         )
     except Exception as exc:  # noqa: BLE001
         log.error("Enhancement benchmark failed on %s: %s", file_path, exc, exc_info=True)
-        return jsonify({"error": f"Benchmark failed: {exc}"}), 500
+        return jsonify({"error": "Benchmark failed, see the server log"}), 500
     finally:
         _HEAVY_SLOT.release()
 
@@ -209,7 +209,7 @@ def api_plate_reader():
         )
     except Exception as exc:  # noqa: BLE001
         log.error("Plate reader failed on %s: %s", file_path, exc, exc_info=True)
-        return jsonify({"error": f"Plate reader failed: {exc}"}), 500
+        return jsonify({"error": "Plate reader failed, see the server log"}), 500
     finally:
         _HEAVY_SLOT.release()
 

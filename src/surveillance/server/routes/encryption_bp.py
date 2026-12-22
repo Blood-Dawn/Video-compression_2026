@@ -343,7 +343,8 @@ def _decrypted_response(enc_path, out):
         data = out.read_bytes() if size <= _INLINE_MAX_BYTES else None
     except OSError as e:
         _discard_decrypted(out)
-        return jsonify({"error": f"Could not read decrypted file: {e}"}), 500
+        log.error("Could not read decrypted file: %s", e)
+        return jsonify({"error": "Could not read the decrypted file"}), 500
 
     log.info("Decrypted %s (%d KB); plaintext copy is removed after download",
              enc_path.name, size // 1024)

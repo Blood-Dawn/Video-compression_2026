@@ -376,7 +376,8 @@ def api_storage():
     except Exception as exc:
         if _is_empty_db_error(exc):
             return jsonify({"available": False})
-        return jsonify({"error": str(exc)}), 500
+        log.warning("Storage query failed: %s", exc)
+        return jsonify({"error": "Storage query failed, see the server log"}), 500
 
     return jsonify({
         "available": True,
@@ -636,7 +637,7 @@ def api_open_folder():
         subprocess.Popen([opener, str(folder)])
     except OSError as exc:
         log.warning("api_open_folder: failed to open %s - %s", folder, exc)
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "Could not open the folder"}), 500
 
     return jsonify({"ok": True, "path": str(folder)})
 
@@ -728,7 +729,7 @@ def api_segments_clear():
                 conn.commit()
         except Exception as exc:
             log.warning("Could not hide segments: %s", exc)
-            return jsonify({"error": str(exc)}), 500
+            return jsonify({"error": "Could not hide segments, see the server log"}), 500
 
     log.info("Segment table cleared from dashboard view (files preserved on disk)")
     return jsonify({"ok": True})

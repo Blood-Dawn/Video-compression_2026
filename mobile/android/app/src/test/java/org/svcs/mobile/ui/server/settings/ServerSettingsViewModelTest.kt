@@ -29,12 +29,9 @@ import org.svcs.mobile.net.ProbeResult
  * `apiFactory` constructor hook added for this task substitutes a
  * FakeSvcsApi for the real one.
  *
- * Until 2026-09-24 one to three of these 8 cases failed per run, varying
- * with timing: TokenStore reached for AndroidKeyStore (Robolectric has none),
- * init's settings load could land after a test typed a URL, and DataStore
- * state leaked between cases. The test now injects an in-memory TokenCipher,
- * waits for init and saves to finish, and resets the store before each case.
- * All 8 pass consistently (checked over 8 consecutive reruns).
+ * The test injects an in-memory TokenCipher (Robolectric has no
+ * AndroidKeyStore), waits for init and saves to finish, and resets the
+ * DataStore before each case so no state leaks between them.
  *
  * Author: Bloodawn (KheivenD), 2026-09-14 (Fall 3.1); deflaked 2026-09-24.
  */

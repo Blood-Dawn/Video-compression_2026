@@ -168,7 +168,7 @@ fun estimateOutputBytes(videoBps: Int, audioBps: Int, durationMs: Long): Long =
  * A floor under [capToSourceBitrate] so a corrupt/near-zero source estimate
  * can't collapse the request to something the encoder will refuse.
  */
-const val MIN_VIDEO_BITRATE_BPS = 300_000
+const val MIN_VIDEO_BITRATE_BPS = MIN_VIDEO_BPS
 
 /**
  * Never request more bits/sec than the source itself was encoded at.

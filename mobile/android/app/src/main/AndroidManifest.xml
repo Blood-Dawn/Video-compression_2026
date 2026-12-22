@@ -16,15 +16,10 @@
     when the app goes to the background.
   - FOREGROUND_SERVICE_DATA_SYNC (Fall 4.3): keeps an upload to the paired
     server alive when the app goes to the background.
-  - REQUEST_INSTALL_PACKAGES (Fall 3.18): lets the app hand a downloaded
-    update APK to the system package installer without a separate consent
-    dialog every time. This is ONLY ever exercised for a sideloaded install
-    that the user explicitly asked to update in-app (org.svcs.mobile.update);
-    it is a no-op for an F-Droid install, which never reaches that code path
-    at all (see UpdateManager's doc comment) since F-Droid manages its own
-    updates. The user still separately grants "install unknown apps" for
-    this app the first time (Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-    launched from the update UI, not silently).
+  - REQUEST_INSTALL_PACKAGES (Fall 3.18): lets the app open the system
+    installer for a downloaded update. The user still approves each install,
+    and turns on "install unknown apps" for this app once. An F-Droid install
+    never reaches this code (see UpdateManager).
 
   Author: Bloodawn (KheivenD), 2026-07-18 (M1.1); updated 2026-09-24 for the
   standalone compressor and the Fall 3.18 auto-update pipeline.

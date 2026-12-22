@@ -167,7 +167,9 @@ Binding to anything other than localhost requires a dashboard login
 (`--username/--password` or `SVCS_DASHBOARD_USER`/`SVCS_DASHBOARD_PASSWORD`).
 To reach a server from outside your network, use a VPN such as WireGuard or
 Tailscale. Do not port-forward and do not use a public tunnel such as ngrok:
-the dashboard is plain HTTP serving footage of real people.
+the dashboard serves footage of real people. Plain HTTP on port 5000 stays on this
+computer; other devices use HTTPS on port 5443 (self-signed), and
+`--http-on-network` (or `SVCS_HTTP_ON_NETWORK=1`) opts back in, as the Docker image does.
 
 Test footage is not in the repo; [docs/testing/TEST-DATA.md](docs/testing/TEST-DATA.md)
 explains how to build the CDnet 2014 and VIRAT sets locally.

@@ -70,6 +70,8 @@ sealed interface ProbeResult {
     data class NotSvcs(val detail: String) : ProbeResult
 }
 
+internal const val FINISH_READ_TIMEOUT_MINUTES = 10L
+
 /**
  * Minimal SVCS HTTP client.
  *
@@ -118,6 +120,11 @@ class SvcsApi(
         }
         .build()
 
+    private val finishClient: OkHttpClient =
+        client.newBuilder().readTimeout(FINISH_READ_TIMEOUT_MINUTES, TimeUnit.MINUTES).build()
+
+    internal fun finishHttpClient(): OkHttpClient = finishClient
+
     /** The OkHttp client, for Coil and ExoPlayer to reuse (M2 / M3). */
     override fun httpClient(): OkHttpClient = client
 
@@ -142,13 +149,16 @@ class SvcsApi(
                         )
                         404 -> ProbeResult.NotSvcs(
                             "Reached the address, but it has no SVCS API. " +
-                                "Check the port (the default is 5000).",
+                                "Check the port (the HTTPS default is 5443).",
                         )
                         else -> ProbeResult.NotSvcs("HTTP ${resp.code}")
                     }
                 }
         } catch (e: Exception) {
-            ProbeResult.Unreachable(e.message ?: e.javaClass.simpleName)
+            ProbeResult.Unreachable(
+                if (PinnedTls.isPinMismatch(e)) PinnedTls.PIN_MISMATCH_DETAIL
+                else e.message ?: e.javaClass.simpleName,
+            )
         }
     }
 
@@ -315,7 +325,10 @@ class SvcsApi(
             val body = buildJsonObject {
                 put("upload_id", uploadId); put("sha256", sha256)
             }.toString().toRequestBody("application/json".toMediaType())
-            client.newCall(Request.Builder()
+            // The server hashes the whole part and runs ffprobe before it
+            // answers, so the shared 15 s read timeout would abort a large
+            // finish that the server then completes.
+            finishClient.newCall(Request.Builder()
                 .url("${baseUrl.trimEnd('/')}/api/upload/finish")
                 .post(body).build()).execute().use { resp ->
                 when {

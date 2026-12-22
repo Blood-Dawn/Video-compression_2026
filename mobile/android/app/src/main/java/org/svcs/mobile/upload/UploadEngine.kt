@@ -216,6 +216,12 @@ class UploadEngine(
             checkpoints.clear()
             UploadOutcome.Failed("The server could not read that file as a video.")
         }
+        ServerErrors.isDiscarded(detail) -> {
+            // Any other discard (a playlist, not a video) repeats identically,
+            // and resending the whole file eight times helps nobody.
+            checkpoints.clear()
+            UploadOutcome.Failed("The server refused that file: $detail")
+        }
         ServerErrors.isGone(detail) -> {
             checkpoints.clear()
             UploadOutcome.RetryLater("The server lost this upload; starting over.")
@@ -307,6 +313,8 @@ internal object ServerErrors {
             isClientError(detail)
 
     fun isHashMismatch(detail: String): Boolean = detail.contains("sha256 mismatch", ignoreCase = true)
+
+    fun isDiscarded(detail: String): Boolean = detail.contains("upload discarded", ignoreCase = true)
 
     fun isNotAVideo(detail: String): Boolean = detail.contains("not a decodable video", ignoreCase = true)
 }

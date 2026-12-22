@@ -222,7 +222,7 @@ function jsAttr(s) {
     .replace(/"/g,  '&quot;');
 }
 
-// ── Shared modal + job summaries (R4 Phase 1, docs/RESEARCH-UIUX.md) ─────────
+// ── Shared modal + job summaries (R4 Phase 1, docs/research/RESEARCH-UIUX.md) ─────────
 // NN/g: after a long wait the user has disengaged, so completion feedback must
 // be an explicit user-dismissed dialog with start/stop/elapsed and what
 // happened - not an auto-fading toast. svcsModalShow drives the one static

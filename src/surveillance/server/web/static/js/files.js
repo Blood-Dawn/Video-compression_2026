@@ -18,6 +18,8 @@ function _rawMbOf(s) {
 // encryption.js loads after this file, so keep a local copy of its tags.
 const _SEG_TOD_TAGS = { day: 'DAY', night: 'NGT', dusk_dawn: 'DWN' };
 
+let _lastSegmentsHtml = '';
+
 async function loadSegments() {
   const tbody = document.getElementById('segments-tbody');
   try {
@@ -28,13 +30,14 @@ async function loadSegments() {
       // Empty state (R4 Phase 1, NN/g): explain what will appear and how to
       // make it appear, instead of a bare "no data" label.
       tbody.innerHTML = '<tr><td colspan="16" class="empty-state">No compressed segments yet. Choose a video on Home and press Start. Finished segments appear here.</td></tr>';
+      _lastSegmentsHtml = '';
       _updateLibrarySummary([]);
       _segmentData = [];
       return;
     }
     _segmentData = data.segments;
     _updateCompressionRatio();
-    tbody.innerHTML = data.segments.map((s, idx) => {
+    const html = data.segments.map((s, idx) => {
       const ts = formatTimestamp(s.timestamp);
       const objType = escHtml(s.object_type || 'unknown');
       const isEnc = s.file_path && s.file_path.endsWith('.enc');
@@ -69,10 +72,10 @@ async function loadSegments() {
         : dash;
       // Same text tags as the Search table (_ARCHIVE_TOD_TAGS in encryption.js).
       const tod = s.time_of_day
-        ? `${_SEG_TOD_TAGS[s.time_of_day] || ''} ${escHtml(s.time_of_day)}`.trim()
+        ? `${Object.hasOwn(_SEG_TOD_TAGS, s.time_of_day) ? _SEG_TOD_TAGS[s.time_of_day] : ''} ${escHtml(s.time_of_day)}`.trim()
         : dash;
-      const carsStr   = s.vehicle_count > 0 ? s.vehicle_count : (s.target_detected && (s.object_type || '').includes('vehicle') ? '+' : dash);
-      const peopleStr = s.person_count  > 0 ? s.person_count  : (s.target_detected && (s.object_type || '').includes('person')  ? '+' : dash);
+      const carsStr   = s.vehicle_count > 0 ? Number(s.vehicle_count) : (s.target_detected && (s.object_type || '').includes('vehicle') ? '+' : dash);
+      const peopleStr = s.person_count  > 0 ? Number(s.person_count)  : (s.target_detected && (s.object_type || '').includes('person')  ? '+' : dash);
       // A legacy "cam_00" camera_id falls back to a name derived from the
       // file path, so recordings are not a wall of identical "cam_00" rows.
       // Author: Bloodawn (KheivenD), 2026-05-03 (UI fix pass).
@@ -96,17 +99,17 @@ async function loadSegments() {
       // Focusable with Enter/Space so keyboard users can open the details
       // panel too; focus shows the same tooltip as hover.
       return `<tr data-seg-idx="${idx}" class="seg-row" style="${rowStyle}" tabindex="0" role="button" aria-label="Show details for clip from ${escHtml(ts)}" onmouseenter="_onSegRowEnter(event,${idx})" onmousemove="_moveTooltip(event)" onmouseleave="_hideTooltip()" onfocus="_onSegRowFocus(event,${idx})" onblur="_hideTooltip()" onkeydown="_onSegRowKey(event,${idx})" onclick="_metricsRowClick(${idx})">
-        <td>${ts}</td>
+        <td>${escHtml(ts)}</td>
         <td title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}${staleTag}</td>
         <td style="color:${modeColor};font-size:0.75rem;font-weight:bold;letter-spacing:0.04em;">${escHtml(mode)}</td>
         <td style="color:var(--teal)">${objType}</td>
         <td class="c-color">${color}</td>
         <td class="c-scene" style="font-size:0.75rem">${scene}</td>
         <td class="c-light" style="font-size:0.75rem">${tod}</td>
-        <td class="c-motion">${s.roi_count}</td>
+        <td class="c-motion">${Number(s.roi_count) || 0}</td>
         <td class="c-cars" style="font-weight:bold;color:${s.vehicle_count>0?'var(--teal)':'var(--text-dim)'};">${carsStr}</td>
         <td class="c-people" style="font-weight:bold;color:${s.person_count>0?'var(--yellow)':'var(--text-dim)'};">${peopleStr}</td>
-        <td>${s.duration_s}s</td>
+        <td>${Number(s.duration_s) || 0}s</td>
         <td>${sizeStr}</td>
         <td style="color:${qualityColor};font-size:0.75rem">${qualityStr}</td>
         <td>${playBtn}</td>
@@ -114,53 +117,19 @@ async function loadSegments() {
         <td>${hideBtn}</td>
       </tr>`;
     }).join('');
+    // Identical markup: leave the DOM alone so focus and open tooltips survive.
+    if (html !== _lastSegmentsHtml) {
+      tbody.innerHTML = html;
+      _lastSegmentsHtml = html;
+    }
     _updateLibrarySummary(data.segments);
-    _updateHomeRecent(data.segments);
   } catch (e) {
     console.error('loadSegments failed:', e);
     if (tbody) {
+      _lastSegmentsHtml = '';
       tbody.innerHTML = `<tr><td colspan="16" class="empty-state">Could not load recordings (${escHtml(e && e.message || String(e))}). They will reload on the next refresh.</td></tr>`;
     }
   }
-}
-
-function _updateHomeRecent(segments) {
-  const tbody = document.getElementById('home-rec-tbody');
-  const count = document.getElementById('home-rec-count');
-  if (!tbody) return;
-  // /api/segments is already newest-first. Every row is shown so the count
-  // in the header matches what can be scrolled to (the parent div has
-  // overflow:auto).
-  // Author: Bloodawn (KheivenD), 2026-05-03 (home-recent scroll fix).
-  if (count) count.textContent = segments.length + ' total';
-  if (!segments.length) {
-    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--text-dim);text-align:center;padding:0.75rem;font-family:var(--mono);font-size:0.75rem;">No recordings yet</td></tr>';
-    return;
-  }
-  // Same hover tooltip as the Metrics tab: idx indexes `_segmentData`,
-  // which holds these same rows in the same order.
-  tbody.innerHTML = segments.map((s, idx) => {
-    const ts = formatTimestamp(s.timestamp);
-    const isEnc = s.file_path && s.file_path.endsWith('.enc');
-    const playBtn = isEnc
-      ? `<button class="btn-play-sm btn-enc" title="Encrypted" onclick="promptDecrypt('${jsAttr(s.file_path)}')">[ENC]</button>`
-      : s.playable_url
-        ? `<button class="btn-play-sm x-act" aria-label="Play clip from ${escHtml(ts)}" onclick="playSegment('${jsAttr(s.playable_url)}','${jsAttr(s.file_path)}')">Play</button>`
-        : ' - ';
-    const sizeMb = (s.file_size_kb / 1024);
-    const camDisplay = _segCamLabel(s);
-    return `<tr class="seg-row" data-seg-idx="${idx}"
-      onmouseenter="_onSegRowEnter(event,${idx})"
-      onmousemove="_moveTooltip(event)"
-      onmouseleave="_hideTooltip()"
-      style="border-bottom:1px solid rgba(42,68,102,0.4);cursor:pointer;">
-      <td style="padding:0.25rem 0.5rem;color:var(--text-dim);white-space:nowrap;">${formatTimestamp(s.timestamp)}</td>
-      <td style="padding:0.25rem 0.5rem;font-family:var(--mono);font-size:0.75rem;" title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}</td>
-      <td style="padding:0.25rem 0.5rem;"> ${escHtml(s.object_type || ' - ')}</td>
-      <td style="padding:0.25rem 0.5rem;text-align:right;font-family:var(--mono);font-size:0.75rem;">${sizeMb >= 1 ? sizeMb.toFixed(1) + ' MB' : s.file_size_kb + ' KB'}</td>
-      <td style="padding:0.25rem 0.5rem;text-align:center;">${playBtn}</td>
-    </tr>`;
-  }).join('');
 }
 
 // Space saved on the Metrics tab: the measured figure (real source and output

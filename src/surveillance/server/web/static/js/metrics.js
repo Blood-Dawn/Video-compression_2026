@@ -115,29 +115,6 @@ async function checkGpu() {
   }
 }
 
-// ── LAN IP display ────────────────────────────────────────────
-async function _loadLanUrl() {
-  try {
-    const res  = await fetch('/api/network_info');
-    const data = await res.json();
-    const wrap = document.getElementById('lan-url-wrap');
-    const link = document.getElementById('lan-url-link');
-    if (data.url) {
-      link.textContent = data.url;
-      link.href = data.url;
-      wrap.style.display = 'flex';
-    }
-  } catch(e) {}
-}
-function _copyLanUrl() {
-  const link = document.getElementById('lan-url-link');
-  if (!link) return;
-  navigator.clipboard.writeText(link.href).then(() => {
-    link.style.color = 'var(--green)';
-    setTimeout(() => { link.style.color = ''; }, 1200);
-  }).catch(() => {});
-}
-
 // ── Hardware / power metrics ──────────────────────────────────
 let _hwInterval = null;
 
@@ -331,9 +308,6 @@ window.addEventListener('DOMContentLoaded', () => {
   _onSensitivityChange(document.getElementById('sensitivity-slider').value);
   // Initialize segment length slider display
   // Segment length is set by SegPlan.refresh() through _onInputSourceChange above.
-  // Load LAN IP for teammate sharing
-  _loadLanUrl();
-
 });
 
 // ─────────────────────────────────────────────────────────────────────

@@ -577,6 +577,31 @@ def _select_backend(prefer: str = "auto", use_gpu: bool = False) -> _OcrBackend:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+
+def _rank_candidates(per_text_frames, per_text_confs, per_text_bboxes,
+                     min_consensus_votes: int, examined: int) -> "list[PlateRead]":
+    """Turn per-text reads into scored PlateRead candidates, best first."""
+    candidates: list[PlateRead] = []
+    for text, frames in per_text_frames.items():
+        confs = per_text_confs[text]
+        ocr_avg = sum(confs) / len(confs)
+        votes = len(frames)
+        if votes < min_consensus_votes:
+            continue
+        combined, verdict = _score_candidate(votes, ocr_avg, examined)
+        candidates.append(PlateRead(
+            text=text,
+            confidence=combined,
+            ocr_confidence_avg=round(ocr_avg, 3),
+            votes=votes,
+            frames=sorted(set(frames)),
+            verdict=verdict,
+            bbox_first=per_text_bboxes[text],
+        ))
+    candidates.sort(key=lambda p: (p.confidence, p.votes), reverse=True)
+    return candidates
+
+
 class PlateReader:
     """Post-process license-plate reader.
 
@@ -690,6 +715,47 @@ class PlateReader:
     # Main entry point
     # ------------------------------------------------------------------
 
+    def _empty_result(self, path, warning: str) -> PlateReadResult:
+        return PlateReadResult(
+            video_path=str(path), frames_examined=0, frames_total=0,
+            backend=self._ocr.name, sr_backend=self._sr_backend_name(),
+            warnings=[warning],
+        )
+
+    def _sample_video(self, cap, stride: int, cap_max: int, roi_boxes):
+        """OCR every stride-th frame. Returns the per-text frames, confidences,
+        first bbox and the number of frames examined."""
+        per_text_frames: dict[str, list[int]] = defaultdict(list)
+        per_text_confs:  dict[str, list[float]] = defaultdict(list)
+        per_text_bboxes: dict[str, tuple[int, int, int, int]] = {}
+        frame_idx = 0
+        examined = 0
+        while examined < cap_max:
+            if frame_idx % stride != 0:
+                # grab() advances without decoding into a BGR array; only the
+                # sampled frames pay for read().
+                if not cap.grab():
+                    break
+                frame_idx += 1
+                continue
+            ok, frame = cap.read()
+            if not ok or frame is None:
+                break
+
+            for crop in self._crops_for_frame(frame, roi_boxes):
+                upscaled = self._upscale(crop)
+                for text, ocr_conf, bbox in self._ocr.ocr(upscaled):
+                    norm = _normalise_plate_text(text)
+                    if norm is None or ocr_conf < self._min_ocr_conf:
+                        continue
+                    per_text_frames[norm].append(frame_idx)
+                    per_text_confs[norm].append(ocr_conf)
+                    per_text_bboxes.setdefault(norm, bbox)
+
+            examined += 1
+            frame_idx += 1
+        return per_text_frames, per_text_confs, per_text_bboxes, examined
+
     def read_plates_from_video(
         self,
         video_path,
@@ -722,19 +788,11 @@ class PlateReader:
         warnings: list[str] = []
 
         if not path.exists():
-            return PlateReadResult(
-                video_path=str(path), frames_examined=0, frames_total=0,
-                backend=self._ocr.name, sr_backend=self._sr_backend_name(),
-                warnings=[f"Video file not found: {path}"],
-            )
+            return self._empty_result(path, f"Video file not found: {path}")
 
         cap = cv2.VideoCapture(str(path))
         if not cap.isOpened():
-            return PlateReadResult(
-                video_path=str(path), frames_examined=0, frames_total=0,
-                backend=self._ocr.name, sr_backend=self._sr_backend_name(),
-                warnings=[f"OpenCV could not open: {path}"],
-            )
+            return self._empty_result(path, f"OpenCV could not open: {path}")
 
         frames_total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
         if not self._ocr.available:
@@ -749,65 +807,14 @@ class PlateReader:
         if self._enhancer is None and self._enhancer_lazy:
             self._enhancer = self._make_enhancer()
 
-        # Walk the video. Group reads by normalised text across frames.
-        per_text_frames: dict[str, list[int]] = defaultdict(list)
-        per_text_confs:  dict[str, list[float]] = defaultdict(list)
-        per_text_bboxes: dict[str, tuple[int, int, int, int]] = {}
-
-        frame_idx = 0
-        examined = 0
-        stride = max(1, int(sample_every_n_frames))
-        cap_max = max(1, int(max_frames))
         self._sr_attempts = 0
         self._sr_fallbacks = 0
-
-        while examined < cap_max:
-            if frame_idx % stride != 0:
-                # grab() advances without decoding into a BGR array; only the
-                # sampled frames pay for read().
-                if not cap.grab():
-                    break
-                frame_idx += 1
-                continue
-            ok, frame = cap.read()
-            if not ok or frame is None:
-                break
-
-            for crop in self._crops_for_frame(frame, roi_boxes):
-                upscaled = self._upscale(crop)
-                for text, ocr_conf, bbox in self._ocr.ocr(upscaled):
-                    norm = _normalise_plate_text(text)
-                    if norm is None or ocr_conf < self._min_ocr_conf:
-                        continue
-                    per_text_frames[norm].append(frame_idx)
-                    per_text_confs[norm].append(ocr_conf)
-                    per_text_bboxes.setdefault(norm, bbox)
-
-            examined += 1
-            frame_idx += 1
-
+        per_text_frames, per_text_confs, per_text_bboxes, examined = self._sample_video(
+            cap, max(1, int(sample_every_n_frames)), max(1, int(max_frames)), roi_boxes)
         cap.release()
 
-        # Aggregate into PlateRead candidates and rank.
-        candidates: list[PlateRead] = []
-        for text, frames in per_text_frames.items():
-            confs = per_text_confs[text]
-            ocr_avg = sum(confs) / len(confs)
-            votes = len(frames)
-            if votes < min_consensus_votes:
-                continue
-            combined, verdict = _score_candidate(votes, ocr_avg, examined)
-            candidates.append(PlateRead(
-                text=text,
-                confidence=combined,
-                ocr_confidence_avg=round(ocr_avg, 3),
-                votes=votes,
-                frames=sorted(set(frames)),
-                verdict=verdict,
-                bbox_first=per_text_bboxes[text],
-            ))
-
-        candidates.sort(key=lambda p: (p.confidence, p.votes), reverse=True)
+        candidates = _rank_candidates(per_text_frames, per_text_confs, per_text_bboxes,
+                                      min_consensus_votes, examined)
         best = candidates[0].text if candidates else None
 
         sr_backend = self._sr_backend_after_run(warnings)

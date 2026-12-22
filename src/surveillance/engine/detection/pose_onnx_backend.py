@@ -194,8 +194,19 @@ class YoloPoseOnnxDetector:
         np.divide(canvas[:, :, ::-1].transpose(2, 0, 1), 255.0, out=blob[0],
                   dtype=np.float32)
 
+        out = self._run_session(blob)
+        if out is None:
+            return []
+        parsed = self._filter_candidates(out)
+        if parsed is None:
+            return []
+        boxes_cxcywh, scores, kpts = parsed
+        return self._decode_detections(boxes_cxcywh, scores, kpts, ratio, pad_x, pad_y, w0, h0)
+
+    def _run_session(self, blob):
+        """Run the model. A failure is logged once, then at debug level; None on failure."""
         try:
-            out = self._session.run(None, {self._input_name: blob})[0]
+            return self._session.run(None, {self._input_name: blob})[0]
         except Exception as exc:  # noqa: BLE001
             if not self._inference_error_logged:
                 log.warning("Pose ONNX inference failed (%s); pose confirmation will "
@@ -204,8 +215,10 @@ class YoloPoseOnnxDetector:
                 self._inference_error_logged = True
             else:
                 log.debug("Pose ONNX inference error: %s", exc)
-            return []
+            return None
 
+    def _filter_candidates(self, out):
+        """Raw model output to confident (boxes_cxcywh, scores, keypoints), or None."""
         # YOLOv8-pose output: (1, 56, N) -> (N, 56):
         #   4 box (cx,cy,w,h) + 1 person-conf + 17*3 keypoints (x,y,vis).
         pred = np.squeeze(out, axis=0)
@@ -213,7 +226,7 @@ class YoloPoseOnnxDetector:
         if pred.shape[0] == _expected:
             pred = pred.transpose(1, 0)
         if pred.ndim != 2 or pred.shape[1] < _expected:
-            return []
+            return None
 
         boxes_cxcywh = pred[:, :4]
         scores = pred[:, 4]
@@ -221,7 +234,7 @@ class YoloPoseOnnxDetector:
 
         keep = scores >= self.confidence
         if not np.any(keep):
-            return []
+            return None
         boxes_cxcywh = boxes_cxcywh[keep]
         scores = scores[keep]
         kpts = kpts[keep]
@@ -234,7 +247,10 @@ class YoloPoseOnnxDetector:
         if kpts.size and np.all(kpts[:, :, :2] <= 1.5):
             kpts = kpts.copy()
             kpts[:, :, :2] = kpts[:, :, :2] * self.imgsz
+        return boxes_cxcywh, scores, kpts
 
+    def _decode_detections(self, boxes_cxcywh, scores, kpts, ratio, pad_x, pad_y, w0, h0):
+        """Map letterbox-canvas candidates back to the original frame, then NMS."""
         cx, cy, bw, bh = boxes_cxcywh.T
         x1 = (cx - bw / 2 - pad_x) / ratio
         y1 = (cy - bh / 2 - pad_y) / ratio
@@ -255,10 +271,8 @@ class YoloPoseOnnxDetector:
 
         dets: list[PoseDetection] = []
         for i in idxs:
-            kx = (kpts[i, :, 0] - pad_x) / ratio
-            ky = (kpts[i, :, 1] - pad_y) / ratio
-            kx = np.clip(kx, 0, w0)
-            ky = np.clip(ky, 0, h0)
+            kx = np.clip((kpts[i, :, 0] - pad_x) / ratio, 0, w0)
+            ky = np.clip((kpts[i, :, 1] - pad_y) / ratio, 0, h0)
             kv = kpts[i, :, 2]
             keypoints = tuple(
                 (float(kx[j]), float(ky[j]), float(kv[j])) for j in range(_NUM_KEYPOINTS)

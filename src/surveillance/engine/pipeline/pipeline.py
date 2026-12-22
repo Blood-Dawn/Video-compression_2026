@@ -684,14 +684,29 @@ def _classify_regions(obj_filter, frame, raw_regions, stats, t_seconds):
     return regions, labels
 
 
+def _event_label(label_text: str, class_filter) -> str:
+    """One class name for a region whose label may list several ("car, person").
+
+    Prefer a class the engine is filtering on, so a person next to a car still
+    raises a person event.
+    """
+    names = [n.strip().lower() for n in (label_text or "").split(",") if n.strip()]
+    for n in names:
+        if n in class_filter:
+            return n
+    return names[0] if names else ""
+
+
 def _step_events(engine, append_events, regions, frame_w, frame_h, t, output_dir,
-                 camera_id) -> bool:
+                 camera_id, region_labels=None) -> bool:
     """Feed one frame to the behavior event engine. False means it failed."""
     try:
         boxes = [(r.x / frame_w, r.y / frame_h,
                   (r.x + r.w) / frame_w, (r.y + r.h) / frame_h)
                  for r in regions]
-        events = engine.step(boxes, t=t)
+        labels = [_event_label((region_labels or {}).get(id(r), ""), engine.class_filter)
+                  for r in regions]
+        events = engine.step(boxes, t=t, labels=labels)
         if events:
             for e in events:
                 log.info("EVENT %s at %s: track %s (%s) dir=%s",
@@ -1183,7 +1198,7 @@ class _PipelineRun:
         if self._event_engine is not None and not _step_events(
                 self._event_engine, self._append_events, regions, self.frame_w,
                 self.frame_h, self.source_frame_index / max(self.fps, 1.0),
-                self.output_dir, self.camera_id):
+                self.output_dir, self.camera_id, region_labels):
             self._event_engine = None
         return regions, region_labels
 

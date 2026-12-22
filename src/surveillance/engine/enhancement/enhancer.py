@@ -16,7 +16,7 @@ Device selection order (automatic, RRDBNet backends only):
 The device can also be forced via the ``device`` constructor argument or the
 ``ENHANCER_DEVICE`` environment variable ("cuda", "mps", "cpu").
 
-Falls back silently to bicubic interpolation when:
+Falls back to bicubic interpolation, with a logged warning, when:
   - the requested model's weights file is missing from models/
   - realesrgan / basicsr packages are not installed (realesrgan/realesrnet only)
   - the selected device fails to initialise (e.g. CUDA out of memory)
@@ -27,8 +27,7 @@ GPU support added: Bloodawn / KheivenD
 torchvision compatibility shim): Bloodawn (KheivenD), 2026-09-24.
 
 Model download:
-    See DEV.md -> "Enhancement Module Setup" for instructions, or run
-    scripts/release/download_enhance_models.py to fetch every weights file at once.
+    Run scripts/release/download_enhance_models.py to fetch every weights file at once.
 """
 
 import logging
@@ -67,7 +66,7 @@ _VALID_SCALES = {2, 3, 4, 8}
 # existing Real-ESRGAN loading path, just with different checkpoint weights.
 #
 # Weight sources (all redistributed under permissive licenses - see
-# DEV.md -> "Enhancement Module Setup" for the full attribution list):
+# scripts/release/download_enhance_models.py for each file's source):
 #   ESPCN/LapSRN:  fannymonori/TF-ESPCN, fannymonori/TF-LapSRN (Apache-2.0)
 #   FSRCNN/EDSR:   Saafke/FSRCNN_Tensorflow, Saafke/EDSR_Tensorflow (Apache-2.0)
 #   RealESRGAN/RealESRNet: xinntao/Real-ESRGAN release assets (BSD-3-Clause)
@@ -409,8 +408,7 @@ class Enhancer:
         if not weights_path.exists():
             log.warning(
                 "%s weights not found at %s. Using bicubic fallback. Run "
-                "scripts/release/download_enhance_models.py or see DEV.md -> "
-                "'Enhancement Module Setup'.",
+                "scripts/release/download_enhance_models.py.",
                 self.model_id.upper(), weights_path,
             )
             return
@@ -467,8 +465,7 @@ class Enhancer:
         if not weights_path.exists():
             log.warning(
                 "%s weights not found at %s. Using bicubic fallback. Run "
-                "scripts/release/download_enhance_models.py or see DEV.md -> "
-                "'Enhancement Module Setup'.",
+                "scripts/release/download_enhance_models.py.",
                 self.model_id, weights_path,
             )
             return

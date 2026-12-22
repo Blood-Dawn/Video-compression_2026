@@ -9,7 +9,7 @@ how each pipeline mode handles a post-warmup frame.
 Current modes:
 - mode0: buffer every post-warmup frame; mark target frames when detections exist
 - mode1: buffer only frames that contain detections
-- mode2: buffer foreground frames and encode bbox patches over a clean background
+- mode2: buffer every post-warmup frame and composite bbox patches over a clean background
 - mode3: buffer only foreground frames and encode only bbox pixels
 
 The goal is to keep pipeline.py focused on orchestration while keeping

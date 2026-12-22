@@ -13,6 +13,7 @@ Public API:
   record(source, output, preset, mode=None) -> dict
   lookup(source) -> entry | None      (only if the current signature matches)
   is_compressed(source) -> bool       (entry matches AND output still exists)
+  prune_missing() -> int              (drops entries whose output is gone)
   classify(path) -> "original" | "compressed"
   compressed_subdir(output_dir, create=True) -> Path
 

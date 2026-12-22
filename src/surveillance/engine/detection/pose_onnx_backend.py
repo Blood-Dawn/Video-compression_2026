@@ -289,7 +289,7 @@ class YoloPoseOnnxDetector:
         min_visible_keypoints: int = 4,
         keypoint_conf: float = 0.3,
     ) -> bool:
-        """True if a coherent human skeleton is found in this crop.
+        """True if the crop has at least ``min_visible_keypoints`` confident keypoints.
 
         A keypoint counts as "visible" when its own confidence/visibility
         score is >= keypoint_conf. Requiring several (not just one) visible

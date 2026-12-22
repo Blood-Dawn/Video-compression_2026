@@ -2,8 +2,8 @@
 Which AI model files this install can find, for the Tools tab "AI models" card.
 
 Read-only: it looks at the same paths the detectors and the enhancer load from
-and reports present/missing plus the file size. Nothing is downloaded or
-loaded, so the check is instant and safe to call at any time.
+and reports present/missing plus the file size. Nothing is downloaded. The
+detector is opened once per call to read its input size.
 
   * Detectors (YOLO objects, YOLO pose): needed for Modes 1 to 3 and the
     camera search. Missing means those modes cannot pick out targets.

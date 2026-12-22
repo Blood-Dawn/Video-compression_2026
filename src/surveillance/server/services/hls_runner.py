@@ -8,8 +8,7 @@ encoding so the live stream shows the same boxes as the demo output.
 
 This module owns the rebindable process/thread handles (_hls_process /
 _hls_thread / _hls_stop_event). surveillance.server.app re-exports them through the
-_ForwardingModule seam so the /api/hls/* routes (still in app.py until TASK
-1.3) and the test suite (which sets gui_module._hls_process = None) read and
+_ForwardingModule seam so the /api/hls/* routes and the test suite (which sets gui_module._hls_process = None) read and
 write the live values here.
 
 Imports surveillance.server.state (the shared HLS dict, lock, and latency deques),

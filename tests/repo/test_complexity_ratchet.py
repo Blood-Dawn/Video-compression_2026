@@ -37,4 +37,6 @@ def test_baseline_file_is_valid_and_above_threshold():
     import json
 
     data = json.loads(ratchet.BASELINE.read_text(encoding="utf-8"))
-    assert data and all(isinstance(v, int) and v > ratchet.THRESHOLD for v in data.values())
+    # Empty is the goal state: nothing is over the limit.
+    assert isinstance(data, dict)
+    assert all(isinstance(v, int) and v > ratchet.THRESHOLD for v in data.values())

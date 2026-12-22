@@ -32,7 +32,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import java.io.File
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -178,6 +181,13 @@ private fun humanBytes(b: Long): String = when {
     else -> "$b B"
 }
 
+/** The server supplies [clipName]; keep only its last path segment so the output cannot leave [dir]. */
+internal fun clipOutputFile(dir: File, clipName: String): File {
+    val leaf = File(clipName.replace('\\', '/')).name.removeSuffix(".enc")
+    val base = if (leaf.isBlank() || leaf == "." || leaf == "..") "clip" else leaf
+    return File(dir, if (base.contains('.')) base else "$base.mp4")
+}
+
 private fun clipDir(context: Context) = File(context.cacheDir, "clips")
 
 /** Deletes every decrypted clip this dialog left in the app cache. */
@@ -196,13 +206,20 @@ private suspend fun unlockAndPlay(
     val enc = File(dir, "download.enc")
     try {
         val req = Request.Builder().url(api.encFileUrl(clip.path, folder)).build()
-        api.httpClient().newCall(req).execute().use { resp ->
+        val call = api.httpClient().newCall(req)
+        // execute() blocks and ignores coroutine cancellation on its own.
+        val cancelWatch = coroutineContext[Job]?.invokeOnCompletion { if (it != null) call.cancel() }
+        val response = try {
+            call.execute()
+        } finally {
+            cancelWatch?.dispose()
+        }
+        response.use { resp ->
             if (!resp.isSuccessful) return@withContext "The server did not send the clip (HTTP ${resp.code})."
             val body = resp.body ?: return@withContext "The server sent an empty response."
             enc.outputStream().use { out -> body.byteStream().copyTo(out) }
         }
-        val base = clip.name.removeSuffix(".enc").ifBlank { "clip" }
-        val out = File(dir, if (base.contains('.')) base else "$base.mp4")
+        val out = clipOutputFile(dir, clip.name)
         val result = if (key != null) ClipDecryptor.decrypt(enc, out, rawKey = key)
         else ClipDecryptor.decrypt(enc, out, password = password.toCharArray())
         enc.delete()
@@ -215,9 +232,14 @@ private suspend fun unlockAndPlay(
             }
             ClipDecryptor.Result.WrongKeyOrCorrupt -> "Wrong password or key, or the clip was changed."
             ClipDecryptor.Result.NotAnEncryptedClip -> "That file is not an SVCS encrypted clip."
-            ClipDecryptor.Result.TooLarge -> "That clip is too large to open on the phone (limit 200 MB)."
+            ClipDecryptor.Result.TooLarge -> "That clip is too large to open on the phone (limit ${ClipDecryptor.MAX_BYTES / (1024 * 1024)} MB)."
             ClipDecryptor.Result.BadKeyFile -> "Enter the password or choose a key file."
         }
+    } catch (e: CancellationException) {
+        // The dialog left composition and already wiped the cache; this run
+        // must not leave plaintext behind or swallow the cancel.
+        wipeClipCache(context)
+        throw e
     } catch (e: Exception) {
         enc.delete()
         "Could not open the clip: ${e.message ?: e.javaClass.simpleName}"

@@ -25,16 +25,24 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 
+@pytest.fixture(autouse=True)
+def _restore_crash_reporting_module(monkeypatch):
+    """Put the real module back after each test, whatever a test re-imported."""
+    import surveillance.telemetry as telemetry_pkg
+    from surveillance.telemetry import crash_reporting as real
+
+    monkeypatch.setattr(telemetry_pkg, "crash_reporting", real)
+    monkeypatch.setitem(sys.modules, "surveillance.telemetry.crash_reporting", real)
+
+
 def _reimport_crash_reporting():
     """Fresh import to reset the module-level _SENTRY_ENABLED flag.
 
-    The module can be cached under more than one name (e.g. both
-    ``surveillance.telemetry.crash_reporting`` and ``surveillance.telemetry.crash_reporting``) and an
-    earlier test or app import may have set ``_SENTRY_ENABLED = True`` on
-    a sibling instance. Deleting by name alone didn't reliably reset the
-    flag, so init_crash_reporting() hit its idempotency early-return and
-    never called the stub. Force the flag off after import so each test
-    starts from a clean, hermetic slate.
+    Without a fresh copy, an earlier test or app import may have set
+    ``_SENTRY_ENABLED = True`` and init_crash_reporting() would hit its
+    idempotency early-return and never call the stub. Force the flag off
+    after import so each test starts from a clean, hermetic slate. The
+    autouse fixture above restores the real module afterwards.
     """
     for k in list(sys.modules):
         if k == "surveillance.telemetry.crash_reporting" or k.startswith("surveillance.telemetry.crash_reporting."):

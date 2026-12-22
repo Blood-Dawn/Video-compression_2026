@@ -53,7 +53,7 @@ import org.svcs.mobile.detect.SmartCompressAnalyzer
  * encoder with a concrete bitrate (+ optional resolution cap), never a
  * quality dial.
  *
- * Promoted to a `mediaProcessing` foreground service (Android 14+) so the OS
+ * Promoted to a `mediaProcessing` foreground service (Android 15+) so the OS
  * doesn't kill a multi-minute encode the moment the app backgrounds - the
  * same shape UPLOAD-WORKER-DESIGN.md (Fall 3.3) designed for the chunked
  * upload, generalized to a different payload. Deliberately never requests
@@ -69,6 +69,9 @@ class CompressionWorker(
 ) : CoroutineWorker(appContext, params) {
 
     companion object {
+        /** The mediaProcessing foreground service type was added in API 35. */
+        internal fun usesMediaProcessingType(sdk: Int): Boolean = sdk >= 35
+
         private const val TAG = "CompressionWorker"
         const val KEY_INPUT_URI = "input_uri"
         const val KEY_OUTPUT_DISPLAY_NAME = "output_display_name"
@@ -181,13 +184,22 @@ class CompressionWorker(
             .setProgress(100, progressPercent.coerceIn(0, 100), progressPercent < 0)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
             .build()
-        return if (Build.VERSION.SDK_INT >= 34) {
+        return if (usesMediaProcessingType(Build.VERSION.SDK_INT)) {
             ForegroundInfo(
                 NOTIFICATION_ID, notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING,
             )
         } else {
             ForegroundInfo(NOTIFICATION_ID, notification)
+        }
+    }
+
+    /** Android 12+ throws when the app is in the background; the encode then runs without the notification. */
+    private suspend fun tryForeground(info: ForegroundInfo) {
+        try {
+            setForeground(info)
+        } catch (e: IllegalStateException) {
+            Log.w("CompressionWorker", "Foreground start refused; encoding without a notification", e)
         }
     }
 
@@ -205,7 +217,7 @@ class CompressionWorker(
     }
 
     override suspend fun doWork(): Result {
-        setForeground(buildForegroundInfo(-1))
+        tryForeground(buildForegroundInfo(-1))
 
         val inputUriStr = inputData.getString(KEY_INPUT_URI)
             ?: return Result.failure(workDataOf(KEY_ERROR to "No input video was provided."))
@@ -246,7 +258,7 @@ class CompressionWorker(
         var roiRequest: RoiRequest? = null
         if (smartCompressRequested) {
             setProgress(workDataOf(KEY_STAGE to STAGE_ANALYZING))
-            setForeground(buildForegroundInfo(-1, analyzing = true))
+            tryForeground(buildForegroundInfo(-1, analyzing = true))
             val roiCapable = EncoderCapabilities.encodersFor(requestedCodec).any { it.roi }
             val analysis = SmartCompressAnalyzer.analyze(
                 applicationContext, inputUri, durationMs, collectRegions = roiCapable,
@@ -385,6 +397,9 @@ class CompressionWorker(
                         "Open it again with Choose a video.",
                 ),
             )
+        } finally {
+            // A user cancel throws CancellationException past every catch above.
+            tempOutputFile.delete()
         }
     }
 
@@ -531,9 +546,15 @@ class CompressionWorker(
         val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val itemUri = resolver.insert(collection, values)
             ?: throw IOException("MediaStore refused to create the output entry.")
-        resolver.openOutputStream(itemUri)?.use { out ->
-            sourceFile.inputStream().use { it.copyTo(out) }
-        } ?: throw IOException("Could not open the output file for writing.")
+        try {
+            resolver.openOutputStream(itemUri)?.use { out ->
+                sourceFile.inputStream().use { it.copyTo(out) }
+            } ?: throw IOException("Could not open the output file for writing.")
+        } catch (e: IOException) {
+            // Otherwise an invisible IS_PENDING row is left behind.
+            resolver.delete(itemUri, null, null)
+            throw e
+        }
         values.clear()
         values.put(MediaStore.Video.Media.IS_PENDING, 0)
         resolver.update(itemUri, values, null, null)

@@ -39,14 +39,14 @@ async function loadSegments() {
       const objType = escHtml(s.object_type || 'unknown');
       const isEnc = s.file_path && s.file_path.endsWith('.enc');
       const playBtn = isEnc
-        ? `<button class="btn-play-sm btn-enc x-act" title="Encrypted. Click to unlock and play" aria-label="Unlock and play clip from ${escHtml(ts)}" onclick="promptDecrypt('${jsAttr(s.file_path)}')">Unlock</button>`
+        ? `<button class="btn-play-sm btn-enc x-act" title="Encrypted. Click to unlock and play" aria-label="Unlock and play clip from ${escHtml(ts)}" ${svcsOn('click', 'promptDecrypt', [s.file_path])}>Unlock</button>`
         : s.playable_url
-          ? `<button class="btn-play-sm x-act" aria-label="Play clip from ${escHtml(ts)}" onclick="playSegment('${jsAttr(s.playable_url)}','${jsAttr(s.file_path)}')">Play</button>`
+          ? `<button class="btn-play-sm x-act" aria-label="Play clip from ${escHtml(ts)}" ${svcsOn('click', 'playSegment', [s.playable_url, s.file_path])}>Play</button>`
           : `<span style="color:var(--text-dim);font-size:0.75rem;"> - </span>`;
       const encBtn = isEnc
         ? `<span class="x-badge is-on" title="Already encrypted">Locked</span>`
         : s.file_path
-          ? `<button class="btn-play-sm x-act" title="Encrypt this clip" aria-label="Encrypt clip from ${escHtml(ts)}" onclick="promptEncryptSegment('${jsAttr(s.file_path)}')">Encrypt</button>`
+          ? `<button class="btn-play-sm x-act" title="Encrypt this clip" aria-label="Encrypt clip from ${escHtml(ts)}" ${svcsOn('click', 'promptEncryptSegment', [s.file_path])}>Encrypt</button>`
           : `<span style="color:var(--text-dim);font-size:0.75rem;"> - </span>`;
       const compMb = s.file_size_kb / 1024;
       const sizeStr = compMb >= 1 ? `${compMb.toFixed(1)} MB` : `${s.file_size_kb} KB`;
@@ -89,13 +89,13 @@ async function loadSegments() {
       // [X] button - hides this row from the dashboard. Files on disk
       // are not deleted; this just sets hidden=1 in the metadata DB.
       const hideBtn = s.file_path
-        ? `<button class="btn-row-hide x-act" title="Hide this row from the dashboard (the file on disk is kept)" aria-label="Hide clip from ${escHtml(ts)} from the list" onclick="event.stopPropagation();_hideSegmentRow('${jsAttr(s.file_path)}')">Hide</button>`
+        ? `<button class="btn-row-hide x-act" title="Hide this row from the dashboard (the file on disk is kept)" aria-label="Hide clip from ${escHtml(ts)} from the list" ${svcsOn('click', '_hideSegmentRow', [s.file_path], { stop: true })}>Hide</button>`
         : `<span style="color:var(--text-dim);font-size:0.75rem;"> - </span>`;
       const mode = _segMode(s);
       const modeColor = _segModeColor(mode);
       // Focusable with Enter/Space so keyboard users can open the details
       // panel too; focus shows the same tooltip as hover.
-      return `<tr data-seg-idx="${idx}" class="seg-row" style="${rowStyle}" tabindex="0" role="button" aria-label="Show details for clip from ${escHtml(ts)}" onmouseenter="_onSegRowEnter(event,${idx})" onmousemove="_moveTooltip(event)" onmouseleave="_hideTooltip()" onfocus="_onSegRowFocus(event,${idx})" onblur="_hideTooltip()" onkeydown="_onSegRowKey(event,${idx})" onclick="_metricsRowClick(${idx})">
+      return `<tr data-seg-idx="${idx}" class="seg-row" style="${rowStyle}" tabindex="0" role="button" aria-label="Show details for clip from ${escHtml(ts)}" ${svcsOn('mouseenter', '_onSegRowEnter', ['$event', idx])}${svcsOn('mousemove', '_moveTooltip', ['$event'])}${svcsOn('mouseleave', '_hideTooltip')}${svcsOn('focus', '_onSegRowFocus', ['$event', idx])}${svcsOn('blur', '_hideTooltip')}${svcsOn('keydown', '_onSegRowKey', ['$event', idx])}${svcsOn('click', '_metricsRowClick', [idx])}>
         <td>${ts}</td>
         <td title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}${staleTag}</td>
         <td style="color:${modeColor};font-size:0.75rem;font-weight:bold;letter-spacing:0.04em;">${escHtml(mode)}</td>
@@ -143,16 +143,16 @@ function _updateHomeRecent(segments) {
     const ts = formatTimestamp(s.timestamp);
     const isEnc = s.file_path && s.file_path.endsWith('.enc');
     const playBtn = isEnc
-      ? `<button class="btn-play-sm btn-enc" title="Encrypted" onclick="promptDecrypt('${jsAttr(s.file_path)}')">[ENC]</button>`
+      ? `<button class="btn-play-sm btn-enc" title="Encrypted" ${svcsOn('click', 'promptDecrypt', [s.file_path])}>[ENC]</button>`
       : s.playable_url
-        ? `<button class="btn-play-sm x-act" aria-label="Play clip from ${escHtml(ts)}" onclick="playSegment('${jsAttr(s.playable_url)}','${jsAttr(s.file_path)}')">Play</button>`
+        ? `<button class="btn-play-sm x-act" aria-label="Play clip from ${escHtml(ts)}" ${svcsOn('click', 'playSegment', [s.playable_url, s.file_path])}>Play</button>`
         : ' - ';
     const sizeMb = (s.file_size_kb / 1024);
     const camDisplay = _segCamLabel(s);
     return `<tr class="seg-row" data-seg-idx="${idx}"
-      onmouseenter="_onSegRowEnter(event,${idx})"
-      onmousemove="_moveTooltip(event)"
-      onmouseleave="_hideTooltip()"
+      ${svcsOn('mouseenter', '_onSegRowEnter', ['$event', idx])}
+      ${svcsOn('mousemove', '_moveTooltip', ['$event'])}
+      ${svcsOn('mouseleave', '_hideTooltip')}
       style="border-bottom:1px solid rgba(42,68,102,0.4);cursor:pointer;">
       <td style="padding:0.25rem 0.5rem;color:var(--text-dim);white-space:nowrap;">${formatTimestamp(s.timestamp)}</td>
       <td style="padding:0.25rem 0.5rem;font-family:var(--mono);font-size:0.75rem;" title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}</td>

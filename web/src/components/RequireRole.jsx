@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 // Wrap a page that only some roles may see (e.g. the admin dashboard).
 // Signed-in users of the wrong role are bounced to their own dashboard

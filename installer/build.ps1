@@ -108,11 +108,11 @@ function Invoke-CodeSign {
 }
 
 Write-Host ""
-Write-Host "─────────────────────────────────────────────────────────"
+Write-Host ('-' * 57)
 Write-Host "  SVCS PyInstaller build"
 Write-Host "  Repo:  $RepoRoot"
 Write-Host "  Spec:  $SpecFile"
-Write-Host "─────────────────────────────────────────────────────────"
+Write-Host ('-' * 57)
 Write-Host ""
 
 # ── Sanity checks ─────────────────────────────────────────────────────
@@ -415,14 +415,14 @@ if (-not $proc.HasExited) {
 
 if ($probeOk) {
     Write-Host ""
-    Write-Host "✓ Smoke test passed - dashboard answered on $probeUrl" -ForegroundColor Green
+    Write-Host "OK: Smoke test passed - dashboard answered on $probeUrl" -ForegroundColor Green
     Write-Host ""
     Write-Host "Next:  double-click $BundleExe to use it for real,"
     Write-Host "       or hand off the dist\SVCS\ folder to Inno Setup."
     exit 0
 } else {
     Write-Host ""
-    Write-Host "✗ Smoke test FAILED - dashboard didn't answer within $SmokeTimeoutSec sec" -ForegroundColor Red
+    Write-Host "Smoke test FAILED - dashboard didn't answer within $SmokeTimeoutSec sec" -ForegroundColor Red
     Write-Host "  Re-run with the exe directly to see the traceback:"
     Write-Host "    $BundleExe --no-sync --no-browser"
     exit 1

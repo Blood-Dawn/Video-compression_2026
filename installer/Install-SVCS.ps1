@@ -259,26 +259,40 @@ function Install-Samples {
     param([switch]$DryRun)
     Write-Status 'Sample clips' $Theme.Accent
     $videos = Get-VideosDir
-    $base = "https://media.githubusercontent.com/media/$Repo/main/data/samples/cdnet_mp4/baseline"
-    $clips = @('baseline_highway.mp4', 'baseline_pedestrians.mp4')
+    $base = "https://raw.githubusercontent.com/$Repo/main/data/samples/test_footage"
+    # Tracked clips, pinned by SHA-256 so a changed or tampered file is rejected.
+    $clips = [ordered]@{
+        'pedestrian_crosswalk_night_28609.mp4' = 'eba795079eda62a3ffca9c3bb62ae67f1eb8222902572402e4ffabf582dd91bf'
+        'park_cyclist_2002.mp4'                = '1110e579e074eb025c07403f254ecf736e3d16e59e2fbdaa125781d8ef074720'
+    }
     if ($DryRun) {
-        foreach ($c in $clips) {
+        foreach ($c in $clips.Keys) {
             Write-Status "  WOULD download $base/$c into $videos" $Theme.Dim
         }
         return
     }
     New-DirIfMissing $videos
-    foreach ($c in $clips) {
+    $ok = 0
+    foreach ($c in $clips.Keys) {
         $dst = Join-Path $videos $c
         try {
             Write-Status "  downloading $c" $Theme.Fg
             Invoke-WebRequest -Uri "$base/$c" -OutFile $dst -UseBasicParsing
+            $got = (Get-FileHash -Algorithm SHA256 -Path $dst).Hash
+            if ($got -ne $clips[$c].ToUpperInvariant()) {
+                Remove-Item -Path $dst -Force
+                throw "SHA-256 mismatch for $c"
+            }
+            $ok++
         }
         catch {
-            Write-Status "  could not fetch $c ($($_.Exception.Message)). Skipping." 'Yellow'
+            Write-Status "  could not fetch $c ($($_.Exception.Message))." 'Yellow'
         }
     }
-    Write-Status "  sample clips in $videos" 'Green'
+    if ($ok -eq 0) {
+        throw 'No sample clips could be downloaded.'
+    }
+    Write-Status "  $ok sample clip(s) in $videos" 'Green'
 }
 
 function Invoke-Components {

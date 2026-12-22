@@ -267,13 +267,7 @@ class UpdateManager(context: Context) {
     /** True if this app can already silently install a package - if not,
      * the caller must send [unknownSourcesSettingsIntent] first. */
     fun canRequestInstalls(): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            appContext.packageManager.canRequestPackageInstalls()
-        } else {
-            // Pre-O: "install unknown apps" is a single global Settings
-            // switch the user controls directly, not a per-app grant.
-            true
-        }
+        appContext.packageManager.canRequestPackageInstalls()
 
     /** Sends the user to the per-app "install unknown apps" toggle for this
      * app. Only meaningful on API 26+ (see [canRequestInstalls]). */

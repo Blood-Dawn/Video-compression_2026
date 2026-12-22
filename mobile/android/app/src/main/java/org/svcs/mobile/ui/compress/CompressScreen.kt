@@ -76,7 +76,6 @@ import org.svcs.mobile.ui.components.VideoThumbnail
 import org.svcs.mobile.ui.theme.SvcsAmber
 import org.svcs.mobile.ui.theme.SvcsAmberContainer
 import org.svcs.mobile.ui.theme.SvcsBg
-import org.svcs.mobile.ui.theme.SvcsBorder
 import org.svcs.mobile.ui.theme.SvcsBorderCtl
 import org.svcs.mobile.ui.theme.SvcsBorderBright
 import org.svcs.mobile.ui.theme.SvcsDisplay

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import org.svcs.mobile.net.SecurityCamClip
+import org.svcs.mobile.securitycam.DEFAULT_CLIP_SECONDS
 import org.svcs.mobile.securitycam.SecurityCamBus
 import org.svcs.mobile.securitycam.SecurityCamService
 import org.svcs.mobile.ui.theme.SvcsGreen
@@ -55,7 +56,7 @@ fun SecurityCamScreen(vm: SecurityCamViewModel) {
 
     val cameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
         PackageManager.PERMISSION_GRANTED
-    val clipSeconds = ui.info?.segmentSeconds ?: 600
+    val clipSeconds = ui.info?.segmentSeconds ?: DEFAULT_CLIP_SECONDS
     val linked = ui.linkError == null && ui.info != null
 
     val notifyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }

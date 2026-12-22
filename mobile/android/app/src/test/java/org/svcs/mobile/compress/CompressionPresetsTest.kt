@@ -10,7 +10,7 @@ import org.junit.Test
  * Pure-math coverage for the standalone compressor's presets (Fall roadmap
  * Phase 1). The numbers here are anchored to the first real-device run:
  * a 107.27 s clip through the Discord (10 MB) preset came out at ~594 kbps
- * video, which is what bitrateForTargetSize predicts to within ~1%.
+ * video measured, against about 587 kbps from bitrateForTargetSize.
  */
 class CompressionPresetsTest {
 

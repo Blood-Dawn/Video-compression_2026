@@ -127,7 +127,7 @@ fun LiveScreen(vm: LiveViewModel) {
             }
 
             is LiveState.Ready -> {
-                Player(url = st.url, vm = vm)
+                LivePlayerSurface(url = st.url, vm = vm)
                 Row(
                     Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -196,10 +196,9 @@ fun LiveScreen(vm: LiveViewModel) {
  *     thing that breaks that guess.
  */
 @Composable
-private fun Player(url: String, vm: LiveViewModel) {
+private fun LivePlayerSurface(url: String, vm: LiveViewModel) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var error by remember { mutableStateOf<String?>(null) }
 
     val player = remember(url) {
         val callFactory = vm.httpClient()
@@ -228,8 +227,8 @@ private fun Player(url: String, vm: LiveViewModel) {
                 playWhenReady = true
                 addListener(object : Player.Listener {
                     override fun onPlayerError(e: PlaybackException) {
-                        // Route it into the state machine. Leaving it as a
-                        // local string kept a green STREAMING label over a
+                        // Route it into the state machine. A local
+                        // string kept a green STREAMING label over a
                         // dead picture, and printed an enum name the user
                         // cannot act on. A 401 here means the token was
                         // revoked mid-playback, which needs re-pairing, not
@@ -237,7 +236,6 @@ private fun Player(url: String, vm: LiveViewModel) {
                         // network drop.
                         val http = (e.cause as? HttpDataSource
                             .InvalidResponseCodeException)?.responseCode
-                        error = e.errorCodeName
                         vm.onPlaybackError(e.errorCodeName, isAuth = http == 401)
                     }
                 })
@@ -286,10 +284,6 @@ private fun Player(url: String, vm: LiveViewModel) {
                     }
                 },
             )
-        }
-        error?.let {
-            Text("Playback error: $it", color = SvcsRed,
-                style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

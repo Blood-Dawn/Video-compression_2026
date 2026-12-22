@@ -52,7 +52,7 @@ def _reimport_crash_reporting():
     return crash_reporting
 
 
-# ── Defaults - must be off ─────────────────────────────────────────────────
+# Defaults - must be off
 
 
 class TestDefaultsAreOff:
@@ -72,7 +72,7 @@ class TestDefaultsAreOff:
         cr.capture_exception(ValueError("nothing should happen"))
 
 
-# ── Opt-in flag without DSN is still a no-op ───────────────────────────────
+# Opt-in flag without DSN is still a no-op
 
 
 class TestPartialOptInIsOff:
@@ -97,7 +97,7 @@ class TestPartialOptInIsOff:
         assert cr.init_crash_reporting() is False
 
 
-# ── Truthy variants of the opt-in flag ─────────────────────────────────────
+# Truthy variants of the opt-in flag
 
 
 class TestTruthyEnvParsing:
@@ -125,7 +125,7 @@ class TestTruthyEnvParsing:
         assert cr.init_crash_reporting() is False
 
 
-# ── SDK missing is gracefully handled ──────────────────────────────────────
+# SDK missing is gracefully handled
 
 
 class TestSdkMissingIsGraceful:
@@ -148,7 +148,7 @@ class TestSdkMissingIsGraceful:
             assert cr.init_crash_reporting() is False
 
 
-# ── Initialization passes PII-off and traces=0 defaults ────────────────────
+# Initialization passes PII-off and traces=0 defaults
 
 
 class TestSensibleDefaults:
@@ -170,7 +170,7 @@ class TestSensibleDefaults:
         assert kwargs["environment"] == "prod"
 
 
-# ── Idempotency ────────────────────────────────────────────────────────────
+# Idempotency
 
 
 class TestIdempotency:
@@ -188,7 +188,7 @@ class TestIdempotency:
         assert sentry_stub.init.call_count == 1
 
 
-# -- Events are scrubbed before they leave (cleanup review S17-012) ---------
+# Events are scrubbed before they leave (cleanup review S17-012)
 
 
 class TestEventsAreScrubbed:

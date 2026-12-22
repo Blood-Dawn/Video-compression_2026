@@ -68,7 +68,7 @@ fun HomeScreen(vm: HomeViewModel) {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = SvcsRed)
         }
 
-        // ── what the pipeline is doing right now ──
+        // what the pipeline is doing right now
         Text("PIPELINE", style = MaterialTheme.typography.labelSmall, color = SvcsAmber,
             modifier = Modifier.padding(top = 6.dp))
         Card {
@@ -92,7 +92,7 @@ fun HomeScreen(vm: HomeViewModel) {
             }
         }
 
-        // ── the honest compression number ──
+        // the honest compression number
         Text("COMPRESSION SAVINGS", style = MaterialTheme.typography.labelSmall,
             color = SvcsAmber, modifier = Modifier.padding(top = 10.dp))
         if (s.measuredFiles > 0) {
@@ -126,7 +126,7 @@ fun HomeScreen(vm: HomeViewModel) {
             }
         }
 
-        // ── recorded footage: totals only, deliberately no ratio ──
+        // recorded footage: totals only, deliberately no ratio
         Text("RECORDED FOOTAGE", style = MaterialTheme.typography.labelSmall,
             color = SvcsAmber, modifier = Modifier.padding(top = 10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

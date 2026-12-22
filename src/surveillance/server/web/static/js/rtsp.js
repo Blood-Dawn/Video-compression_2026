@@ -21,7 +21,6 @@ function _rtspApplyState(d) {
   const urlBox      = document.getElementById('rtsp-url-box');
   const urlText     = document.getElementById('rtsp-url-text');
 
-  // ── download section ──────────────────────────────────────
   if (d.binary_present) {
     dlSection.style.display = 'none';
     btnStart.disabled = false;
@@ -46,7 +45,6 @@ function _rtspApplyState(d) {
     btnDl.disabled = false;
   }
 
-  // ── server badge ──────────────────────────────────────────
   if (d.server_running) {
     badge.textContent = '● RUNNING';
     badge.style.color = 'var(--green)';
@@ -58,7 +56,6 @@ function _rtspApplyState(d) {
     badge.style.color = 'var(--text-dim)';
   }
 
-  // ── start/stop buttons ────────────────────────────────────
   btnStart.disabled = !d.binary_present || d.server_running;
   btnStart.style.opacity = btnStart.disabled ? '0.4' : '1';
   btnStop.disabled  = !d.server_running;
@@ -74,7 +71,6 @@ function _rtspApplyState(d) {
     serverMsg.textContent = '';
   }
 
-  // ── push buttons ──────────────────────────────────────────
   btnPush.disabled     = !d.server_running || d.pushing;
   btnPush.style.opacity     = btnPush.disabled ? '0.4' : '1';
   btnStopPush.disabled = !d.pushing;
@@ -88,7 +84,6 @@ function _rtspApplyState(d) {
     pushMsg.textContent = '';
   }
 
-  // ── RTSP URL box ──────────────────────────────────────────
   if (d.rtsp_url) {
     urlBox.style.display = 'block';
     urlText.textContent = d.rtsp_url;
@@ -235,7 +230,7 @@ window.addEventListener('DOMContentLoaded', () => {
 // Reset the cloud-folder status line on load (see _initGDriveOutput).
 window.addEventListener('DOMContentLoaded', () => { _initGDriveOutput(); });
 
-// ── Home tab resizable vertical divider ──────────────────────
+// Home tab resizable vertical divider
 // Drag handle between the video / controls area and Recent
 // Recordings. Writes inline height onto #home-recordings; the
 // flex parent (#tab-home) stretches the upper area to fill the
@@ -299,7 +294,6 @@ window.addEventListener('DOMContentLoaded', () => { _initGDriveOutput(); });
       } catch (_) { /* ignore */ }
     });
 
-    // Double-click resets
     split.addEventListener('dblclick', () => {
       recs.style.flex = '';
       recs.style.maxHeight = '';
@@ -310,7 +304,7 @@ window.addEventListener('DOMContentLoaded', () => { _initGDriveOutput(); });
   });
 })();
 
-// ── Metrics resizable divider ─────────────────────────────────
+// Metrics resizable divider
 // Manual JS drag handle between #metrics-left (table) and
 // #metrics-right (detail card). Writes inline style.width on
 // mousemove, persists the user's choice to localStorage so the
@@ -378,7 +372,6 @@ window.addEventListener('DOMContentLoaded', () => { _initGDriveOutput(); });
       } catch (_) { /* ignore */ }
     });
 
-    // Double-click to reset to 60% default
     divider.addEventListener('dblclick', () => {
       left.style.width = '60%';
       try { localStorage.removeItem('svcs.metrics.leftWidth'); } catch(_) {}
@@ -386,4 +379,4 @@ window.addEventListener('DOMContentLoaded', () => { _initGDriveOutput(); });
   });
 })();
 
-// ── Help modal ────────────────────────────────────────────────
+// Help modal

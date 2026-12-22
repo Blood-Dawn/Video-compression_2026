@@ -177,7 +177,7 @@ def test_safe_delete_refuses_zero_byte_output(iso):
     assert src.exists()
 
 
-# ── HTTP surface ──────────────────────────────────────────────────────────────
+# HTTP surface
 
 @pytest.fixture()
 def client(iso, monkeypatch):
@@ -212,7 +212,7 @@ def test_scan_now_compresses_existing(client, iso):
     assert body["compressed"] == 2
 
 
-# ── R3.1e: simulated live recorder + partial write + failure safety ───────────
+# R3.1e: simulated live recorder + partial write + failure safety
 
 def test_partial_write_waits_for_stability(iso):
     """A clip still being written (size growing) must NOT be grabbed mid-write.
@@ -270,7 +270,7 @@ def test_compress_failure_keeps_original_and_leaves_retry_marker(iso, monkeypatc
     assert cidx.is_compressed(src) is False  # nothing recorded
 
 
-# ── R3.1e: live-save integration with a real CDnet clip (skips if absent) ─────
+# R3.1e: live-save integration with a real CDnet clip (skips if absent)
 
 def _corpus():
     env = os.environ.get("SVCS_TEST_VIDEO_DIR", "").strip()

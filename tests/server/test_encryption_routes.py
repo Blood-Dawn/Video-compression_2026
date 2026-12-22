@@ -73,7 +73,7 @@ def _keyfile(folder: Path, key=KEY, name="camera.key") -> Path:
     return p
 
 
-# ── /api/keygen ──────────────────────────────────────────────────────────────
+# /api/keygen
 
 
 def test_keygen_writes_a_32_byte_key_into_the_output_folder(env):
@@ -102,7 +102,7 @@ def test_keygen_refuses_an_unsafe_filename(env):
     assert r.get_json()["error"].startswith("Unsafe filename")
 
 
-# ── 503 when cryptography is missing ─────────────────────────────────────────
+# 503 when cryptography is missing
 
 
 @pytest.mark.parametrize("route", ["/api/keygen", "/api/encrypt", "/api/decrypt"])
@@ -113,7 +113,7 @@ def test_503_when_cryptography_is_not_installed(env, route):
     assert "cryptography" in r.get_json()["error"]
 
 
-# ── /api/decrypt: every error path ───────────────────────────────────────────
+# /api/decrypt: every error path
 
 
 def test_decrypt_requires_file_path(env):
@@ -225,7 +225,7 @@ def test_decrypt_when_decrypted_folder_cannot_be_created_is_500(env):
     assert r.get_json()["error"].startswith("Could not create Decrypted/ folder: ")
 
 
-# ── /api/decrypt: what a successful call returns ─────────────────────────────
+# /api/decrypt: what a successful call returns
 
 
 def test_decrypt_returns_the_exact_plaintext_with_download_headers(env):
@@ -277,7 +277,7 @@ def test_password_mode_round_trip(env):
     assert bad.status_code == 403
 
 
-# ── /api/encrypt ─────────────────────────────────────────────────────────────
+# /api/encrypt
 
 
 def test_encrypt_requires_file_path(env):
@@ -435,7 +435,7 @@ def test_encrypt_does_not_invent_an_output_folder_for_the_database(env):
     assert not db.parent.exists()
 
 
-# ── the file format itself (known answer) ────────────────────────────────────
+# the file format itself (known answer)
 
 
 def test_enc_file_format_known_answer(tmp_path):

@@ -58,7 +58,7 @@ _WARMUP_FRAMES = 0
 # How many recent compressions to surface in the status panel.
 _RECENT_CAP = 25
 
-# ── Rebindable handles (mirror pipeline_runner) ───────────────────────────────
+# Rebindable handles (mirror pipeline_runner)
 _ac_thread: threading.Thread | None = None
 _ac_stop: threading.Event | None = None
 

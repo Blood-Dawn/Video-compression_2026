@@ -55,7 +55,7 @@ function load(file, extra = {}) {
   return { ctx, els };
 }
 
-// ── files.js ─────────────────────────────────────────────────────────────────
+// files.js
 
 test('loadSegments shows an error row instead of failing silently (S12-092)', async () => {
   const { ctx, els } = load('files.js', {
@@ -84,7 +84,7 @@ test('metrics rows open details from the keyboard (S12-094)', () => {
   assert.equal(prevented, true);
 });
 
-// ── autocompress.js ──────────────────────────────────────────────────────────
+// autocompress.js
 
 test('a failed retention save reverts the form to the stored policy (S12-001)', async () => {
   const calls = [];
@@ -105,7 +105,7 @@ test('a failed retention save reverts the form to the stored policy (S12-001)', 
   assert.match(els['ret-save-status'].textContent, /Not saved \(login required\)/);
 });
 
-// ── library.js ───────────────────────────────────────────────────────────────
+// library.js
 
 test('browse falls back to the in-app browser when no dialog was shown (S13-038)', async () => {
   const shown = [];
@@ -137,7 +137,7 @@ test('folder rows are buttons (S13-040)', async () => {
   assert.equal(list.children[0].type, 'button');
 });
 
-// ── profile.js ───────────────────────────────────────────────────────────────
+// profile.js
 
 test('a profile without background_crf does not pin it (S14-004)', () => {
   const { ctx } = load('profile.js');
@@ -155,7 +155,7 @@ test('a profile that sets background_crf still applies it (S14-004)', () => {
   assert.equal(ctx.window._svcsPreset.background_crf, 40);
 });
 
-// ── Audit 2 (A11) ────────────────────────────────────────────────────────────
+// Audit 2 (A11)
 
 const _SEG = {
   timestamp: '20261219T100000Z', camera_id: 'cam1', file_path: '/v/a.mp4', playable_url: '/play/a',

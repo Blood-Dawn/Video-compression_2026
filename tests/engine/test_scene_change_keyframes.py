@@ -51,7 +51,7 @@ from surveillance.engine.compression.roi_encoder import ROIEncoder          # no
 from surveillance.media.ffmpeg import ffmpeg_available, ffmpeg_path, ffprobe_path  # noqa: E402
 
 
-# ── the encoder's argv must leave scene detection alive ──────────────────────
+# the encoder's argv must leave scene detection alive
 
 @pytest.mark.parametrize("codec", ["libx264", "libx265"])
 def test_encoder_does_not_pin_keyint_min(tmp_path, codec):
@@ -101,7 +101,7 @@ def test_hls_runner_is_the_only_place_that_suppresses_scene_cuts():
         "hls_runner is expected to pin these; if it stopped, re-check M0.3")
 
 
-# ── the behavior itself, on a real encode ────────────────────────────────────
+# the behavior itself, on a real encode
 
 def _clip_with_hard_cut(path: Path, ffmpeg: str, fps: int = 25) -> bool:
     """4s of one scene, a hard cut, then 4s of a visibly different scene."""

@@ -41,7 +41,7 @@ const JOBS = [
 const labels = (list) => list.map((j) => j.label);
 const view = (over) => JF.applyJobView(JOBS, Object.assign(JF.defaultState(), over), NOW);
 
-// ── field readers ───────────────────────────────────────────────────────────
+// field readers
 
 test('jobMode reads "modeN" and bare digits, rejects anything else', () => {
   assert.equal(JF.jobMode(job({ counts: { mode: 'mode2' } })), '2');
@@ -70,7 +70,7 @@ test('savings percent is clamped to 0..100 and a grown file counts as 0', () => 
   assert.equal(JF.jobSavedBytes(job({ bytes_in: 100, bytes_out: 150 })), 0);
 });
 
-// ── sorting ─────────────────────────────────────────────────────────────────
+// sorting
 
 test('default sort is newest first', () => {
   assert.deepEqual(labels(view({})),
@@ -109,7 +109,7 @@ test('name sort is case insensitive', () => {
   assert.deepEqual(labels(JF.sortJobs(list, 'label_asc')), ['Alpha', 'beta', 'gamma']);
 });
 
-// ── filters ─────────────────────────────────────────────────────────────────
+// filters
 
 test('mode filter is multi-select', () => {
   assert.deepEqual(labels(view({ mode: ['0'] })), ['road.mp4', 'broken.mp4']);
@@ -158,7 +158,7 @@ test('filters combine with AND and the sort applies after', () => {
     ['porch.mp4', 'road.mp4']);
 });
 
-// ── chips, clearing and persistence ─────────────────────────────────────────
+// chips, clearing and persistence
 
 test('no chips for the default state, and sort alone is not a filter', () => {
   assert.deepEqual(JF.activeFilterChips(JF.defaultState()), []);

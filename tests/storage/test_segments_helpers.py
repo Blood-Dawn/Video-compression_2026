@@ -15,7 +15,7 @@ from surveillance.server.routes import files_bp as fb  # noqa: E402
 from surveillance.storage.db.schema import initialize_database  # noqa: E402
 
 
-# -- filters -----------------------------------------------------------------
+# filters
 
 
 def test_no_args_means_visible_rows_only_and_limit_200():
@@ -64,7 +64,7 @@ def test_values_are_stripped_and_never_put_in_the_sql_text():
     assert not any("DROP" in f for f in filters)
 
 
-# -- cpu stats ---------------------------------------------------------------
+# cpu stats
 
 
 def test_cpu_stats_are_read_once_per_folder(tmp_path):
@@ -81,7 +81,7 @@ def test_missing_or_broken_cpu_stats_are_none(tmp_path):
     assert fb._cpu_stats_for_dir(str(tmp_path), {}) is None
 
 
-# -- rows --------------------------------------------------------------------
+# rows
 
 
 def _row(path="clip.mp4", classes='["car"]', size=2048, dur=12.34):
@@ -110,7 +110,7 @@ def test_non_playable_extension_gets_no_url(tmp_path):
     assert fb._segment_to_json(_row(path="clip.enc"), str(tmp_path), {})["playable_url"] is None
 
 
-# -- multi database query ----------------------------------------------------
+# multi database query
 
 
 def _db(folder: Path, stamps):

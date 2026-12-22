@@ -92,7 +92,7 @@ class EventsViewModel(
         return r
     }
 
-    // ── editor ───────────────────────────────────────────────────────────
+    // editor
 
     fun onCameraChanged(v: String) =
         _state.update { it.copy(editorCamera = v, editorMessage = null) }

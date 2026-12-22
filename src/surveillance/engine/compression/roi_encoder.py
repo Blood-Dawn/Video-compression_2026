@@ -211,7 +211,7 @@ _ROI_GRID_H = 9
 # cell (>= threshold) is always protected at full quality.
 _ROI_ACTIVE_THRESH = 0.5
 
-# ── Static-scene measurement (R5 TASK 5.2) ────────────────────────────────────
+# Static-scene measurement (R5 TASK 5.2)
 # Is the camera ACTUALLY static? The R4 ROI cannot tell: if the camera shakes or
 # hunts exposure, "background" cells are not really background. This measures
 # staticity from the foreground signal the pipeline already produces, so no
@@ -464,7 +464,7 @@ class ROIEncoder:
         self._activity_grid = np.zeros((_ROI_GRID_H, _ROI_GRID_W), dtype=np.float64)
         self._roi_segments_seen = 0
 
-        # ── Static-scene measurement (R5 TASK 5.2) ──
+        # Static-scene measurement (R5 TASK 5.2)
         # Running measure of how static the scene really is: the time-averaged
         # fraction of grid cells lit by foreground. Starts pessimistic (1.0 =
         # "assume moving") so a cold start never reports a static scene.

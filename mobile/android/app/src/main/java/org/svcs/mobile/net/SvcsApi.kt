@@ -162,7 +162,7 @@ class SvcsApi(
         }
     }
 
-    // ── M2 read-only surfaces ────────────────────────────────────────────
+    // M2 read-only surfaces
 
     /** One page of the library listing. kind: "all" | "original" | "compressed". */
     override fun libraryPage(
@@ -273,7 +273,7 @@ class SvcsApi(
     override fun jobsRecent(limit: Int): Fetched<JobsRecent> =
         getJson("${baseUrl.trimEnd('/')}/api/jobs/recent?limit=$limit")
 
-    // ── R6 Track B: chunked resumable upload ─────────────────────────────
+    // R6 Track B: chunked resumable upload
 
     override fun uploadBegin(name: String, size: Long): Fetched<UploadBegin> {
         return try {
@@ -403,7 +403,7 @@ class SvcsApi(
         }
     }
 
-    // ── R6 Track C: closed-app push settings ─────────────────────────────
+    // R6 Track C: closed-app push settings
 
     /** The server's push settings. ``has_token`` stands in for the secret. */
     override fun getPushConfig(): Fetched<PushConfigResponse> =
@@ -507,7 +507,7 @@ class SvcsApi(
             java.net.URLEncoder.encode(path, "UTF-8") +
             folderSuffix(folder)
 
-    // ── M3: live stream ──────────────────────────────────────────────────
+    // M3: live stream
 
     override fun hlsStatus(): Fetched<HlsStatus> =
         getJson("${baseUrl.trimEnd('/')}/api/hls/status")

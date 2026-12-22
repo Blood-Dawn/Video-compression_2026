@@ -17,7 +17,7 @@ let jobsInterval = null;   // recent-jobs panel refresh (R4 Phase 1)
 let savingsInterval = null; // measured-savings refresh (2026-09 follow-up)
 
 
-// ── Target quality (VMAF) toggle (R5 TASK 5.1) ─────────────────
+// Target quality (VMAF) toggle (R5 TASK 5.1)
 // Reveals the target field only when target mode is on. Off by default so the
 // fixed-CRF behaviour is unchanged; the CRF field is dimmed while on because
 // the search picks the CRF.
@@ -34,7 +34,6 @@ function onTargetVmafToggle() {
 }
 window.onTargetVmafToggle = onTargetVmafToggle;
 
-// ── Preset card selection ──────────────────────────────────────
 function selectPreset(card) {
   document.querySelectorAll('.preset-card').forEach(c => c.classList.remove('selected'));
   card.classList.add('selected');
@@ -60,7 +59,6 @@ function selectPreset(card) {
   if (window.SegPlan) SegPlan.refresh();
 }
 
-// ── Advanced panel toggle ──────────────────────────────────────
 function toggleAdvanced() {
   const toggle = document.getElementById('advanced-toggle');
   const panel  = document.getElementById('advanced-panel');
@@ -74,7 +72,7 @@ function toggleAdvanced() {
   }
 }
 
-// ── Sensitivity slider ─────────────────────────────────────────
+// Sensitivity slider
 const _sensitivityLabels = ['Very Low', 'Low', 'Balanced', 'High', 'Very High'];
 const _sensitivityBgMethod = ['KNN', 'KNN', 'MOG2', 'MOG2', 'MOG2'];
 const _sensitivityWarmup   = [60, 90, 120, 60, 30];
@@ -90,7 +88,7 @@ function _onObjectFilterChange(enabled) {
   document.getElementById('filter-confidence-row').style.display = enabled ? '' : 'none';
 }
 
-// ── Segment length slider ──────────────────────────────────────
+// Segment length slider
 // Set once the operator drags the segment slider, so later preset or
 // source-switch defaulting leaves their choice alone.
 let _segLenUserTouched = false;
@@ -115,7 +113,6 @@ function _onSegLenChange(val) {
   document.getElementById('seg-len-val').textContent = label;
 }
 
-// ── Human-readable status messages ────────────────────────────
 function _friendlyStatus(data) {
   if (!data.running) {
     if (data.segment_count > 0) {
@@ -144,7 +141,6 @@ function _friendlyStatus(data) {
 let _lastStorageMb = 0;
 let _lastCompressionRatio = null;
 
-// ── Toggle helpers ────────────────────────────────────────────
 function updateEnhanceFields() {
   const on = document.getElementById('enhance-toggle').checked;
   const el = document.getElementById('enhance-extra');
@@ -191,7 +187,6 @@ async function generateKeyFile() {
     }
     if (!res.ok) throw new Error(data.error || res.statusText);
 
-    // Update sidebar
     const sideKF = document.getElementById('encrypt-keyfile');
     if (sideKF) sideKF.value = data.path;
     if (sidebarResult) { sidebarResult.textContent = ` Key saved → ${data.path}`; sidebarResult.style.color = 'var(--green)'; }
@@ -208,7 +203,7 @@ async function generateKeyFile() {
   }
 }
 
-// ── Mode select sync to mode chips + preset cards ──────────────
+// Mode select sync to mode chips + preset cards
 document.getElementById('mode-select').addEventListener('change', syncModeChips);
 document.getElementById('enhance-toggle').addEventListener('change', syncModeChips);
 document.getElementById('encrypt-toggle').addEventListener('change', syncModeChips);
@@ -221,14 +216,12 @@ function syncModeChips() {
     'active', document.getElementById('enhance-toggle').checked);
   document.getElementById('chip-encrypt').classList.toggle(
     'active', document.getElementById('encrypt-toggle').checked);
-  // Sync preset cards
   document.querySelectorAll('.preset-card').forEach(c => {
     c.classList.toggle('selected', c.dataset.mode === mode);
   });
 }
 syncModeChips();
 
-// ── Scan videos in data/ folder ───────────────────────────────
 async function scanVideos() {
   try {
     const res = await fetch('/api/scan_videos');
@@ -251,7 +244,7 @@ async function scanVideos() {
   }
 }
 
-// ── Input source helpers ──────────────────────────────────────
+// Input source helpers
 function _isLiveSource(val) {
   // Live = integer webcam index or URL scheme (rtsp/http/etc)
   return /^\d+$/.test(val.trim()) ||
@@ -281,7 +274,7 @@ function _onInputSourceChange(val) {
   _syncDemoSrcDisplay();
 }
 
-// ── File upload from remote device ────────────────────────────
+// File upload from remote device
 function _fmtUpBytes(n) {
   if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
   return (n / 1048576).toFixed(1) + ' MB';
@@ -359,7 +352,7 @@ async function _uploadVideo(input) {
   input.value = '';  // reset so same file can be re-selected
 }
 
-// ── Drag-and-drop on upload zone ──────────────────────────────
+// Drag-and-drop on upload zone
 (function _initUploadZoneDnD() {
   document.addEventListener('DOMContentLoaded', () => {
     const zone = document.getElementById('upload-zone');
@@ -378,7 +371,7 @@ async function _uploadVideo(input) {
   });
 })();
 
-// ── Drop a video anywhere on the page ─────────────────────────
+// Drop a video anywhere on the page
 // The upload box is small, and a file dropped anywhere else would make the
 // browser open it and leave the dashboard. So the whole page takes the drop:
 // a video is uploaded like one dropped on the box; anything else is ignored
@@ -418,7 +411,6 @@ async function _uploadVideo(input) {
   });
 })();
 
-// ── Clear output segments ─────────────────────────────────────
 async function clearSegments() {
   if (!confirm('Hide all segments from the dashboard? Files on disk are kept. This only clears the view.')) return;
   try {
@@ -431,7 +423,7 @@ async function clearSegments() {
   }
 }
 
-// ── Hide a single segment row ─────────────────────────────────
+// Hide a single segment row
 // Per-row [×] button. Doesn't delete the file - just sets hidden=1
 // in the metadata DB so the row stops showing up. Used for the
 // dangling test rows that have no file on disk.
@@ -467,7 +459,7 @@ async function _cleanupMissingSegments() {
   }
 }
 
-// ── Cloud storage output - auto-detect on load ──────────────────
+// Cloud storage output - auto-detect on load
 let _cloudWebUrl = null;   // populated by _initGDriveOutput, used by _openCloudFolder
 
 async function _initGDriveOutput() {
@@ -487,7 +479,6 @@ function _openCloudFolder() {
   if (_cloudWebUrl) window.open(_cloudWebUrl, '_blank');
 }
 
-// ── Start pipeline ────────────────────────────────────────────
 async function startPipeline() {
   clearError();
   const inputSrc = document.getElementById('input-source').value.trim();
@@ -566,7 +557,6 @@ async function startPipeline() {
   }
 }
 
-// ── Stop pipeline ─────────────────────────────────────────────
 async function stopPipeline() {
   try {
     await fetch('/api/stop', { method: 'POST' });
@@ -575,7 +565,7 @@ async function stopPipeline() {
   }
 }
 
-// ── HLS latency poller ────────────────────────────────────────
+// HLS latency poller
 // Polls /api/hls/latency after the manifest parses, surfacing two metrics
 // in the LIVE banner:
 //
@@ -633,7 +623,6 @@ async function _pollHlsLatency(camId, attempt) {
   }
 }
 
-// ── SSE log stream ────────────────────────────────────────────
 function startSSE() {
   if (logEventSource) { logEventSource.close(); }
   logEventSource = new EventSource('/api/logs');
@@ -663,7 +652,6 @@ function _appendLogTo(elId, line, level, alwaysScroll) {
   span.className = 'log-line ' + level;
   span.textContent = line + '\n';
   el.appendChild(span);
-  // cap at 600 lines
   while (el.children.length > 600) { el.removeChild(el.firstChild); }
   // The HOME panel always autoscrolls; the drawer only autoscrolls while
   // actually open, so an operator scrolled up to read history on a
@@ -684,7 +672,7 @@ function clearLog() {
   document.getElementById('log-terminal').innerHTML = '';
 }
 
-// ── Resizable panels (both horizontal and vertical) ──────
+// Resizable panels (both horizontal and vertical)
 let isResizingV = false;
 let startY = 0;
 let startHeight = 0;
@@ -718,7 +706,7 @@ document.addEventListener('mouseup', () => {
   isResizingV = false;
 });
 
-// ── Toggle log panel ──────────────────────────────────────
+// Toggle log panel
 function toggleLogPanel() { toggleHomeLog(); }  // legacy alias
 
 function toggleHomeLog() {
@@ -734,7 +722,6 @@ function toggleHomeLog() {
   }
 }
 
-// ── Segment hover tooltip ─────────────────────────────────
 const _tooltip = document.getElementById('seg-tooltip');
 
 function _showSegTooltip(evt, seg) {
@@ -744,17 +731,15 @@ function _showSegTooltip(evt, seg) {
   const savedPct = rawMb ? Math.round((1 - compMb / rawMb) * 100) : null;
   const isEnc  = seg.file_path && seg.file_path.endsWith('.enc');
 
-  // ── Plain-English lines ──────────────────────────────────
+  // Plain-English lines
   const lines = [];
 
-  // Was anything detected?
   if (seg.target_detected) {
     lines.push(`Motion detected - ${seg.object_type !== 'unknown' ? seg.object_type : 'object'} captured`);
   } else {
     lines.push(`Background only - no movement detected`);
   }
 
-  // Compression result
   if (ratio !== null) {
     lines.push(`Against uncompressed frames: ${savedPct}% smaller`);
     lines.push(`   Raw frames would be about ${rawMb.toFixed(0)} MB`);
@@ -764,11 +749,9 @@ function _showSegTooltip(evt, seg) {
     lines.push(` File size: ${compMb >= 1 ? compMb.toFixed(1) + ' MB' : seg.file_size_kb + ' KB'}`);
   }
 
-  // Clip info
   lines.push(`Length: ${seg.duration_s} seconds`);
   lines.push(`Detections: ${seg.roi_count} motion region${seg.roi_count !== 1 ? 's' : ''} in this clip`);
 
-  // Quality
   if (seg.sharpness_label) {
     const q = seg.sharpness_label;
     const readable = q.includes('blurry') ? 'Blurry (low res camera or motion blur)' :
@@ -779,12 +762,10 @@ function _showSegTooltip(evt, seg) {
     lines.push(`Quality: ${readable}`);
   }
 
-  // Encryption
   if (isEnc) {
     lines.push(` File is encrypted (AES-256) - password required to view`);
   }
 
-  // Camera
   lines.push(`Camera: ${seg.camera_id}`);
 
   _tooltip.textContent = lines.join('\n');
@@ -807,7 +788,7 @@ function _hideTooltip() {
   _tooltip.classList.remove('visible');
 }
 
-// ── Status polling ────────────────────────────────────────────
+// Status polling
 
 function pickInputSourceVideo(path) {
   document.getElementById('input-source').value = path;

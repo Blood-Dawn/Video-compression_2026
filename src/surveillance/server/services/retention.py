@@ -84,7 +84,7 @@ def _finite_int(value, default: int, lo: int, hi: int) -> int:
     return default if f is None else int(f)
 
 
-# ── policy persistence (mirrors autocompress config in gui_state.json) ─────────
+# policy persistence (mirrors autocompress config in gui_state.json)
 
 def get_policy() -> dict:
     """Return the persisted retention policy, merged over the defaults."""
@@ -370,7 +370,7 @@ def _notify_purge(summary: dict, output_dir: str) -> None:
         pass
 
 
-# ── size cap: stop compressing when full ───────────────────────────────────────
+# size cap: stop compressing when full
 
 def cap_status(output_dir: str, policy: dict | None = None) -> dict:
     """Is the compressed folder at its size cap, and should compressing stop?
@@ -395,7 +395,7 @@ def cap_status(output_dir: str, policy: dict | None = None) -> dict:
     return out
 
 
-# ── estimate (days = disk / bitrate) ────────────────────────────────────────────
+# estimate (days = disk / bitrate)
 
 def _folder_usage(comp_dir: Path):
     """(total bytes, oldest mtime, newest mtime) of the purgeable files in a folder.

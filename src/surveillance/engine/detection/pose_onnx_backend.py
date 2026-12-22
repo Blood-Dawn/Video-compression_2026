@@ -101,7 +101,7 @@ class YoloPoseOnnxDetector:
         self._inference_error_logged = False
         self._load(device)
 
-    # ------------------------------------------------------------------ load
+    # load
     def _load(self, device: str) -> None:
         try:
             import onnxruntime as ort  # type: ignore
@@ -161,7 +161,7 @@ class YoloPoseOnnxDetector:
     def available(self) -> bool:
         return self._available
 
-    # ------------------------------------------------------- pre/post-process
+    # pre/post-process
     def _letterbox(self, img: np.ndarray) -> tuple[np.ndarray, float, tuple[int, int]]:
         """Resize keeping aspect ratio, pad to a square self.imgsz.
 

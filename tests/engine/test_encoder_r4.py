@@ -39,7 +39,7 @@ def _enc(tmp_path, **kw):
                       db_path=str(tmp_path / "meta.db"), **kw)
 
 
-# ── long GOP (finding 2) ──────────────────────────────────────────────────────
+# long GOP (finding 2)
 
 def test_long_gop_default_x264(tmp_path):
     kw = _enc(tmp_path, codec="libx264").build_kwargs_at(25.0)
@@ -60,7 +60,7 @@ def test_long_gop_svtav1_uses_keyint_param(tmp_path):
     assert "keyint=600" in kw["svtav1-params"]
 
 
-# ── capped CRF (finding 3) ────────────────────────────────────────────────────
+# capped CRF (finding 3)
 
 def test_capped_crf_x264_sets_vbv(tmp_path):
     kw = _enc(tmp_path, codec="libx264", max_bitrate_kbps=4000).build_kwargs_at(30.0)
@@ -81,7 +81,7 @@ def test_uncapped_by_default(tmp_path):
     assert "maxrate" not in kw and "bufsize" not in kw
 
 
-# ── NVENC (finding 4) ─────────────────────────────────────────────────────────
+# NVENC (finding 4)
 
 def test_nvenc_arg_shape_and_crf_translation(tmp_path):
     # av1_nvenc CQ uses the AV1 0-63 scale, so fg 18 -> 23 like software AV1.
@@ -105,7 +105,7 @@ def test_h264_nvenc_no_crf_translation(tmp_path):
     assert e.build_kwargs_at(30.0)["cq"] == 18
 
 
-# ── denoise (finding 5) ───────────────────────────────────────────────────────
+# denoise (finding 5)
 
 def test_denoise_in_vf(tmp_path):
     e = _enc(tmp_path, codec="libx264", denoise="hqdn3d")
@@ -118,7 +118,7 @@ def test_bad_denoise_disabled(tmp_path):
     assert e._build_vf(640, 360) is None
 
 
-# ── encoder-level ROI (finding 1) ─────────────────────────────────────────────
+# encoder-level ROI (finding 1)
 
 def test_roi_off_by_default(tmp_path):
     e = _enc(tmp_path, codec="libx264")
@@ -214,13 +214,13 @@ def _cell_is_degraded(filters, row, col, frame_w, frame_h):
     return False
 
 
-# ── fallback ──────────────────────────────────────────────────────────────────
+# fallback
 
 def test_unknown_codec_falls_back(tmp_path):
     assert _enc(tmp_path, codec="h265_pied_piper").codec == "libx264"
 
 
-# ── guarded real-encode smokes ────────────────────────────────────────────────
+# guarded real-encode smokes
 
 def _write_frames(e, n=8, shape=(180, 320, 3)):
     e.begin_segment(shape, fps=10.0, camera_id="cam_smoke", has_targets=False)

@@ -40,7 +40,7 @@ from surveillance.engine.pipeline.content_detect import (  # noqa: E402
 from surveillance.engine.pipeline.presets import PRESETS  # noqa: E402
 
 
-# ── helpers ──────────────────────────────────────────────────────────────────
+# helpers
 
 def _signals(**over) -> ContentSignals:
     """Build a ContentSignals with sane defaults, overriding the fields a test
@@ -72,7 +72,7 @@ def _write_clip(path: Path, make_frame, n_frames=80, size=(320, 240), fps=10.0):
     writer.release()
 
 
-# ── unit: decision tree ──────────────────────────────────────────────────────
+# unit: decision tree
 
 def test_tree_idle_static_camera_to_continuous_cctv():
     s = _signals(activity_frac=0.01, mean_foreground_frac=0.005)
@@ -133,7 +133,7 @@ def test_tree_thresholds_are_ordered():
     assert 0 < CLOSE_SUBJECT_FG_FRAC < 1
 
 
-# ── integration: synthetic clips through real MOG2 ───────────────────────────
+# integration: synthetic clips through real MOG2
 
 def test_analyze_static_clip_recommends_continuous_cctv(tmp_path):
     """An unchanging frame -> ~no motion -> Continuous CCTV (max savings)."""
@@ -194,7 +194,7 @@ def test_analyze_non_video_raises(tmp_path):
         analyze_video(bad)
 
 
-# ── optional: a real CDnet surveillance clip if it's available locally ───────
+# optional: a real CDnet surveillance clip if it's available locally
 
 def _find_cdnet_clip():
     roots = [

@@ -37,7 +37,7 @@ from surveillance.server.routes.tokens_bp import tokens_bp           # noqa: E40
 JS = SRC / "surveillance" / "server" / "web" / "static" / "js"
 
 
-# ── native file dialog ───────────────────────────────────────────────────
+# native file dialog
 
 
 class _R:
@@ -93,7 +93,7 @@ def test_encrypt_page_browse_buttons_ask_for_the_right_kind():
     assert "catch(e) { /* ignore */ }" not in js   # failures are shown, not swallowed
 
 
-# ── Home: Compress this video after upload ───────────────────────────────
+# Home: Compress this video after upload
 
 
 def test_compress_this_video_after_upload_starts_the_run():
@@ -102,7 +102,7 @@ def test_compress_this_video_after_upload_starts_the_run():
     assert "switchTab(\\'home\\')\">Compress this video" not in js
 
 
-# ── .enc double-click ────────────────────────────────────────────────────
+# .enc double-click
 
 
 def test_build_produces_svcs_unlock_and_installer_ships_it():
@@ -113,7 +113,7 @@ def test_build_produces_svcs_unlock_and_installer_ships_it():
     assert "{app}\\SVCS-Unlock.exe" in iss
 
 
-# ── pairing: server address and automatic device name ────────────────────
+# pairing: server address and automatic device name
 
 
 @pytest.fixture()
@@ -193,7 +193,7 @@ def test_old_records_keep_their_typed_names(tmp_path):
     assert device_tokens.DeviceToken.from_record(rec).custom_label is False
 
 
-# ── found by the 2026-11-25 browser click sweep ──────────────────────────
+# found by the 2026-11-25 browser click sweep
 
 
 def test_setup_reopened_from_change_can_be_cancelled():
@@ -216,7 +216,7 @@ def test_hls_stop_cancels_pending_playlist_retries():
     assert js.count("window._hlsAttachGen = (window._hlsAttachGen || 0) + 1") >= 3
 
 
-# ── 2026-11-25 compression-path fixes ────────────────────────────────────
+# 2026-11-25 compression-path fixes
 
 
 def test_release_build_refuses_to_ship_without_detector_and_ai_models():

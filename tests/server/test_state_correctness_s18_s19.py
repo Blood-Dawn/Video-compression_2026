@@ -25,7 +25,7 @@ from surveillance.events import zones_config  # noqa: E402
 from surveillance.events.track_events import EventEngine  # noqa: E402
 
 
-# S18-038 -------------------------------------------------------------------
+# S18-038
 
 def test_reset_removes_alert_secrets_and_tls_key(tmp_path, monkeypatch):
     monkeypatch.setattr(paths_mod, "data_dir", lambda: tmp_path)
@@ -49,7 +49,7 @@ def test_reset_removes_alert_secrets_and_tls_key(tmp_path, monkeypatch):
     assert (tmp_path / "tools").is_dir()
 
 
-# S19-019 -------------------------------------------------------------------
+# S19-019
 
 def _box_at(cx, cy, w=0.06, h=0.10):
     return (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
@@ -73,7 +73,7 @@ def test_crossing_the_drawn_segment_is_an_event():
     assert len(_walk(EventEngine(lines=[DOORWAY]), y=0.5)) == 1
 
 
-# S19-034 -------------------------------------------------------------------
+# S19-034
 
 def _read_only_sentinels(monkeypatch):
     real_touch = Path.touch
@@ -113,7 +113,7 @@ def test_read_only_folder_does_not_stop_a_real_encode(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
-# S19-047 -------------------------------------------------------------------
+# S19-047
 
 def test_corrupt_zones_file_is_kept_aside(tmp_path):
     cfg = tmp_path / "zones_config.json"

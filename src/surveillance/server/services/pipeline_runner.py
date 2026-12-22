@@ -96,7 +96,7 @@ def _patch_encoder(enc_obj):
     return enc_obj
 
 
-# ── Opt-in usage stats (TASK 5.2) ─────────────────────────────────────────────
+# Opt-in usage stats (TASK 5.2)
 
 def _ingestion_path(input_source) -> str:
     """Classify the source into a coarse, non-identifying ingestion category."""

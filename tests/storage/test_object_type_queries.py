@@ -91,7 +91,7 @@ def test_sql_injection_protection(temp_db):
 
     assert isinstance(results, list)
 
-# ── Planner 6.11: combo-label search gap ──────────────────────────────────
+# Planner 6.11: combo-label search gap
 # A segment tagged "person+vehicle" (both classes seen in the same segment -
 # see surveillance/engine/detection/object_filter.py's _label_from_classes()) used to be
 # invisible to a single-class "Person" or "Vehicle" filter pick, because
@@ -163,7 +163,7 @@ def test_query_by_type_list_form_unaffected(temp_db_with_combo):
     assert paths == {"animal.mp4"}
 
 
-# ── Planner 6.11: pose_verified_person_count column ───────────────────────
+# Planner 6.11: pose_verified_person_count column
 
 def test_insert_segment_pose_verified_person_count_defaults_to_zero(tmp_path):
     db_path = str(tmp_path / "metadata.db")

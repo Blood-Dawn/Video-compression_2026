@@ -39,9 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from surveillance.engine.enhancement.enhancer import Enhancer
 from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 
-# ---------------------------------------------------------------------------
 # Config
-# ---------------------------------------------------------------------------
 
 TEST_CLIP = Path("data/samples/cdnet_mp4/baseline/baseline_highway.mp4")
 RESULTS_DIR = Path("results")
@@ -51,9 +49,7 @@ SCALE = 4                # upscale factor
 MIN_ROI_PX = 30          # skip ROI crops smaller than this (no reliable metric)
 SR_MODEL = "espcn"       # fastest model; change to "realesrgan" for quality test
 
-# ---------------------------------------------------------------------------
 # Metrics
-# ---------------------------------------------------------------------------
 
 def psnr(a: np.ndarray, b: np.ndarray) -> float:
     """PSNR in dB between two uint8 images of the same size."""
@@ -84,9 +80,7 @@ def ssim_color(a: np.ndarray, b: np.ndarray) -> float:
     return np.mean([ssim_channel(a[:,:,c], b[:,:,c]) for c in range(3)])
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
 def sr_unavailable_reason(enhancer) -> str | None:
     """Why this run cannot measure SR, or None when a real SR backend loaded.
@@ -119,7 +113,6 @@ def main():
     print(f"Eval frames: {EVAL_FRAMES}")
     print()
 
-    # Load enhancer
     try:
         # NOTE: this used to construct Enhancer() without model=SR_MODEL, so
         # it always tested whichever model Enhancer()'s default resolved to
@@ -163,7 +156,6 @@ def main():
         if frame_idx <= WARMUP_FRAMES:
             continue
 
-        # Get ROI regions from MOG2
         regions = sub.get_foreground_regions(mask)
         if not regions:
             continue
@@ -191,7 +183,6 @@ def main():
             bicubic_up = cv2.resize(small, (w, h), interpolation=cv2.INTER_CUBIC)
             t_bicubic_total += time.perf_counter() - t0
 
-            # SR upscale
             t0 = time.perf_counter()
             sr_up = enhancer.upscale_frame(small)
             t_sr_total += time.perf_counter() - t0
@@ -223,7 +214,6 @@ def main():
         print("[WARN] No ROI crops were large enough to measure. Try a busier clip.")
         sys.exit(1)
 
-    # Aggregate
     n = len(frame_results)
     avg_psnr_bicubic = np.mean([r["psnr_bicubic"] for r in frame_results])
     avg_psnr_sr = np.mean([r["psnr_sr"] for r in frame_results])
@@ -313,7 +303,6 @@ def main():
     md_out = RESULTS_DIR / f"sr_test_{ts}.md"
     md_out.write_text("\n".join(md_lines))
 
-    # Print to terminal
     print(f"\n{'='*60}")
     print(f"SR honest test complete. {n} ROI crops measured.")
     print(f"  PSNR:  bicubic {avg_psnr_bicubic:.2f} dB  |  SR {avg_psnr_sr:.2f} dB  (gain: {psnr_gain:+.2f} dB)")

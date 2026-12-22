@@ -40,20 +40,20 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# ── Build edition (R4 Phase 4) ────────────────────────────────────────
+# Build edition (R4 Phase 4)
 # svcs.spec reads SVCS_BUILD_EDITION to pick the exe name + bundle the runtime
 # edition marker. "server" -> dist\SVCS\SVCS.exe; "field" -> dist\SVCS-Field\...
 $env:SVCS_BUILD_EDITION = $Edition
 $AppName = if ($Edition -eq "field") { "SVCS-Field" } else { "SVCS" }
 
-# ── Resolve repo root regardless of where the script is invoked from ──
+# Resolve repo root regardless of where the script is invoked from
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $SpecFile = Join-Path $RepoRoot "installer\svcs.spec"
 $DistDir  = Join-Path $RepoRoot "dist"
 $BuildDir = Join-Path $RepoRoot "build"
 $BundleExe = Join-Path $DistDir "$AppName\$AppName.exe"
 
-# ── Code signing (TASK 5b.1) ──────────────────────────────────────────
+# Code signing (TASK 5b.1)
 # The signing STEP is wired here; the cert is the owner's to provide (gated  - 
 # see docs/BLOCKERS.md). Credentials come from the environment so no secret
 # ever lives in the repo:
@@ -115,7 +115,7 @@ Write-Host "  Spec:  $SpecFile"
 Write-Host ('-' * 57)
 Write-Host ""
 
-# ── Sanity checks ─────────────────────────────────────────────────────
+# Sanity checks
 if (-not (Test-Path $SpecFile)) {
     throw "Spec file not found: $SpecFile"
 }
@@ -129,7 +129,7 @@ if (-not $env:VIRTUAL_ENV) {
     Write-Warning "Continuing anyway."
 }
 
-# ── Step 1: make sure pyinstaller is installed ─────────────────────────
+# Step 1: make sure pyinstaller is installed
 Write-Host "[1/4] Checking pyinstaller install..." -ForegroundColor Cyan
 # PowerShell 7.3+ turns a non-zero exit from a native command into a
 # script-terminating error under $ErrorActionPreference = "Stop" (this
@@ -158,7 +158,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "      pyinstaller $pyinstallerCheck OK" -ForegroundColor Green
 }
 
-# ── Step 2: clean prior artifacts (skip with -Quick) ──────────────────
+# Step 2: clean prior artifacts (skip with -Quick)
 if (-not $Quick) {
     Write-Host "[2/4] Cleaning prior build artifacts..." -ForegroundColor Cyan
     foreach ($d in @($DistDir, $BuildDir)) {
@@ -171,7 +171,7 @@ if (-not $Quick) {
     Write-Host "[2/4] Skipping clean (-Quick passed)" -ForegroundColor DarkGray
 }
 
-# ── Step 2.4: runtime model assets ───────────────────────────────────
+# Step 2.4: runtime model assets
 # yolov8n.onnx (person/vehicle detection, search labels) and the AI
 # super-resolution weights are gitignored, so a fresh clone or a git worktree
 # does not have them. The 3.1 and 3.2 dev installers were built from such a
@@ -214,7 +214,7 @@ if (Copy-AssetIfMissing (Join-Path "models" "realesr-general-x4v3.onnx")) {
     Write-Warning "Optional models\realesr-general-x4v3.onnx not found; the Real-ESRGAN General choice falls back to bicubic in this build."
 }
 
-# ── Step 2.5: vendor FFmpeg (M2 TASK 2.3) ─────────────────────────────
+# Step 2.5: vendor FFmpeg (M2 TASK 2.3)
 # Download a pinned FFmpeg once into tools/ffmpeg/bin so the installer is
 # self-contained (the app resolves the bundled binary first; see
 # src/surveillance/media/ffmpeg.py and docs/ffmpeg-licensing.md). tools/ is gitignored.
@@ -277,7 +277,7 @@ if (Test-Path $FFmpegBin) {
     }
 }
 
-# ── Step 3: run PyInstaller ───────────────────────────────────────────
+# Step 3: run PyInstaller
 Write-Host "[3/4] Building bundle (this can take 5-15 min on a cold run)..." -ForegroundColor Cyan
 $pyinstallerArgs = @("--noconfirm", $SpecFile)
 if (-not $Quick) { $pyinstallerArgs = @("--clean") + $pyinstallerArgs }
@@ -302,7 +302,7 @@ Write-Host "      Build OK in $([math]::Round($buildElapsed.TotalSeconds,1)) sec
 Write-Host "      Exe:  $BundleExe"
 Write-Host "      Size: $bundleSizeMB MB (dist\SVCS\ total)"
 
-# ── Step 3.2: SVCS-Unlock.exe (opens a .enc file on double-click) ─────
+# Step 3.2: SVCS-Unlock.exe (opens a .enc file on double-click)
 # svcs.iss registers .enc -> {app}\SVCS-Unlock.exe. Before 3.1.0.dev1 this exe
 # was never built, so double-clicking an encrypted video did nothing at all.
 Write-Host "[3.2] Building SVCS-Unlock.exe..." -ForegroundColor Cyan
@@ -330,7 +330,7 @@ foreach ($rel in @("yolov8n.onnx", "models\FSRCNN_x4.pb", "models\ESPCN_x4.pb"))
     }
 }
 
-# ── Step 3.5: package the Inno Setup installer (M2 TASK 2.4, opt-in) ───
+# Step 3.5: package the Inno Setup installer (M2 TASK 2.4, opt-in)
 # Sign the bundle exe BEFORE Inno packages it, so the installed app is signed too.
 if ($Sign) {
     Write-Host "[3b/4] Signing bundle exe..." -ForegroundColor Cyan
@@ -367,7 +367,7 @@ if ($Installer) {
     }
 }
 
-# ── Step 4: smoke test ────────────────────────────────────────────────
+# Step 4: smoke test
 if ($SkipSmoke) {
     Write-Host "[4/4] Smoke test skipped (-SkipSmoke passed)" -ForegroundColor DarkGray
     Write-Host ""

@@ -193,7 +193,7 @@ def _post(cfg: dict, event_type: str, payload: dict,
         return False, f"could not reach the webhook: {exc}"
 
 
-# ── the fire-and-forget worker (same shape as push_notify's) ─────────────────
+# the fire-and-forget worker (same shape as push_notify's)
 
 _queue: "queue.Queue" = queue.Queue(maxsize=_MAX_QUEUE)
 _worker_lock = threading.Lock()
@@ -284,7 +284,7 @@ def send_test(url: str = None, secret: str = None) -> "tuple[bool, str]":
                                "delivery from your SVCS server."})
 
 
-# ── the two publish entry points, mirroring push_notify's shape ─────────────
+# the two publish entry points, mirroring push_notify's shape
 
 
 def publish_events(events: list, camera_id: str = "") -> int:

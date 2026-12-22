@@ -70,7 +70,7 @@ def test_build_script_has_no_crlf():
     assert b"\r\n" not in APPRUN.read_bytes(), "AppRun must use LF line endings"
 
 
-# -- pinned, verified downloads (cleanup review S28-014 and FFmpeg pinning) --
+# pinned, verified downloads (cleanup review S28-014 and FFmpeg pinning)
 
 BUILD_PS1 = ROOT / "installer" / "build.ps1"
 

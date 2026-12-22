@@ -17,9 +17,7 @@ from pathlib import Path
 from surveillance.media.frame_source import FrameSource
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def _write_tiny_video(path: Path, n_frames: int = 5, w: int = 32, h: int = 32, fps: float = 15.0):
     """Write a minimal MP4 file using OpenCV's VideoWriter."""
@@ -50,9 +48,7 @@ def _write_cdnet_sequence(scene_dir: Path, n_frames: int = 6, temporal_roi: str 
         (scene_dir / "temporalROI.txt").write_text(temporal_roi)
 
 
-# ---------------------------------------------------------------------------
 # Video file mode
-# ---------------------------------------------------------------------------
 
 class TestVideoFileMode:
     def test_opens_mp4(self, tmp_path):
@@ -109,9 +105,7 @@ class TestVideoFileMode:
             FrameSource(str(tmp_path / "nonexistent.mp4"))
 
 
-# ---------------------------------------------------------------------------
 # CDnet image sequence mode
-# ---------------------------------------------------------------------------
 
 class TestCDnetSequenceMode:
     def test_opens_scene_folder(self, tmp_path):
@@ -178,9 +172,7 @@ class TestCDnetSequenceMode:
             assert src.fps == 30.0
 
 
-# ---------------------------------------------------------------------------
 # Context manager / release
-# ---------------------------------------------------------------------------
 
 class TestContextManager:
     def test_with_block_releases_capture(self, tmp_path):
@@ -199,9 +191,7 @@ class TestContextManager:
         src.release()   # should not raise
 
 
-# ---------------------------------------------------------------------------
 # __repr__
-# ---------------------------------------------------------------------------
 
 class TestRepr:
     def test_repr_contains_scene_name(self, tmp_path):
@@ -218,9 +208,7 @@ class TestRepr:
             assert "sequence" in repr(src)
 
 
-# ---------------------------------------------------------------------------
 # FFmpeg fallback limits (cleanup review S17-053)
-# ---------------------------------------------------------------------------
 
 def test_ffmpeg_fallback_refuses_an_absurd_frame_size(monkeypatch, tmp_path):
     import json

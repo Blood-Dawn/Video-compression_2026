@@ -40,9 +40,7 @@ def tmp_mp4(tmp_path: Path) -> Path:
     return p
 
 
-# ---------------------------------------------------------------------------
 # Round-trip: password mode
-# ---------------------------------------------------------------------------
 
 class TestPasswordMode:
     def test_encrypt_creates_enc_file(self, tmp_mp4: Path) -> None:
@@ -83,9 +81,7 @@ class TestPasswordMode:
         assert salt != _ZERO_SALT
 
 
-# ---------------------------------------------------------------------------
 # Round-trip: raw-key mode
-# ---------------------------------------------------------------------------
 
 class TestRawKeyMode:
     def test_decrypt_recovers_plaintext(self, tmp_mp4: Path, tmp_path: Path) -> None:
@@ -119,9 +115,7 @@ class TestRawKeyMode:
         assert enc1.read_bytes() != enc2.read_bytes()
 
 
-# ---------------------------------------------------------------------------
 # Bit-flip / tamper detection (GCM auth tag)
-# ---------------------------------------------------------------------------
 
 class TestTamperDetection:
     def test_flipped_ciphertext_bit_raises(self, tmp_mp4: Path) -> None:
@@ -153,9 +147,7 @@ class TestTamperDetection:
             decrypt_file(enc, key=key)
 
 
-# ---------------------------------------------------------------------------
 # Argument validation
-# ---------------------------------------------------------------------------
 
 class TestArgValidation:
     def test_no_key_or_password_raises(self, tmp_mp4: Path) -> None:
@@ -181,9 +173,7 @@ class TestArgValidation:
             decrypt_file(enc, password="pw")
 
 
-# ---------------------------------------------------------------------------
 # generate_key / derive_key helpers
-# ---------------------------------------------------------------------------
 
 class TestKeyHelpers:
     def test_generate_key_is_32_bytes(self) -> None:

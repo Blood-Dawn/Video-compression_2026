@@ -1611,7 +1611,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("--password", default=None, help="Passphrase for AES-256-GCM encryption (PBKDF2).")
     parser.add_argument("--key-file", default=None, help="Path to raw 32-byte AES-256 key file.")
-    # ── R4 Phase 2 encoder knobs (docs/RESEARCH-COMPRESSION.md) ──
+    # R4 Phase 2 encoder knobs (docs/RESEARCH-COMPRESSION.md)
     parser.add_argument("--codec", default=None,
                         help="Encoder: libx264/libx265/libsvtav1/libaom-av1 or "
                              "h264_nvenc/hevc_nvenc/av1_nvenc (GPU). Unknown/missing -> libx264.")

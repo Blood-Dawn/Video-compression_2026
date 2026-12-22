@@ -152,7 +152,7 @@ async function pollStatus() {
       }
     }
 
-    // ── HOME hero strip ────────────────────────────────────────
+    // HOME hero strip
     _updateHeroStrip(data);
     // Global activity drawer (visible on every tab).
     _updateGlobalStatus(data);
@@ -330,7 +330,6 @@ function _updateCompressionRatio() {
 
 // Store segment data for tooltip lookups (keyed by row index)
 let _segmentData = [];
-
 
 
 // Finished clips of the current run. Each button loads its clip into the

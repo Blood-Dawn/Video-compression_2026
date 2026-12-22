@@ -27,9 +27,7 @@ from surveillance.media.multi_source import (
 )
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def _make_fake_cap(width=64, height=64, fps=30.0, frame_count=10, fail_open=False):
     """Return a MagicMock that behaves like cv2.VideoCapture."""
@@ -50,9 +48,7 @@ def _make_fake_cap(width=64, height=64, fps=30.0, frame_count=10, fail_open=Fals
     return cap
 
 
-# ---------------------------------------------------------------------------
 # _StreamReader
-# ---------------------------------------------------------------------------
 
 class TestStreamReader:
     def test_start_success(self):
@@ -114,9 +110,7 @@ class TestStreamReader:
             assert reader.is_open is False
 
 
-# ---------------------------------------------------------------------------
 # MultiFrameSource
-# ---------------------------------------------------------------------------
 
 class TestMultiFrameSource:
     def test_empty_sources_raises(self):

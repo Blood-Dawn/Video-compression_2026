@@ -34,7 +34,7 @@ def _load(name: str):
     return mod
 
 
-# ---------------------------------------------------------------- demo.sh (S29-002)
+# demo.sh (S29-002)
 
 def _fake_bin(path: Path, body: str) -> None:
     path.write_text("#!/usr/bin/env bash\n" + body)
@@ -79,7 +79,7 @@ def test_demo_leading_path_is_still_the_input(tmp_path):
     assert _arg_after(calls, "--mode") == "mode2"
 
 
-# ------------------------------------------------- pipeline_characterize (S30-017)
+# pipeline_characterize (S30-017)
 
 def _mode(files, db):
     return {"secs": 1.0, "files": files, "db": db}
@@ -151,7 +151,7 @@ def test_characterize_ffmpeg_failure_raises(monkeypatch):
         char._frames_md5("broken.mp4")
 
 
-# ------------------------------------------------------- run_all_cdnet (S30-032)
+# run_all_cdnet (S30-032)
 
 _CDNET_DRIVER = r"""
 import importlib.util, os, sys
@@ -178,7 +178,7 @@ def test_run_all_cdnet_exit_status_means_something(tmp_path, scenes, expected):
     assert "Exception ignored" not in res.stderr
 
 
-# ------------------------------------------------------- run_benchmark (S30-037)
+# run_benchmark (S30-037)
 
 class _NoFrames:
     total_frames = 0
@@ -225,7 +225,7 @@ def test_benchmark_failed_encode_never_yields_a_row(bench, monkeypatch, tmp_path
     assert bench.benchmark_one(str(clip)) == {}
 
 
-# ------------------------------------------------------- run_tests.ps1 (S31-005)
+# run_tests.ps1 (S31-005)
 
 def test_run_tests_ps1_exits_with_the_pytest_status():
     text = (SCRIPTS / "dev" / "run_tests.ps1").read_text(encoding="utf-8")
@@ -236,7 +236,7 @@ def test_run_tests_ps1_exits_with_the_pytest_status():
     assert [ln for ln in lines if ln][-1] == "exit $testExit"
 
 
-# ------------------------------------------------------- test_sr_honest (S31-021)
+# test_sr_honest (S31-021)
 
 def test_sr_honest_refuses_a_bicubic_only_run():
     pytest.importorskip("cv2")

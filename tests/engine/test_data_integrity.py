@@ -43,7 +43,7 @@ if str(SRC) not in sys.path:
 
 from surveillance.engine.compression.roi_encoder import ROIEncoder
 
-# ─── Pass/fail thresholds ─────────────────────────────────────────────────────
+# Pass/fail thresholds
 
 # Mean Absolute Error on ROI pixels (per channel, per pixel) - CRF 18 target
 FOREGROUND_MAE_THRESHOLD   = 3.0   # intensity units (0-255). CRF 18 is near-lossless.
@@ -52,7 +52,7 @@ FOREGROUND_MAX_PX_THRESHOLD = 20   # any pixel deviating more than this is a "lo
 # Maximum fraction of ROI pixels that may exceed FOREGROUND_MAX_PX_THRESHOLD
 FOREGROUND_LOSS_RATE_MAX   = 0.0   # 0% - zero tolerance for high-error pixels in ROI
 
-# ─── Synthetic frame generation ───────────────────────────────────────────────
+# Synthetic frame generation
 
 FRAME_H = 120    # small enough for fast encode/decode in CI
 FRAME_W = 160
@@ -125,7 +125,7 @@ def _bg_pixels(frame: np.ndarray) -> np.ndarray:
     return frame[0:20, 0:20].astype(np.float32)
 
 
-# ─── Fixtures ─────────────────────────────────────────────────────────────────
+# Fixtures
 
 @pytest.fixture(scope="module")
 def encode_decode_pair(tmp_path_factory):
@@ -159,7 +159,7 @@ def encode_decode_pair(tmp_path_factory):
     return originals, decoded, (ROI_X, ROI_Y, ROI_W, ROI_H)
 
 
-# ─── Frame count integrity ────────────────────────────────────────────────────
+# Frame count integrity
 
 class TestFrameCount:
     def test_no_frames_dropped(self, encode_decode_pair):
@@ -178,7 +178,7 @@ class TestFrameCount:
             )
 
 
-# ─── Foreground ROI quality (zero data loss) ──────────────────────────────────
+# Foreground ROI quality (zero data loss)
 
 class TestForegroundROIIntegrity:
     def test_foreground_mae_below_threshold(self, encode_decode_pair):
@@ -256,7 +256,7 @@ class TestForegroundROIIntegrity:
                 )
 
 
-# ─── Background quality (different assertion - degradation is acceptable) ─────
+# Background quality (different assertion - degradation is acceptable)
 
 class TestBackgroundCompression:
     def test_background_is_smaller_than_foreground_crf(self, encode_decode_pair, tmp_path):
@@ -328,7 +328,7 @@ class TestBackgroundCompression:
         )
 
 
-# ─── Mode 0 vs mode 1 smoke tests (encode only - no mode gating in encoder) ───
+# Mode 0 vs mode 1 smoke tests (encode only - no mode gating in encoder)
 
 class TestIntegrityAcrossFrameCounts:
     """

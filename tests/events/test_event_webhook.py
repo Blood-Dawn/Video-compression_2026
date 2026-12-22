@@ -29,7 +29,7 @@ if str(SRC) not in sys.path:
 from surveillance.events import event_webhook  # noqa: E402
 
 
-# ── a local webhook receiver stand-in ───────────────────────────────────────
+# a local webhook receiver stand-in
 
 
 class _Recorder(BaseHTTPRequestHandler):
@@ -87,7 +87,7 @@ def enabled(listener):
     return listener
 
 
-# ── the URL guard (reused from push_notify, spot-checked not re-derived) ────
+# the URL guard (reused from push_notify, spot-checked not re-derived)
 
 
 def test_guard_is_the_same_function_push_notify_uses():
@@ -102,7 +102,7 @@ def test_guard_refuses_metadata_and_allows_self_hosted():
     assert ok, why
 
 
-# ── the off-by-default contract ─────────────────────────────────────────────
+# the off-by-default contract
 
 
 def test_off_by_default():
@@ -134,7 +134,7 @@ def test_saving_a_refused_url_does_not_persist_it():
     assert event_webhook.load_config()["url"] == ""
 
 
-# ── the secret ───────────────────────────────────────────────────────────────
+# the secret
 
 
 def test_secret_is_never_echoed_and_survives_an_omitted_key(listener):
@@ -171,7 +171,7 @@ def test_no_secret_means_no_signature_header(enabled):
     assert "x-svcs-signature" not in _Recorder.received[-1]["headers"]
 
 
-# ── delivery ─────────────────────────────────────────────────────────────────
+# delivery
 
 
 def test_behavior_event_reaches_the_url(enabled):
@@ -273,7 +273,7 @@ def test_config_file_is_json_and_holds_no_surprises(listener):
                          "saved_at"}
 
 
-# ── blueprint wiring (Flask test client, no live server) ───────────────────
+# blueprint wiring (Flask test client, no live server)
 
 
 def test_blueprint_config_roundtrip_and_test_route(listener):
@@ -334,7 +334,7 @@ def test_blueprint_test_route_reports_failure_without_500(listener):
     assert "could not reach" in result["detail"]
 
 
-# ── URL rejection: the bypass spellings (ported from planner 5.10) ──────────
+# URL rejection: the bypass spellings (ported from planner 5.10)
 # The plain spellings are covered by test_push_notify.py. These are the
 # spellings real SSRF payload lists use to slip a metadata address past a
 # naive string check.
@@ -423,7 +423,7 @@ def test_embedded_credentials_are_refused_on_save_and_never_stored():
     assert "hunter2" not in json.dumps(event_webhook.load_config())
 
 
-# ── the two notifiers are independent inside append_events ──────────────────
+# the two notifiers are independent inside append_events
 
 
 def _loaded_stub(monkeypatch, name, fn):

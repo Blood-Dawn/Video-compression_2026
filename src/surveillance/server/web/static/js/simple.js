@@ -82,7 +82,7 @@
     apply(adv);
   }
 
-  // ── goals -> real settings ──────────────────────────────────────────────
+  // goals -> real settings
   var CRF_SMALL = { mode0: 30, mode1: 28, mode2: 32, mode3: 42 };
   var CRF_BEST = { mode0: 18, mode1: 18, mode2: 20, mode3: 30 };
 
@@ -142,7 +142,7 @@
     });
   }
 
-  // ── totals card (fills the side column with something useful) ────────────
+  // totals card (fills the side column with something useful)
   function fmtBytes(b) {
     if (!(b > 0)) return "0 MB";
     var u = ["B", "KB", "MB", "GB", "TB"], i = 0;

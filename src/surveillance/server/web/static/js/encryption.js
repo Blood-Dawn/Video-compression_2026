@@ -199,14 +199,12 @@ function _renderArchiveSegments(segments, showToast) {
         ? `<button class="btn-play-sm" ${svcsOn('click', 'playSegment', [s.playable_url, s.file_path], { stop: true })}>▶</button>`
         : ' - ';
 
-    // Type badge
     const typeLower = (s.object_type || 'unknown').toLowerCase();
     const typeCls = typeLower.includes('vehicle') && typeLower.includes('person') ? 'arc-badge-mixed'
       : typeLower.includes('vehicle') ? 'arc-badge-vehicle'
       : typeLower.includes('person')  ? 'arc-badge-person'
       : 'arc-badge-unknown';
 
-    // Color dot
     const colorVal = s.dominant_color || '';
     const dotHex = Object.hasOwn(_COLOR_HEX, colorVal) ? _COLOR_HEX[colorVal] : '';
     const colorCell = colorVal
@@ -375,9 +373,9 @@ function runQuery()         { toggleArchivePanel(); setTimeout(runArchiveSearch,
 function loadBusiest()      { toggleArchivePanel(); setTimeout(loadArchiveBusiest, 100); }
 function loadDailySummary() { toggleArchivePanel(); setTimeout(loadArchiveDaily, 100); }
 
-// ── UI state helpers ──────────────────────────────────────────
+// UI state helpers
 
-// ── R5 TASK 5.4: natural-language search over the segments metadata ─────────
+// R5 TASK 5.4: natural-language search over the segments metadata
 // One phrase -> GET /api/nl_search -> parsed-filter echo + results table.
 // The parser is deterministic and server-side (surveillance/server/services/nl_query.py);
 // this renderer only escapes and displays. Author: Bloodawn (KheivenD),

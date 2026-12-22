@@ -69,7 +69,7 @@ def _safe_filename(name: str) -> str:
     return name
 
 
-# ── Central confinement (SEC-002/003/004/015 hardening) ───────────────────────
+# Central confinement (SEC-002/003/004/015 hardening)
 # A single helper every file-SERVING route funnels through, so a path can never
 # be read/served from outside the set of folders the operator actually uses.
 # This replaces the ad-hoc, inconsistent per-route checks (some of which were
@@ -252,7 +252,7 @@ def allowed_media_roots() -> list:
     return uniq
 
 
-# ── Input-source SSRF guard (SEC-013) ─────────────────────────────────────────
+# Input-source SSRF guard (SEC-013)
 # The pipeline / HLS input_source is opened with cv2.VideoCapture, which honours
 # http(s) and file:// URLs. An operator (or, pre-CSRF-fix, a malicious page) could
 # point it at file:///etc/passwd or a cloud-metadata endpoint. We allow the real

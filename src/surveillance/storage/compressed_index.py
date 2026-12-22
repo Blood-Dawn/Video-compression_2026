@@ -26,11 +26,15 @@ Author: Bloodawn (KheivenD), 2026-06-05 (R3.1a - already-compressed index).
 from __future__ import annotations
 
 import json
+import logging
+import os
 import threading
 import time
 from pathlib import Path
 
 from surveillance.storage import paths as _paths
+
+log = logging.getLogger(__name__)
 
 INDEX_FILENAME = "compressed_index.json"
 # The dedicated subfolder name auto-compress writes outputs into. Anything under
@@ -67,11 +71,17 @@ def _load(index_path: Path | None = None) -> dict:
 
 def _save(data: dict, index_path: Path | None = None) -> None:
     p = _index_file(index_path)
+    tmp = p.with_name(p.name + ".tmp")
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    except OSError:  # pragma: no cover - best effort; never crash a compress
-        pass
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        os.replace(tmp, p)
+    except OSError as exc:  # best effort; never crash a compress
+        log.warning("Could not save the compressed index %s: %s", p, exc)
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
 
 
 def _entries_for_read(index_path: Path | None = None) -> "tuple[dict, frozenset]":
@@ -155,16 +165,25 @@ def prune_missing(index_path: Path | None = None) -> int:
         with _index_lock:
             data = _load(index_path)
             entries = data.get("entries", {})
-            dead = [sig for sig, e in entries.items()
-                    if not Path(e.get("output", "")).is_file()]
+            dead = [sig for sig, e in entries.items() if not _output_exists(e)]
             if not dead:
                 return 0
             for sig in dead:
                 entries.pop(sig, None)
             _save(data, index_path)
             return len(dead)
-    except Exception:  # noqa: BLE001 - best effort
+    except OSError:
         return 0
+
+
+def _output_exists(entry) -> bool:
+    """True when an index entry names an output file that is still on disk.
+
+    A non-dict entry or a non-string output (a damaged or hand-edited index)
+    counts as missing, so it is pruned instead of failing the whole pass.
+    """
+    out = entry.get("output") if isinstance(entry, dict) else None
+    return isinstance(out, str) and bool(out) and Path(out).is_file()
 
 
 def lookup(source, index_path: Path | None = None):
@@ -194,15 +213,23 @@ def is_compressed(source, index_path: Path | None = None) -> bool:
         return False
 
 
-def classify(path, index_path: Path | None = None) -> str:
+def classify(path, index_path: Path | None = None, root=None) -> str:
     """Classify a path as "compressed" or "original".
 
     A path is "compressed" if it lives under a ``compressed`` folder (where
     auto-compress writes), or if the index recorded it as an output. Everything
-    else is an "original".
+    else is an "original". With ``root`` (the folder auto-compress writes
+    into), only folders below it count, so footage kept under a parent folder
+    that happens to be called "Compressed" is not mistaken for an output.
     """
     p = _resolved(path)
-    if COMPRESSED_DIRNAME in {part.lower() for part in p.parts}:
+    parts = p.parts
+    if root is not None:
+        try:
+            parts = p.relative_to(_resolved(root)).parts
+        except ValueError:
+            parts = ()
+    if COMPRESSED_DIRNAME in {part.lower() for part in parts}:
         return "compressed"
     _entries, outputs = _entries_for_read(index_path)
     return "compressed" if str(p) in outputs else "original"

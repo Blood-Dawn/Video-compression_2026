@@ -54,8 +54,7 @@ function selectPreset(card) {
     _setField('bg-method', 'MOG2');
     _setField('object-filter-toggle', true);
   }
-  // Same per-source segment-length default as _onInputSourceChange; an
-  // explicit slider choice (_segLenUserTouched) survives a preset click.
+  // SegPlan keeps an explicit slider choice across a preset click.
   if (window.SegPlan) SegPlan.refresh();
 }
 
@@ -91,17 +90,9 @@ function _onObjectFilterChange(enabled) {
 // Segment length slider
 // Set once the operator drags the segment slider, so later preset or
 // source-switch defaulting leaves their choice alone.
-let _segLenUserTouched = false;
-
-// Default segment length (seconds) for a raw #input-source value: a live
-// camera/stream compresses every 10 min, a file keeps the 60s default.
-function _defaultSegLenForSource(val) {
-  return _isLiveSource(String(val || '')) ? 600 : 60;
-}
 
 // oninput handler of the visible slider.
 function _onSegLenUserChange(val) {
-  _segLenUserTouched = true;
   if (window.SegPlan) SegPlan.setFixed(val);
   else _onSegLenChange(val);
 }
@@ -271,7 +262,6 @@ function _onInputSourceChange(val) {
   // picked is kept. SegPlan asks the server for the plan of this source.
   if (window.SegPlan) SegPlan.refresh(val);
   // Keep DEMO tab source display in sync
-  _syncDemoSrcDisplay();
 }
 
 // File upload from remote device
@@ -671,43 +661,6 @@ function getLogLevel(line) {
 function clearLog() {
   document.getElementById('log-terminal').innerHTML = '';
 }
-
-// Resizable panels (both horizontal and vertical)
-let isResizingV = false;
-let startY = 0;
-let startHeight = 0;
-
-// Vertical drag: resizes content-top by updating the main grid's first row height
-document.getElementById('resize-divider-v')?.addEventListener('mousedown', (e) => {
-  isResizingV = true;
-  startY = e.clientY;
-  // Read current first-row height from the grid
-  const main = document.querySelector('main');
-  startHeight = parseInt(getComputedStyle(main).gridTemplateRows.split(' ')[0], 10) || 320;
-  document.getElementById('resize-divider-v').classList.add('active');
-  e.preventDefault();
-});
-
-document.addEventListener('mousemove', (e) => {
-  if (!isResizingV) return;
-  const main = document.querySelector('main');
-  const delta = e.clientY - startY;
-  const newHeight = startHeight + delta;
-  const minH = 160;
-  const maxH = main.offsetHeight - 160;
-  const h = Math.max(minH, Math.min(newHeight, maxH));
-  main.style.gridTemplateRows = h + 'px 6px 1fr';
-});
-
-document.addEventListener('mouseup', () => {
-  if (isResizingV) {
-    document.getElementById('resize-divider-v').classList.remove('active');
-  }
-  isResizingV = false;
-});
-
-// Toggle log panel
-function toggleLogPanel() { toggleHomeLog(); }  // legacy alias
 
 function toggleHomeLog() {
   const section = document.getElementById('home-log-section');

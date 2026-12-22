@@ -19,7 +19,6 @@ let _acPoll = null;
 let _acLogSource = null;
 let _acFormRestored = false;
 
-function _acEnc(s) { return encodeURIComponent(s); }
 
 function _acSelectedCompression() {
   // The compression <select> encodes "mode:<x>" or "preset:<key>".

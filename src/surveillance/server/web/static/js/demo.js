@@ -21,20 +21,6 @@ async function browseFile() {
 // Demo compare
 let _demoPollTimer = null;
 
-// Keep demo-src-display in sync with sidebar #input-source
-function _syncDemoSrcDisplay() {
-  const src  = document.getElementById('input-source');
-  const disp = document.getElementById('demo-src-display');
-  if (!disp) return;
-  const val = src ? src.value.trim() : '';
-  disp.value = val;
-  const status = document.getElementById('demo-src-status');
-  if (status) {
-    status.textContent = val ? 'Ready - ' + val.split(/[\\/]/).pop() : '';
-    status.style.color = val ? 'var(--green)' : 'var(--text-dim)';
-  }
-}
-
 // Upload a file chosen directly from the DEMO tab's file picker
 // Notification system
 function pushNotif(title, msg, type, actions, autoDismissMs) {
@@ -381,19 +367,7 @@ function _demoNotifyDone(result) {
   );
 }
 
-// Stub: no tab to navigate to anymore, keep function alive for any legacy calls
-function showDemoPanel() {}
-function closeDemoPanel() { _demoHideProgress(); }
 function renderDemoResult(result) { _demoNotifyDone(result); }
-function loadDemoVideo() {}
-
-// Demo history (stubs - history UI removed, notifications used instead)
-async function loadDemoHistory() { /* no-op: history shown via notifications */ }
-function _loadHistoryRun(idx) {
-  const runs = window._demoHistoryRuns || [];
-  const r = runs[idx];
-  if (r) renderDemoResult(r);
-}
 
 // Archive Search Panel
 const _COLOR_HEX = {

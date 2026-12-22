@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/cpu_sampler.py
-
 CPU / RAM / battery sampling threads, extracted from surveillance/server/app.py (TASK 1.2).
 
 Two samplers share surveillance.server.state._power_state (under _power_lock):
@@ -34,7 +32,6 @@ from surveillance.server.logging_setup import log
 
 from surveillance.storage import paths as _paths
 
-# ── Per-pipeline sampler state ─────────────────────────────────────────────────
 _cpu_sampler_thread: threading.Thread | None = None
 _cpu_sampler_stop = threading.Event()
 

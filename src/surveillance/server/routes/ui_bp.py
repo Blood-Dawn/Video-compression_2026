@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/ui_bp.py
-
 Serves the dashboard page.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """

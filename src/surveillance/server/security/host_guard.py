@@ -1,6 +1,4 @@
 """
-src/surveillance/server/security/host_guard.py
-
 Host header allow-list against DNS rebinding (S06-009).
 
 The CSRF guard compares Origin with Host, and the desktop app serves an open

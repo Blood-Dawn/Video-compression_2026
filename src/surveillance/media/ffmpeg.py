@@ -1,6 +1,4 @@
 """
-src/surveillance/media/ffmpeg.py
-
 FFmpeg / FFprobe binary resolution (M2 TASK 2.3).
 
 The app used to assume `ffmpeg` was on PATH and would simply fail if it wasn't.

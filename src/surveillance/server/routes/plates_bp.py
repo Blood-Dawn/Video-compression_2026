@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/plates_bp.py
-
 License-plate enhancement and its benchmark.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """

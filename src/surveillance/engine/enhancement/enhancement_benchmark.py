@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/enhancement/enhancement_benchmark.py
-
 Quantify whether super-resolution actually helps a given segment / mode /
 ROI combination. Answers two questions the team has been guessing about:
 
@@ -65,11 +63,6 @@ import numpy as np
 log = logging.getLogger(__name__)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Public dataclasses
-# ─────────────────────────────────────────────────────────────────────────────
-
-
 @dataclass
 class VariantMetrics:
     """Per-variant metrics aggregated across all sampled frames.
@@ -111,11 +104,6 @@ class BenchmarkResult:
         d["variants"] = {k: v.to_dict() if isinstance(v, VariantMetrics) else v
                          for k, v in self.variants.items()}
         return d
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Pure-image metric helpers
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def measure_sharpness(image: np.ndarray) -> float:
@@ -174,11 +162,6 @@ def measure_ssim(reference: np.ndarray, candidate: np.ndarray) -> float | None:
         return float(_ssim(ref_g, cand_g, win_size=win, data_range=255))
     except Exception:  # noqa: BLE001 - skimage occasionally raises ValueError on tiny crops
         return None
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Variant production helpers
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def _safe_crop(frame: np.ndarray, bbox: tuple[int, int, int, int]) -> np.ndarray:
@@ -254,11 +237,6 @@ def _try_roi_only_sr(crop: np.ndarray, enhancer, scale: int) -> np.ndarray | Non
     except Exception as exc:  # noqa: BLE001
         log.debug("ROI-only SR failed (%s); this frame is left out.", exc)
         return None
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Top-level benchmark
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def _safe_ocr(ocr, image: np.ndarray) -> tuple[float | None, str | None]:

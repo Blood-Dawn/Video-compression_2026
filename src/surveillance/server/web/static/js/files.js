@@ -1,10 +1,8 @@
 /*
  * src/surveillance/server/web/static/js/files.js
  *
- * SVCS dashboard - files module. Carved verbatim from the former single
- * inline <script> in index.html (TASK 1.5). Loaded as a classic script in
- * original execution order, so behavior is identical; all functions stay
- * global (reachable from inline on* handlers and the other modules).
+ * SVCS dashboard - files module. A classic script: its functions stay global so
+ * the other modules and the data-on-* dispatcher can call them.
  * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
  */
 // Uncompressed size of a clip in MB, from its real width, height, frame rate and

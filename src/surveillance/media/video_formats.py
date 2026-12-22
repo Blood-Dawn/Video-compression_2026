@@ -1,6 +1,4 @@
 """
-src/surveillance/media/video_formats.py
-
 Universal surveillance video format support (R4 Phase 6).
 
 Different camera / DVR / NVR vendors export footage in a wide range of

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/sse_bp.py
-
 Live log stream over Server-Sent Events.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """

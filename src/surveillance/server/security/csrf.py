@@ -1,6 +1,4 @@
 """
-src/surveillance/server/security/csrf.py
-
 Same-origin CSRF guard for the dashboard (SEC-001).
 
 The dashboard has no CSRF tokens and its state-changing routes are plain POSTs.

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/savings_bp.py
-
 GET /api/savings - how much space compression actually saved.
 
 The dashboard's headline ratio is computed in JavaScript against the size of

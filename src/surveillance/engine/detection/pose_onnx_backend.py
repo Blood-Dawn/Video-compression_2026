@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/detection/pose_onnx_backend.py
-
 ONNX Runtime backend for YOLOv8-nano POSE estimation (planner 6.11).
 
 Context (see src/surveillance/engine/detection/object_filter.py and onnx_backend.py): the

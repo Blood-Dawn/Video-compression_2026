@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/job_history.py
-
 Persistent job history (R4 Phase 1 - UX research adoption).
 
 NN/g's long-running-work guidance (docs/RESEARCH-UIUX.md findings 2 and 3):

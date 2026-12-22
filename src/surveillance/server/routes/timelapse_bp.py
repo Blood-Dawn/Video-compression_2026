@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/timelapse_bp.py
-
 POST /api/timelapse - generate a sped-up summary clip from an already-recorded
 segment, so a long, mostly-quiet recording can be reviewed quickly. A
 convenience post-process over surveillance.media.timelapse; it never touches the live

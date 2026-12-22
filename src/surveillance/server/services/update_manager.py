@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/update_manager.py
-
 In-app auto-update pipeline for the desktop build (Fall TASK 3.18).
 
 Finds the newest desktop release on GitHub, downloads its installer, verifies

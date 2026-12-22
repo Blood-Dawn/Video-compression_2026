@@ -1,6 +1,4 @@
 """
-src/surveillance/server/native_dialog.py
-
 Native open-file and pick-folder dialogs shown on the server PC.
 
 Why this exists: the old /api/browse route ran ``sys.executable -c <tkinter

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/demo_runner.py
-
 Split-screen / multi-mode demo worker, extracted from surveillance/server/app.py (TASK 1.2).
 
 `_run_demo_thread` runs run_all_demos() in a background thread, pushes progress

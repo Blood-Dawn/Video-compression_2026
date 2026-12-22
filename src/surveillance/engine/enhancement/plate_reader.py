@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/enhancement/plate_reader.py
-
 Post-process license-plate reader - runs on a saved segment after recording,
 not in the live pipeline. Two-stage architecture matching the standard
 academic ALPR pipeline (YOLO/RetinaNet detect -> CRNN/Transformer OCR):
@@ -56,11 +54,6 @@ import cv2
 import numpy as np
 
 log = logging.getLogger(__name__)
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Public dataclasses
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -127,11 +120,6 @@ class PlateReadResult:
         return d
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Plate-text normalisation + scoring
-# ─────────────────────────────────────────────────────────────────────────────
-
-
 # Most US plates: 4-8 alphanumerics. We allow 4-9 for international and
 # vanity plates; reject anything outside that range as obvious OCR noise.
 _PLATE_LEN_MIN = 4
@@ -183,11 +171,6 @@ def _score_candidate(votes: int, ocr_avg: float, frames_examined: int) -> tuple[
         verdict = "uncertain"
 
     return combined, verdict
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# OCR backends - lazy-imported, fully optional
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 class _OcrBackend:
@@ -572,12 +555,6 @@ def _select_backend(prefer: str = "auto", use_gpu: bool = False) -> _OcrBackend:
     return _OcrBackend()
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PlateReader - the public class
-# ─────────────────────────────────────────────────────────────────────────────
-
-
-
 def _rank_candidates(per_text_frames, per_text_confs, per_text_bboxes,
                      min_consensus_votes: int, examined: int) -> "list[PlateRead]":
     """Turn per-text reads into scored PlateRead candidates, best first."""
@@ -656,9 +633,6 @@ class PlateReader:
         use_gpu = (device or "").lower() in ("cuda", "mps")
         self._ocr = _select_backend(ocr_backend, use_gpu=use_gpu)
 
-    # ------------------------------------------------------------------
-    # Status
-    # ------------------------------------------------------------------
 
     @property
     def ocr_backend_name(self) -> str:
@@ -711,9 +685,6 @@ class PlateReader:
         except Exception:  # noqa: BLE001
             return "unknown"
 
-    # ------------------------------------------------------------------
-    # Main entry point
-    # ------------------------------------------------------------------
 
     def _empty_result(self, path, warning: str) -> PlateReadResult:
         return PlateReadResult(
@@ -845,9 +816,6 @@ class PlateReader:
             warnings=warnings,
         )
 
-    # ------------------------------------------------------------------
-    # Internal
-    # ------------------------------------------------------------------
 
     def _make_enhancer(self):
         # Imported here so a status check never pulls in the SR stack.

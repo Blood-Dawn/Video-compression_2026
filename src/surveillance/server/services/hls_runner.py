@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/hls_runner.py
-
 Annotated HLS live-streaming worker, extracted from surveillance/server/app.py (TASK 1.2).
 
 Pipeline: cv2.VideoCapture -> BackgroundSubtractor -> green ROI rectangles +
@@ -443,7 +441,6 @@ def _hls_annotator_body(
 
     log.info(f"HLS: connected to {redact_input_source(input_source)}")
 
-    # ── resolve frame dimensions ──────────────────────────────────────────────
     # VideoCapture.get() returns 0x0 for RTSP streams until the first frame
     # arrives (the codec info isn't decoded yet). Read one frame to get real
     # dimensions, then seek back for files or just continue for live sources.
@@ -519,7 +516,6 @@ def _hls_annotator_body(
         name="hls-idle-watchdog",
     ).start()
 
-    # ── frame loop ────────────────────────────────────────────────────────────
     start_time = time.time()
     pipe_broke = False
     WARMUP_FRAMES = 30

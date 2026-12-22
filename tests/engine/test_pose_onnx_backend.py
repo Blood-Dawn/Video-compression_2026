@@ -56,7 +56,6 @@ def test_pose_detector_unavailable_handles_empty_and_none_input():
 @pytest.mark.skipif(not _POSE_MODEL.exists(),
                     reason="yolov8n-pose.onnx not exported (build artifact; gitignored)")
 def test_pose_detector_loads_and_runs_on_real_model():
-    pytest.importorskip("onnxruntime", reason="onnxruntime not installed")
     det = YoloPoseOnnxDetector(model_path=str(_POSE_MODEL), confidence=0.25)
     assert det.available
     # Inference on a blank frame must not crash (likely zero detections).

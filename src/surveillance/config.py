@@ -4,8 +4,6 @@ codebase as in-place literals. The big wins of having this in one file:
 
   * one obvious place to tune defaults when a sponsor or paying customer
     asks for different behaviour
-  * easy to override at install time (an installer can drop a sibling
-    ``svcs_config_overrides.toml`` and we merge it on top)
   * keeps the rest of the code readable instead of full of unexplained
     integers
 

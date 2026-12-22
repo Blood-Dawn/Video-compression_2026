@@ -32,12 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 
 def _import_app():
-    import sys
-    for k in list(sys.modules):
-        if k == "surveillance.server.app" or k.startswith("surveillance.server.app."):
-            del sys.modules[k]
-    from surveillance.server import app
-    return app
+    import importlib
+    return importlib.import_module("surveillance.server.app")
 
 
 def _cloud_mod():

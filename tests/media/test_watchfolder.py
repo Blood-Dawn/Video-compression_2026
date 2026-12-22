@@ -274,10 +274,10 @@ class TestScanAndIngest:
         _make_video(tmp_path, "clip.mp4")
         count = scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path), dry_run=True)
         assert count == 1
-    def test_dry_run_marks_ingested(self, tmp_path):
+    def test_dry_run_does_not_mark_ingested(self, tmp_path):
         p = _make_video(tmp_path, "clip.mp4")
         scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path), dry_run=True)
-        assert _already_ingested(p)
+        assert not _already_ingested(p)
     def test_already_ingested_skipped(self, tmp_path):
         p = _make_video(tmp_path, "clip.mp4")
         _mark_ingested(p)
@@ -299,13 +299,51 @@ class TestScanAndIngest:
         assert count == len(SUPPORTED_EXTENSIONS)
     def test_pipeline_called_on_real_ingest(self, tmp_path):
         p = _make_video(tmp_path, "clip.mp4")
-        # dry_run=True proves scan_and_ingest finds the file and marks it
         count = scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path), dry_run=True)
         assert count == 1
-        assert _already_ingested(p)
+        assert not _already_ingested(p)
     def test_pipeline_failure_does_not_crash(self, tmp_path):
         # Simulate a broken file that cannot be read (zero bytes -> skipped)
         p = tmp_path / "broken.mp4"
         p.write_bytes(b"")
         count = scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path), dry_run=True)
         assert count == 0
+
+
+class TestScanRetriesAndDryRun:
+    def test_dry_run_then_real_scan_ingests(self, tmp_path):
+        _make_video(tmp_path, "clip.mp4")
+        scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path), dry_run=True,
+                        settle_seconds=0, stable_checks=1)
+        with patch("surveillance.engine.pipeline.pipeline.run_pipeline") as mock_run:
+            count = scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path),
+                                    settle_seconds=0, stable_checks=1)
+        assert count == 1
+        assert mock_run.call_count == 1
+
+    def test_failing_file_is_attempted_a_bounded_number_of_times(self, tmp_path):
+        _make_video(tmp_path, "bad.mp4")
+        with patch("surveillance.engine.pipeline.pipeline.run_pipeline",
+                   side_effect=RuntimeError("boom")) as mock_run:
+            for _ in range(6):
+                scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path),
+                                settle_seconds=0, stable_checks=1)
+        assert mock_run.call_count == wf._MAX_ENCODE_ATTEMPTS
+
+    def test_unrecordable_ingest_is_not_repeated(self, tmp_path):
+        _make_video(tmp_path, "once.mp4")
+        with patch("surveillance.engine.pipeline.pipeline.run_pipeline") as mock_run, \
+             patch.object(wf, "_mark_ingested", return_value=False):
+            for _ in range(3):
+                scan_and_ingest(watch_dir=tmp_path, output_dir=str(tmp_path),
+                                settle_seconds=0, stable_checks=1)
+        assert mock_run.call_count == 1
+
+
+def test_importing_watchfolder_leaves_the_root_logger_alone():
+    import subprocess
+    code = ("import logging, sys; sys.path.insert(0, %r); "
+            "import surveillance.media.watchfolder; "
+            "print(len(logging.getLogger().handlers))" % str(Path(__file__).resolve().parents[2] / "src"))
+    out = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+    assert out.stdout.strip() == "0", out.stderr

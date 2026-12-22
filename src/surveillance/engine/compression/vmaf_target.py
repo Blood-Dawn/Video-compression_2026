@@ -226,13 +226,22 @@ def _extract_sample(source, start: float, seconds: float, dest: Path) -> bool:
 def _encode_sample(sample: Path, crf: int, codec: str, preset: str, dest: Path) -> bool:
     """Encode one sample at ``crf`` with the codec/preset the real encode uses."""
     args = [ffmpeg_path(), "-v", "error", "-nostdin", *LOCAL_INPUT_PROTOCOLS, "-i", str(sample),
-            "-c:v", codec, "-crf", str(crf), "-an"]
+            "-c:v", codec]
+    if (codec or "").lower().endswith("_nvenc"):
+        # NVENC takes -cq and p1..p7, not -crf and the x264 preset names.
+        args += ["-rc", "vbr", "-cq", str(crf), "-b:v", "0", "-preset", "p4", "-an"]
+        return _run_sample_encode(args, dest)
+    args += ["-crf", str(crf), "-an"]
     if (codec or "").lower() == "libsvtav1":
         args += ["-preset", "10"]
     elif (codec or "").lower() in ("libaom-av1", "av1"):
         args += ["-cpu-used", "8", "-row-mt", "1"]
     else:
         args += ["-preset", preset or "veryfast"]
+    return _run_sample_encode(args, dest)
+
+
+def _run_sample_encode(args: list, dest: Path) -> bool:
     try:
         proc = subprocess.run(args + [str(dest), "-y"], capture_output=True, timeout=300)
         return proc.returncode == 0 and dest.is_file() and dest.stat().st_size > 0

@@ -226,7 +226,7 @@ window.checkDependencies = checkDependencies;
 // and always report the result, including "up to date".
 //
 // downloadUpdate()/installUpdate() below drive the Fall 3.18 pipeline behind
-// /api/update/{status,download,install} (gui.services.update_manager). Nothing
+// /api/update/{status,download,install} (services/update_manager.py). Nothing
 // downloads or installs until the user starts it from a button or the update
 // notification. That notification tracks download/verify/install progress in
 // place, visible from any tab, and a verified download installs on its own,

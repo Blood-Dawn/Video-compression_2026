@@ -774,15 +774,22 @@ class PlateReader:
                 "environment: it replaces opencv-contrib-python in this one."
             )
 
-        # Lazy-load the enhancer the first time we actually need it.
-        if self._enhancer is None and self._enhancer_lazy:
-            self._enhancer = self._make_enhancer()
+        # Lazy-load the enhancer the first time we actually need it. A failure
+        # here must not leave the capture open.
+        try:
+            if self._enhancer is None and self._enhancer_lazy:
+                self._enhancer = self._make_enhancer()
+        except BaseException:
+            cap.release()
+            raise
 
         self._sr_attempts = 0
         self._sr_fallbacks = 0
-        per_text_frames, per_text_confs, per_text_bboxes, examined = self._sample_video(
-            cap, max(1, int(sample_every_n_frames)), max(1, int(max_frames)), roi_boxes)
-        cap.release()
+        try:
+            per_text_frames, per_text_confs, per_text_bboxes, examined = self._sample_video(
+                cap, max(1, int(sample_every_n_frames)), max(1, int(max_frames)), roi_boxes)
+        finally:
+            cap.release()
 
         candidates = _rank_candidates(per_text_frames, per_text_confs, per_text_bboxes,
                                       min_consensus_votes, examined)
@@ -812,8 +819,8 @@ class PlateReader:
 
     def _make_enhancer(self):
         # Imported here so a status check never pulls in the SR stack.
-        from surveillance.engine.enhancement.enhancer import Enhancer  # type: ignore
-        return Enhancer(scale=self._sr_scale, device=self._device)
+        from surveillance.engine.enhancement.enhancer import build_default_enhancer
+        return build_default_enhancer(self._sr_scale, self._device)
 
     def _crops_for_frame(
         self,

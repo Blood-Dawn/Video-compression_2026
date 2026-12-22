@@ -14,9 +14,13 @@ carries none of the risk of changing the live-record path.
 Author: Bloodawn (KheivenD), 2026-10-01.
 """
 from pathlib import Path
+import logging
+import os
 import subprocess
 
 from surveillance.media.ffmpeg import ffmpeg_path, LOCAL_INPUT_PROTOCOLS
+
+log = logging.getLogger(__name__)
 
 # Playback-speed multiplier bounds. MIN keeps this a real timelapse (not a
 # no-op copy); MAX keeps a pathological value from collapsing a long clip to
@@ -63,12 +67,15 @@ def make_timelapse(input_path, output_path, speed=DEFAULT_SPEED, timeout=600):
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
+    # Encode beside the target and rename on success, so a failed run never
+    # deletes an earlier good timelapse of the same name.
+    tmp = out.with_name(f".{out.stem}.partial.mp4")
     cmd = [
         ffmpeg_path(), "-y", *LOCAL_INPUT_PROTOCOLS, "-i", str(src),
         "-an",
         "-vf", f"setpts=PTS/{speed}",
         "-c:v", "libx264", "-crf", "28", "-preset", "veryfast",
-        str(out),
+        str(tmp),
     ]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -77,9 +84,10 @@ def make_timelapse(input_path, output_path, speed=DEFAULT_SPEED, timeout=600):
     except OSError as exc:
         return False, f"could not run ffmpeg: {exc}"
 
-    if proc.returncode != 0 or not out.exists() or out.stat().st_size == 0:
-        out.unlink(missing_ok=True)
-        stderr_tail = (proc.stderr or "")[-500:]
-        return False, f"ffmpeg failed (rc={proc.returncode}): {stderr_tail}"
+    if proc.returncode != 0 or not tmp.exists() or tmp.stat().st_size == 0:
+        tmp.unlink(missing_ok=True)
+        log.error("timelapse ffmpeg failed (rc=%s): %s", proc.returncode, (proc.stderr or "")[-500:])
+        return False, "ffmpeg could not make the timelapse; see the server log"
 
+    os.replace(tmp, out)
     return True, str(out)

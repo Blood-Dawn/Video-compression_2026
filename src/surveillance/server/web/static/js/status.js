@@ -5,21 +5,31 @@
  * the other modules and the data-on-* dispatcher can call them.
  * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
  */
+// Hidden tabs skip their poll: no network, and no row rebuild that would
+// drop a keyboard user's focus every few seconds.
+function _whenVisible(fn) {
+  return () => { if (!document.hidden) fn(); };
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && typeof pollStatus === 'function') pollStatus();
+});
+
 function startPolling() {
   if (statusInterval) clearInterval(statusInterval);
   if (storageInterval) clearInterval(storageInterval);
   if (segmentsInterval) clearInterval(segmentsInterval);
   if (jobsInterval) clearInterval(jobsInterval);
   if (savingsInterval) clearInterval(savingsInterval);
-  statusInterval  = setInterval(pollStatus,   1200);
-  storageInterval = setInterval(pollStorage,  5000);
-  segmentsInterval = setInterval(loadSegments, 8000);
+  statusInterval  = setInterval(_whenVisible(pollStatus), 1200);
+  storageInterval = setInterval(_whenVisible(pollStorage), 5000);
+  segmentsInterval = setInterval(_whenVisible(loadSegments), 8000);
   // Recent-jobs panel (R4 Phase 1): cheap read of a small JSON; a slow
   // refresh also picks up auto-compress batches finished by the daemon.
-  jobsInterval = setInterval(loadRecentJobs, 15000);
+  jobsInterval = setInterval(_whenVisible(loadRecentJobs), 15000);
   loadRecentJobs();
   // Measured savings from savings_bp.py (RESEARCH-DESKTOP-DEEPDIVE-2026-09.md B3).
-  savingsInterval = setInterval(pollMeasuredSavings, 15000);
+  savingsInterval = setInterval(_whenVisible(pollMeasuredSavings), 15000);
   pollMeasuredSavings();
 }
 
@@ -105,7 +115,7 @@ async function pollStatus() {
       const _enhChip = document.getElementById('chip-enhance');
       _enhChip.classList.toggle('active', !!data.config.enhance);
       // Show the REAL resolved backend, not just "enhance was requested" -
-      // enhancer_backend comes from gui.state._status, set once Enhancer()
+      // enhancer_backend comes from surveillance.server.state._status, set once Enhancer()
       // actually constructs, so a silent fallback to bicubic (missing the
       // optional Real-ESRGAN install) is visible here instead of hidden.
       if (data.config.enhance && data.enhancer_backend) {

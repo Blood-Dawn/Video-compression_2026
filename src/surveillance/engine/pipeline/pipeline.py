@@ -225,6 +225,11 @@ _AV1_CRF_CODECS = {"libaom-av1", "libsvtav1", "av1", "av1_nvenc"}
 _AV1_CRF_OFFSET = 5
 
 
+def _is_stream_source(input_source) -> bool:
+    """True for a camera index or a network URL, which cannot be probed or re-read."""
+    return isinstance(input_source, int) or "://" in str(input_source)
+
+
 def _apply_vmaf_target(input_source, codec, resolved_crf: int, target_vmaf,
                        encode_preset: str) -> int:
     """VMAF-targeted rate control (R5 TASK 5.1). Opt-in.
@@ -236,7 +241,7 @@ def _apply_vmaf_target(input_source, codec, resolved_crf: int, target_vmaf,
     convergence) returns resolved_crf unchanged and logs the reason.
     Design: docs/RESEARCH-VMAF-TARGET.md.
     """
-    if target_vmaf is None or isinstance(input_source, int):
+    if target_vmaf is None or _is_stream_source(input_source):
         return resolved_crf
     from surveillance.engine.compression.vmaf_target import find_crf_for_target
     _tv = find_crf_for_target(
@@ -399,21 +404,23 @@ def _resolve_denoise(denoise, mode: str, input_source) -> str:
     wanted = (denoise or "").strip().lower()
     if wanted != "auto":
         return wanted
-    if mode == "mode0" or not isinstance(input_source, (str, os.PathLike)):
+    if (mode == "mode0" or _is_stream_source(input_source)
+            or not isinstance(input_source, (str, os.PathLike))):
         return ""
     try:
         cap = cv2.VideoCapture(str(input_source))
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-        if not cap.isOpened() or total < 10:
+        try:
+            total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            if not cap.isOpened() or total < 10:
+                return ""
+            lumas = []
+            for frac in (0.1, 0.3, 0.5, 0.7, 0.9):
+                cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * frac))
+                ok, frame = cap.read()
+                if ok and frame is not None:
+                    lumas.append(float(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).mean()))
+        finally:
             cap.release()
-            return ""
-        lumas = []
-        for frac in (0.1, 0.3, 0.5, 0.7, 0.9):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * frac))
-            ok, frame = cap.read()
-            if ok and frame is not None:
-                lumas.append(float(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).mean()))
-        cap.release()
     except Exception:  # noqa: BLE001 - probing must never break a compression run
         return ""
     if lumas and (sum(lumas) / len(lumas)) < NIGHT_LUMA_THRESHOLD:
@@ -683,14 +690,29 @@ def _classify_regions(obj_filter, frame, raw_regions, stats, t_seconds):
     return regions, labels
 
 
+def _event_label(label_text: str, class_filter) -> str:
+    """One class name for a region whose label may list several ("car, person").
+
+    Prefer a class the engine is filtering on, so a person next to a car still
+    raises a person event.
+    """
+    names = [n.strip().lower() for n in (label_text or "").split(",") if n.strip()]
+    for n in names:
+        if n in class_filter:
+            return n
+    return names[0] if names else ""
+
+
 def _step_events(engine, append_events, regions, frame_w, frame_h, t, output_dir,
-                 camera_id) -> bool:
+                 camera_id, region_labels=None) -> bool:
     """Feed one frame to the behavior event engine. False means it failed."""
     try:
         boxes = [(r.x / frame_w, r.y / frame_h,
                   (r.x + r.w) / frame_w, (r.y + r.h) / frame_h)
                  for r in regions]
-        events = engine.step(boxes, t=t)
+        labels = [_event_label((region_labels or {}).get(id(r), ""), engine.class_filter)
+                  for r in regions]
+        events = engine.step(boxes, t=t, labels=labels)
         if events:
             for e in events:
                 log.info("EVENT %s at %s: track %s (%s) dir=%s",
@@ -780,12 +802,6 @@ def _build_enhancer(scale, device, model, every_n, max_roi_px, upscale_output):
 
 
 def _log_encryption_notice(password, key_file) -> None:
-    if not password and not key_file:
-        log.warning(
-            "encrypt=True but no password or key file provided. "
-            "Segments will not be encrypted until one is supplied."
-        )
-        return
     log.info("Encryption enabled (AES-256-GCM, %s mode).",
              "key file" if key_file else "password")
 
@@ -800,6 +816,14 @@ def _log_mode2_guards(clean_seconds, clean_frames, post_warmup_frames,
              lag_seconds, lag_frames)
 
 
+def _quietly(what: str, fn) -> None:
+    """Run one cleanup step; log and swallow a failure so the next step still runs."""
+    try:
+        fn()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Cleanup step failed (%s): %s", what, exc)
+
+
 class _PipelineRun:
     """One pipeline run: setup, the frame loop, segment handling and teardown.
 
@@ -810,16 +834,31 @@ class _PipelineRun:
     def __init__(self, o):
         self.o = o
         validate_mode(o.mode)
+        if o.encrypt and not o.encrypt_password and not o.encrypt_key_file:
+            # Fail closed: silently writing plaintext after asking for
+            # encryption is worse than refusing to start.
+            raise ValueError("encrypt=True requires encrypt_password or encrypt_key_file")
         self.mode = o.mode
         self.input_source = o.input_source
         self.output_dir = o.output_dir
         self.stop_event = o.stop_event
-        self._open_source()
-        self._setup_events()
-        self.subtractor = BackgroundSubtractor(method=o.bg_method)
-        self._build_encoder()
-        self._setup_enhancement()
-        self._init_state()
+        try:
+            self._open_source()
+            self._setup_events()
+            self.subtractor = BackgroundSubtractor(method=o.bg_method)
+            self._build_encoder()
+            self._setup_enhancement()
+            self._init_state()
+        except BaseException:
+            # run() never starts, so its teardown would never release these.
+            self._abandon_setup()
+            raise
+
+    def _abandon_setup(self) -> None:
+        for name, close in (("src", "release"), ("enh", "shutdown"), ("demo_writer", "close")):
+            res = getattr(self, name, None)
+            if res is not None:
+                _quietly(f"close {name}", getattr(res, close))
 
 
     def _open_source(self) -> None:
@@ -1017,7 +1056,7 @@ class _PipelineRun:
         self.segment_open = False           # whether an FFmpeg pipe is open
         self.current_bg_frame = None        # background used for the current mode2 segment
         self.mode_label = _MODE_LABELS.get(self.mode, "") if self.o.overlays else ""
-        self._is_live_source = not (isinstance(self.input_source, str)
+        self._is_live_source = not (isinstance(self.input_source, (str, os.PathLike))
                                     and os.path.isfile(self.input_source))
         self.object_only = (self.mode == "mode3")
         self.stats = _SegmentStats()
@@ -1029,11 +1068,12 @@ class _PipelineRun:
         mode = self.mode
         self.stats.reset()
 
-        # Mode 0 keeps one predictable CRF for the whole segment instead of
-        # switching to the heavier background CRF because the opening frame
-        # happened to have no detections. Modes 1-3 only open a segment on a
-        # frame that already has detections.
-        has_targets = True if mode == "mode0" else len(first_regions) > 0
+        # The CRF is fixed for the whole segment when it opens. Modes 0 and 2 keep
+        # every frame, so their segments open on whatever frame comes next, often
+        # an empty one; without this a quiet start would apply the heavier
+        # background CRF to the objects that appear later in the same segment.
+        # Modes 1 and 3 only open a segment on a frame that has detections.
+        has_targets = mode in ("mode0", "mode2") or len(first_regions) > 0
 
         # Use real YOLO labels if available, otherwise fall back to unknown
         obj_filter = self.obj_filter
@@ -1056,7 +1096,8 @@ class _PipelineRun:
         # can line it up: mode1 and mode3 drop frames, so their audio would
         # drift. The audio starts where this segment's first frame sits in
         # the source.
-        src_path = str(self.input_source) if isinstance(self.input_source, str) else None
+        src_path = (str(self.input_source)
+                    if isinstance(self.input_source, (str, os.PathLike)) else None)
         self.encoder.begin_segment(
             frame_shape=first_frame.shape,
             fps=self.fps,
@@ -1129,7 +1170,10 @@ class _PipelineRun:
             while self._next_frame():
                 pass
         except KeyboardInterrupt:
+            # Re-raised after teardown so a caller (watchfolder) cannot mistake
+            # a half-encoded file for a finished one.
             log.info("Interrupted by user.")
+            raise
         finally:
             self._teardown()
 
@@ -1161,25 +1205,30 @@ class _PipelineRun:
             self.plate.learn(frame, mask)
         raw_regions = self.subtractor.get_foreground_regions(mask)
 
+        # R5 TASK 5.6: exclude-zone mask. A region dropped here never
+        # becomes foreground at all - no event, no ROI bits - which is
+        # the double win the spec names (fewer false alerts AND smaller
+        # files, e.g. mask the road and the tree line, watch the door).
+        # It runs before classification so a masked car never reaches the
+        # segment's class metadata either.
+        if self._zone_cfg and self._zone_cfg["exclude"]:
+            raw_regions = self._zone_filter(raw_regions, self._zone_cfg["exclude"],
+                                            self.frame_w, self.frame_h)
+
         regions, region_labels = _classify_regions(
             self.obj_filter, frame, raw_regions,
             self.stats if self.segment_open else None,
             self.frames_in_segment / max(self.fps, 1.0))
 
-        # R5 TASK 5.6: exclude-zone mask. A region dropped here never
-        # becomes foreground at all - no event, no ROI bits - which is
-        # the double win the spec names (fewer false alerts AND smaller
-        # files, e.g. mask the road and the tree line, watch the door).
-        if self._zone_cfg and self._zone_cfg["exclude"]:
-            regions = self._zone_filter(regions, self._zone_cfg["exclude"],
-                                        self.frame_w, self.frame_h)
-
         # R5 TASK 5.7: behavior events on tracked objects (line-crossing,
-        # loitering, direction), recorded to <output_dir>/events.jsonl.
-        if self._event_engine is not None and not _step_events(
-                self._event_engine, self._append_events, regions, self.frame_w,
-                self.frame_h, self.source_frame_index / max(self.fps, 1.0),
-                self.output_dir, self.camera_id):
+        # loitering, direction), recorded to <output_dir>/events.jsonl. Not during
+        # warmup: the subtractor is still adapting and its blobs are noise.
+        if (self._event_engine is not None
+                and self.source_frame_index >= self.effective_warmup
+                and not _step_events(
+                    self._event_engine, self._append_events, regions, self.frame_w,
+                    self.frame_h, self.source_frame_index / max(self.fps, 1.0),
+                    self.output_dir, self.camera_id, region_labels)):
             self._event_engine = None
         return regions, region_labels
 
@@ -1201,14 +1250,14 @@ class _PipelineRun:
         mode = self.mode
         regions, region_labels = self._detect(frame)
 
-        # Per-frame metadata accumulation
-        if self.segment_open:
-            self.stats.observe_frame(frame, regions)
-
         if self._in_warmup():
             return True
         if self.source_frame_index < self.effective_warmup:
             regions = []
+
+        # Per-frame metadata accumulation
+        if self.segment_open:
+            self.stats.observe_frame(frame, regions)
 
         self.post_warmup_frame_count += 1
 
@@ -1265,7 +1314,18 @@ class _PipelineRun:
         if not mode_decision.buffer_frame:
             # Modes 1 and 3: a frame with no activity is not part of any segment
             return True
-        return self._write_frame(frame, regions, region_labels)
+        return self._write_and_count_opening(frame, regions, region_labels)
+
+    def _write_and_count_opening(self, frame, regions, region_labels) -> bool:
+        was_open = self.segment_open
+        keep_going = self._write_frame(frame, regions, region_labels)
+        if self.segment_open and not was_open:
+            # The opening frame was classified before a segment existed to
+            # collect its stats, so count it now.
+            self.stats.observe_frame(frame, regions)
+            if self.obj_filter is not None and hasattr(self.obj_filter, "pose_confirmed_count"):
+                self.stats.pose_confirmed += self.obj_filter.pose_confirmed_count()
+        return keep_going
 
     def _write_frame(self, frame, regions, region_labels) -> bool:
         """Encode one kept frame, opening and closing segments as needed."""
@@ -1332,6 +1392,12 @@ class _PipelineRun:
 
 
     def _teardown(self) -> None:
+        try:
+            self._close_final_segment()
+        finally:
+            self._release_resources()
+
+    def _close_final_segment(self) -> None:
         stopping = _stop_requested(self.stop_event)
         # Close any open pipe for the final partial segment
         if self.segment_open and self.frames_in_segment > 0:
@@ -1350,20 +1416,20 @@ class _PipelineRun:
             # Pipe open but no frames written. Discard cleanly.
             self.encoder.abort_segment()
 
-        self.src.release()
+    def _release_resources(self) -> None:
+        """Every step runs even if an earlier one fails, so nothing leaks."""
+        _quietly("release the source", self.src.release)
         if self.obj_filter is not None:
-            self.obj_filter.reset_suppression()
+            _quietly("reset suppression", self.obj_filter.reset_suppression)
         if self.o.show_preview:
-            cv2.destroyAllWindows()
-
+            _quietly("close preview windows", cv2.destroyAllWindows)
         # Shut down the enhancement thread pool. Cancel any pending work.
         if self.enh is not None:
-            self.enh.shutdown()
-
-        log.info("Storage report: " + str(self.encoder.get_storage_report()))
-
+            _quietly("stop the enhancer", self.enh.shutdown)
         if self.demo_writer is not None:
-            self.demo_writer.close()
+            _quietly("close the demo writer", self.demo_writer.close)
+        _quietly("storage report",
+                 lambda: log.info("Storage report: %s", self.encoder.get_storage_report()))
 
 
 def run_pipeline(
@@ -1494,7 +1560,7 @@ if __name__ == "__main__":
     parser.add_argument("--camera-id", default="cam_00")
     parser.add_argument("--output", default="outputs/")
     parser.add_argument("--segment", type=int, default=60, help="Segment duration in seconds")
-    parser.add_argument("--method", default="MOG2", choices=["MOG2", "KNN"])
+    parser.add_argument("--method", default="MOG2", choices=["MOG2", "KNN", "GMG"])
     parser.add_argument(
         "--mode",
         default="mode0",
@@ -1523,7 +1589,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--enhance-model",
         default="bicubic",
-        help="Enhancement backend label. The current Enhancer auto-selects available backend.",
+        help="Enhancement model: bicubic, realesrgan, realesrgan_onnx or a dnn_superres name; falls back to bicubic when its weights are missing.",
     )
     parser.add_argument(
         "--enhance-scale",
@@ -1540,7 +1606,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--mode2-clean-seconds",
         type=float,
-        default=2.0,
+        default=1.0,
         help="Consecutive detection-free seconds before mode2 refreshes the clean background.",
     )
     parser.add_argument("--password", default=None, help="Passphrase for AES-256-GCM encryption (PBKDF2).")
@@ -1551,7 +1617,7 @@ if __name__ == "__main__":
                              "h264_nvenc/hevc_nvenc/av1_nvenc (GPU). Unknown/missing -> libx264.")
     parser.add_argument("--crf", type=int, default=None, help="Foreground CRF override (mode default if unset).")
     parser.add_argument("--max-bitrate-kbps", type=int, default=0,
-                        help="Storage cap in kbps (capped CRF). 0 = uncapped.")
+                        help="Storage cap in kbps (capped CRF). 0 = cap at the source file's own bitrate.")
     parser.add_argument("--gop-seconds", type=int, default=20,
                         help="Keyframe interval in seconds (long GOP for static cameras). 0 = ffmpeg default.")
     parser.add_argument("--denoise", default="auto", choices=["", "auto", "hqdn3d", "atadenoise"],
@@ -1571,29 +1637,32 @@ if __name__ == "__main__":
     if input_src != 0:
         input_src = int(input_src) if str(input_src).isdigit() else input_src
 
-    run_pipeline(
-        input_source=input_src,
-        camera_id=args.camera_id,
-        output_dir=args.output,
-        segment_seconds=args.segment,
-        bg_method=args.method,
-        show_preview=args.preview,
-        warmup_frames=args.warmup,
-        enhance=args.enhance,
-        enhance_scale=args.enhance_scale,
-        mode=args.mode,
-        demo=args.demo,
-        enhance_model=args.enhance_model,
-        encrypt=args.encrypt,
-        encrypt_password=args.password,
-        encrypt_key_file=args.key_file,
-        mode2_clean_seconds=args.mode2_clean_seconds,
-        mode2_background_lag_seconds=args.mode2_background_lag_seconds,
-        codec=args.codec,
-        crf=args.crf,
-        max_bitrate_kbps=args.max_bitrate_kbps,
-        gop_seconds=args.gop_seconds,
-        denoise=args.denoise,
-        roi_qp=args.roi_qp,
-        target_vmaf=args.target_vmaf,
-    )
+    try:
+        run_pipeline(
+            input_source=input_src,
+            camera_id=args.camera_id,
+            output_dir=args.output,
+            segment_seconds=args.segment,
+            bg_method=args.method,
+            show_preview=args.preview,
+            warmup_frames=args.warmup,
+            enhance=args.enhance,
+            enhance_scale=args.enhance_scale,
+            mode=args.mode,
+            demo=args.demo,
+            enhance_model=args.enhance_model,
+            encrypt=args.encrypt,
+            encrypt_password=args.password,
+            encrypt_key_file=args.key_file,
+            mode2_clean_seconds=args.mode2_clean_seconds,
+            mode2_background_lag_seconds=args.mode2_background_lag_seconds,
+            codec=args.codec,
+            crf=args.crf,
+            max_bitrate_kbps=args.max_bitrate_kbps,
+            gop_seconds=args.gop_seconds,
+            denoise=args.denoise,
+            roi_qp=args.roi_qp,
+            target_vmaf=args.target_vmaf,
+        )
+    except KeyboardInterrupt:
+        raise SystemExit(130)

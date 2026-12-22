@@ -110,7 +110,9 @@ def record_alert(alert: dict, push: bool = True) -> None:
         try:
             from surveillance.events import push_notify
             tags = ",".join(_PUSH_TAGS[t] for t in alert["labels"] if t in _PUSH_TAGS) or "movie_camera"
-            push_notify.publish("Security cam: " + alert["title"], alert["name"], tags=tags)
+            # The body is fixed: a phone's file name must not leave the LAN.
+            push_notify.publish("Security cam: " + alert["title"],
+                                "A new clip was flagged. Open SVCS to review it.", tags=tags)
         except Exception:  # noqa: BLE001 - a push failure is not a compress failure
             pass
 

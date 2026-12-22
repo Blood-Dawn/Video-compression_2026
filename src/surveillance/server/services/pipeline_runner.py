@@ -22,6 +22,7 @@ import threading
 import os
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from surveillance.telemetry.redact import scrub_url_credentials
 from surveillance.server.state import _state_lock, _status
@@ -115,7 +116,9 @@ def _record_encode_stat(config: dict, success: bool, error: BaseException = None
     re-validates and scrubs everything; this never raises.
     """
     try:
+        from surveillance.engine.pipeline.presets import PRESETS
         from surveillance.telemetry import usage_stats
+        usage_stats.register_preset_keys(PRESETS)
         category = "none"
         if not success:
             name = type(error).__name__.lower() if error is not None else ""
@@ -469,13 +472,31 @@ def _speed_numbers(src, frames, started, ended):
     return out
 
 
+def _job_label(src: str) -> str:
+    """A history label for a source that never carries a camera password.
+
+    A URL gets its host plus last path segment (``Path(url).name`` of a URL
+    with no path is the whole ``user:pass@host``); anything else is scrubbed.
+    """
+    if "://" in src:
+        parts = urlsplit(src)
+        host = parts.hostname or "camera"
+        last = parts.path.rstrip("/").rsplit("/", 1)[-1]
+        return f"{host}/{last}" if last else host
+    safe = scrub_url_credentials(src, keep_username=False)
+    userinfo, at, rest = safe.rpartition("@")
+    if at and not any(sep in userinfo for sep in "/\\"):
+        safe = rest  # a bare "user:pass@host" with no scheme
+    return Path(safe).name if ("/" in safe or "\\" in safe) else f"source {safe}"
+
+
 def _record_job_history(config, stop_event, started, error, frames, segments,
                         output_note=None):
     """Persist this run to the job history (R4 Phase 1). Never raises."""
     try:
         from surveillance.server.services import job_history
         src = str(config.get("input_source", "0"))
-        label = Path(src).name if ("/" in src or "\\" in src) else f"source {src}"
+        label = _job_label(src)
         # Stop wins over error: aborting mid-flush often surfaces as a broken
         # FFmpeg pipe, and a user-requested STOP must never be reported as a
         # failed job (the exception is still in the log).

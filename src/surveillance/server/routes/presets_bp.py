@@ -70,8 +70,8 @@ def api_detect_content():
         rec = detect_content(str(p))
     except FileNotFoundError:
         return jsonify({"error": f"No such file: {raw}"}), 400
-    except ValueError as exc:
-        return jsonify({"error": f"Could not analyze video: {exc}"}), 400
+    except ValueError:
+        return jsonify({"error": "Could not analyze that video"}), 400
     except Exception as exc:  # pragma: no cover  # noqa: BLE001 - OpenCV raises cv2.error
         log.warning("detect_content failed for %s: %s", raw, exc)
         return jsonify({"error": "Content detection failed"}), 400

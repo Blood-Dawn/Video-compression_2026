@@ -23,6 +23,7 @@ Author: Bloodawn (KheivenD), 2026-06-02 (TASK 2.1 - ONNX detection backend).
 
 from __future__ import annotations
 
+import functools
 import logging
 import sys
 from pathlib import Path
@@ -75,6 +76,18 @@ def get_detector_size():
     return _selected_size
 
 
+@functools.lru_cache(maxsize=4)
+def _model_input_size(path: Path) -> int | None:
+    """The square input size baked into an .onnx file, or None when unreadable."""
+    try:
+        import onnxruntime as ort
+        dims = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"]).get_inputs()[0].shape
+        h, w = dims[2], dims[3]
+        return int(h) if isinstance(h, int) and h == w and h > 0 else None
+    except Exception:  # noqa: BLE001 - only used to word a warning
+        return None
+
+
 def model_path_for_size(size) -> Path:
     """The model file for a size, or the default file when that size is not installed."""
     default = _default_model_path()
@@ -82,7 +95,7 @@ def model_path_for_size(size) -> Path:
         sized = default.with_name(f"{default.stem}_{size}{default.suffix}")
         if sized.is_file():
             return sized
-        if size != 320:
+        if size != (_model_input_size(default) or 320):
             log.warning("Detector size %d is not installed (%s); using %s instead.",
                         size, sized.name, default.name)
     return default
@@ -298,8 +311,9 @@ class YoloOnnxDetector:
         x1 = np.clip(x1, 0, w0); y1 = np.clip(y1, 0, h0)
         x2 = np.clip(x2, 0, w0); y2 = np.clip(y2, 0, h0)
 
-        # Class-aware NMS via OpenCV (offset boxes by class so NMS is per-class).
-        boxes_xywh = np.stack([x1, y1, x2 - x1, y2 - y1], axis=1)
+        # Class-aware NMS: shifting each class into its own band keeps a box of
+        # one class from suppressing an overlapping box of another.
+        boxes_xywh = np.stack([x1 + class_ids * (max(w0, h0) + 1), y1, x2 - x1, y2 - y1], axis=1)
         idxs = cv2.dnn.NMSBoxes(
             boxes_xywh.tolist(), scores.tolist(),
             score_threshold=self.confidence, nms_threshold=self.iou,

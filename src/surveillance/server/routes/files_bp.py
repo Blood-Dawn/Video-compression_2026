@@ -11,7 +11,7 @@ import sqlite3
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 from flask import Blueprint, jsonify, request, Response, send_from_directory, abort
 from werkzeug.exceptions import RequestEntityTooLarge
 
@@ -20,7 +20,7 @@ from surveillance.server.logging_setup import log
 from surveillance.server.security import path_safety as _ps
 from surveillance.server.security.auth import is_loopback_addr
 from surveillance.server.services.db_helpers import _is_empty_db_error
-from surveillance.server.services.cloud_detection import _detect_cloud_root  # noqa: F401 (test seam, see below)
+from surveillance.server.services.cloud_detection import _default_output_dir, _detect_cloud_root  # noqa: F401 (test seam, see below)
 from surveillance.storage.db import (get_connection)
 from surveillance.storage import upload_limits as _limits
 # _detect_cloud_root is deliberately in scope but never called here: M0.7 says
@@ -357,7 +357,7 @@ def api_storage():
     """Return aggregate storage stats from the metadata DB."""
     with _state_lock:
         cfg = _status.get("config", {})
-    db_path = Path(cfg.get("output_dir", str(_ROOT / "outputs"))) / "metadata.db"
+    db_path = Path(cfg.get("output_dir") or _default_output_dir()) / "metadata.db"
 
     if not db_path.exists():
         return jsonify({"available": False})
@@ -428,7 +428,7 @@ def media_file(rel_path: str):
 @files_bp.route("/api/media_debug")
 def api_media_debug():
     """Diagnostic: check whether a given path would be served by /api/media."""
-    path = unquote(request.args.get("path", "").strip())
+    path = request.args.get("path", "").strip()
     if not path:
         return jsonify({"error": "no path param"})
     p = Path(path).resolve()
@@ -453,6 +453,28 @@ def api_media_debug():
     })
 
 
+def _parse_byte_range(header: str, size: int):
+    """(start, end) inclusive for a single ``bytes=`` range, or None if unsatisfiable.
+
+    ``bytes=-500`` means the LAST 500 bytes; players read the mp4 moov atom
+    from the tail that way.
+    """
+    try:
+        first, _, last = header.strip().replace("bytes=", "").partition("-")
+        if first:
+            start = int(first)
+            end = int(last) if last else size - 1
+        else:
+            start = max(0, size - int(last))
+            end = size - 1
+    except ValueError:
+        return None
+    end = min(end, size - 1)
+    if start < 0 or start > end:
+        return None
+    return start, end
+
+
 @files_bp.route("/api/media")
 def api_media():
     """Serve any local video file by absolute path with HTTP range support.
@@ -463,7 +485,7 @@ def api_media():
     Browser <video> elements need Range support to seek, and Flask's
     send_from_directory does not handle Range headers.
     """
-    path = unquote(request.args.get("path", "").strip())
+    path = request.args.get("path", "").strip()
     if not path:
         abort(400)
     p = Path(path).resolve()
@@ -505,18 +527,12 @@ def api_media():
 
     range_header = request.headers.get("Range")
     if range_header:
-        # "bytes=start-end"; either end may be blank.
-        try:
-            byte_range = range_header.strip().replace("bytes=", "")
-            parts = byte_range.split("-")
-            start = int(parts[0]) if parts[0] else 0
-            end = int(parts[1]) if len(parts) > 1 and parts[1] else file_size - 1
-        except (ValueError, IndexError):
-            abort(416)
-
-        end = min(end, file_size - 1)
-        if start > end or start < 0:
-            abort(416)
+        span = _parse_byte_range(range_header, file_size)
+        if span is None:
+            resp = Response(status=416)
+            resp.headers["Content-Range"] = f"bytes */{file_size}"
+            return resp
+        start, end = span
 
         length = end - start + 1
         resp = Response(
@@ -556,9 +572,6 @@ def api_browse():
     return jsonify({"path": pick_file(kind)})
 
 
-_UPLOAD_DIR_LOCAL = _ROOT / "data" / "uploads"
-
-
 #: Path fragments that mean "this is inside a third-party sync root". Used only
 #: to TELL the user where their upload landed, never to choose the destination.
 _CLOUD_MARKERS = ("onedrive", "google drive", "my drive", "googledrive",
@@ -577,7 +590,7 @@ def _upload_dir() -> Path:
     Resolution order, mirroring _default_output_dir():
       1. ``<the user's explicitly chosen output_dir>/uploads``. A cloud
          destination is only ever used when the user chose it in Setup.
-      2. Local ``data/uploads/``.
+      2. ``<_default_output_dir()>/uploads``.
 
     Policy: the app never falls through to a OneDrive / Google Drive / iCloud
     root on its own. Uploads are footage of real people, and the product
@@ -589,7 +602,9 @@ def _upload_dir() -> Path:
     if persisted and Path(persisted).is_absolute():
         d = Path(persisted) / "uploads"
     else:
-        d = _UPLOAD_DIR_LOCAL
+        # Same default as every other route: the per-user folder, never the
+        # app bundle, which an installed build cannot write to.
+        d = Path(_default_output_dir()) / "uploads"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -718,7 +733,7 @@ def api_segments_clear():
     with _state_lock:
         cfg = _status.get("config", {})
 
-    output_dir = Path(cfg.get("output_dir", str(_ROOT / "outputs")))
+    output_dir = Path(cfg.get("output_dir") or _default_output_dir())
     db_path = output_dir / "metadata.db"
 
     if db_path.exists():
@@ -752,7 +767,7 @@ def api_segments_hide_one():
 
     with _state_lock:
         cfg = _status.get("config", {})
-    output_root = Path(cfg.get("output_dir", str(_ROOT / "outputs")))
+    output_root = Path(cfg.get("output_dir") or _default_output_dir())
     if not output_root.exists():
         return jsonify({"ok": True, "hidden": 0})
 

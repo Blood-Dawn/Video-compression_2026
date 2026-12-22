@@ -233,8 +233,9 @@ def main():
                         help="Dashboard Basic-Auth username (or set "
                              "SVCS_DASHBOARD_USER). Required for non-localhost binds.")
     parser.add_argument("--password", default=None,
-                        help="Dashboard Basic-Auth password (or set "
-                             "SVCS_DASHBOARD_PASSWORD).")
+                        help="Dashboard Basic-Auth password. Prefer the "
+                             "SVCS_DASHBOARD_PASSWORD environment variable: "
+                             "an argument is visible in the process list.")
     parser.add_argument("--http-on-network", action="store_true",
                         default=os.environ.get("SVCS_HTTP_ON_NETWORK", "").strip().lower()
                         in ("1", "true", "yes"),

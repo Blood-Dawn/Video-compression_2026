@@ -210,6 +210,12 @@ def _parse_word_filters(text: str, clauses: list, params: list, explain: dict) -
     return free_text
 
 
+# Every unknown word adds an ANDed clause, and SQLite refuses an expression
+# tree past a fixed depth, so long phrases are cut instead of failing.
+MAX_PHRASE_CHARS = 200
+MAX_FREE_TEXT_TOKENS = 20
+
+
 def parse(q: str) -> dict[str, Any]:
     """Parse a phrase into SQL filter clauses + bound params.
 
@@ -217,7 +223,7 @@ def parse(q: str) -> dict[str, Any]:
     ``explain`` echoes what was understood so the UI can show it and the
     user can correct a misread instead of silently getting wrong results.
     """
-    text = (q or "").strip().lower()
+    text = (q or "").strip().lower()[:MAX_PHRASE_CHARS]
     clauses: list[str] = []
     params: list[Any] = []
     explain: dict[str, Any] = {}
@@ -228,7 +234,7 @@ def parse(q: str) -> dict[str, Any]:
     text = _parse_dates(text, clauses, params, explain)
     text = _parse_camera(text, clauses, params, explain)
     text = _parse_counts(text, clauses, params, explain)
-    free_text = _parse_word_filters(text, clauses, params, explain)
+    free_text = _parse_word_filters(text, clauses, params, explain)[:MAX_FREE_TEXT_TOKENS]
 
     # Unknown words degrade to a broad LIKE, never an error (R5 acceptance).
     for token in free_text:

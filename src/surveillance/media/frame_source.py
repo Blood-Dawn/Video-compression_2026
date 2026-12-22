@@ -302,7 +302,7 @@ class FrameSource:
             probe = subprocess.run(
                 [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error", "-select_streams", "v:0",
                  "-show_entries", "stream=width,height,r_frame_rate,nb_frames",
-                 "-of", "json", str(path)],
+                 "-of", "json", str(Path(path).resolve())],
                 capture_output=True, text=True, timeout=30,
             )
             info = (json.loads(probe.stdout or "{}").get("streams") or [{}])[0]

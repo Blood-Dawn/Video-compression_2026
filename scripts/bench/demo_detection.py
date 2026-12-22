@@ -310,7 +310,7 @@ def print_coverage_report(results: list):
     print("=" * 70)
 
     for r in results:
-        print(f"\n  Scene   : {r.get('scene', Path(r.get('input', r.get('video', '?'))).name)}")
+        print(f"\n  Scene   : {r['scene']}")
         print(f"  Method  : {r['method']}")
         print(f"  Frames  : {r['analyzed_frames']} analyzed (of {r['total_frames']} total)")
         print(f"  Avg FG coverage : {r['avg_coverage_pct']:5.2f}%  -- only this % needs high-quality encoding")

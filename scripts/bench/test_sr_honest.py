@@ -240,7 +240,7 @@ def main():
         "ssim_gain": round(float(ssim_gain), 4),
         "sr_ms_per_crop": round(sr_ms_per_crop, 1),
         "bicubic_ms_per_crop": round(bicubic_ms_per_crop, 2),
-        "sr_speedup_factor": round(sr_ms_per_crop / max(bicubic_ms_per_crop, 0.001), 1),
+        "sr_slowdown_factor": round(sr_ms_per_crop / max(bicubic_ms_per_crop, 0.001), 1),
         "frame_results": frame_results,
     }
 
@@ -277,7 +277,7 @@ def main():
         "|---|---|",
         f"| SR ({SR_MODEL}) | {sr_ms_per_crop:.1f} ms |",
         f"| Bicubic | {bicubic_ms_per_crop:.2f} ms |",
-        f"| Overhead factor | {summary['sr_speedup_factor']}x slower |",
+        f"| Overhead factor | {summary['sr_slowdown_factor']}x slower |",
         "",
         "## Interpretation",
         "",
@@ -296,7 +296,7 @@ def main():
     else:
         md_lines.append(
             f"SR shows negligible or no PSNR improvement ({psnr_gain:+.2f} dB) "
-            f"over bicubic on this footage. Enhancement is {summary['sr_speedup_factor']}x "
+            f"over bicubic on this footage. Enhancement is {summary['sr_slowdown_factor']}x "
             f"slower than bicubic for no measurable benefit on this clip."
         )
 

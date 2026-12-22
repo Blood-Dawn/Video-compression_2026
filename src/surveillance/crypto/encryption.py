@@ -363,6 +363,8 @@ def _validate_key_args(password: str | None, key: bytes | None) -> None:
         raise ValueError("encrypt/decrypt requires either `password` or `key`.")
     if password is not None and key is not None:
         raise ValueError("Provide either `password` or `key`, not both.")
+    if password is not None and not password:
+        raise ValueError("`password` must not be empty.")
 
 
 def _validate_raw_key(key: bytes) -> bytes:

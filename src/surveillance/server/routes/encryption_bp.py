@@ -15,7 +15,7 @@ from surveillance.server.state import (_state_lock, _status)
 from surveillance.server.logging_setup import log
 from surveillance.server.security.auth import password_only
 from surveillance.server.security.path_safety import _safe_filename, allowed_media_roots
-from surveillance.server.services.cloud_detection import _detect_onedrive_root
+from surveillance.server.services.cloud_detection import _default_output_dir, _detect_onedrive_root
 from surveillance.server.services.db_helpers import _get_db_path
 from surveillance.storage.db import (get_connection, initialize_database)
 
@@ -80,8 +80,12 @@ def api_keygen():
 
     with _state_lock:
         cfg = _status.get("config", {})
-    out_dir = Path(cfg.get("output_dir", str(_ROOT / "outputs"))).resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = Path(cfg.get("output_dir") or _default_output_dir()).resolve()
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        log.error("Could not create the key folder %s: %s", out_dir, exc)
+        return jsonify({"error": "Could not create the output folder for the key"}), 500
     key_path = out_dir / safe_name
 
     backup = None
@@ -181,6 +185,8 @@ def _parse_crypto_request():
         return None, (jsonify({"error": "file_path is required"}), 400)
     if not password and not key_file:
         return None, (jsonify({"error": "Either password or key_file is required"}), 400)
+    if password and key_file:
+        return None, (jsonify({"error": "Provide either password or key_file, not both"}), 400)
     return (raw_path, password, key_file), None
 
 
@@ -292,6 +298,9 @@ def _run_decrypt(enc_path, password, raw_key, out_path):
         )
     except RuntimeError as e:
         return None, (jsonify({"error": str(e)}), 403)
+    except (ValueError, FileNotFoundError) as e:
+        # A truncated .enc header or both credentials: the caller's input.
+        return None, (jsonify({"error": str(e)}), 400)
     except Exception as e:  # noqa: BLE001
         return None, (jsonify({"error": f"Decryption failed: {e}"}), 500)
     return out, None
@@ -353,11 +362,11 @@ def _decrypted_response(enc_path, out):
     resp = Response(
         data if data is not None else _stream_file(out, size),
         mimetype="video/mp4",
-        headers={
-            "Content-Disposition": f'attachment; filename="{enc_path.stem}"',
-            "Content-Length": str(size),
-        },
+        headers={"Content-Length": str(size)},
     )
+    # set() with filename= emits the RFC 5987 form, so a CJK or quoted name
+    # does not crash the response.
+    resp.headers.set("Content-Disposition", "attachment", filename=enc_path.stem)
     if data is None:
         resp.call_on_close(lambda: _discard_decrypted(out))
     return resp

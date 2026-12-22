@@ -63,6 +63,7 @@ import org.svcs.mobile.ui.components.SvcsSectionLabel
 import org.svcs.mobile.ui.components.SvcsStat
 import org.svcs.mobile.ui.components.SvcsTag
 import org.svcs.mobile.ui.components.VideoThumbnail
+import org.svcs.mobile.ui.savedPercent
 import org.svcs.mobile.ui.theme.SvcsAmber
 import org.svcs.mobile.ui.theme.SvcsBorder
 import org.svcs.mobile.ui.theme.SvcsDisplay
@@ -281,7 +282,7 @@ private fun LibraryRow(
     onDelete: () -> Unit,
 ) {
     val known = record.originalSizeBytes > 0 && record.outputSizeBytes > 0
-    val savedPct = if (known) ((1.0 - record.outputSizeBytes.toDouble() / record.originalSizeBytes) * 100).toInt() else null
+    val savedPct = if (known) savedPercent(record.originalSizeBytes, record.outputSizeBytes) else null
 
     SvcsPanel(modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -23,6 +23,7 @@ import json
 import logging
 import re
 import os
+from types import SimpleNamespace
 from datetime import datetime
 from collections import Counter, deque
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -800,6 +801,576 @@ def _log_mode2_guards(clean_seconds, clean_frames, post_warmup_frames,
              lag_seconds, lag_frames)
 
 
+class _PipelineRun:
+    """One pipeline run: setup, the frame loop, segment handling and teardown.
+
+    ``o`` carries the run_pipeline arguments by name. The state that used to be
+    closure variables inside run_pipeline lives on the instance.
+    """
+
+    def __init__(self, o):
+        self.o = o
+        validate_mode(o.mode)
+        self.mode = o.mode
+        self.input_source = o.input_source
+        self.output_dir = o.output_dir
+        self.stop_event = o.stop_event
+        self._open_source()
+        self._setup_events()
+        self.subtractor = BackgroundSubtractor(method=o.bg_method)
+        self._build_encoder()
+        self._setup_enhancement()
+        self._init_state()
+
+    # -- setup ---------------------------------------------------------------
+
+    def _open_source(self) -> None:
+        o = self.o
+        # Sanitize camera_id to prevent path traversal in output filenames.
+        safe_camera_id = _sanitize_camera_id(o.camera_id)
+        if safe_camera_id != o.camera_id:
+            log.warning(f"camera_id sanitized: {o.camera_id!r} -> {safe_camera_id!r}")
+        self.camera_id = safe_camera_id
+
+        Path(o.output_dir).mkdir(parents=True, exist_ok=True)
+
+        # Use FrameSource to support both video files and CDnet image sequences.
+        self.src = FrameSource(str(o.input_source) if not isinstance(o.input_source, int)
+                               else o.input_source)
+
+        # If the source provides a temporal_roi (CDnet benchmark), use that as the
+        # warmup count so results are comparable to published CDnet scores.
+        # A fixed 120 frames eats a third of a short clip, so scale the default
+        # down to at most a tenth of the file (never below 15 frames). Long clips
+        # keep the full warm-up.
+        warmup_frames = o.warmup_frames
+        _clip_frames = int(getattr(self.src, "total_frames", 0) or 0)
+        if _clip_frames > 0 and warmup_frames > 0:
+            warmup_frames = min(warmup_frames, max(15, _clip_frames // 10))
+        self.effective_warmup = self.src.get_warmup_frames(fallback=warmup_frames)
+
+        self.fps = self.src.fps
+        self.frame_w = self.src.width
+        self.frame_h = self.src.height
+        # 0 for live streams. Used for percent-done logging and the bitrate cap.
+        self.total_frames = int(getattr(self.src, "total_frames", 0) or 0)
+        self.frames_per_segment = max(1, int(self.fps * o.segment_seconds))
+        self.mode2_clean_frames = max(1, int(round(self.fps * o.mode2_clean_seconds)))
+        self.mode2_background_lag_frames = max(
+            0, int(round(self.fps * o.mode2_background_lag_seconds)))
+        self.mode2_post_warmup_guard_frames = max(1, int(round(self.fps * 1.0)))
+
+        # The encoder writes to the same file, so segments and metadata share one DB.
+        self.db_path = str(Path(o.output_dir) / "metadata.db")
+
+        log.info(f"Source: {scrub_url_credentials(o.input_source)} | "
+                 f"{self.frame_w}x{self.frame_h} @ {self.fps:.1f}fps")
+
+    def _setup_events(self) -> None:
+        o = self.o
+        # R5 TASKS 5.6/5.7: zone masks + behavior events.
+        (self._zone_cfg, self._event_engine, self._zone_filter,
+         self._append_events) = _load_zone_event_setup(self.camera_id)
+
+        # Week 3 TASK 3.7: throttled "last seen" still for the zone editor's
+        # background image. Best effort like the event engine above; a camera
+        # id that fails validation just means no cached still, never a crash.
+        from surveillance.media.camera_frame_cache import ThrottledFrameWriter as _FrameCacheWriter
+        self._frame_cache = _FrameCacheWriter(self.camera_id)
+        log.info(f"Segment length: {o.segment_seconds}s ({self.frames_per_segment} frames)")
+        log.info(f"Mode: {self.mode}")
+        warmup_secs = _frames_to_seconds(self.effective_warmup, self.fps)
+        log.info(f"Warmup: {self.effective_warmup} frames (~{warmup_secs:.1f}s)")
+        if self.total_frames > 0:
+            log.info("Source length: %d frames (~%.1fs)", self.total_frames,
+                     (self.total_frames / self.fps) if self.fps > 0 else 0.0)
+        if o.verbose:
+            log.info("Verbose logging ON: per-frame progress and per-segment detail.")
+        if self.mode == "mode2":
+            _log_mode2_guards(o.mode2_clean_seconds, self.mode2_clean_frames,
+                              self.mode2_post_warmup_guard_frames,
+                              o.mode2_background_lag_seconds, self.mode2_background_lag_frames)
+
+    def _build_encoder(self) -> None:
+        o = self.o
+        mode = self.mode
+        # Mode 2/3 do extra per-frame compositing work; ultrafast encoding keeps
+        # overall CPU load manageable. Mode 0/1 can afford slightly better compression.
+        encode_preset = "ultrafast" if mode in ("mode2", "mode3") else "veryfast"
+
+        # CRF resolution. Modes get progressively more aggressive foreground CRF
+        # from mode 0 -> mode 3, so each mode compresses harder than the last:
+        #   mode 0 / mode 1: CRF 18 (highest quality baseline / dual-CRF foreground)
+        #   mode 2:          CRF 23 (compression-oriented event recording)
+        #   mode 3:          CRF 38 (object-only; blacked-out background takes
+        #                            near-zero bits, so the ROI pixels get
+        #                            compressed hardest)
+        # User-supplied `crf` overrides the mode default.
+        # Author: Bloodawn (KheivenD), 2026-05-31 (M0 TASK 0.3 - mode2 was wrongly
+        # left at CRF 18; restored progressive mode0<mode1<mode2<mode3 compression).
+        resolved_crf = _resolve_foreground_crf(mode, o.crf)
+
+        # Codec resolution (TASK 1.6, codec gate RESOLVED 2026-06-01). When the
+        # caller passes no explicit codec (codec is None / "auto"), pick the
+        # per-mode default: mode0/mode1 -> H.264 (libx264), mode2/mode3 -> AV1
+        # (libsvtav1). An explicit codec always wins. ROIEncoder still auto-falls
+        # back to FALLBACK_CODEC if the running FFmpeg lacks the chosen encoder.
+        # Author: Bloodawn (KheivenD), 2026-06-02 (per-mode codec).
+        codec = _resolve_codec(mode, o.codec)
+
+        # VMAF-targeted rate control (R5 TASK 5.1). Opt-in: when target_vmaf is
+        # set and the source is a FILE, sample-encode a few short segments to
+        # find the largest CRF (smallest file) that still clears the perceptual
+        # target. The search never raises and never hangs: any failure (no
+        # libvmaf, live source, no convergence) keeps resolved_crf and logs the
+        # reason. Design: docs/RESEARCH-VMAF-TARGET.md.
+        resolved_crf = _apply_vmaf_target(o.input_source, codec, resolved_crf,
+                                          o.target_vmaf, encode_preset)
+
+        # Background CRF (dual-CRF background stream). None keeps the encoder's own
+        # default; a preset (M3 TASK 3.1) or explicit caller can raise it for more
+        # background compression. Author: Bloodawn (KheivenD), 2026-06-03.
+        bg_crf = _resolve_background_crf(o.background_crf)
+
+        # Auto safety cap: on hard or noisy footage, or with the ultrafast preset
+        # of modes 2 and 3, CRF encoding can land above the source's own bitrate
+        # and produce a "compressed" file bigger than the original. Without an
+        # explicit --max-bitrate-kbps, cap at the source file's average bitrate.
+        # Skipped for mode0 (its Archive preset is "quality over size"), for live
+        # sources (no file to measure), and when the caller gave a cap (theirs
+        # wins, even above the source rate).
+        max_bitrate_kbps = _resolve_max_bitrate_kbps(
+            mode, o.max_bitrate_kbps, o.input_source, self.total_frames, self.fps)
+
+        denoise = _resolve_denoise(o.denoise, mode, o.input_source)
+
+        self.encoder = ROIEncoder(
+            output_dir=o.output_dir,
+            db_path=self.db_path,
+            preset=encode_preset,
+            codec=codec,
+            foreground_crf=resolved_crf,
+            background_crf=bg_crf,
+            # R4 Phase 2 (docs/RESEARCH-COMPRESSION.md): long-GOP default on,
+            # optional capped-CRF / denoise / encoder-level ROI. The GUI and CLI
+            # pass these through; defaults leave behaviour unchanged except the
+            # (safe, seekable) 20s keyframe interval.
+            max_bitrate_kbps=int(max_bitrate_kbps or 0),
+            denoise=denoise or "",
+            roi_qp=bool(o.roi_qp),
+            gop_seconds=int(o.gop_seconds if o.gop_seconds is not None else 20),
+        )
+        encoder = self.encoder
+        # getattr fallbacks keep this diagnostic line working against lightweight
+        # encoder doubles in the tests; the real ROIEncoder always has these.
+        log.info("Encoder: codec=%s (resolved %s), fg_crf=%d, bg_crf=%d, gop=%ss, "
+                 "cap=%skbps, denoise=%s, roi_qp=%s (mode=%s)",
+                 codec, getattr(encoder, "codec", codec), resolved_crf, bg_crf,
+                 getattr(encoder, "gop_seconds", "?"),
+                 getattr(encoder, "max_bitrate_kbps", 0) or "off",
+                 getattr(encoder, "denoise", "") or "off",
+                 getattr(encoder, "roi_qp", False), mode)
+        initialize_database(self.db_path)
+        # One overlay switch for every entry point: boxes with class names, the
+        # mode name and the time, or a clean picture when overlays is False.
+        try:
+            encoder.draw_roi_boxes = bool(o.overlays)
+        except AttributeError:  # pragma: no cover - minimal test doubles
+            pass
+
+    def _setup_enhancement(self) -> None:
+        o = self.o
+        self.obj_filter = _build_object_filter(
+            o.object_filter, o.filter_confidence, o.use_pose_classification,
+            o.pose_confidence)
+
+        self.enhancer: Enhancer | None = None
+        self.enh = None
+        if o.enhance or o.upscale_output:
+            self.enhancer = _build_enhancer(
+                o.enhance_scale, o.enhance_device, o.enhance_model, o.enhance_every_n,
+                o.enhance_max_roi_px, o.upscale_output)
+            # One worker thread. Enhancement is a serial CPU task so more workers
+            # would fight over cores and slow everything down further.
+            if o.enhance:
+                self.enh = _AsyncEnhancer(self.enhancer, o.enhance_every_n,
+                                          o.enhance_max_roi_px)
+
+        if o.encrypt:
+            _log_encryption_notice(o.encrypt_password, o.encrypt_key_file)
+
+        self.demo_writer: DemoMetadataWriter | None = None
+        if o.demo:
+            demo_jsonl = Path(o.output_dir) / f"{self.camera_id}_{self.mode}_demo_frames.jsonl"
+            self.demo_writer = DemoMetadataWriter(demo_jsonl)
+            log.info(f"Demo metadata enabled: {demo_jsonl}")
+
+    def _init_state(self) -> None:
+        # FFmpeg is opened at segment start and frames are piped one by one as
+        # they are read, so encoding and decoding overlap and nothing is buffered.
+        self.plate = _Mode2Plate(self.fps, self.mode2_clean_frames,
+                                 self.mode2_background_lag_frames,
+                                 self.mode2_post_warmup_guard_frames)
+        self.post_warmup_frame_count = 0
+        self.source_frame_index = -1
+        self.frames_in_segment = 0          # frames written to current open pipe
+        self.target_frames_this_segment = 0
+        self.segment_index = 0
+        self.segment_open = False           # whether an FFmpeg pipe is open
+        self.current_bg_frame = None        # background used for the current mode2 segment
+        self.mode_label = _MODE_LABELS.get(self.mode, "") if self.o.overlays else ""
+        self._is_live_source = not (isinstance(self.input_source, str)
+                                    and os.path.isfile(self.input_source))
+        self.object_only = (self.mode == "mode3")
+        self.stats = _SegmentStats()
+
+    # -- segments ------------------------------------------------------------
+
+    def _open_new_segment(self, first_frame, first_regions, start_frame_index: int = 0):
+        """Open FFmpeg pipe for a new segment.  Returns the background frame used."""
+        o = self.o
+        mode = self.mode
+        self.stats.reset()
+
+        # Mode 0 keeps one predictable CRF for the whole segment instead of
+        # switching to the heavier background CRF because the opening frame
+        # happened to have no detections. Modes 1-3 only open a segment on a
+        # frame that already has detections.
+        has_targets = True if mode == "mode0" else len(first_regions) > 0
+
+        # Use real YOLO labels if available, otherwise fall back to unknown
+        obj_filter = self.obj_filter
+        if obj_filter is not None and hasattr(obj_filter, "last_detected_classes"):
+            obj_type = obj_filter.classify_detected_objects()
+            for labels in obj_filter.last_detected_classes.values():
+                self.stats.note_classes(labels, 0.0)
+        else:
+            obj_type = "unknown"
+
+        bg = None
+        if mode == "mode2":
+            # The written frames may be upscaled; the background must match
+            # them whichever source it came from.
+            bg = _segment_background(
+                self.plate.last_clean, self.plate.accum, first_frame,
+                self.enhancer if o.upscale_output else None)
+        # Pass source path so the encoder can mux audio back in after encoding.
+        # Only file sources have audio, and only modes that keep every frame
+        # can line it up: mode1 and mode3 drop frames, so their audio would
+        # drift. The audio starts where this segment's first frame sits in
+        # the source.
+        src_path = str(self.input_source) if isinstance(self.input_source, str) else None
+        self.encoder.begin_segment(
+            frame_shape=first_frame.shape,
+            fps=self.fps,
+            camera_id=self.camera_id,
+            has_targets=has_targets,
+            object_type=obj_type,
+            source_path=src_path,
+            mux_audio=mode in ("mode0", "mode2"),
+            audio_start_s=_frames_to_seconds(start_frame_index, self.fps),
+            encrypt=o.encrypt,
+            encrypt_password=o.encrypt_password,
+            encrypt_key_file=o.encrypt_key_file,
+        )
+        return bg
+
+    def _close_segment(self, discard: bool = False) -> None:
+        """Close the current open pipe and save the segment.
+
+        Args:
+            discard: If True, kill FFmpeg immediately without waiting for the
+                     output file to flush. Used when a stop is requested so the
+                     thread can exit without waiting up to 30s for a full segment.
+        """
+        encoder = self.encoder
+        if discard:
+            encoder.abort_segment()
+            log.info("Segment %d aborted by stop request.", self.segment_index + 1)
+            self._segment_done()
+            return
+
+        # Use the source's frame_w/frame_h, not the last-read frame: that frame
+        # is None when the segment closes because the source hit EOF.
+        meta = self.stats.summary(self.target_frames_this_segment, self.frame_w, self.frame_h)
+        out = encoder.finish_segment(**meta)
+        log.info("Saved segment %d: %s [type=%s color=%s scene=%s %s]",
+                 self.segment_index + 1, out["file_path"],
+                 getattr(encoder, "_stream_object_type", "?"),
+                 meta["dominant_color"] or "?", meta["scene_type"], meta["time_of_day"])
+        if out.get("sharpness_label"):
+            log.info("Target ROI sharpness: %s (score=%.1f)",
+                     out["sharpness_label"], out["avg_sharpness"])
+        self._log_segment_detail(out, meta)
+        self._segment_done()
+
+    def _log_segment_detail(self, out, meta) -> None:
+        # Logged at Normal verbosity too: detections, size, ratio vs raw, progress.
+        try:
+            seg_bytes = Path(out["file_path"]).stat().st_size
+        except OSError:
+            seg_bytes = 0
+        raw_bytes = (max(1, self.frames_in_segment) * max(1, self.frame_w)
+                     * max(1, self.frame_h) * 3)
+        ratio = (raw_bytes / seg_bytes) if seg_bytes else 0.0
+        pct = ((" | %.0f%% of source" % (100.0 * self.source_frame_index / self.total_frames))
+               if self.total_frames > 0 else "")
+        log.info("  segment %d detail: %d people, %d vehicles | %d frames | "
+                 "%.1f KB (~%.1fx vs raw)%s",
+                 self.segment_index + 1, meta["person_count"], meta["vehicle_count"],
+                 self.frames_in_segment, seg_bytes / 1024.0, ratio, pct)
+
+    def _segment_done(self) -> None:
+        self.frames_in_segment = 0
+        self.target_frames_this_segment = 0
+        self.segment_index += 1
+
+    # -- the frame loop ------------------------------------------------------
+
+    def run(self) -> None:
+        log.info("Pipeline running (streaming encoder, no frame buffer). Press Ctrl+C to stop.")
+        try:
+            while self._next_frame():
+                pass
+        except KeyboardInterrupt:
+            log.info("Interrupted by user.")
+        finally:
+            self._teardown()
+
+    def _next_frame(self) -> bool:
+        """Read and handle one frame. False ends the run."""
+        if _stop_requested(self.stop_event):
+            log.info("Stop event received. Ending pipeline loop.")
+            return False
+
+        ret, frame = self.src.read()
+        if not ret:
+            log.info("End of source. Closing final segment.")
+            return False
+
+        self.source_frame_index += 1
+        try:
+            self._frame_cache.maybe_save(frame)
+        except Exception as _cexc:  # noqa: BLE001 - a thumbnail must never stall a run
+            log.debug("Frame cache write skipped: %s", _cexc)
+        return self._handle_frame(frame)
+
+    def _detect(self, frame):
+        """Background-subtract, classify and zone-filter one frame; run behaviour events.
+
+        Returns (regions, region_labels)."""
+        mode = self.mode
+        mask = self.subtractor.apply(frame)
+        if mode == "mode2" and self.source_frame_index % 2 == 0:
+            self.plate.learn(frame, mask)
+        raw_regions = self.subtractor.get_foreground_regions(mask)
+
+        regions, region_labels = _classify_regions(
+            self.obj_filter, frame, raw_regions,
+            self.stats if self.segment_open else None,
+            self.frames_in_segment / max(self.fps, 1.0))
+
+        # R5 TASK 5.6: exclude-zone mask. A region dropped here never
+        # becomes foreground at all - no event, no ROI bits - which is
+        # the double win the spec names (fewer false alerts AND smaller
+        # files, e.g. mask the road and the tree line, watch the door).
+        if self._zone_cfg and self._zone_cfg["exclude"]:
+            regions = self._zone_filter(regions, self._zone_cfg["exclude"],
+                                        self.frame_w, self.frame_h)
+
+        # R5 TASK 5.7: behavior events on tracked objects (line-crossing,
+        # loitering, direction), recorded to <output_dir>/events.jsonl.
+        if self._event_engine is not None and not _step_events(
+                self._event_engine, self._append_events, regions, self.frame_w,
+                self.frame_h, self.source_frame_index / max(self.fps, 1.0),
+                self.output_dir, self.camera_id):
+            self._event_engine = None
+        return regions, region_labels
+
+    def _in_warmup(self) -> bool:
+        """True when this frame is warmup the other modes must skip (mode0 keeps it)."""
+        if self.source_frame_index >= self.effective_warmup:
+            return False
+        if self.source_frame_index + 1 == self.effective_warmup:
+            log.info("Warmup complete after %d frames. Encoding started.",
+                     self.effective_warmup)
+        # Mode 0 promises every frame, and it needs no detections to
+        # keep one, so warmup frames are written without boxes while
+        # the subtractor learns. The other modes need a trained
+        # subtractor to choose frames, so they still skip warmup.
+        return self.mode != "mode0"
+
+    def _handle_frame(self, frame) -> bool:
+        o = self.o
+        mode = self.mode
+        regions, region_labels = self._detect(frame)
+
+        # Per-frame metadata accumulation
+        if self.segment_open:
+            self.stats.observe_frame(frame, regions)
+
+        if self._in_warmup():
+            return True
+        if self.source_frame_index < self.effective_warmup:
+            regions = []
+
+        self.post_warmup_frame_count += 1
+
+        # Verbose: progress every 100 frames to the SSE log and console.
+        if o.verbose and self.post_warmup_frame_count % 100 == 0:
+            _log_progress(self.source_frame_index, self.total_frames, self.segment_index)
+
+        # Optional: enhance foreground ROIs before encoding.
+        #
+        # Strategy: run enhancement in a background thread every N frames.
+        # On non-enhance frames, reuse the last enhanced result so the
+        # encode still sees sharpened output without waiting for SR every frame.
+        #
+        # Within each enhance frame, only process ROIs that are:
+        #  - small enough (w and h both <= enhance_max_roi_px); huge boxes
+        #    cost proportional to area and add little over bicubic at that scale
+        #  - large enough (>= 16px each dimension); tiny chips gain nothing
+        #
+        # The async pattern: submit this frame to the executor, then
+        # immediately use the *previous* completed result for encoding.
+        # This hides the SR latency behind decoding the next frames.
+        if self.enh is not None and regions:
+            frame = self.enh.step(frame, regions)
+
+        mode_decision = get_mode_decision(mode, regions)
+
+        # Track clean-background streak for mode2 keyframe refresh.
+        #
+        # A frame is only eligible if it has no target. That means the
+        # clean background comes from actual empty gaps between events,
+        # including frames where optional YOLO filtering rejected every
+        # detection. Never learn a clean keyframe during warmup or during
+        # the first second after warmup; that window is where the detector
+        # is most likely to briefly miss an object already on screen.
+        #
+        # The actual keyframe is chosen when the skip ends, not while the
+        # skip is still happening. This lets us pick a frame from before
+        # the detected object re-entered the scene, instead of the final
+        # skipped frame that may still contain a missed object.
+        if mode == "mode2":
+            self.current_bg_frame = self.plate.track(
+                frame, mode_decision.target_detected, self.post_warmup_frame_count,
+                self.segment_open, self.current_bg_frame, self.enhancer, o.upscale_output)
+
+        if mode_decision.target_detected:
+            self.target_frames_this_segment += 1
+
+        if o.show_preview:
+            vis = self.subtractor.draw_regions(frame, regions)
+            cv2.imshow("Pipeline Preview", vis)
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                return False
+
+        if not mode_decision.buffer_frame:
+            # Modes 1 and 3: a frame with no activity is not part of any segment
+            return True
+        return self._write_frame(frame, regions, region_labels)
+
+    def _write_frame(self, frame, regions, region_labels) -> bool:
+        """Encode one kept frame, opening and closing segments as needed."""
+        o = self.o
+        # Full-frame output upscale - increases the output video resolution.
+        # Runs synchronously (bicubic is ~microseconds; Real-ESRGAN if installed).
+        # Bounding box coordinates are scaled to match the upscaled frame.
+        if self.enhancer is not None and o.upscale_output:
+            frame = self.enhancer.upscale_frame(frame)
+
+        # Open a new FFmpeg pipe when we start a fresh segment
+        if not self.segment_open:
+            self.current_bg_frame = self._open_new_segment(
+                frame, regions, self.source_frame_index)
+            self.segment_open = True
+
+        # Check stop before writing (avoids writing a frame when we're about to abort)
+        if _stop_requested(self.stop_event):
+            log.info("Stop event received mid-segment. Ending pipeline loop.")
+            return False
+
+        boxes = [r.to_tuple() for r in regions]
+        box_labels = [region_labels.get(id(r), "") for r in regions] if o.overlays else None
+        time_text = _overlay_time_text(o.overlays, self._is_live_source,
+                                       self.source_frame_index, self.fps)
+        if o.upscale_output and o.enhance_scale > 1 and boxes:
+            s = o.enhance_scale
+            boxes = [(x * s, y * s, w * s, h * s) for x, y, w, h in boxes]
+        self.encoder.write_frame(
+            frame=frame,
+            boxes=boxes,
+            background_frame=self.current_bg_frame,
+            object_only=self.object_only,
+            mode_label=self.mode_label,
+            measure_sharpness=(len(boxes) > 0),
+            labels=box_labels,
+            time_text=time_text,
+            # No 8x background blur: mode 0 must leave the picture visually
+            # unchanged (product direction 2026-10-01), and modes 2 and 3
+            # already trade background detail for size by compositing.
+            compress_background=False,
+        )
+        self.frames_in_segment += 1
+
+        if self.demo_writer is not None:
+            self.demo_writer.write_record(
+                source_frame_index=self.source_frame_index,
+                source_time_seconds=(self.source_frame_index / self.fps) if self.fps > 0 else 0.0,
+                mode=self.mode,
+                segment_index=self.segment_index,
+                frame_index_within_segment=self.frames_in_segment - 1,
+                regions=regions,
+            )
+
+        # Close and save when segment is full
+        if self.frames_in_segment >= self.frames_per_segment:
+            log.info("Segment %d full (%d frames, %d target frames)",
+                     self.segment_index + 1, self.frames_in_segment,
+                     self.target_frames_this_segment)
+            self._close_segment()
+            self.segment_open = False
+            self.current_bg_frame = None
+        return True
+
+    # -- teardown ------------------------------------------------------------
+
+    def _teardown(self) -> None:
+        stopping = _stop_requested(self.stop_event)
+        # Close any open pipe for the final partial segment
+        if self.segment_open and self.frames_in_segment > 0:
+            if stopping and not self._is_live_source:
+                # User hit STOP on a file. Kill FFmpeg immediately, no flush wait.
+                log.info("Stop requested: aborting open segment (%d frames).",
+                         self.frames_in_segment)
+                self._close_segment(discard=True)
+            else:
+                log.info("Flushing final partial segment (%d frames).", self.frames_in_segment)
+                try:
+                    self._close_segment()
+                except Exception as _fexc:  # noqa: BLE001 - a bad last clip must not hide why the run ended
+                    log.error("Could not save the final segment: %s", _fexc)
+        elif self.segment_open:
+            # Pipe open but no frames written. Discard cleanly.
+            self.encoder.abort_segment()
+
+        self.src.release()
+        if self.obj_filter is not None:
+            self.obj_filter.reset_suppression()
+        if self.o.show_preview:
+            cv2.destroyAllWindows()
+
+        # Shut down the enhancement thread pool. Cancel any pending work.
+        if self.enh is not None:
+            self.enh.shutdown()
+
+        log.info("Storage report: " + str(self.encoder.get_storage_report()))
+
+        if self.demo_writer is not None:
+            self.demo_writer.close()
+
+
 def run_pipeline(
     input_source,
     camera_id: str = "cam_00",
@@ -918,510 +1489,8 @@ def run_pipeline(
                                       background frame from this many seconds
                                       before the end of the skip. Default 1.5.
     """
-    validate_mode(mode)
-
-    # Sanitize camera_id to prevent path traversal in output filenames.
-    safe_camera_id = _sanitize_camera_id(camera_id)
-    if safe_camera_id != camera_id:
-        log.warning(f"camera_id sanitized: {camera_id!r} -> {safe_camera_id!r}")
-    camera_id = safe_camera_id
-
-    Path(output_dir).mkdir(parents=True, exist_ok=True)
-
-    # Use FrameSource to support both video files and CDnet image sequences.
-    src = FrameSource(str(input_source) if not isinstance(input_source, int) else input_source)
-
-    # If the source provides a temporal_roi (CDnet benchmark), use that as the
-    # warmup count so results are comparable to published CDnet scores.
-    # A fixed 120 frames eats a third of a short clip, so scale the default
-    # down to at most a tenth of the file (never below 15 frames). Long clips
-    # keep the full warm-up.
-    _clip_frames = int(getattr(src, "total_frames", 0) or 0)
-    if _clip_frames > 0 and warmup_frames > 0:
-        warmup_frames = min(warmup_frames, max(15, _clip_frames // 10))
-    effective_warmup = src.get_warmup_frames(fallback=warmup_frames)
-
-    fps = src.fps
-    frame_w = src.width
-    frame_h = src.height
-    # 0 for live streams. Used for percent-done logging and the bitrate cap.
-    total_frames = int(getattr(src, "total_frames", 0) or 0)
-    frames_per_segment = max(1, int(fps * segment_seconds))
-    mode2_clean_frames = max(1, int(round(fps * mode2_clean_seconds)))
-    mode2_background_lag_frames = max(0, int(round(fps * mode2_background_lag_seconds)))
-    mode2_post_warmup_guard_frames = max(1, int(round(fps * 1.0)))
-
-    # The encoder writes to the same file, so segments and metadata share one DB.
-    db_path = str(Path(output_dir) / "metadata.db")
-
-    log.info(f"Source: {scrub_url_credentials(input_source)} | {frame_w}x{frame_h} @ {fps:.1f}fps")
-
-    # ── R5 TASKS 5.6/5.7: zone masks + behavior events ───────────────────────
-    _zone_cfg, _event_engine, _zone_filter, _append_events = _load_zone_event_setup(camera_id)
-
-    # Week 3 TASK 3.7: throttled "last seen" still for the zone editor's
-    # background image. Best effort like the event engine above; a camera
-    # id that fails validation just means no cached still, never a crash.
-    from surveillance.media.camera_frame_cache import ThrottledFrameWriter as _FrameCacheWriter
-    _frame_cache = _FrameCacheWriter(camera_id)
-    log.info(f"Segment length: {segment_seconds}s ({frames_per_segment} frames)")
-    log.info(f"Mode: {mode}")
-    warmup_secs = _frames_to_seconds(effective_warmup, fps)
-    log.info(f"Warmup: {effective_warmup} frames (~{warmup_secs:.1f}s)")
-    if total_frames > 0:
-        log.info("Source length: %d frames (~%.1fs)", total_frames,
-                 (total_frames / fps) if fps > 0 else 0.0)
-    if verbose:
-        log.info("Verbose logging ON: per-frame progress and per-segment detail.")
-    if mode == "mode2":
-        _log_mode2_guards(mode2_clean_seconds, mode2_clean_frames,
-                          mode2_post_warmup_guard_frames,
-                          mode2_background_lag_seconds, mode2_background_lag_frames)
-
-    subtractor = BackgroundSubtractor(method=bg_method)
-    # Mode 2/3 do extra per-frame compositing work; ultrafast encoding keeps
-    # overall CPU load manageable. Mode 0/1 can afford slightly better compression.
-    encode_preset = "ultrafast" if mode in ("mode2", "mode3") else "veryfast"
-
-    # CRF resolution. Modes get progressively more aggressive foreground CRF
-    # from mode 0 -> mode 3, so each mode compresses harder than the last:
-    #   mode 0 / mode 1: CRF 18 (highest quality baseline / dual-CRF foreground)
-    #   mode 2:          CRF 23 (compression-oriented event recording)
-    #   mode 3:          CRF 38 (object-only; blacked-out background takes
-    #                            near-zero bits, so the ROI pixels get
-    #                            compressed hardest)
-    # User-supplied `crf` overrides the mode default.
-    # Author: Bloodawn (KheivenD), 2026-05-31 (M0 TASK 0.3 - mode2 was wrongly
-    # left at CRF 18; restored progressive mode0<mode1<mode2<mode3 compression).
-    resolved_crf = _resolve_foreground_crf(mode, crf)
-
-    # Codec resolution (TASK 1.6, codec gate RESOLVED 2026-06-01). When the
-    # caller passes no explicit codec (codec is None / "auto"), pick the
-    # per-mode default: mode0/mode1 -> H.264 (libx264), mode2/mode3 -> AV1
-    # (libsvtav1). An explicit codec always wins. ROIEncoder still auto-falls
-    # back to FALLBACK_CODEC if the running FFmpeg lacks the chosen encoder.
-    # Author: Bloodawn (KheivenD), 2026-06-02 (per-mode codec).
-    codec = _resolve_codec(mode, codec)
-
-    # ── VMAF-targeted rate control (R5 TASK 5.1) ─────────────────────────────
-    # Opt-in: when target_vmaf is set and the source is a FILE, sample-encode a
-    # few short segments to find the largest CRF (smallest file) that still
-    # clears the perceptual target, and use that instead of the fixed CRF. The
-    # search never raises and never hangs: any failure (no libvmaf, live source,
-    # no convergence) keeps resolved_crf and logs the reason.
-    # Design: docs/RESEARCH-VMAF-TARGET.md.
-    resolved_crf = _apply_vmaf_target(input_source, codec, resolved_crf,
-                                      target_vmaf, encode_preset)
-
-    # Background CRF (dual-CRF background stream). None keeps the encoder's own
-    # default; a preset (M3 TASK 3.1) or explicit caller can raise it for more
-    # background compression. Author: Bloodawn (KheivenD), 2026-06-03.
-    _bg_crf = _resolve_background_crf(background_crf)
-
-    # Auto safety cap: on hard or noisy footage, or with the ultrafast preset
-    # of modes 2 and 3, CRF encoding can land above the source's own bitrate
-    # and produce a "compressed" file bigger than the original. Without an
-    # explicit --max-bitrate-kbps, cap at the source file's average bitrate.
-    # Skipped for mode0 (its Archive preset is "quality over size"), for live
-    # sources (no file to measure), and when the caller gave a cap (theirs
-    # wins, even above the source rate).
-    max_bitrate_kbps = _resolve_max_bitrate_kbps(
-        mode, max_bitrate_kbps, input_source, total_frames, fps)
-
-    denoise = _resolve_denoise(denoise, mode, input_source)
-
-    encoder = ROIEncoder(
-        output_dir=output_dir,
-        db_path=db_path,
-        preset=encode_preset,
-        codec=codec,
-        foreground_crf=resolved_crf,
-        background_crf=_bg_crf,
-        # R4 Phase 2 (docs/RESEARCH-COMPRESSION.md): long-GOP default on,
-        # optional capped-CRF / denoise / encoder-level ROI. The GUI and CLI
-        # pass these through; defaults leave behaviour unchanged except the
-        # (safe, seekable) 20s keyframe interval.
-        max_bitrate_kbps=int(max_bitrate_kbps or 0),
-        denoise=denoise or "",
-        roi_qp=bool(roi_qp),
-        gop_seconds=int(gop_seconds if gop_seconds is not None else 20),
-    )
-    # getattr fallbacks keep this diagnostic line working against lightweight
-    # encoder doubles in the tests; the real ROIEncoder always has these.
-    log.info("Encoder: codec=%s (resolved %s), fg_crf=%d, bg_crf=%d, gop=%ss, "
-             "cap=%skbps, denoise=%s, roi_qp=%s (mode=%s)",
-             codec, getattr(encoder, "codec", codec), resolved_crf, _bg_crf,
-             getattr(encoder, "gop_seconds", "?"),
-             getattr(encoder, "max_bitrate_kbps", 0) or "off",
-             getattr(encoder, "denoise", "") or "off",
-             getattr(encoder, "roi_qp", False), mode)
-    initialize_database(db_path)
-
-    obj_filter = _build_object_filter(
-        object_filter, filter_confidence, use_pose_classification, pose_confidence)
-
-    enhancer: Enhancer | None = None
-    enh = None
-    if enhance or upscale_output:
-        enhancer = _build_enhancer(
-            enhance_scale, enhance_device, enhance_model, enhance_every_n,
-            enhance_max_roi_px, upscale_output)
-        # One worker thread. Enhancement is a serial CPU task so more workers
-        # would fight over cores and slow everything down further.
-        if enhance:
-            enh = _AsyncEnhancer(enhancer, enhance_every_n, enhance_max_roi_px)
-
-    if encrypt:
-        _log_encryption_notice(encrypt_password, encrypt_key_file)
-
-    demo_writer: DemoMetadataWriter | None = None
-    if demo:
-        demo_jsonl = Path(output_dir) / f"{camera_id}_{mode}_demo_frames.jsonl"
-        demo_writer = DemoMetadataWriter(demo_jsonl)
-        log.info(f"Demo metadata enabled: {demo_jsonl}")
-
-    # ── Streaming state ───────────────────────────────────────────────────────
-    # FFmpeg is opened at segment start and frames are piped one by one as they
-    # are read, so encoding and decoding overlap and nothing is buffered.
-    plate = _Mode2Plate(fps, mode2_clean_frames, mode2_background_lag_frames,
-                        mode2_post_warmup_guard_frames)
-    post_warmup_frame_count = 0
-    source_frame_index    = -1
-    frames_in_segment     = 0          # frames written to current open pipe
-    target_frames_this_segment = 0
-    segment_index         = 0
-    segment_start_background = None   # background keyframe for current mode2 segment
-    # One overlay switch for every entry point: boxes with class names, the
-    # mode name and the time, or a clean picture when overlays is False.
-    mode_label            = _MODE_LABELS.get(mode, "") if overlays else ""
-    try:
-        encoder.draw_roi_boxes = bool(overlays)
-    except AttributeError:  # pragma: no cover - minimal test doubles
-        pass
-    _is_live_source = not (isinstance(input_source, str) and os.path.isfile(input_source))
-    object_only           = (mode == "mode3")
-
-    stats = _SegmentStats()
-
-    def _open_new_segment(first_frame, first_regions, start_frame_index: int = 0):
-        """Open FFmpeg pipe for a new segment.  Returns the background frame used."""
-        nonlocal segment_start_background
-        stats.reset()
-
-        # Mode 0 keeps one predictable CRF for the whole segment instead of
-        # switching to the heavier background CRF because the opening frame
-        # happened to have no detections. Modes 1-3 only open a segment on a
-        # frame that already has detections.
-        has_targets = True if mode == "mode0" else len(first_regions) > 0
-
-        # Use real YOLO labels if available, otherwise fall back to unknown
-        if obj_filter is not None and hasattr(obj_filter, "last_detected_classes"):
-            obj_type = obj_filter.classify_detected_objects()
-            for labels in obj_filter.last_detected_classes.values():
-                stats.note_classes(labels, 0.0)
-        else:
-            obj_type = "unknown"
-
-        bg = None
-        if mode == "mode2":
-            # The written frames may be upscaled; the background must match
-            # them whichever source it came from.
-            segment_start_background = _segment_background(
-                plate.last_clean, plate.accum, first_frame,
-                enhancer if upscale_output else None)
-            bg = segment_start_background
-        # Pass source path so the encoder can mux audio back in after encoding.
-        # Only file sources have audio, and only modes that keep every frame
-        # can line it up: mode1 and mode3 drop frames, so their audio would
-        # drift. The audio starts where this segment's first frame sits in
-        # the source.
-        src_path = str(input_source) if isinstance(input_source, str) else None
-        mux_audio = mode in ("mode0", "mode2")
-        audio_start_s = _frames_to_seconds(start_frame_index, fps)
-        encoder.begin_segment(
-            frame_shape=first_frame.shape,
-            fps=fps,
-            camera_id=camera_id,
-            has_targets=has_targets,
-            object_type=obj_type,
-            source_path=src_path,
-            mux_audio=mux_audio,
-            audio_start_s=audio_start_s,
-            encrypt=encrypt,
-            encrypt_password=encrypt_password,
-            encrypt_key_file=encrypt_key_file,
-        )
-        return bg
-
-    def _close_segment(discard: bool = False):
-        """Close the current open pipe and save the segment.
-
-        Args:
-            discard: If True, kill FFmpeg immediately without waiting for the
-                     output file to flush. Used when a stop is requested so the
-                     thread can exit without waiting up to 30s for a full segment.
-        """
-        nonlocal frames_in_segment, target_frames_this_segment, segment_index
-
-        if discard:
-            encoder.abort_segment()
-            log.info("Segment %d aborted by stop request.", segment_index + 1)
-            frames_in_segment = 0
-            target_frames_this_segment = 0
-            segment_index += 1
-            return
-
-        # Use the source's frame_w/frame_h, not the last-read frame: that frame
-        # is None when the segment closes because the source hit EOF.
-        meta = stats.summary(target_frames_this_segment, frame_w, frame_h)
-        _dom_color, _scene, _tod = meta["dominant_color"], meta["scene_type"], meta["time_of_day"]
-        _vcount, _pcount = meta["vehicle_count"], meta["person_count"]
-
-        out = encoder.finish_segment(**meta)
-        log.info("Saved segment %d: %s [type=%s color=%s scene=%s %s]",
-                 segment_index + 1, out["file_path"],
-                 getattr(encoder, "_stream_object_type", "?"),
-                 _dom_color or "?", _scene, _tod)
-        if out.get("sharpness_label"):
-            log.info("Target ROI sharpness: %s (score=%.1f)",
-                     out["sharpness_label"], out["avg_sharpness"])
-        # Logged at Normal verbosity too: detections, size, ratio vs raw, progress.
-        try:
-            _seg_bytes = Path(out["file_path"]).stat().st_size
-        except OSError:
-            _seg_bytes = 0
-        _raw_bytes = max(1, frames_in_segment) * max(1, frame_w) * max(1, frame_h) * 3
-        _ratio = (_raw_bytes / _seg_bytes) if _seg_bytes else 0.0
-        _pct = ((" | %.0f%% of source" % (100.0 * source_frame_index / total_frames))
-                if total_frames > 0 else "")
-        log.info("  segment %d detail: %d people, %d vehicles | %d frames | "
-                 "%.1f KB (~%.1fx vs raw)%s",
-                 segment_index + 1, _pcount, _vcount, frames_in_segment,
-                 _seg_bytes / 1024.0, _ratio, _pct)
-        frames_in_segment = 0
-        target_frames_this_segment = 0
-        segment_index += 1
-
-    # Track whether we have an open pipe
-    segment_open      = False
-    current_bg_frame  = None   # background used for the current mode2 segment
-
-    log.info("Pipeline running (streaming encoder, no frame buffer). Press Ctrl+C to stop.")
-
-    try:
-        while True:
-            if _stop_requested(stop_event):
-                log.info("Stop event received. Ending pipeline loop.")
-                break
-
-            ret, frame = src.read()
-            if not ret:
-                log.info("End of source. Closing final segment.")
-                break
-
-            source_frame_index += 1
-
-            try:
-                _frame_cache.maybe_save(frame)
-            except Exception as _cexc:  # noqa: BLE001 - a thumbnail must never stall a run
-                log.debug("Frame cache write skipped: %s", _cexc)
-
-            mask             = subtractor.apply(frame)
-            if mode == "mode2" and source_frame_index % 2 == 0:
-                plate.learn(frame, mask)
-            raw_regions      = subtractor.get_foreground_regions(mask)
-
-            regions, _region_labels = _classify_regions(
-                obj_filter, frame, raw_regions, stats if segment_open else None,
-                frames_in_segment / max(fps, 1.0))
-
-            # R5 TASK 5.6: exclude-zone mask. A region dropped here never
-            # becomes foreground at all - no event, no ROI bits - which is
-            # the double win the spec names (fewer false alerts AND smaller
-            # files, e.g. mask the road and the tree line, watch the door).
-            if _zone_cfg and _zone_cfg["exclude"]:
-                regions = _zone_filter(regions, _zone_cfg["exclude"],
-                                       frame_w, frame_h)
-
-            # R5 TASK 5.7: behavior events on tracked objects (line-crossing,
-            # loitering, direction), recorded to <output_dir>/events.jsonl.
-            if _event_engine is not None and not _step_events(
-                    _event_engine, _append_events, regions, frame_w, frame_h,
-                    source_frame_index / max(fps, 1.0), output_dir, camera_id):
-                _event_engine = None
-
-            has_regions = len(regions) > 0
-
-            # ── Per-frame metadata accumulation ──────────────────────────────
-            if segment_open:
-                stats.observe_frame(frame, regions)
-
-            # --- WARMUP GATE ---
-            if source_frame_index < effective_warmup:
-                if source_frame_index + 1 == effective_warmup:
-                    log.info(
-                        "Warmup complete after %d frames. Encoding started.",
-                        effective_warmup,
-                    )
-                # Mode 0 promises every frame, and it needs no detections to
-                # keep one, so warmup frames are written without boxes while
-                # the subtractor learns. The other modes need a trained
-                # subtractor to choose frames, so they still skip warmup.
-                if mode != "mode0":
-                    continue
-                regions = []
-                has_regions = False
-            # --- END WARMUP GATE ---
-
-            post_warmup_frame_count += 1
-
-            # Verbose: progress every 100 frames to the SSE log and console.
-            if verbose and post_warmup_frame_count % 100 == 0:
-                _log_progress(source_frame_index, total_frames, segment_index)
-
-            # Optional: enhance foreground ROIs before encoding.
-            #
-            # Strategy: run enhancement in a background thread every N frames.
-            # On non-enhance frames, reuse the last enhanced result so the
-            # encode still sees sharpened output without waiting for SR every frame.
-            #
-            # Within each enhance frame, only process ROIs that are:
-            #  - small enough (w and h both ≤ enhance_max_roi_px); huge boxes
-            #    cost proportional to area and add little over bicubic at that scale
-            #  - large enough (≥ 16px each dimension); tiny chips gain nothing
-            #
-            # The async pattern: submit this frame to the executor, then
-            # immediately use the *previous* completed result for encoding.
-            # This hides the SR latency behind decoding the next frames.
-            if enh is not None and regions:
-                frame = enh.step(frame, regions)
-
-            mode_decision = get_mode_decision(mode, regions)
-
-            # Track clean-background streak for mode2 keyframe refresh.
-            #
-            # A frame is only eligible if it has no target. That means the
-            # clean background comes from actual empty gaps between events,
-            # including frames where optional YOLO filtering rejected every
-            # detection. Never learn a clean keyframe during warmup or during
-            # the first second after warmup; that window is where the detector
-            # is most likely to briefly miss an object already on screen.
-            #
-            # The actual keyframe is chosen when the skip ends, not while the
-            # skip is still happening. This lets us pick a frame from before
-            # the detected object re-entered the scene, instead of the final
-            # skipped frame that may still contain a missed object.
-            if mode == "mode2":
-                current_bg_frame = plate.track(
-                    frame, mode_decision.target_detected, post_warmup_frame_count,
-                    segment_open, current_bg_frame, enhancer, upscale_output)
-
-            if mode_decision.target_detected:
-                target_frames_this_segment += 1
-
-            if show_preview:
-                vis = subtractor.draw_regions(frame, regions)
-                cv2.imshow("Pipeline Preview", vis)
-                if cv2.waitKey(1) & 0xFF == ord("q"):
-                    break
-
-            if not mode_decision.buffer_frame:
-                # Modes 1 and 3: a frame with no activity is not part of any segment
-                continue
-
-            # Full-frame output upscale - increases the output video resolution.
-            # Runs synchronously (bicubic is ~microseconds; Real-ESRGAN if installed).
-            # Bounding box coordinates are scaled to match the upscaled frame.
-            if enhancer is not None and upscale_output:
-                frame = enhancer.upscale_frame(frame)
-
-            # Open a new FFmpeg pipe when we start a fresh segment
-            if not segment_open:
-                current_bg_frame = _open_new_segment(frame, regions, source_frame_index)
-                segment_open = True
-
-            # Check stop before writing (avoids writing a frame when we're about to abort)
-            if _stop_requested(stop_event):
-                log.info("Stop event received mid-segment. Ending pipeline loop.")
-                break
-
-            boxes = [r.to_tuple() for r in regions]
-            box_labels = [_region_labels.get(id(r), "") for r in regions] if overlays else None
-            time_text = _overlay_time_text(overlays, _is_live_source, source_frame_index, fps)
-            if upscale_output and enhance_scale > 1 and boxes:
-                s = enhance_scale
-                boxes = [(x * s, y * s, w * s, h * s) for x, y, w, h in boxes]
-            encoder.write_frame(
-                frame=frame,
-                boxes=boxes,
-                background_frame=current_bg_frame,
-                object_only=object_only,
-                mode_label=mode_label,
-                measure_sharpness=(len(boxes) > 0),
-                labels=box_labels,
-                time_text=time_text,
-                # No 8x background blur: mode 0 must leave the picture visually
-                # unchanged (product direction 2026-10-01), and modes 2 and 3
-                # already trade background detail for size by compositing.
-                compress_background=False,
-            )
-            frames_in_segment += 1
-
-            if demo_writer is not None:
-                demo_writer.write_record(
-                    source_frame_index=source_frame_index,
-                    source_time_seconds=(source_frame_index / fps) if fps > 0 else 0.0,
-                    mode=mode,
-                    segment_index=segment_index,
-                    frame_index_within_segment=frames_in_segment - 1,
-                    regions=regions,
-                )
-
-            # Close and save when segment is full
-            if frames_in_segment >= frames_per_segment:
-                log.info("Segment %d full (%d frames, %d target frames)",
-                         segment_index + 1, frames_in_segment, target_frames_this_segment)
-                _close_segment()
-                segment_open = False
-                current_bg_frame = None
-
-    except KeyboardInterrupt:
-        log.info("Interrupted by user.")
-    finally:
-        stopping = _stop_requested(stop_event)
-        # Close any open pipe for the final partial segment
-        if segment_open and frames_in_segment > 0:
-            if stopping and not _is_live_source:
-                # User hit STOP on a file. Kill FFmpeg immediately, no flush wait.
-                log.info("Stop requested: aborting open segment (%d frames).", frames_in_segment)
-                _close_segment(discard=True)
-            else:
-                log.info("Flushing final partial segment (%d frames).", frames_in_segment)
-                try:
-                    _close_segment()
-                except Exception as _fexc:  # noqa: BLE001 - a bad last clip must not hide why the run ended
-                    log.error("Could not save the final segment: %s", _fexc)
-        elif segment_open:
-            # Pipe open but no frames written. Discard cleanly.
-            encoder.abort_segment()
-
-        src.release()
-        if obj_filter is not None:
-            obj_filter.reset_suppression()
-        if show_preview:
-            cv2.destroyAllWindows()
-
-        # Shut down the enhancement thread pool. Cancel any pending work.
-        # cancel_futures was added in Python 3.9; use try/except for 3.8 compat.
-        if enh is not None:
-            enh.shutdown()
-
-        report = encoder.get_storage_report()
-        log.info("Storage report: " + str(report))
-
-        if demo_writer is not None:
-            demo_writer.close()
-
+    # Every parameter, by name, for the run object (nothing else is local yet).
+    _PipelineRun(SimpleNamespace(**locals())).run()
 
 
 if __name__ == "__main__":

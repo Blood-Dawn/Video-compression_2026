@@ -27,7 +27,8 @@ vi.mock("../lib/supabase", () => ({
   },
 }));
 
-import { AuthProvider, useAuth } from "../context/AuthContext";
+import { AuthProvider } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 const seen = [];
 function Probe() {

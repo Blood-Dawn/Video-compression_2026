@@ -8,8 +8,6 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-pytest.importorskip("cryptography")
-
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: E402
 
 from surveillance.crypto import encryption as enc  # noqa: E402

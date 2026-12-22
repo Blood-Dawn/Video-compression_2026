@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/capabilities_bp.py
-
 GET /api/capabilities - what this server is and what it can do.
 
 A non-browser client cannot read window.SVCS_EDITION from the dashboard HTML.

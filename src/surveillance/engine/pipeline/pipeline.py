@@ -384,7 +384,6 @@ def _update_background_plate(accum, frame, mask, dilate_kernel, alpha=0.03):
     return accum
 
 
-
 NIGHT_LUMA_THRESHOLD = 60.0
 
 
@@ -822,7 +821,6 @@ class _PipelineRun:
         self._setup_enhancement()
         self._init_state()
 
-    # -- setup ---------------------------------------------------------------
 
     def _open_source(self) -> None:
         o = self.o
@@ -1024,7 +1022,6 @@ class _PipelineRun:
         self.object_only = (self.mode == "mode3")
         self.stats = _SegmentStats()
 
-    # -- segments ------------------------------------------------------------
 
     def _open_new_segment(self, first_frame, first_regions, start_frame_index: int = 0):
         """Open FFmpeg pipe for a new segment.  Returns the background frame used."""
@@ -1125,7 +1122,6 @@ class _PipelineRun:
         self.target_frames_this_segment = 0
         self.segment_index += 1
 
-    # -- the frame loop ------------------------------------------------------
 
     def run(self) -> None:
         log.info("Pipeline running (streaming encoder, no frame buffer). Press Ctrl+C to stop.")
@@ -1334,7 +1330,6 @@ class _PipelineRun:
             self.current_bg_frame = None
         return True
 
-    # -- teardown ------------------------------------------------------------
 
     def _teardown(self) -> None:
         stopping = _stop_requested(self.stop_event)

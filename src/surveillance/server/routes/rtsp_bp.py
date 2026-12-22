@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/rtsp_bp.py
-
 RTSP server (MediaMTX) control, download, and pushing a stream to it.
 
 Lets developers and demo operators run a local RTSP server with no external

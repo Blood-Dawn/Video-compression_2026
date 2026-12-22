@@ -56,7 +56,6 @@ else:
 
 _VALID_SCALES = {2, 3, 4, 8}
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Model registry
 #
 # Every non-bicubic option the GUI can offer resolves through this table.
@@ -71,7 +70,6 @@ _VALID_SCALES = {2, 3, 4, 8}
 #   ESPCN/LapSRN:  fannymonori/TF-ESPCN, fannymonori/TF-LapSRN (Apache-2.0)
 #   FSRCNN/EDSR:   Saafke/FSRCNN_Tensorflow, Saafke/EDSR_Tensorflow (Apache-2.0)
 #   RealESRGAN/RealESRNet: xinntao/Real-ESRGAN release assets (BSD-3-Clause)
-# ─────────────────────────────────────────────────────────────────────────────
 
 _DNN_SR_MODELS: dict[str, dict] = {
     "espcn":  {"algo": "espcn",  "scales": (2, 3, 4),    "filename": "ESPCN_x{s}.pb"},
@@ -138,10 +136,6 @@ def _ensure_torchvision_functional_tensor_shim() -> None:
     shim.rgb_to_grayscale = _tv_functional.rgb_to_grayscale
     sys.modules[mod_name] = shim
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# GPU / device detection helpers (importable by app.py for /api/gpu_info)
-# ─────────────────────────────────────────────────────────────────────────────
 
 def detect_gpu() -> dict:
     """
@@ -258,10 +252,6 @@ def best_device() -> str:
     return detect_gpu()["backend"]
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Enhancer class
-# ─────────────────────────────────────────────────────────────────────────────
-
 class Enhancer:
     """
     Frame and ROI upscaler backed by a real model for every option the GUI
@@ -350,9 +340,6 @@ class Enhancer:
         elif self.model_id in _ONNX_SR_MODELS:
             self._load_onnx()
 
-    # ------------------------------------------------------------------
-    # Internal: ONNX Runtime backend (Real-ESRGAN General x4v3)
-    # ------------------------------------------------------------------
 
     _ONNX_TILE = 128      # input tile edge in pixels; bounds memory per run
     _ONNX_PAD = 8         # overlap so tile seams do not show
@@ -407,9 +394,6 @@ class Enhancer:
         out = np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8)
         return cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
 
-    # ------------------------------------------------------------------
-    # Internal: dnn_superres backends (ESPCN / FSRCNN / EDSR / LapSRN)
-    # ------------------------------------------------------------------
 
     def _load_dnn_superres(self) -> None:
         spec = _DNN_SR_MODELS[self.model_id]
@@ -459,9 +443,6 @@ class Enhancer:
             self._upsampler = None
             self._using_nn = False
 
-    # ------------------------------------------------------------------
-    # Internal: RRDBNet backends (Real-ESRGAN / RealESRNet)
-    # ------------------------------------------------------------------
 
     def _load_rrdbnet(self) -> None:
         """Attempt to load an RRDBNet checkpoint (Real-ESRGAN or RealESRNet)."""
@@ -578,7 +559,6 @@ class Enhancer:
             log.warning("torch not installed. Cannot use GPU, falling back to CPU.")
         return "cpu"
 
-    # ------------------------------------------------------------------
     # A crop under this many pixels on a side gets replicate-padded up to
     # this size before RealESRGANer sees it, and the matching (scaled)
     # border is cropped back off the output afterwards - see
@@ -612,7 +592,6 @@ class Enhancer:
         return out
 
     # Public API
-    # ------------------------------------------------------------------
 
     @property
     def backend(self) -> str:

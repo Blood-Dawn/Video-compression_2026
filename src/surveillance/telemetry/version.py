@@ -1,6 +1,4 @@
 """
-src/surveillance/telemetry/version.py
-
 Single source of truth for the desktop app's OWN version number, plus the
 comparison logic the in-app update check (planner TASK 3.17) needs.
 

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/security/auth.py
-
 Dashboard authentication for non-localhost binds (M4 TASK 4.4).
 
 The dashboard ships bound to 0.0.0.0 (reachable on the LAN for the NAS/server

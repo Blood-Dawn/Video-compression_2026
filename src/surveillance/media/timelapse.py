@@ -1,6 +1,4 @@
 """
-src/surveillance/media/timelapse.py
-
 Timelapse / quiet-period summary generation (2026-10-01 competitive-gap
 review: Reolink/Synology-style "smart summary" that compresses a long,
 mostly-static recording into a short fast-forward clip instead of making the

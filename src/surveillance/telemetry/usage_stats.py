@@ -1,6 +1,4 @@
 """
-src/surveillance/telemetry/usage_stats.py
-
 Opt-in anonymous usage statistics (M5 TASK 5.2).
 
 A SEPARATE channel from crash reporting (surveillance.telemetry.crash_reporting). It records a

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/security_cam_bp.py
-
 Security cam: a paired phone records short clips and uploads them to this
 desktop, and the desktop compresses whatever arrives.
 

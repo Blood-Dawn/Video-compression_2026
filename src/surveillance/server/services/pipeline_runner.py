@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/pipeline_runner.py
-
 Pipeline background-thread runner and the live frame/segment counters,
 extracted from surveillance/server/app.py (TASK 1.2 - last and most thread-heavy module).
 
@@ -42,7 +40,6 @@ _stop_event: threading.Event | None = None
 _active_encoder = None   # set by _patched_re_init so stop can abort a hung FFmpeg pipe
 
 
-# ── Frame-count interceptor ───────────────────────────────────────────────────
 # FrameSource.read() is wrapped at runtime so the GUI can count decoded frames
 # without touching the core pipeline code.
 
@@ -68,7 +65,6 @@ def _patch_frame_source(src_obj):
     return src_obj
 
 
-# ── Segment-count interceptor ─────────────────────────────────────────────────
 # ROIEncoder.finish_segment() is the one call every streamed segment goes
 # through (encode_segment() is legacy and never called), so wrapping it is what
 # makes the dashboard's "segments written" counter honest. The same hook
@@ -141,8 +137,6 @@ def _record_encode_stat(config: dict, success: bool, error: BaseException = None
     except Exception:  # noqa: BLE001 - telemetry must never affect the pipeline
         pass
 
-
-# ── Pipeline thread runner ────────────────────────────────────────────────────
 
 def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
     """Target function for the pipeline background thread."""

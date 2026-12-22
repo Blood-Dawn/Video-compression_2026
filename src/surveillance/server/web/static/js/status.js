@@ -1,10 +1,8 @@
 /*
  * src/surveillance/server/web/static/js/status.js
  *
- * SVCS dashboard - status module. Carved verbatim from the former single
- * inline <script> in index.html (TASK 1.5). Loaded as a classic script in
- * original execution order, so behavior is identical; all functions stay
- * global (reachable from inline on* handlers and the other modules).
+ * SVCS dashboard - status module. A classic script: its functions stay global so
+ * the other modules and the data-on-* dispatcher can call them.
  * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
  */
 function startPolling() {

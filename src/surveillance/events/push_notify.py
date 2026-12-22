@@ -113,9 +113,6 @@ _BLOCKED_IPS = {
 }
 
 
-# -- config -------------------------------------------------------------------
-
-
 def config_path() -> Path:
     """Resolved lazily, not at import, so a test can point it somewhere safe.
 
@@ -203,9 +200,6 @@ def save_config(data: dict) -> "tuple[bool, str, dict]":
     except OSError as exc:
         return False, f"could not save push config: {exc}", public_config(current)
     return True, "", public_config(cfg)
-
-
-# -- URL safety -----------------------------------------------------------------
 
 
 def _addresses_for(host: str, label: str = "topic") -> "tuple[list, str]":
@@ -430,9 +424,6 @@ def pin_resolution(host: str, addrs: list):
             socket.getaddrinfo = original_getaddrinfo
 
 
-# -- posting --------------------------------------------------------------------
-
-
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """A 3xx becomes an error instead of a second, unvalidated request."""
 
@@ -491,8 +482,6 @@ def _post(cfg: dict, title: str, message: str, tags: str = "",
     except (urllib.error.URLError, OSError, ValueError) as exc:
         return False, f"could not reach the topic: {exc}"
 
-
-# -- the fire-and-forget worker ---------------------------------------------------
 
 _queue: "queue.Queue" = queue.Queue(maxsize=_MAX_QUEUE)
 _worker_lock = threading.Lock()
@@ -585,9 +574,6 @@ def send_test(topic_url: str = None, token: str = None) -> "tuple[bool, str]":
                  "from your SVCS server.", tags="white_check_mark")
 
 
-# -- message shaping --------------------------------------------------------------
-
-
 def _event_message(ev: dict) -> "tuple[str, str, str]":
     """(title, message, tags) for one behavior event."""
     kind = str(ev.get("kind") or "event")
@@ -656,9 +642,6 @@ def _job_message(entry: dict) -> "tuple[str, str, str]":
         saved = f", {_human_bytes(bin_)} to {_human_bytes(bout)}, {pct:.0f} percent saved"
     return ("SVCS: compression finished", f"{label} finished{took}{saved}.",
             "white_check_mark")
-
-
-# -- the two publish entry points --------------------------------------------------
 
 
 def publish_events(events: list, camera_id: str = "") -> int:

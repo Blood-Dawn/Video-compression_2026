@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/update_bp.py
-
 Auto-update pipeline (download + verify + install), building on the notify-only
 /api/setup/update_check.
 

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/rtsp.py
-
 Local RTSP (MediaMTX) server manager singleton, extracted from surveillance/server/app.py
 (TASK 1.2).
 

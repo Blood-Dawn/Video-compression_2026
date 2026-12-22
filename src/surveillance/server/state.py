@@ -1,6 +1,4 @@
 """
-src/surveillance/server/state.py
-
 Pure in-memory state for the Flask dashboard: the shared locks, the
 status/power/demo/HLS dictionaries, the live-log ring buffers, and the small
 validator tables. It imports nothing from the rest of the ``gui`` package, so
@@ -47,7 +45,6 @@ _status: dict = {
     "encryption_failures": 0,
 }
 
-# ── Power / hardware metrics ───────────────────────────────────────────────────
 # Sampled by a background thread every 2 s while the pipeline is running.
 _power_lock = threading.Lock()
 _power_state: dict = {
@@ -111,7 +108,6 @@ _hls_state: dict = {
 _hls_frame_ts_dq: "collections.deque[float]" = collections.deque(maxlen=10000)
 _hls_segment_latencies: "collections.deque[float]" = collections.deque(maxlen=20)
 
-# ── Log capture ───────────────────────────────────────────────────────────────
 # Live log ring buffers. `_log_id` is the only rebound scalar here (incremented
 # under `_log_lock` by the SSE log handler); surveillance.server.app forwards it.
 _log_queue: queue.Queue = queue.Queue(maxsize=1000)
@@ -119,7 +115,6 @@ _log_history: collections.deque = collections.deque(maxlen=300)  # (event_id, li
 _log_id = 0
 _log_lock = threading.Lock()
 
-# ── Validators / constants ────────────────────────────────────────────────────
 _VALID_MODES   = {"mode0", "mode1", "mode2", "mode3"}
 _VALID_BG      = {"MOG2", "KNN", "GMG"}
 _VALID_DEVICES = {"auto", "cuda", "mps", "cpu"}

@@ -1,6 +1,4 @@
 """
-src/surveillance/storage/active_outputs.py
-
 Registry of output files an encoder is CURRENTLY writing (R4 Phase 3 review fix).
 
 The ROIEncoder streams a segment directly to its final path inside

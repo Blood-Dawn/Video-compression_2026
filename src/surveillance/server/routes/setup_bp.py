@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/setup_bp.py
-
 First-run Setup + destination chooser (FIX 1).
 
 The owner CHOOSES the output destination explicitly; a cloud folder is never

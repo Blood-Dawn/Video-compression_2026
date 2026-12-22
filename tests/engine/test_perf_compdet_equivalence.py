@@ -83,9 +83,6 @@ def test_render_frame_leaves_input_untouched_and_draws_overlay(encoder, mode):
 
 
 def test_encode_segment_releases_retention_guard_when_ffmpeg_fails(encoder, monkeypatch):
-    if roi_mod._active_outputs is None:
-        pytest.skip("active_outputs registry not importable")
-
     class _FailedProc:
         stdin = SimpleNamespace(write=lambda data: None, close=lambda: None)
 

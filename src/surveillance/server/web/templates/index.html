@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="svcs-edition" content="{{ edition }}" />
+  <meta name="svcs-server-features" content="{{ 'true' if server_features else 'false' }}" />
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <title>SVCS: Surveillance Video Compression System</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}" />
@@ -2476,24 +2478,24 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       </div>
       <button class="global-activity-toggle" id="global-activity-toggle" aria-label="Server activity"
               aria-expanded="false" aria-controls="global-drawer"
-              onclick="toggleGlobalStatus()" title="Server activity: live status and log">&#8801;</button>
-      <button onclick="sendFeedback()" title="Send feedback" aria-label="Send feedback"
+              data-on-click="toggleGlobalStatus" title="Server activity: live status and log">&#8801;</button>
+      <button data-on-click="sendFeedback" title="Send feedback" aria-label="Send feedback"
               style="background:none;border:1px solid var(--border);border-radius:50%;
                      width:26px;height:26px;color:var(--text-dim);font-family:var(--mono);
                      font-size:0.85rem;cursor:pointer;display:flex;align-items:center;
                      justify-content:center;flex-shrink:0;transition:border-color 0.15s,color 0.15s;
                      margin-right:6px;"
-              onmouseover="this.style.borderColor='var(--amber)';this.style.color='var(--amber)'"
-              onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'">&#9993;</button>
+              data-on-mouseover="@style" data-args-mouseover='[{"borderColor":"var(--amber)","color":"var(--amber)"}]'
+              data-on-mouseout="@style" data-args-mouseout='[{"borderColor":"var(--border)","color":"var(--text-dim)"}]'>&#9993;</button>
       <button type="button" id="adv-toggle" class="adv-toggle" aria-pressed="false"
-              onclick="SvcsSimple.toggle()" title="Show every setting">Advanced</button>
-      <button onclick="openHelp()" title="Help" aria-label="Help"
+              data-on-click="SvcsSimple.toggle" title="Show every setting">Advanced</button>
+      <button data-on-click="openHelp" title="Help" aria-label="Help"
               style="background:none;border:1px solid var(--border);border-radius:50%;
                      width:26px;height:26px;color:var(--text-dim);font-family:var(--mono);
                      font-size:0.75rem;cursor:pointer;display:flex;align-items:center;
                      justify-content:center;flex-shrink:0;transition:border-color 0.15s,color 0.15s;"
-              onmouseover="this.style.borderColor='var(--amber)';this.style.color='var(--amber)'"
-              onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'">?</button>
+              data-on-mouseover="@style" data-args-mouseover='[{"borderColor":"var(--amber)","color":"var(--amber)"}]'
+              data-on-mouseout="@style" data-args-mouseout='[{"borderColor":"var(--border)","color":"var(--text-dim)"}]'>?</button>
     </div>
   </header>
 
@@ -2510,18 +2512,18 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 
       <!-- Tab strip -->
       <nav class="tab-nav" aria-label="Sections">
-        <button class="tab-btn active" data-tab="home"    aria-current="page" onclick="switchTab('home')">HOME</button>
-        <button class="tab-btn"        data-tab="library" onclick="switchTab('library')">LIBRARY</button>
-        <button class="tab-btn"        data-tab="autocompress" onclick="switchTab('autocompress')">AUTO-COMPRESS</button>
-        <button class="tab-btn"        data-tab="security" onclick="switchTab('security')">SECURITY CAM</button>
-        <button class="tab-btn"        data-tab="metrics" onclick="switchTab('metrics')">METRICS</button>
-        <button class="tab-btn"        data-tab="search"  onclick="switchTab('search')">SEARCH</button>
+        <button class="tab-btn active" data-tab="home"    aria-current="page" data-on-click="switchTab" data-args-click='["home"]'>HOME</button>
+        <button class="tab-btn"        data-tab="library" data-on-click="switchTab" data-args-click='["library"]'>LIBRARY</button>
+        <button class="tab-btn"        data-tab="autocompress" data-on-click="switchTab" data-args-click='["autocompress"]'>AUTO-COMPRESS</button>
+        <button class="tab-btn"        data-tab="security" data-on-click="switchTab" data-args-click='["security"]'>SECURITY CAM</button>
+        <button class="tab-btn"        data-tab="metrics" data-on-click="switchTab" data-args-click='["metrics"]'>METRICS</button>
+        <button class="tab-btn"        data-tab="search"  data-on-click="switchTab" data-args-click='["search"]'>SEARCH</button>
         {% if server_features %}
-        <button class="tab-btn"        data-tab="tools"   onclick="switchTab('tools')">TOOLS</button>
+        <button class="tab-btn"        data-tab="tools"   data-on-click="switchTab" data-args-click='["tools"]'>TOOLS</button>
         {% endif %}
-        <button class="tab-btn"        data-tab="encrypt" onclick="switchTab('encrypt')">ENCRYPT</button>
+        <button class="tab-btn"        data-tab="encrypt" data-on-click="switchTab" data-args-click='["encrypt"]'>ENCRYPT</button>
         <div class="tab-nav-right">
-          <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.2rem 0.6rem;" onclick="loadSegments()" title="Refresh segments">↻</button>
+          <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.2rem 0.6rem;" data-on-click="loadSegments" title="Refresh segments">↻</button>
         </div>
       </nav>
 
@@ -2556,14 +2558,14 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                 Checks this install's version against the newest one published on GitHub. If one is
                 found, SVCS downloads it, verifies it, and installs it for you - no GitHub visit needed.
               </div>
-              <button class="btn btn-ghost" onclick="checkForUpdate()">Check for updates</button>
+              <button class="btn btn-ghost" data-on-click="checkForUpdate">Check for updates</button>
               <span id="tools-update-result" role="status" style="display:block;margin-top:4px;font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);"></span>
               <div id="tools-update-notes" style="display:none;margin-top:0.5rem;font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);line-height:1.6;"></div>
             </div>
           </details>
 
           <!-- Which AI model files are installed (detectors and enhancement). -->
-          <details class="source-advanced x-card x-tool" id="models-panel" data-sec="models-panel" ontoggle="if(this.open)xModelsRefresh()">
+          <details class="source-advanced x-card x-tool" id="models-panel" data-sec="models-panel" data-on-toggle="@ifopen" data-args-toggle='["xModelsRefresh"]'>
             <summary class="x-sum"><span class="x-h3">AI models</span><span class="x-hint">See which detector and enhancement models are installed.</span></summary>
             <div style="padding:0.5rem 0 0;">
               <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);line-height:1.6;margin-bottom:0.6rem;">
@@ -2572,7 +2574,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               </div>
               <div id="models-list" role="status" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);line-height:1.6;"></div>
               <div style="margin-top:0.5rem;display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
-                <button class="btn btn-ghost" onclick="xModelsRefresh()">Check again</button>
+                <button class="btn btn-ghost" data-on-click="xModelsRefresh">Check again</button>
                 <span id="models-summary" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);"></span>
               </div>
             </div>
@@ -2581,7 +2583,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <!-- Closed-app phone alerts (R6 TRACK C1). Off by default: with no
                topic URL the server never opens a socket. Self-hosted only,
                there is no default server to fall back to. -->
-          <details class="source-advanced x-card x-tool" id="push-panel" data-sec="push-panel" ontoggle="if(this.open)pushCfgRefresh()">
+          <details class="source-advanced x-card x-tool" id="push-panel" data-sec="push-panel" data-on-toggle="@ifopen" data-args-toggle='["pushCfgRefresh"]'>
             <summary class="x-sum"><span class="x-h3">Phone alerts</span><span class="x-hint">Send alerts to a phone while the app is closed.</span></summary>
             <div style="padding:0.5rem 0 0;">
               <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);line-height:1.6;margin-bottom:0.6rem;">
@@ -2598,13 +2600,13 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div class="config-field" style="margin-top:0.4rem;">
                 <label class="config-label" for="push-token">Access token</label>
                 <div class="x-pw"><input type="password" id="push-token" autocomplete="new-password"
-                       placeholder="optional, for a topic that requires auth" aria-label="optional, for a topic that requires auth"/><button type="button" class="btn btn-ghost x-show" aria-pressed="false" aria-controls="push-token" onclick="xTogglePw('push-token', this)">Show</button></div>
+                       placeholder="optional, for a topic that requires auth" aria-label="optional, for a topic that requires auth"/><button type="button" class="btn btn-ghost x-show" aria-pressed="false" aria-controls="push-token" data-on-click="xTogglePw" data-args-click='["push-token","$this"]'>Show</button></div>
               </div>
               <label class="x-switch"><input type="checkbox" role="switch" id="push-on-jobs" checked aria-label="Tell me when a compression finishes or fails"/><span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span><span class="x-swtext">Tell me when a compression finishes or fails</span></label>
               <label class="x-switch"><input type="checkbox" role="switch" id="push-on-events" checked aria-label="Tell me about line crossings and loitering"/><span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span><span class="x-swtext">Tell me about line crossings and loitering</span></label>
               <div style="margin-top:0.6rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
-                <button class="btn btn-ghost" id="push-test-btn" onclick="pushCfgTest()">Send test</button>
-                <button class="btn btn-primary" id="push-save-btn" onclick="pushCfgSave()">Save</button>
+                <button class="btn btn-ghost" id="push-test-btn" data-on-click="pushCfgTest">Send test</button>
+                <button class="btn btn-primary" id="push-save-btn" data-on-click="pushCfgSave">Save</button>
               </div>
               <div id="push-status" role="status" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-top:0.5rem;line-height:1.6;"></div>
               <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:0.4rem;font-family:var(--mono);">
@@ -2619,7 +2621,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                shape as the ntfy panel above, over surveillance/events/event_webhook.py,
                for a plain JSON POST to any URL (a self-hosted server,
                Discord/Slack incoming webhook, a SIEM ingest endpoint). -->
-          <details class="source-advanced x-card x-tool" id="webhook-panel" data-sec="webhook-panel" ontoggle="if(this.open)webhookCfgRefresh()">
+          <details class="source-advanced x-card x-tool" id="webhook-panel" data-sec="webhook-panel" data-on-toggle="@ifopen" data-args-toggle='["webhookCfgRefresh"]'>
             <summary class="x-sum"><span class="x-h3">Webhook</span><span class="x-hint">Post job and event messages to a URL you choose.</span></summary>
             <div style="padding:0.5rem 0 0;">
               <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);line-height:1.6;margin-bottom:0.6rem;">
@@ -2638,14 +2640,14 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div class="config-field" style="margin-top:0.4rem;">
                 <label class="config-label" for="webhook-secret">Signing secret</label>
                 <div class="x-pw"><input type="password" id="webhook-secret" autocomplete="new-password"
-                       placeholder="optional, adds an X-SVCS-Signature header" aria-label="optional, adds an X SVCS Signature header"/><button type="button" class="btn btn-ghost x-show" aria-pressed="false" aria-controls="webhook-secret" onclick="xTogglePw('webhook-secret', this)">Show</button></div>
+                       placeholder="optional, adds an X-SVCS-Signature header" aria-label="optional, adds an X SVCS Signature header"/><button type="button" class="btn btn-ghost x-show" aria-pressed="false" aria-controls="webhook-secret" data-on-click="xTogglePw" data-args-click='["webhook-secret","$this"]'>Show</button></div>
               </div>
               <label class="x-switch"><input type="checkbox" role="switch" id="webhook-clear-secret" aria-label="Clear the stored signing secret on save"/><span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span><span class="x-swtext">Clear the stored signing secret on save</span></label>
               <label class="x-switch"><input type="checkbox" role="switch" id="webhook-on-jobs" checked aria-label="Tell it when a compression finishes or fails"/><span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span><span class="x-swtext">Tell it when a compression finishes or fails</span></label>
               <label class="x-switch"><input type="checkbox" role="switch" id="webhook-on-events" checked aria-label="Tell it about line crossings and loitering"/><span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span><span class="x-swtext">Tell it about line crossings and loitering</span></label>
               <div style="margin-top:0.6rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
-                <button class="btn btn-ghost" id="webhook-test-btn" onclick="webhookCfgTest()">Send test</button>
-                <button class="btn btn-primary" id="webhook-save-btn" onclick="webhookCfgSave()">Save</button>
+                <button class="btn btn-ghost" id="webhook-test-btn" data-on-click="webhookCfgTest">Send test</button>
+                <button class="btn btn-primary" id="webhook-save-btn" data-on-click="webhookCfgSave">Save</button>
               </div>
               <div id="webhook-status" role="status" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-top:0.5rem;line-height:1.6;"></div>
             </div>
@@ -2653,7 +2655,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 
           <!-- Upload size limit. One cap for both upload routes so a single
                request cannot fill the disk. Default 8 GB, raise it here. -->
-          <details class="source-advanced" id="upload-limit-panel" style="margin-bottom:0.8rem;" ontoggle="if(this.open)uploadLimitRefresh()">
+          <details class="source-advanced" id="upload-limit-panel" style="margin-bottom:0.8rem;" data-on-toggle="@ifopen" data-args-toggle='["uploadLimitRefresh"]'>
             <summary style="cursor:pointer;font-family:var(--display);font-size:0.95rem;letter-spacing:0.08em;color:var(--text-dim);">
               UPLOAD SIZE LIMIT
             </summary>
@@ -2668,7 +2670,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                        style="width:100%;font-family:var(--mono);font-size:0.65rem;" />
               </div>
               <div style="margin-top:0.6rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
-                <button class="btn btn-primary" id="upload-limit-save-btn" onclick="uploadLimitSave()">Save</button>
+                <button class="btn btn-primary" id="upload-limit-save-btn" data-on-click="uploadLimitSave">Save</button>
               </div>
               <div id="upload-limit-status" style="font-family:var(--mono);font-size:0.6rem;color:var(--text-dim);margin-top:0.5rem;line-height:1.6;"></div>
             </div>
@@ -2680,7 +2682,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                GET /api/events/recent (R5 TASK 5.7). Auto-refreshes only while
                open, so a closed panel never polls in the background. -->
           <details class="source-advanced x-card x-tool" id="events-panel" data-sec="events-panel"
-                    ontoggle="if(this.open){eventsRefresh();eventsAutoStart();}else{eventsAutoStop();}">
+                    data-on-toggle="@eventsToggle">
             <summary class="x-sum"><span class="x-h3">Recent events</span><span class="x-hint">Line crossings and loitering, newest first.</span></summary>
             <div style="padding:0.5rem 0 0;">
               <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);line-height:1.6;margin-bottom:0.6rem;">
@@ -2689,7 +2691,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                 panel is open.
               </div>
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.4rem;">
-                <button class="btn btn-ghost" id="events-refresh-btn" onclick="eventsRefresh()">Refresh</button>
+                <button class="btn btn-ghost" id="events-refresh-btn" data-on-click="eventsRefresh">Refresh</button>
                 <span id="events-updated" role="status" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);"></span>
               </div>
               <div id="events-empty" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);padding:0.6rem 0;display:none;">
@@ -2719,7 +2721,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                normalized 0..1 client-side to match zones_config.py exactly,
                so nothing server-side needs to change to accept it. -->
           <details class="source-advanced x-card x-tool" id="zone-editor-panel" data-sec="zone-editor-panel"
-                    ontoggle="if(this.open)zoneEditorLoad();">
+                    data-on-toggle="@ifopen" data-args-toggle='["zoneEditorLoad"]'>
             <summary class="x-sum"><span class="x-h3">Zone editor</span><span class="x-hint">Draw exclude regions, crossing lines and loiter zones.</span></summary>
             <div style="padding:0.5rem 0 0;">
               <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);line-height:1.6;margin-bottom:0.6rem;">
@@ -2730,7 +2732,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;margin-bottom:0.5rem;">
                 <input type="text" id="zone-camera-id" placeholder="camera id, e.g. cam_00"
                        style="width:160px;font-family:var(--mono);font-size: 0.75rem;" aria-label="Camera ID for this zone"/>
-                <button class="btn btn-ghost" onclick="zoneEditorLoad()">Load</button>
+                <button class="btn btn-ghost" data-on-click="zoneEditorLoad">Load</button>
                 <span style="flex:1;"></span>
                 <label style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);" for="zone-draw-mode">Draw:</label>
                 <select id="zone-draw-mode" style="font-family:var(--mono);font-size: 0.75rem;" aria-label="Zone drawing mode">
@@ -2754,15 +2756,15 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                   <label>Top or start Y <input type="number" id="zone-y1" min="0" max="100" step="0.1" style="width:70px;"/></label>
                   <label>Right or end X <input type="number" id="zone-x2" min="0" max="100" step="0.1" style="width:70px;"/></label>
                   <label>Bottom or end Y <input type="number" id="zone-y2" min="0" max="100" step="0.1" style="width:70px;"/></label>
-                  <button type="button" class="btn btn-ghost" onclick="zoneEditorAddFromInputs()">Add shape</button>
+                  <button type="button" class="btn btn-ghost" data-on-click="zoneEditorAddFromInputs">Add shape</button>
                 </div>
               </fieldset>
               <ul id="zone-shape-list" aria-label="Shapes on this camera"
                   style="list-style:none;padding:0;margin:0.5rem 0 0;font-family:var(--mono);font-size: 0.75rem;"></ul>
 
               <div style="margin-top:0.5rem;display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
-                <button class="btn btn-ghost" onclick="zoneEditorUndo()">Undo last</button>
-                <button class="btn btn-ghost" onclick="zoneEditorClear()">Clear all</button>
+                <button class="btn btn-ghost" data-on-click="zoneEditorUndo">Undo last</button>
+                <button class="btn btn-ghost" data-on-click="zoneEditorClear">Clear all</button>
                 <div class="config-field" style="margin:0;">
                   <label class="config-label" for="zone-loiter-s" style="font-size: 0.75rem;">Loiter (s)</label>
                   <input type="number" id="zone-loiter-s" value="30" min="1" max="3600"
@@ -2773,7 +2775,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                   <input type="text" id="zone-class-filter" placeholder="person, car"
                          style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="person, car"/>
                 </div>
-                <button class="btn btn-primary" onclick="zoneEditorSave()">Save</button>
+                <button class="btn btn-primary" data-on-click="zoneEditorSave">Save</button>
               </div>
               <div id="zone-editor-status" role="status" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-top:0.5rem;"></div>
               <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:0.4rem;font-family:var(--mono);">
@@ -2786,7 +2788,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                security review flagged: tokens_bp.py has always had list/mint/
                revoke, but no dashboard page ever called it, so pairing a
                phone or revoking a lost one required raw curl/PowerShell. -->
-          <details class="source-advanced x-card x-tool" id="devices-panel" data-sec="devices-panel" ontoggle="if(this.open)devicesRefresh()">
+          <details class="source-advanced x-card x-tool" id="devices-panel" data-sec="devices-panel" data-on-toggle="@ifopen" data-args-toggle='["devicesRefresh"]'>
             <summary class="x-sum"><span class="x-h3">Paired devices</span><span class="x-hint">Phones paired to this server.</span></summary>
             <div style="padding:0.5rem 0 0;">
               <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);line-height:1.6;margin-bottom:0.6rem;">
@@ -2797,8 +2799,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               </div>
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.4rem;flex-wrap:wrap;gap:0.4rem;">
                 <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-                  <button class="btn btn-ghost" id="devices-refresh-btn" onclick="devicesRefresh()">Refresh</button>
-                  <button class="btn btn-primary" id="devices-mint-btn" onclick="devicesMint()">Pair a new device</button>
+                  <button class="btn btn-ghost" id="devices-refresh-btn" data-on-click="devicesRefresh">Refresh</button>
+                  <button class="btn btn-primary" id="devices-mint-btn" data-on-click="devicesMint">Pair a new device</button>
                 </div>
                 <span id="devices-updated" role="status" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);"></span>
               </div>
@@ -2839,7 +2841,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <p class="x-hint">These actions cannot be undone.</p>
             <div class="x-row x-between">
               <div><strong>Revoke all paired devices</strong><div class="x-hint">Every paired phone loses access to this server at once and drops back to fully local compression.</div></div>
-              <button class="btn btn-ghost x-btn-danger" id="devices-revoke-all-btn" onclick="devicesRevokeAll()">Revoke all</button>
+              <button class="btn btn-ghost x-btn-danger" id="devices-revoke-all-btn" data-on-click="devicesRevokeAll">Revoke all</button>
             </div>
           </section>
         </div>
@@ -2862,19 +2864,19 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <label class="x-lbl" for="library-folder">Folder</label>
           <div class="x-row">
             <input type="text" id="library-folder" class="x-grow" placeholder="folder to browse (defaults to your output folder)"
-                   onkeydown="if(event.key==='Enter')loadLibrary()" aria-label="Folder to browse"/>
-            <button class="btn btn-ghost" id="library-browse-btn" onclick="browseLibraryFolder()">Browse...</button>
-            <button class="btn btn-ghost" id="library-phone-btn" onclick="libraryShowPhoneUploads()" title="Open the folder paired phones upload into">Phone uploads</button>
-            <button class="btn btn-primary" onclick="loadLibrary()">Load</button>
+                   data-on-keydown="@enter" data-args-keydown='["loadLibrary"]' aria-label="Folder to browse"/>
+            <button class="btn btn-ghost" id="library-browse-btn" data-on-click="browseLibraryFolder">Browse...</button>
+            <button class="btn btn-ghost" id="library-phone-btn" data-on-click="libraryShowPhoneUploads" title="Open the folder paired phones upload into">Phone uploads</button>
+            <button class="btn btn-primary" data-on-click="loadLibrary">Load</button>
           </div>
           <div class="x-row x-between">
             <div class="x-seg" role="group" aria-label="Show originals or compressed clips">
-              <button id="library-kind-all" aria-pressed="true" onclick="setLibraryKind('all')">All<span class="x-n" id="library-n-all"></span></button>
-              <button id="library-kind-original" aria-pressed="false" onclick="setLibraryKind('original')">Originals<span class="x-n" id="library-n-original"></span></button>
-              <button id="library-kind-compressed" aria-pressed="false" onclick="setLibraryKind('compressed')">Compressed<span class="x-n" id="library-n-compressed"></span></button>
+              <button id="library-kind-all" aria-pressed="true" data-on-click="setLibraryKind" data-args-click='["all"]'>All<span class="x-n" id="library-n-all"></span></button>
+              <button id="library-kind-original" aria-pressed="false" data-on-click="setLibraryKind" data-args-click='["original"]'>Originals<span class="x-n" id="library-n-original"></span></button>
+              <button id="library-kind-compressed" aria-pressed="false" data-on-click="setLibraryKind" data-args-click='["compressed"]'>Compressed<span class="x-n" id="library-n-compressed"></span></button>
             </div>
             <div class="x-row">
-              <select id="library-sort" onchange="filterLibrary()" title="Sort" aria-label="Sort order">
+              <select id="library-sort" data-on-change="filterLibrary" title="Sort" aria-label="Sort order">
                 <option value="date-desc">Sort: Newest first</option>
                 <option value="date-asc">Sort: Oldest first</option>
                 <option value="name-asc">Sort: Name (A to Z)</option>
@@ -2883,28 +2885,28 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                 <option value="size-asc">Sort: Smallest first</option>
               </select>
               <div class="x-seg" role="group" aria-label="Layout">
-                <button id="library-view-grid" aria-pressed="true" onclick="setLibraryView('grid')">Grid</button>
-                <button id="library-view-list" aria-pressed="false" onclick="setLibraryView('list')">List</button>
+                <button id="library-view-grid" aria-pressed="true" data-on-click="setLibraryView" data-args-click='["grid"]'>Grid</button>
+                <button id="library-view-list" aria-pressed="false" data-on-click="setLibraryView" data-args-click='["list"]'>List</button>
               </div>
             </div>
           </div>
           <div id="library-filterrow" class="x-row">
             <input type="text" id="library-search" class="x-grow" placeholder="search by name..."
-                   oninput="filterLibrary()" aria-label="Search the library by name"/>
-            <select id="library-ext" onchange="filterLibrary()" title="File type" aria-label="Filter by file type">
+                   data-on-input="filterLibrary" aria-label="Search the library by name"/>
+            <select id="library-ext" data-on-change="filterLibrary" title="File type" aria-label="Filter by file type">
               <option value="">All types</option>
             </select>
-            <select id="library-label" onchange="filterLibrary()" title="What was detected" aria-label="Filter by what was detected">
+            <select id="library-label" data-on-change="filterLibrary" title="What was detected" aria-label="Filter by what was detected">
               <option value="">Anything detected</option>
             </select>
-            <select id="library-mode" onchange="filterLibrary()" title="Compression mode" aria-label="Filter by compression mode">
+            <select id="library-mode" data-on-change="filterLibrary" title="Compression mode" aria-label="Filter by compression mode">
               <option value="">Any mode</option>
               <option value="mode0">Mode 0</option>
               <option value="mode1">Mode 1</option>
               <option value="mode2">Mode 2</option>
               <option value="mode3">Mode 3</option>
             </select>
-            <select id="library-age" onchange="filterLibrary()" title="Age" aria-label="Filter by age">
+            <select id="library-age" data-on-change="filterLibrary" title="Age" aria-label="Filter by age">
               <option value="">Any time</option>
               <option value="1">Last 24 hours</option>
               <option value="7">Last 7 days</option>
@@ -2914,17 +2916,17 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <div id="library-selbar" class="x-selbar" role="region" aria-label="Selected videos" hidden>
             <span class="x-selcount" id="library-sel-count" aria-live="polite"></span>
             <span class="x-selhint" id="library-sel-hint"></span>
-            <button class="btn btn-ghost" id="library-sel-compress" onclick="libSelAction('compress')">Compress</button>
-            <button class="btn btn-ghost" id="library-sel-encrypt" onclick="libSelAction('encrypt')">Encrypt</button>
-            <button class="btn btn-ghost x-btn-danger" id="library-sel-delete" onclick="libDeleteSelected()">Delete</button>
-    <button class="btn btn-ghost" onclick="libClearSelection()">Clear selection</button>
+            <button class="btn btn-ghost" id="library-sel-compress" data-on-click="libSelAction" data-args-click='["compress"]'>Compress</button>
+            <button class="btn btn-ghost" id="library-sel-encrypt" data-on-click="libSelAction" data-args-click='["encrypt"]'>Encrypt</button>
+            <button class="btn btn-ghost x-btn-danger" id="library-sel-delete" data-on-click="libDeleteSelected">Delete</button>
+    <button class="btn btn-ghost" data-on-click="libClearSelection">Clear selection</button>
           </div>
           <div id="library-chips" class="x-chips" hidden></div>
         </div>
 
         <div id="library-status" role="status"></div>
         <div class="x-trashbar">
-          <button class="btn btn-ghost" id="library-trash-btn" onclick="libToggleTrash()" aria-expanded="false" aria-controls="library-trash">Trash</button>
+          <button class="btn btn-ghost" id="library-trash-btn" data-on-click="libToggleTrash" aria-expanded="false" aria-controls="library-trash">Trash</button>
         </div>
         <div id="library-trash" class="x-card x-trash" hidden>
           <div class="x-trash-head">
@@ -2933,9 +2935,9 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           </div>
           <div id="library-trash-list" class="x-trash-list"></div>
           <div class="x-trash-actions">
-            <button class="btn btn-primary" id="library-trash-restore" onclick="libTrashRestore()" disabled>Restore selected</button>
-            <button class="btn btn-ghost x-btn-danger" id="library-trash-purge" onclick="libTrashPurge()" disabled>Erase selected</button>
-            <button class="btn btn-ghost x-btn-danger" id="library-trash-empty" onclick="libTrashEmpty()" disabled>Empty trash</button>
+            <button class="btn btn-primary" id="library-trash-restore" data-on-click="libTrashRestore" disabled>Restore selected</button>
+            <button class="btn btn-ghost x-btn-danger" id="library-trash-purge" data-on-click="libTrashPurge" disabled>Erase selected</button>
+            <button class="btn btn-ghost x-btn-danger" id="library-trash-empty" data-on-click="libTrashEmpty" disabled>Empty trash</button>
           </div>
           <div id="library-trash-status" role="status"></div>
         </div>
@@ -2945,26 +2947,26 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <div class="x-empty-title" id="library-empty-title">No videos in this folder</div>
           <div id="library-empty-text">Pick a folder that contains your clips (subfolders are searched too).</div>
           <div class="x-empty-actions">
-            <button class="btn btn-primary" id="library-empty-browse" onclick="browseLibraryFolder()">Browse for a folder...</button>
-            <button class="btn btn-ghost" id="library-empty-clear" onclick="libClearFilters()" hidden>Clear filters</button>
-            <button class="btn btn-ghost" id="library-empty-retry" onclick="loadLibrary()" hidden>Try again</button>
+            <button class="btn btn-primary" id="library-empty-browse" data-on-click="browseLibraryFolder">Browse for a folder...</button>
+            <button class="btn btn-ghost" id="library-empty-clear" data-on-click="libClearFilters" hidden>Clear filters</button>
+            <button class="btn btn-ghost" id="library-empty-retry" data-on-click="loadLibrary" hidden>Try again</button>
           </div>
         </div>
 
         <div id="library-grid"></div>
 
         <div id="library-detail" style="display:none;">
-          <button class="btn btn-ghost" onclick="closeLibraryDetail()">&larr; Back to library</button>
+          <button class="btn btn-ghost" data-on-click="closeLibraryDetail">&larr; Back to library</button>
           <div class="x-detail-grid">
             <video id="library-player" class="x-player" controls playsinline></video>
             <div class="x-card">
               <h3 id="library-detail-name" class="x-detail-name"></h3>
               <div id="library-detail-meta"></div>
               <div class="x-actions">
-                <button class="btn btn-primary" onclick="compressLibrarySelection()">Compress this video</button>
-                <button class="btn btn-ghost" onclick="promptEncryptSegment(window._svcsLibrary.selected)">Encrypt this video</button>
-                <button class="btn btn-ghost" onclick="viewMetricsForFile(window._svcsLibrary.selected)">See metrics</button>
-                <button class="btn btn-ghost" onclick="openFolder(window._svcsLibrary.selected)">Open containing folder</button>
+                <button class="btn btn-primary" data-on-click="compressLibrarySelection">Compress this video</button>
+                <button class="btn btn-ghost" data-on-click="promptEncryptSegment" data-args-click='["$window._svcsLibrary.selected"]'>Encrypt this video</button>
+                <button class="btn btn-ghost" data-on-click="viewMetricsForFile" data-args-click='["$window._svcsLibrary.selected"]'>See metrics</button>
+                <button class="btn btn-ghost" data-on-click="openFolder" data-args-click='["$window._svcsLibrary.selected"]'>Open containing folder</button>
               </div>
             </div>
           </div>
@@ -2989,7 +2991,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <h3 class="x-h3" id="sc-status-title">Security cam is off</h3>
               <div class="x-hint x-mono" id="sc-status-line" role="status">Not watching. Turn it on, then start Security cam on the phone.</div>
             </div>
-            <button class="btn btn-primary" id="sc-toggle-btn" onclick="scToggle()">Turn ON</button>
+            <button class="btn btn-primary" id="sc-toggle-btn" data-on-click="scToggle">Turn ON</button>
           </div>
           <div class="x-hint" id="sc-note" role="status"></div>
         </div>
@@ -3000,7 +3002,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <span class="x-lbl" id="sc-len-label">Clip length</span>
           <div class="seg-plan-presets" id="sc-lengths" role="group" aria-labelledby="sc-len-label"></div>
           <label class="x-lbl" for="sc-mode">Compression</label>
-          <select id="sc-mode" aria-label="Compression mode for Security cam clips" onchange="scSetMode(this.value)">
+          <select id="sc-mode" aria-label="Compression mode for Security cam clips" data-on-change="scSetMode" data-args-change='["$value"]'>
             <option value="mode0">Mode 0, Live Surveillance (best for busy scenes like a road)</option>
             <option value="mode1">Mode 1, Event Recording (best for quiet scenes with short events)</option>
             <option value="mode2">Mode 2, Smart Compress (best when the background still matters)</option>
@@ -3047,8 +3049,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div class="x-hint x-mono" id="ac-status-line" role="status">Idle. Not watching.</div>
             </div>
             <div class="x-row">
-              <button class="btn btn-primary" id="ac-toggle-btn" onclick="acToggle()">Turn ON</button>
-              <button class="btn btn-ghost" id="ac-scan-btn" onclick="acScanNow()">Compress existing now</button>
+              <button class="btn btn-primary" id="ac-toggle-btn" data-on-click="acToggle">Turn ON</button>
+              <button class="btn btn-ghost" id="ac-scan-btn" data-on-click="acScanNow">Compress existing now</button>
             </div>
           </div>
           <div class="x-hint x-mono x-recent" id="ac-recent">Nothing compressed yet. Turn ON watching, or use "Compress existing now" to process the clips already in the folder.</div>
@@ -3060,22 +3062,22 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <label class="x-lbl" for="ac-folder">Folder to watch</label>
           <div class="x-row">
             <input type="text" id="ac-folder" class="x-grow" placeholder="folder to watch for new videos" aria-label="Folder to watch for new videos"/>
-            <button class="btn btn-ghost" id="ac-browse-btn" onclick="acBrowseFolder()">Browse...</button>
+            <button class="btn btn-ghost" id="ac-browse-btn" data-on-click="acBrowseFolder">Browse...</button>
           </div>
           <div class="x-fields">
             <div class="ac-modes-wrap">
               <span class="x-lbl" id="ac-mode-lbl">Compression</span>
               <div class="ac-cards" role="radiogroup" aria-labelledby="ac-mode-lbl">
-                <button type="button" class="ac-card selected" role="radio" aria-checked="true" data-ac-mode="mode0" onclick="acPickMode('mode0')">
+                <button type="button" class="ac-card selected" role="radio" aria-checked="true" data-ac-mode="mode0" data-on-click="acPickMode" data-args-click='["mode0"]'>
                   <span class="ac-card-no">Mode 0</span><span class="ac-card-name">Live surveillance</span>
                   <span class="ac-card-desc">Keeps every frame. Best for busy scenes.</span></button>
-                <button type="button" class="ac-card" role="radio" aria-checked="false" data-ac-mode="mode1" onclick="acPickMode('mode1')">
+                <button type="button" class="ac-card" role="radio" aria-checked="false" data-ac-mode="mode1" data-on-click="acPickMode" data-args-click='["mode1"]'>
                   <span class="ac-card-no">Mode 1</span><span class="ac-card-name">Event recording</span>
                   <span class="ac-card-desc">Only the stretches with motion.</span></button>
-                <button type="button" class="ac-card" role="radio" aria-checked="false" data-ac-mode="mode2" onclick="acPickMode('mode2')">
+                <button type="button" class="ac-card" role="radio" aria-checked="false" data-ac-mode="mode2" data-on-click="acPickMode" data-args-click='["mode2"]'>
                   <span class="ac-card-no">Mode 2</span><span class="ac-card-name">Smart compress</span>
                   <span class="ac-card-desc">Full background, sharp moving objects.</span></button>
-                <button type="button" class="ac-card" role="radio" aria-checked="false" data-ac-mode="mode3" onclick="acPickMode('mode3')">
+                <button type="button" class="ac-card" role="radio" aria-checked="false" data-ac-mode="mode3" data-on-click="acPickMode" data-args-click='["mode3"]'>
                   <span class="ac-card-no">Mode 3</span><span class="ac-card-name">Objects only</span>
                   <span class="ac-card-desc">Smallest files. Nearest people and vehicles.</span></button>
               </div>
@@ -3100,7 +3102,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           </div>
           <div class="x-row">
             <label class="x-switch">
-              <input type="checkbox" role="switch" id="ac-delete-original" onchange="acOnDeleteToggle()" aria-label="Delete original after a verified compress"/>
+              <input type="checkbox" role="switch" id="ac-delete-original" data-on-change="acOnDeleteToggle" aria-label="Delete original after a verified compress"/>
               <span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span>
               <span class="x-swtext">Delete original after a verified compress</span>
             </label>
@@ -3108,12 +3110,12 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           </div>
         </div>
 
-        <details class="x-card source-advanced" id="retention-panel" open ontoggle="if(this.open&&window.retentionRefresh)retentionRefresh()">
+        <details class="x-card source-advanced" id="retention-panel" open data-on-toggle="@ifopen" data-args-toggle='["retentionRefresh"]'>
           <summary class="x-sum"><span class="x-h3">Keep disk space under control</span></summary>
           <p class="x-hint">Old compressed clips can be removed automatically. Originals and clips written today are never touched.</p>
           <div class="x-row">
             <label class="x-switch">
-              <input type="checkbox" role="switch" id="ret-enabled" onchange="retentionSave()" aria-label="Automatically delete old compressed clips"/>
+              <input type="checkbox" role="switch" id="ret-enabled" data-on-change="retentionSave" aria-label="Automatically delete old compressed clips"/>
               <span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span>
               <span class="x-swtext">Automatically delete old compressed clips</span>
             </label>
@@ -3121,15 +3123,15 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <div class="x-fields">
             <div>
               <label class="x-lbl" for="ret-max-age">Keep at most (days)</label>
-              <input type="number" id="ret-max-age" min="0" max="3650" placeholder="0 = no age limit" onchange="retentionSave()" aria-label="Keep at most (days). 0 means no age limit"/>
+              <input type="number" id="ret-max-age" min="0" max="3650" placeholder="0 = no age limit" data-on-change="retentionSave" aria-label="Keep at most (days). 0 means no age limit"/>
             </div>
             <div>
               <label class="x-lbl" for="ret-max-gb">Cap total size (GB)</label>
-              <input type="number" id="ret-max-gb" min="0" step="0.5" placeholder="0 = no size limit" onchange="retentionSave()" aria-label="Cap total size in GB. 0 means no size limit"/>
+              <input type="number" id="ret-max-gb" min="0" step="0.5" placeholder="0 = no size limit" data-on-change="retentionSave" aria-label="Cap total size in GB. 0 means no size limit"/>
             </div>
             <div>
               <label class="x-lbl" for="ret-on-full">When the cap is reached</label>
-              <select id="ret-on-full" onchange="retentionSave()" aria-label="What to do when the size cap is reached">
+              <select id="ret-on-full" data-on-change="retentionSave" aria-label="What to do when the size cap is reached">
                 <option value="stop">Stop compressing and notify me</option>
                 <option value="delete_oldest">Delete the oldest clips</option>
               </select>
@@ -3139,7 +3141,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <div id="ret-estimate" class="x-hint x-mono"></div>
           <div id="ret-save-status" class="x-hint x-mono" role="status" aria-live="polite"></div>
           <div class="x-row">
-            <button class="btn btn-ghost x-btn-danger" id="ret-purge-btn" onclick="retentionPurgeNow()">Purge now</button>
+            <button class="btn btn-ghost x-btn-danger" id="ret-purge-btn" data-on-click="retentionPurgeNow">Purge now</button>
             <span class="x-hint">Purge now deletes old clips under &lt;output&gt;/compressed only, by age and, if you chose "Delete the oldest clips", by size. Off by default.</span>
           </div>
         </details>
@@ -3205,7 +3207,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 
         <label class="upload-zone x-drop" for="upload-input" id="upload-zone">
           <input type="file" id="upload-input" class="x-vh" accept="video/*,.mp4,.avi,.mov,.mkv,.h264,.m4v"
-                 onchange="_uploadVideo(this)" aria-label="Choose a video to upload"/>
+                 data-on-change="_uploadVideo" data-args-change='["$this"]' aria-label="Choose a video to upload"/>
           <span class="upload-zone-icon" aria-hidden="true">+</span>
           <span class="upload-zone-text">Click to choose a video, or drop one here<br>
             <small>MP4, AVI, MOV and MKV are supported</small>
@@ -3226,9 +3228,9 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <div class="input-with-btn">
               <input type="text" id="input-source" value="" placeholder="Pick a video file or camera"
                      placeholder="file path, 0 for webcam, rtsp://…"
-                     oninput="_onInputSourceChange(this.value)" aria-label="Video file path, camera number, or stream address"/>
-              <button class="btn-browse" onclick="browseFile()" title="Browse files on the server PC">…</button>
-              <button class="btn btn-ghost" onclick="scanVideos()" title="Scan data/ folder">⟳</button>
+                     data-on-input="_onInputSourceChange" data-args-input='["$value"]' aria-label="Video file path, camera number, or stream address"/>
+              <button class="btn-browse" data-on-click="browseFile" title="Browse files on the server PC">…</button>
+              <button class="btn btn-ghost" data-on-click="scanVideos" title="Scan data/ folder">⟳</button>
             </div>
             <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;line-height:1.4;">
               Browse opens a dialog on the <em>server PC</em>, not your device.<br>
@@ -3244,7 +3246,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                        autocomplete="off" style="flex:1;" aria-label="Camera password (optional)"/>
               </div>
               <button class="btn btn-ghost" style="margin-top:5px;width:100%;"
-                      onclick="discoverCameras()" title="Scan the LAN for ONVIF cameras">
+                      data-on-click="discoverCameras" title="Scan the LAN for ONVIF cameras">
                 ⟳ Discover ONVIF cameras
               </button>
               <div id="camera-discover-status"
@@ -3253,7 +3255,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;line-height:1.4;">
                 Credentials are sent only to your local SVCS server to build the RTSP URL and are never logged.<br>
                 Ring / Nest / Arlo?
-                <a href="#" onclick="showBridgeHelp(); return false;"
+                <a href="#" data-on-click="showBridgeHelp" data-prevent-click
                    style="color:var(--accent);">Use a bridge or export →</a>
               </div>
             </div>
@@ -3271,12 +3273,12 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <div style="display:flex;gap:0.4rem;align-items:center;">
             <input type="text" id="output-dir" placeholder="Chosen in Setup (or type a folder)" style="flex:1;" aria-label="Chosen in Setup (or type a folder)"/>
             <button type="button" id="gdrive-view-btn"
-              onclick="_openCloudFolder()"
+              data-on-click="_openCloudFolder"
               title="Open cloud sync folder in browser"
               style="display:none;padding:0.25rem 0.55rem;font-size: 0.75rem;background:#0078d420;border:1px solid #0078d460;border-radius:4px;color:#6ab0f5;cursor:pointer;white-space:nowrap;font-family:var(--mono);flex-shrink:0;">
               View Online
             </button>
-            <button type="button" onclick="openSetup()" title="Change output destination"
+            <button type="button" data-on-click="openSetup" title="Change output destination"
               style="padding:0.25rem 0.55rem;font-size: 0.75rem;background:transparent;border:1px solid var(--border);border-radius:4px;color:var(--text-dim);cursor:pointer;white-space:nowrap;font-family:var(--mono);flex-shrink:0;">
               Change...
             </button>
@@ -3341,7 +3343,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                Off by default, so the fixed-CRF modes are untouched. -->
           <div class="config-field">
             <label style="display:flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size: 0.75rem;cursor:pointer;">
-              <input type="checkbox" id="targetvmaf-toggle" onchange="onTargetVmafToggle()" aria-label="targetvmaf toggle"/>
+              <input type="checkbox" id="targetvmaf-toggle" data-on-change="onTargetVmafToggle" aria-label="targetvmaf toggle"/>
               Target quality (VMAF) instead of fixed CRF
             </label>
             <div id="targetvmaf-row" style="display:none;margin-top:0.35rem;">
@@ -3424,7 +3426,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <option value="mode3">Mode 3</option>
         </select>
 
-        <div class="preset-card selected" data-mode="mode0" onclick="selectPreset(this)">
+        <div class="preset-card selected" data-mode="mode0" data-on-click="selectPreset" data-args-click='["$this"]'>
           <span class="preset-icon" aria-hidden="true">●●●</span>
           <span class="preset-modeno">Mode 0</span>
           <span class="preset-name">Live surveillance</span>
@@ -3432,7 +3434,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <span class="preset-use">Best for busy scenes like a road.</span>
           <span class="preset-badge"></span>
         </div>
-        <div class="preset-card" data-mode="mode1" onclick="selectPreset(this)">
+        <div class="preset-card" data-mode="mode1" data-on-click="selectPreset" data-args-click='["$this"]'>
           <span class="preset-icon" aria-hidden="true">◈</span>
           <span class="preset-modeno">Mode 1</span>
           <span class="preset-name">Event recording</span>
@@ -3440,7 +3442,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <span class="preset-use">Best for quiet scenes with short events.</span>
           <span class="preset-badge"></span>
         </div>
-        <div class="preset-card" data-mode="mode2" onclick="selectPreset(this)">
+        <div class="preset-card" data-mode="mode2" data-on-click="selectPreset" data-args-click='["$this"]'>
           <span class="preset-icon" aria-hidden="true">◧</span>
           <span class="preset-modeno">Mode 2</span>
           <span class="preset-name">Smart compress</span>
@@ -3448,7 +3450,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <span class="preset-use">Best when the background still matters.</span>
           <span class="preset-badge"></span>
         </div>
-        <div class="preset-card" data-mode="mode3" onclick="selectPreset(this)">
+        <div class="preset-card" data-mode="mode3" data-on-click="selectPreset" data-args-click='["$this"]'>
           <span class="preset-icon" aria-hidden="true">◉</span>
           <span class="preset-modeno">Mode 3</span>
           <span class="preset-name">Objects only</span>
@@ -3474,7 +3476,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <span class="slider-value-badge" id="sensitivity-label">Balanced</span>
         </div>
         <input type="range" id="sensitivity-slider" min="1" max="5" step="1" value="3"
-               oninput="_onSensitivityChange(this.value)" aria-label="sensitivity slider"/>
+               data-on-input="_onSensitivityChange" data-args-input='["$value"]' aria-label="sensitivity slider"/>
         <div class="slider-endpoints">
           <span>Low (less alerts)</span>
           <span>High (catch everything)</span>
@@ -3491,14 +3493,14 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <span>Recommended: <b id="seg-plan-rec-val"></b></span>
             <span class="seg-note" id="seg-plan-rec-note"></span>
             <button type="button" class="btn btn-ghost seg-pbtn" id="seg-plan-use-rec"
-                    onclick="SegPlan.useRecommended()">Use recommended</button>
+                    data-on-click="SegPlan.useRecommended">Use recommended</button>
           </div>
           <div class="seg-plan-presets" id="seg-plan-presets" role="group" aria-labelledby="seg-plan-label"></div>
           <div class="seg-plan-hint" id="seg-plan-hint" role="status"></div>
           <details>
             <summary>Custom length</summary>
             <input type="range" id="segment-seconds-slider" min="10" max="1800" step="10" value="60"
-                   oninput="_onSegLenUserChange(this.value)" aria-label="Custom segment length"/>
+                   data-on-input="_onSegLenUserChange" data-args-input='["$value"]' aria-label="Custom segment length"/>
             <div class="slider-endpoints">
               <span>10s (many small files)</span>
               <span>30min (few large files)</span>
@@ -3511,7 +3513,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       <!-- Enhancement toggle (friendly) -->
       <div class="config-section" style="padding-top:0.5rem;padding-bottom:0.5rem;">
         <div class="toggle-row">
-          <input type="checkbox" id="enhance-toggle" onchange="updateEnhanceFields()" aria-label="enhance toggle"/>
+          <input type="checkbox" id="enhance-toggle" data-on-change="updateEnhanceFields" aria-label="enhance toggle"/>
           <label for="enhance-toggle" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text);cursor:pointer;">
             SR  Sharpen detections (AI super-resolution)
           </label>
@@ -3537,7 +3539,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       <!-- Encryption toggle (friendly) -->
       <div class="config-section" style="padding-top:0.5rem;padding-bottom:0.75rem;">
         <div class="toggle-row">
-          <input type="checkbox" id="encrypt-toggle" onchange="updateEncryptFields()" aria-label="encrypt toggle"/>
+          <input type="checkbox" id="encrypt-toggle" data-on-change="updateEncryptFields" aria-label="encrypt toggle"/>
           <label for="encrypt-toggle" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text);cursor:pointer;">
             AES  Encrypt output (AES-256)
           </label>
@@ -3545,7 +3547,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       </div>
 
       <!-- ── ADVANCED (collapsed) ────────────────── -->
-      <div class="advanced-toggle" id="advanced-toggle" onclick="toggleAdvanced()">Advanced settings</div>
+      <div class="advanced-toggle" id="advanced-toggle" data-on-click="toggleAdvanced">Advanced settings</div>
       <div class="advanced-panel" id="advanced-panel">
 
         <!-- Enhancement details -->
@@ -3566,7 +3568,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                   <div id="gpu-status-msg" style="font-family:var(--mono);font-size: 0.75rem;
                        color:var(--text-dim);margin-top:0.3rem;line-height:1.5;"></div>
                   <button class="btn btn-ghost" style="margin-top:0.3rem;font-size: 0.75rem;padding:0.2rem 0.6rem;"
-                          onclick="checkGpu()">Check GPU</button>
+                          data-on-click="checkGpu">Check GPU</button>
                 </div>
                 <div class="config-field">
                   <label class="config-label" for="enhance-model">SR Model</label>
@@ -3598,14 +3600,14 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                     Enhance every N frames <span id="enhance-every-n-val" style="color:var(--amber);margin-left:4px;">5</span>
                   </label>
                   <input type="range" id="enhance-every-n" min="1" max="25" step="1" value="5"
-                         oninput="document.getElementById('enhance-every-n-val').textContent=this.value" style="width:100%;margin-top:4px" aria-label="enhance every n">
+                         data-on-input="@mirror" data-args-input='["enhance-every-n-val"]' style="width:100%;margin-top:4px" aria-label="enhance every n">
                 </div>
                 <div class="config-field">
                   <label class="config-label" for="enhance-max-roi">
                     Max ROI size (px) <span id="enhance-max-roi-val" style="color:var(--amber);margin-left:4px;">200</span>
                   </label>
                   <input type="range" id="enhance-max-roi" min="64" max="640" step="16" value="200"
-                         oninput="document.getElementById('enhance-max-roi-val').textContent=this.value" style="width:100%;margin-top:4px" aria-label="enhance max roi">
+                         data-on-input="@mirror" data-args-input='["enhance-max-roi-val"]' style="width:100%;margin-top:4px" aria-label="enhance max roi">
                 </div>
                 <div class="toggle-row" style="margin-top:0.75rem;">
                   <input type="checkbox" id="upscale-output-toggle" aria-label="upscale output toggle"/>
@@ -3634,7 +3636,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                     <input type="text" id="encrypt-keyfile" placeholder="path/to/camera.key" style="flex:1;" aria-label="path/to/camera.key"/>
                     <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.25rem 0.5rem;white-space:nowrap;"
                             title="Generate a new random 32-byte key file in the output folder"
-                            onclick="generateKeyFile()">GEN KEY</button>
+                            data-on-click="generateKeyFile">GEN KEY</button>
                   </div>
                 </div>
                 <p style="font-family:var(--mono);font-size: 0.75rem;color:var(--amber);line-height:1.5;margin-top:0.5rem;">
@@ -3676,7 +3678,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               </div>
               <div class="config-field" style="margin-top:0.75rem;">
                 <label class="config-label" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
-                  <input type="checkbox" id="object-filter-toggle" checked onchange="_onObjectFilterChange(this.checked)" aria-describedby="object-filter-hint"/>
+                  <input type="checkbox" id="object-filter-toggle" checked data-on-change="_onObjectFilterChange" data-args-change='["$checked"]' aria-describedby="object-filter-hint"/>
                   Smart filter &amp; object detection (recommended)
                 </label>
                 <p class="config-hint" id="object-filter-hint">Uses YOLOv8-nano to confirm each moving region is a real target (person, vehicle, animal) before recording, eliminating false triggers from trees, flags, and lighting changes. This is also the only source of the Object Type, Color, and Person/Vehicle Count data shown in Metrics and used by Search - leave it off and every segment will be recorded as type "unknown" regardless of what is actually in the video.</p>
@@ -3691,7 +3693,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div class="config-field" id="filter-confidence-row">
                 <label class="config-label" for="filter-confidence">Filter Confidence</label>
                 <input type="range" id="filter-confidence" min="0.10" max="0.70" step="0.05" value="0.30"
-                       oninput="document.getElementById('filter-conf-val').textContent=(+this.value).toFixed(2)" aria-describedby="filter-confidence-hint"/>
+                       data-on-input="@mirror" data-args-input='["filter-conf-val",2]' aria-describedby="filter-confidence-hint"/>
                 <span id="filter-conf-val" class="slider-value-badge">0.30</span>
                 <p class="config-hint" id="filter-confidence-hint">Minimum YOLO confidence to keep a detection. Lower = more sensitive (may re-introduce false positives); higher = stricter (may miss distant targets).</p>
               </div>
@@ -3727,7 +3729,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                 <input type="checkbox" id="demo-no-tint" checked aria-label="Full brightness, no background dimming"/> Full brightness (no background dim)
               </label>
               <button class="btn btn-primary btn-full" style="margin-top:0.75rem;"
-                      onclick="runDemo()" id="btn-run-demo">&#9654; RUN DEMO</button>
+                      data-on-click="runDemo" id="btn-run-demo">&#9654; RUN DEMO</button>
               <!-- Progress -->
               <div id="demo-sidebar-status" class="demo-sidebar-progress" style="display:none;">
                 <div id="demo-sidebar-msg">Starting…</div>
@@ -3744,7 +3746,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div id="demo-result-panel" style="display:none;margin-top:0.6rem;padding:0.5rem;background:var(--surface1);border:1px solid var(--border);border-radius:4px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.4rem;">
                   <span style="font-family:var(--mono);font-size: 0.75rem;color:var(--teal);letter-spacing:0.05em;">DEMO OUTPUT</span>
-                  <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.05rem 0.35rem;" onclick="_demoClearResults()" title="Hide this list">CLEAR</button>
+                  <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.05rem 0.35rem;" data-on-click="_demoClearResults" title="Hide this list">CLEAR</button>
                 </div>
                 <div id="demo-result-list" style="display:flex;flex-direction:column;gap:0.25rem;"></div>
               </div>
@@ -3766,13 +3768,13 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                 <div style="display:flex;gap:0.35rem;margin-top:0.3rem;flex-wrap:wrap;">
                   <span style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);align-self:center;"> Hawaii live:</span>
                   <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.08rem 0.4rem;"
-                          onclick="document.getElementById('hls-input').value='https://58b7a509c7348.streamlock.net/live/smil:H1Cam3CapH.smil/playlist.m3u8'"
+                          data-on-click="@set-value" data-args-click='["hls-input","https://58b7a509c7348.streamlock.net/live/smil:H1Cam3CapH.smil/playlist.m3u8"]'
                           title="H1 Freeway live traffic cam from gookami.org">H1 Freeway</button>
                   <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.08rem 0.4rem;"
-                          onclick="document.getElementById('hls-input').value='https://58b7a509c7348.streamlock.net/live/smil:WaimCamH.smil/playlist.m3u8'"
+                          data-on-click="@set-value" data-args-click='["hls-input","https://58b7a509c7348.streamlock.net/live/smil:WaimCamH.smil/playlist.m3u8"]'
                           title="Waikele traffic cam from gookami.org">Waikele</button>
                   <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.08rem 0.4rem;"
-                          onclick="document.getElementById('hls-input').value='https://58b7a509c7348.streamlock.net/live/smil:H3Cam3CapH.smil/playlist.m3u8'"
+                          data-on-click="@set-value" data-args-click='["hls-input","https://58b7a509c7348.streamlock.net/live/smil:H3Cam3CapH.smil/playlist.m3u8"]'
                           title="H3 Highway cam from gookami.org">H3 Hwy</button>
                 </div>
               </div>
@@ -3782,9 +3784,9 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               </div>
               <div style="display:flex;gap:0.4rem;margin-top:0.5rem;">
                 <button class="btn btn-ghost" style="flex:1;" id="btn-hls-start"
-                        onclick="hlsStart()">▶ START STREAM</button>
+                        data-on-click="hlsStart">▶ START STREAM</button>
                 <button class="btn btn-ghost" style="flex:1;opacity:0.4;" id="btn-hls-stop"
-                        onclick="hlsStop()" disabled>■ STOP</button>
+                        data-on-click="hlsStop" disabled>■ STOP</button>
               </div>
               <div id="hls-sidebar-msg" style="font-family:var(--mono);font-size: 0.75rem;
                    color:var(--text-dim);margin-top:0.5rem;"></div>
@@ -3803,7 +3805,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div id="rtsp-dl-section">
                 <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-bottom:0.3rem;">STEP 1: DOWNLOAD BINARY</div>
                 <div style="display:flex;gap:0.4rem;align-items:center;">
-                  <button class="btn btn-ghost" style="flex:1;" id="btn-rtsp-dl" onclick="rtspDownload()">⬇ DOWNLOAD MediaMTX</button>
+                  <button class="btn btn-ghost" style="flex:1;" id="btn-rtsp-dl" data-on-click="rtspDownload">⬇ DOWNLOAD MediaMTX</button>
                 </div>
                 <div id="rtsp-dl-bar-wrap" style="display:none;margin-top:0.4rem;">
                   <div style="background:var(--surface2);border-radius:3px;height:6px;overflow:hidden;">
@@ -3815,8 +3817,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div style="margin-top:0.75rem;">
                 <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-bottom:0.3rem;">STEP 2: START SERVER</div>
                 <div style="display:flex;gap:0.4rem;">
-                  <button class="btn btn-ghost" style="flex:1;" id="btn-rtsp-start" onclick="rtspStart()" disabled>▶ START</button>
-                  <button class="btn btn-ghost" style="flex:1;opacity:0.4;" id="btn-rtsp-stop" onclick="rtspStop()" disabled>■ STOP</button>
+                  <button class="btn btn-ghost" style="flex:1;" id="btn-rtsp-start" data-on-click="rtspStart" disabled>▶ START</button>
+                  <button class="btn btn-ghost" style="flex:1;opacity:0.4;" id="btn-rtsp-stop" data-on-click="rtspStop" disabled>■ STOP</button>
                 </div>
                 <div id="rtsp-server-msg" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-top:0.3rem;"></div>
               </div>
@@ -3826,7 +3828,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                   <label class="config-label" for="rtsp-push-path">Video File</label>
                   <div style="display:flex;gap:0.25rem;">
                     <input type="text" id="rtsp-push-path" placeholder="path/to/video.mp4" style="flex:1;" aria-label="path/to/video.mp4"/>
-                    <button class="btn btn-ghost" style="padding:0 0.5rem;font-size: 0.75rem;" onclick="rtspBrowse()">…</button>
+                    <button class="btn btn-ghost" style="padding:0 0.5rem;font-size: 0.75rem;" data-on-click="rtspBrowse">…</button>
                   </div>
                 </div>
                 <div class="config-field">
@@ -3834,8 +3836,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                   <input type="text" id="rtsp-stream-name" value="live" placeholder="e.g. highway" style="width:100%;" aria-label="e.g. highway"/>
                 </div>
                 <div style="display:flex;gap:0.4rem;margin-top:0.3rem;">
-                  <button class="btn btn-ghost" style="flex:1;" id="btn-rtsp-push" onclick="rtspPush()" disabled>▶ PUSH VIDEO</button>
-                  <button class="btn btn-ghost" style="flex:1;opacity:0.4;" id="btn-rtsp-stop-push" onclick="rtspStopPush()" disabled>■ STOP PUSH</button>
+                  <button class="btn btn-ghost" style="flex:1;" id="btn-rtsp-push" data-on-click="rtspPush" disabled>▶ PUSH VIDEO</button>
+                  <button class="btn btn-ghost" style="flex:1;opacity:0.4;" id="btn-rtsp-stop-push" data-on-click="rtspStopPush" disabled>■ STOP PUSH</button>
                 </div>
                 <div id="rtsp-push-msg" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-top:0.3rem;"></div>
               </div>
@@ -3843,7 +3845,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                 <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-bottom:0.25rem;">RTSP URL</div>
                 <div style="display:flex;gap:0.3rem;align-items:center;">
                   <code id="rtsp-url-text" style="font-family:var(--mono);font-size: 0.75rem;color:var(--green);flex:1;word-break:break-all;"></code>
-                  <button class="btn btn-ghost" style="padding:0.2rem 0.4rem;font-size: 0.75rem;white-space:nowrap;" onclick="rtspCopyUrl()">⧉ USE</button>
+                  <button class="btn btn-ghost" style="padding:0.2rem 0.4rem;font-size: 0.75rem;white-space:nowrap;" data-on-click="rtspCopyUrl">⧉ USE</button>
                 </div>
               </div>
             </div>
@@ -3853,7 +3855,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <!-- Archive Search shortcut -->
         <div class="config-section">
           <button class="btn btn-ghost" style="width:100%;font-size: 0.75rem;letter-spacing:0.06em;"
-                  onclick="toggleArchivePanel()" id="btn-archive-toggle">
+                  data-on-click="toggleArchivePanel" id="btn-archive-toggle">
             ARCHIVE SEARCH
           </button>
         </div>
@@ -3871,8 +3873,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       </div>
             <div id="start-hint" role="status" hidden style="margin-top:auto;margin-bottom:0.4rem;font-size:0.8rem;color:var(--amber-text);">Choose an output destination in Setup first.</div>
       <div class="btn-row" style="margin-top:0;">
-        <button id="btn-start" class="btn btn-primary" onclick="startPipeline()">▶ START</button>
-        <button id="btn-stop" class="btn btn-danger" onclick="stopPipeline()" disabled>■ STOP</button>
+        <button id="btn-start" class="btn btn-primary" data-on-click="startPipeline">▶ START</button>
+        <button id="btn-stop" class="btn btn-danger" data-on-click="stopPipeline" disabled>■ STOP</button>
       </div>
       <div class="profile-card" id="profile-card">
         <div class="profile-title">Profile</div>
@@ -3880,10 +3882,10 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <div style="display:flex;gap:0.4rem;">
           <button id="btn-save-config" class="btn btn-ghost" style="flex:1;"
                   title="Download the settings shown on this page as a profile file"
-                  onclick="SvcsProfile.save()">Save profile</button>
+                  data-on-click="SvcsProfile.save">Save profile</button>
           <button id="btn-load-config" class="btn btn-ghost" style="flex:1;"
                   title="Load a profile file and apply it to this page"
-                  onclick="SvcsProfile.load()">Load profile</button>
+                  data-on-click="SvcsProfile.load">Load profile</button>
         </div>
         <div id="profile-note" class="profile-note" role="status"></div>
         <div id="profile-summary" class="profile-summary" hidden></div>
@@ -4001,7 +4003,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <div class="jobs-panel-head">
               <span>RECENT JOBS</span>
               <span id="jobs-count" class="jobs-count"></span>
-              <button class="btn btn-ghost jobs-refresh" onclick="loadRecentJobs()" title="Refresh" aria-label="Refresh recent jobs">↻</button>
+              <button class="btn btn-ghost jobs-refresh" data-on-click="loadRecentJobs" title="Refresh" aria-label="Refresh recent jobs">↻</button>
             </div>
             <!-- Filter and sort (job_filters.js holds the logic; ui.js builds
                  the controls on first load, so this stays hidden without JS). -->
@@ -4025,8 +4027,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                 "Read Plates" - fires /api/enhance/plates on the loaded clip.
                 Author: Bloodawn (KheivenD), 2026-05-02 (post-process AI plate reader).
               -->
-              <button class="log-clear-btn" onclick="readPlatesFromCurrentPreview('home')" title="Run AI super-resolution + license-plate OCR on this clip">▤ READ PLATES</button>
-              <button class="log-clear-btn" onclick="closeHomePreview()">CLOSE</button>
+              <button class="log-clear-btn" data-on-click="readPlatesFromCurrentPreview" data-args-click='["home"]' title="Run AI super-resolution + license-plate OCR on this clip">▤ READ PLATES</button>
+              <button class="log-clear-btn" data-on-click="closeHomePreview">CLOSE</button>
             </div>
             <video id="home-preview-video" controls playsinline style="width:100%;max-height:280px;border-radius:0 0 4px 4px;background:#000;display:block;"></video>
           </div>
@@ -4036,7 +4038,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <div class="panel-header">
               <span class="panel-title" id="hls-panel-title">Live Stream</span>
               <span id="hls-status-msg" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);flex:1;text-align:right;padding-right:0.75rem;"></span>
-              <button class="log-clear-btn" onclick="hlsStop()">■ STOP</button>
+              <button class="log-clear-btn" data-on-click="hlsStop">■ STOP</button>
             </div>
             <div id="hls-player-wrap">
               <video id="hls-video" controls playsinline muted style="width:100%;max-height:320px;border-radius:4px;background:#000;display:block;"></video>
@@ -4056,8 +4058,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <span class="panel-title">Live Log</span>
             <div style="display:flex;align-items:center;gap:0.75rem;">
               <span class="refresh-dot"></span>
-              <button class="log-clear-btn" onclick="clearLog()">CLEAR</button>
-              <button class="log-clear-btn" id="log-toggle-btn" onclick="toggleHomeLog()" title="Collapse/expand log">▼</button>
+              <button class="log-clear-btn" data-on-click="clearLog">CLEAR</button>
+              <button class="log-clear-btn" id="log-toggle-btn" data-on-click="toggleHomeLog" title="Collapse/expand log">▼</button>
             </div>
           </div>
           <div id="log-terminal"></div>
@@ -4088,13 +4090,13 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <div class="x-two x-charts">
           <div class="x-card">
             <div class="x-row x-between"><h3 class="x-h3">Footage recorded per day</h3>
-              <button type="button" class="x-link" aria-expanded="false" aria-controls="mchart-day-table" onclick="xChartTable('day', this)">View as table</button></div>
+              <button type="button" class="x-link" aria-expanded="false" aria-controls="mchart-day-table" data-on-click="xChartTable" data-args-click='["day","$this"]'>View as table</button></div>
             <div id="mchart-day" class="x-chart"></div>
             <div id="mchart-day-table" class="x-chart-table" hidden></div>
           </div>
           <div class="x-card">
             <div class="x-row x-between"><h3 class="x-h3">Average clip size by mode</h3>
-              <button type="button" class="x-link" aria-expanded="false" aria-controls="mchart-mode-table" onclick="xChartTable('mode', this)">View as table</button></div>
+              <button type="button" class="x-link" aria-expanded="false" aria-controls="mchart-mode-table" data-on-click="xChartTable" data-args-click='["mode","$this"]'>View as table</button></div>
             <div id="mchart-mode" class="x-chart"></div>
             <div id="mchart-mode-table" class="x-chart-table" hidden></div>
           </div>
@@ -4102,7 +4104,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 
         <div class="x-card" id="mhour-card">
           <div class="x-row x-between"><h3 class="x-h3">People and vehicles by hour <span class="x-n">clips with each, by hour of the day</span></h3>
-            <button type="button" class="x-link" aria-expanded="false" aria-controls="mchart-hour-table" onclick="xChartTable('hour', this)">View as table</button></div>
+            <button type="button" class="x-link" aria-expanded="false" aria-controls="mchart-hour-table" data-on-click="xChartTable" data-args-click='["hour","$this"]'>View as table</button></div>
           <p class="x-d" id="mhour-summary">Counts clips that had a person or a vehicle in them, across everything in the library.</p>
           <div id="mchart-hour" class="x-chart"></div>
           <div id="mchart-hour-table" class="x-chart-table" hidden></div>
@@ -4153,8 +4155,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <div class="x-card x-tablecard" id="metrics-left">
           <div class="metrics-mini-search x-toolbar">
             <input type="text" id="met-filter-cam" placeholder="Filter by camera or file name"
-                   title="Filter by camera or filename" oninput="filterMetricsTable()" aria-label="Filter by camera or filename"/>
-            <select id="met-filter-type" title="Filter by object type" onchange="filterMetricsTable()" aria-label="Filter by object type">
+                   title="Filter by camera or filename" data-on-input="filterMetricsTable" aria-label="Filter by camera or filename"/>
+            <select id="met-filter-type" title="Filter by object type" data-on-change="filterMetricsTable" aria-label="Filter by object type">
               <option value="">All types</option>
               <option value="vehicle">Vehicle</option>
               <option value="person">Person</option>
@@ -4162,7 +4164,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <option value="unknown">Unknown</option>
             </select>
             <label class="x-switch" title="Show only encrypted segments">
-              <input type="checkbox" role="switch" id="met-filter-enc" onchange="filterMetricsTable()" aria-label="Encrypted only"/>
+              <input type="checkbox" role="switch" id="met-filter-enc" data-on-change="filterMetricsTable" aria-label="Encrypted only"/>
               <span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span>
               <span class="x-swtext">Encrypted only</span>
             </label>
@@ -4177,7 +4179,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                 <label><input type="checkbox" data-col="people"/> People</label>
               </div>
             </details>
-            <button class="btn btn-ghost clear-btn x-right" onclick="clearSegments()"
+            <button class="btn btn-ghost clear-btn x-right" data-on-click="clearSegments"
                     title="Hide all segments from the dashboard (files on disk are kept)">Clear list</button>
           </div>
           <div class="table-wrap x-tablewrap" id="metrics-table-wrap" tabindex="0" role="region" aria-label="Recorded files">
@@ -4214,7 +4216,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <div class="metrics-right x-slide" id="metrics-right" role="dialog" aria-label="Clip details">
           <div class="x-slide-head">
             <h3 class="x-h3">Clip details</h3>
-            <button type="button" class="btn btn-ghost" id="metrics-close-btn" onclick="xMetricsClose()">Close</button>
+            <button type="button" class="btn btn-ghost" id="metrics-close-btn" data-on-click="xMetricsClose">Close</button>
           </div>
           <div class="metrics-detail-empty" id="metrics-no-selection">
             <span>Click a row to preview and inspect</span>
@@ -4225,7 +4227,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             </div>
             <div class="metrics-meta-grid" id="metrics-meta-grid"></div>
             <div class="x-row">
-              <button class="btn btn-ghost" id="metrics-enc-btn" onclick="_metricsEncryptBtn()">Encrypt this clip</button>
+              <button class="btn btn-ghost" id="metrics-enc-btn" data-on-click="_metricsEncryptBtn">Encrypt this clip</button>
               <button class="btn btn-ghost" id="metrics-timelapse-btn">Make a timelapse</button>
             </div>
           </div>
@@ -4249,14 +4251,14 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <label class="x-lbl" for="nl-search-q">Describe what you are looking for</label>
           <div class="x-row">
             <input id="nl-search-q" type="text" class="x-grow" placeholder="red car after 9pm on cam2"
-                   onkeydown="if(event.key==='Enter')runNlSearch()" aria-label="Describe what you are looking for, in plain English"/>
-            <button class="btn btn-primary" onclick="runNlSearch()">Search</button>
+                   data-on-keydown="@enter" data-args-keydown='["runNlSearch"]' aria-label="Describe what you are looking for, in plain English"/>
+            <button class="btn btn-primary" data-on-click="runNlSearch">Search</button>
           </div>
           <div class="x-chips" aria-label="Examples">
             <span class="x-chips-lbl">Try</span>
-            <button type="button" class="x-chip" onclick="xSearchExample(this)">red car after 9pm</button>
-            <button type="button" class="x-chip" onclick="xSearchExample(this)">person at night on cam1</button>
-            <button type="button" class="x-chip" onclick="xSearchExample(this)">truck yesterday morning</button>
+            <button type="button" class="x-chip" data-on-click="xSearchExample" data-args-click='["$this"]'>red car after 9pm</button>
+            <button type="button" class="x-chip" data-on-click="xSearchExample" data-args-click='["$this"]'>person at night on cam1</button>
+            <button type="button" class="x-chip" data-on-click="xSearchExample" data-args-click='["$this"]'>truck yesterday morning</button>
           </div>
           <div id="nl-search-explain" class="x-hint x-mono" role="status"></div>
         </div>
@@ -4333,14 +4335,14 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 
         <div class="x-row x-between x-actionbar">
           <div class="x-row">
-            <button class="btn btn-primary" onclick="runArchiveSearch()">Search with filters</button>
-            <button class="btn btn-ghost" onclick="clearArchiveFilters()">Clear filters</button>
+            <button class="btn btn-primary" data-on-click="runArchiveSearch">Search with filters</button>
+            <button class="btn btn-ghost" data-on-click="clearArchiveFilters">Clear filters</button>
             <span id="arc-searching" class="x-hint x-mono" style="display:none;" role="status">Searching…</span>
           </div>
           <div class="x-seg" role="group" aria-label="Result view">
-            <button id="arc-view-results" aria-pressed="true" onclick="xArcView('results')">Results</button>
-            <button id="arc-view-busiest" aria-pressed="false" onclick="xArcView('busiest')">Busiest clips</button>
-            <button id="arc-view-daily" aria-pressed="false" onclick="xArcView('daily')">Daily summary</button>
+            <button id="arc-view-results" aria-pressed="true" data-on-click="xArcView" data-args-click='["results"]'>Results</button>
+            <button id="arc-view-busiest" aria-pressed="false" data-on-click="xArcView" data-args-click='["busiest"]'>Busiest clips</button>
+            <button id="arc-view-daily" aria-pressed="false" data-on-click="xArcView" data-args-click='["daily"]'>Daily summary</button>
           </div>
         </div>
         <div id="arc-chips" class="x-chips" hidden></div>
@@ -4349,7 +4351,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <div id="search-preview-wrap" style="display:none;padding:0.5rem 0.75rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:0.5rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.4rem;">
             <span id="search-preview-label" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:80%;"></span>
-            <button class="log-clear-btn" onclick="closeSearchPreview()" aria-label="Close preview">Close</button>
+            <button class="log-clear-btn" data-on-click="closeSearchPreview" aria-label="Close preview">Close</button>
           </div>
           <video id="search-preview-video" controls playsinline style="width:100%;max-height:280px;background:#000;border-radius:4px;display:block;"></video>
         </div>
@@ -4386,19 +4388,19 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <!-- autocomplete="off" on the form plus role="presentation" keeps Chrome's
                password manager from treating this panel as a login. -->
           <div class="x-card">
-            <form autocomplete="off" onsubmit="return false" role="presentation">
+            <form autocomplete="off" data-on-submit="@noop" data-prevent-submit role="presentation">
             <h3 class="x-h3">Encrypt a video</h3>
             <p class="x-hint">Pick a video from your output folder and lock it. The original is replaced by an <code>.enc</code> file.</p>
             <label class="x-lbl" for="enc-src-path">Video file</label>
             <div class="x-row">
               <input type="text" id="enc-src-path" class="x-grow" placeholder="…/segment.mp4"
                      autocomplete="off" data-lpignore="true" name="svcs-segment-path-no-save" aria-label="Video file to encrypt"/>
-              <button type="button" class="btn btn-ghost" onclick="browseEncFile()">Browse...</button>
+              <button type="button" class="btn btn-ghost" data-on-click="browseEncFile">Browse...</button>
             </div>
             <fieldset class="x-fieldset">
               <legend class="x-lbl">Unlock with</legend>
-              <label class="x-radio"><input type="radio" name="enc-method" value="password" checked onchange="encMethodChanged()" /> Password</label>
-              <label class="x-radio"><input type="radio" name="enc-method" value="keyfile" onchange="encMethodChanged()" /> Key file</label>
+              <label class="x-radio"><input type="radio" name="enc-method" value="password" checked data-on-change="encMethodChanged" /> Password</label>
+              <label class="x-radio"><input type="radio" name="enc-method" value="keyfile" data-on-change="encMethodChanged" /> Key file</label>
             </fieldset>
             <div id="enc-password-group">
               <label class="x-lbl" for="enc-password">Password</label>
@@ -4406,34 +4408,34 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div class="x-pw">
                 <input type="password" id="enc-password" placeholder="AES-256 passphrase" autocomplete="new-password"
                        data-lpignore="true" name="enc-passphrase-no-save" aria-describedby="enc-pw-note" aria-label="Password for encryption"/>
-                <button type="button" class="btn btn-ghost x-show" aria-pressed="false" aria-controls="enc-password" onclick="xTogglePw('enc-password', this)">Show</button>
+                <button type="button" class="btn btn-ghost x-show" aria-pressed="false" aria-controls="enc-password" data-on-click="xTogglePw" data-args-click='["enc-password","$this"]'>Show</button>
               </div>
               <p class="x-hint" id="enc-pw-note">Use 12 or more characters. If you lose the password, the video cannot be recovered.</p>
             </div>
             <div id="enc-keyfile-group" style="display:none;">
               <label class="x-lbl" for="enc-keyfile-path">Key file path</label>
-              <div class="x-row"><input type="text" id="enc-keyfile-path" class="x-grow" placeholder="…/camera.key"/><button type="button" class="btn btn-ghost" onclick="browseEncKey()">Browse...</button></div>
+              <div class="x-row"><input type="text" id="enc-keyfile-path" class="x-grow" placeholder="…/camera.key"/><button type="button" class="btn btn-ghost" data-on-click="browseEncKey">Browse...</button></div>
             </div>
             <div class="x-row">
-              <button type="button" class="btn btn-primary" onclick="doEncryptFile()">Encrypt file</button>
+              <button type="button" class="btn btn-primary" data-on-click="doEncryptFile">Encrypt file</button>
               <span id="enc-encrypt-status" class="x-hint x-mono" role="status"></span>
             </div>
             </form>
           </div>
           <div class="x-card">
-            <form autocomplete="off" onsubmit="return false" role="presentation">
+            <form autocomplete="off" data-on-submit="@noop" data-prevent-submit role="presentation">
             <h3 class="x-h3">Unlock and watch</h3>
             <p class="x-hint">Pick an encrypted <code>.enc</code> video and enter its password or key file. It plays in the Metrics viewer.</p>
             <label class="x-lbl" for="dec-src-path">Encrypted file (.enc)</label>
             <div class="x-row">
               <input type="text" id="dec-src-path" class="x-grow" placeholder="…/segment.mp4.enc"
                      autocomplete="off" data-lpignore="true" name="svcs-enc-segment-path-no-save" aria-label="Encrypted file to unlock"/>
-              <button type="button" class="btn btn-ghost" onclick="browseDecFile()">Browse...</button>
+              <button type="button" class="btn btn-ghost" data-on-click="browseDecFile">Browse...</button>
             </div>
             <fieldset class="x-fieldset">
               <legend class="x-lbl">Unlock with</legend>
-              <label class="x-radio"><input type="radio" name="dec-method" value="password" checked onchange="decMethodChanged()" /> Password</label>
-              <label class="x-radio"><input type="radio" name="dec-method" value="keyfile" onchange="decMethodChanged()" /> Key file</label>
+              <label class="x-radio"><input type="radio" name="dec-method" value="password" checked data-on-change="decMethodChanged" /> Password</label>
+              <label class="x-radio"><input type="radio" name="dec-method" value="keyfile" data-on-change="decMethodChanged" /> Key file</label>
             </fieldset>
             <div id="dec-password-group">
               <label class="x-lbl" for="dec-password">Password</label>
@@ -4441,15 +4443,15 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <div class="x-pw">
                 <input type="password" id="dec-password" placeholder="AES-256 passphrase" autocomplete="new-password"
                        data-lpignore="true" name="svcs-dec-passphrase-no-save" aria-label="Password to unlock"/>
-                <button type="button" class="btn btn-ghost x-show" aria-pressed="false" aria-controls="dec-password" onclick="xTogglePw('dec-password', this)">Show</button>
+                <button type="button" class="btn btn-ghost x-show" aria-pressed="false" aria-controls="dec-password" data-on-click="xTogglePw" data-args-click='["dec-password","$this"]'>Show</button>
               </div>
             </div>
             <div id="dec-keyfile-group" style="display:none;">
               <label class="x-lbl" for="dec-keyfile-path">Key file path</label>
-              <div class="x-row"><input type="text" id="dec-keyfile-path" class="x-grow" placeholder="…/camera.key"/><button type="button" class="btn btn-ghost" onclick="browseDecKey()">Browse...</button></div>
+              <div class="x-row"><input type="text" id="dec-keyfile-path" class="x-grow" placeholder="…/camera.key"/><button type="button" class="btn btn-ghost" data-on-click="browseDecKey">Browse...</button></div>
             </div>
             <div class="x-row">
-              <button type="button" class="btn btn-primary" onclick="doDecryptPanel()">Unlock and play</button>
+              <button type="button" class="btn btn-primary" data-on-click="doDecryptPanel">Unlock and play</button>
               <span id="enc-decrypt-status" class="x-hint x-mono" role="status"></span>
             </div>
             </form>
@@ -4461,7 +4463,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <div class="x-row">
             <label class="x-lbl" for="enc-keygen-name" style="margin:0;">File name</label>
             <input type="text" id="enc-keygen-name" placeholder="camera.key" aria-label="Key file name"/>
-            <button type="button" class="btn btn-ghost" onclick="generateKeyFile()">Generate key</button>
+            <button type="button" class="btn btn-ghost" data-on-click="generateKeyFile">Generate key</button>
             <span id="enc-keygen-result" class="x-hint x-mono" role="status"></span>
           </div>
         </div>
@@ -4490,17 +4492,17 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
     </div>
     <div class="svcs-modal-body" id="svcs-modal-body"></div>
     <div class="svcs-modal-actions">
-      <button class="btn btn-primary" id="svcs-modal-close" onclick="svcsModalHide()">OK</button>
+      <button class="btn btn-primary" id="svcs-modal-close" data-on-click="svcsModalHide">OK</button>
     </div>
   </div>
 </div>
 
 <!-- ═══════════════════ HELP MODAL ═══════════════════ -->
-<div class="help-overlay" id="help-overlay" role="dialog" aria-modal="true" aria-label="Help" onclick="_helpOverlayClick(event)">
+<div class="help-overlay" id="help-overlay" role="dialog" aria-modal="true" aria-label="Help" data-on-click="_helpOverlayClick" data-args-click='["$event"]'>
   <div class="help-modal">
     <div class="help-modal-header">
       <span class="help-modal-title">SVCS Help &amp; Reference</span>
-      <button class="help-close-btn" onclick="closeHelp()">ESC / CLOSE</button>
+      <button class="help-close-btn" data-on-click="closeHelp">ESC / CLOSE</button>
     </div>
     <div class="help-body">
 
@@ -4511,7 +4513,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <div class="help-row">
             <span class="help-term">Output destination</span>
             <span class="help-def">Choose where compressed and encrypted videos are saved.
-              <button class="btn btn-ghost" style="margin-left:6px;" onclick="closeHelp(); openSetup();">Open Setup</button>
+              <button class="btn btn-ghost" style="margin-left:6px;" data-on-click="closeHelp openSetup">Open Setup</button>
             </span>
           </div>
           <div class="help-row">
@@ -4519,7 +4521,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <span class="help-def">Clears saved settings, the destination choice, and the CPU
               benchmarks, then returns SVCS to first-run setup. Your compressed videos are NOT
               deleted. Use this to test a clean install.
-              <button class="btn btn-ghost" style="margin-left:6px;color:var(--red);border-color:var(--red);" onclick="resetAppData()">Reset app data</button>
+              <button class="btn btn-ghost" style="margin-left:6px;color:var(--red);border-color:var(--red);" data-on-click="resetAppData">Reset app data</button>
             </span>
           </div>
           <div class="help-row">
@@ -4543,7 +4545,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <span class="help-term">Dependency status</span>
             <span class="help-def">Checks that FFmpeg, the MediaMTX RTSP binary, and the ONNX
               detection model are found (in the bundle, your app-data tools folder, or on PATH).
-              <button class="btn btn-ghost" style="margin-left:6px;" onclick="checkDependencies()">Check dependencies</button>
+              <button class="btn btn-ghost" style="margin-left:6px;" data-on-click="checkDependencies">Check dependencies</button>
               <span id="help-deps-result" style="display:block;margin-top:4px;font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);"></span>
             </span>
           </div>
@@ -4551,11 +4553,11 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <span class="help-term">App version</span>
             <span class="help-def">Checks this install's version against the newest one published
               on GitHub, and can download and install it for you.
-              <button class="btn btn-ghost" style="margin-left:6px;" onclick="checkForUpdate()">Check for updates</button>
+              <button class="btn btn-ghost" style="margin-left:6px;" data-on-click="checkForUpdate">Check for updates</button>
               <span id="help-update-result" style="display:block;margin-top:4px;font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);"></span>
               <span id="help-update-actions" style="display:none;margin-top:6px;">
-                <button class="btn btn-ghost" id="help-update-download-btn" onclick="downloadUpdate()">Download update</button>
-                <button class="btn btn-ghost" id="help-update-install-btn" style="display:none;" onclick="installUpdate()">Install &amp; restart</button>
+                <button class="btn btn-ghost" id="help-update-download-btn" data-on-click="downloadUpdate">Download update</button>
+                <button class="btn btn-ghost" id="help-update-install-btn" style="display:none;" data-on-click="installUpdate">Install &amp; restart</button>
                 <span id="help-update-progress" style="display:block;margin-top:4px;font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);"></span>
               </span>
             </span>
@@ -4564,7 +4566,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <span class="help-term">Send feedback</span>
             <span class="help-def">Confused by something, or hit a bug? Opens your email app with
               a message already addressed and templated - just fill it in and hit send.
-              <button class="btn btn-ghost" style="margin-left:6px;" onclick="sendFeedback()">Send feedback</button>
+              <button class="btn btn-ghost" style="margin-left:6px;" data-on-click="sendFeedback">Send feedback</button>
             </span>
           </div>
         </div>
@@ -4814,7 +4816,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <div style="margin-top:0.5rem;">
           <a href="https://github.com/bloodawn/Video-compression_2026" target="_blank" rel="noopener"
              style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.35rem 0.75rem;background:var(--surface3);border:1px solid var(--border-bright);border-radius:var(--radius);color:var(--text-bright);font-family:var(--mono);font-size: 0.75rem;text-decoration:none;transition:background 0.15s;"
-             onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='var(--surface3)'">
+             data-on-mouseover="@style" data-args-mouseover='[{"background":"var(--surface2)"}]' data-on-mouseout="@style" data-args-mouseout='[{"background":"var(--surface3)"}]'>
             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
             View on GitHub - Technical Breakdown
           </a>
@@ -4826,11 +4828,11 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 </div><!-- /help-overlay -->
 
 <!-- ── Decrypt Modal ──────────────────────────────────────────────────────── -->
-<div class="help-overlay" id="decrypt-overlay" role="dialog" aria-modal="true" aria-label="Decrypt a video" onclick="_decryptOverlayClick(event)">
+<div class="help-overlay" id="decrypt-overlay" role="dialog" aria-modal="true" aria-label="Decrypt a video" data-on-click="_decryptOverlayClick" data-args-click='["$event"]'>
   <div class="help-modal" style="max-width:400px;">
     <div class="help-header">
       <span>DECRYPT SEGMENT</span>
-      <button class="btn btn-ghost" style="padding:0.25rem 0.6rem;font-size: 0.75rem;" onclick="closeDecryptModal()" aria-label="Close">Close</button>
+      <button class="btn btn-ghost" style="padding:0.25rem 0.6rem;font-size: 0.75rem;" data-on-click="closeDecryptModal" aria-label="Close">Close</button>
     </div>
     <div style="padding:1.2rem;display:flex;flex-direction:column;gap:0.8rem;">
       <p style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin:0;">
@@ -4848,17 +4850,17 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                name="decrypt-passphrase-no-save"
                style="background:var(--bg-tertiary);border:1px solid var(--border);color:var(--text-primary);
                       font-family:var(--mono);font-size: 0.75rem;padding:0.4rem 0.6rem;border-radius:4px;width:100%;box-sizing:border-box;"
-               onkeydown="if(event.key==='Enter')doDecrypt()" aria-label="Password (leave blank if using a key file)">
+               data-on-keydown="@enter" data-args-keydown='["doDecrypt"]' aria-label="Password (leave blank if using a key file)">
       </div>
       <div style="display:flex;flex-direction:column;gap:0.4rem;">
         <label style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);" for="decrypt-keyfile">KEY FILE PATH (optional)</label>
         <input id="decrypt-keyfile" type="text" placeholder="e.g. C:\outputs\camera.key"
                style="background:var(--bg-tertiary);border:1px solid var(--border);color:var(--text-primary);
                       font-family:var(--mono);font-size: 0.75rem;padding:0.4rem 0.6rem;border-radius:4px;width:100%;box-sizing:border-box;"
-               onkeydown="if(event.key==='Enter')doDecrypt()" aria-label="Key file path (optional)">
+               data-on-keydown="@enter" data-args-keydown='["doDecrypt"]' aria-label="Key file path (optional)">
       </div>
       <div id="decrypt-error" style="color:var(--red);font-family:var(--mono);font-size: 0.75rem;display:none;"></div>
-      <button id="decrypt-btn" class="btn btn-primary" onclick="doDecrypt()" style="align-self:flex-end;padding:0.4rem 1.2rem;">
+      <button id="decrypt-btn" class="btn btn-primary" data-on-click="doDecrypt" style="align-self:flex-end;padding:0.4rem 1.2rem;">
         DECRYPT &amp; PLAY
       </button>
       <p style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin:0;">
@@ -4869,11 +4871,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   </div>
 </div><!-- /decrypt-overlay -->
 
-  <!-- Dashboard client-side logic, split from the former inline <script> into
-       feature modules under static/js/ (TASK 1.5). Classic scripts (not modules)
-       so global functions stay reachable from inline on* handlers and across
-       files; load order matches the original single-script execution order, so
-       behavior is identical. strings.js (i18n catalog) loads first. -->
+  <!-- Dashboard scripts are classic (not module) scripts so their functions
+       share one global scope; strings.js (the i18n catalog) loads first. -->
   <!-- First-run Setup overlay (FIX 1): explicit destination choice, no cloud default -->
   <div id="setup-overlay" role="dialog" aria-modal="true" aria-label="Welcome to SVCS" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(8,9,12,0.86);align-items:center;justify-content:center;">
     <div style="background:var(--panel,#181b22);border:1px solid var(--border,#2a2f3a);border-radius:10px;max-width:560px;width:calc(100% - 40px);padding:22px 24px;box-shadow:0 12px 40px rgba(0,0,0,.5);">
@@ -4886,18 +4885,18 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       <label class="config-label" for="setup-output-dir">Output folder</label>
       <div style="display:flex;gap:6px;margin-bottom:10px;">
         <input type="text" id="setup-output-dir" style="flex:1;" placeholder="folder where compressed videos are saved" aria-label="folder where compressed videos are saved"/>
-        <button type="button" class="btn btn-ghost" onclick="setupBrowseOutputDir()" title="Browse for a folder">Browse</button>
+        <button type="button" class="btn btn-ghost" data-on-click="setupBrowseOutputDir" title="Browse for a folder">Browse</button>
       </div>
       <label class="config-label" for="setup-encrypted-dir">Encrypted output folder</label>
       <div style="display:flex;gap:6px;margin-bottom:6px;">
         <input type="text" id="setup-encrypted-dir" style="flex:1;" placeholder="defaults to an Encrypted subfolder of the output" aria-label="defaults to an Encrypted subfolder of the output"/>
-        <button type="button" class="btn btn-ghost" onclick="setupBrowseEncryptedDir()" title="Browse for a folder">Browse</button>
+        <button type="button" class="btn btn-ghost" data-on-click="setupBrowseEncryptedDir" title="Browse for a folder">Browse</button>
       </div>
       <div id="setup-error" style="color:var(--red,#ff5555);font-size: 0.75rem;min-height:1em;margin-bottom:8px;"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end;">
-        <button class="btn btn-ghost" id="setup-cancel-btn" onclick="closeSetup()" hidden>Cancel</button>
-        <button class="btn btn-ghost" onclick="saveSetup(true)">Skip (use local folder)</button>
-        <button class="btn btn-primary" onclick="saveSetup(false)">Save and continue</button>
+        <button class="btn btn-ghost" id="setup-cancel-btn" data-on-click="closeSetup" hidden>Cancel</button>
+        <button class="btn btn-ghost" data-on-click="saveSetup" data-args-click='[true]'>Skip (use local folder)</button>
+        <button class="btn btn-primary" data-on-click="saveSetup" data-args-click='[false]'>Save and continue</button>
       </div>
     </div>
   </div>
@@ -4908,24 +4907,22 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
     <div style="background:var(--panel,#181b22);border:1px solid var(--border,#2a2f3a);border-radius:10px;max-width:600px;width:calc(100% - 40px);padding:18px 20px;box-shadow:0 12px 40px rgba(0,0,0,.5);">
       <h3 style="margin:0 0 10px;font-size:1.05rem;">Choose a folder</h3>
       <div style="display:flex;gap:0.4rem;align-items:center;margin-bottom:0.5rem;">
-        <button class="btn btn-ghost" id="lb-up-btn" onclick="lbUp()" title="Up one level">Up</button>
+        <button class="btn btn-ghost" id="lb-up-btn" data-on-click="lbUp" title="Up one level">Up</button>
         <code id="lb-current-path" style="flex:1;font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);word-break:break-all;">This PC</code>
       </div>
       <div id="lb-dir-list" style="max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:4px;font-family:var(--mono);font-size: 0.75rem;"></div>
       <div id="lb-hint" style="font-size: 0.75rem;color:var(--text-dim);margin-top:6px;min-height:1em;"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;">
-        <button class="btn btn-ghost" onclick="closeBrowseModal()">Cancel</button>
-        <button class="btn btn-primary" id="lb-use-btn" onclick="lbUseFolder()">Use this folder</button>
+        <button class="btn btn-ghost" data-on-click="closeBrowseModal">Cancel</button>
+        <button class="btn btn-primary" id="lb-use-btn" data-on-click="lbUseFolder">Use this folder</button>
       </div>
     </div>
   </div>
 
   <!-- R4 Phase 4: build edition, so JS can gate server-only UI. The server
        build sets true; the field (offline) build sets false. -->
-  <script>
-    window.SVCS_EDITION = "{{ edition }}";
-    window.SVCS_SERVER_FEATURES = {{ 'true' if server_features else 'false' }};
-  </script>
+  <script src="{{ url_for('static', filename='js/edition_boot.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/inline_events.js') }}"></script>
   <script src="{{ url_for('static', filename='js/strings.js') }}"></script>
   <script src="{{ url_for('static', filename='js/setup.js') }}"></script>
   <script src="{{ url_for('static', filename='js/svcs_numbers.js') }}"></script>
@@ -4977,8 +4974,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       <div class="progress-track"><div class="progress-fill" id="global-progress-fill"></div></div>
       <span class="progress-pct" id="global-progress-pct"></span>
     </div>
-    <button class="log-clear-btn" onclick="clearGlobalLog()">CLEAR</button>
-    <button class="log-clear-btn" onclick="toggleGlobalStatus()">CLOSE</button>
+    <button class="log-clear-btn" data-on-click="clearGlobalLog">CLEAR</button>
+    <button class="log-clear-btn" data-on-click="toggleGlobalStatus">CLOSE</button>
   </div>
   <div id="global-drawer-body">
     <div class="global-log-terminal" id="global-log-terminal"></div>
@@ -4991,7 +4988,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
     <div class="panel-header" style="padding:0.5rem 0.75rem;">
       <span class="panel-title" style="font-family:var(--mono);font-size: 0.75rem;color:var(--teal);">AI PLATE READER</span>
       <span id="plate-status" style="flex:1;text-align:right;font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);padding-right:0.75rem;"></span>
-      <button class="log-clear-btn" onclick="closePlateModal()">CLOSE</button>
+      <button class="log-clear-btn" data-on-click="closePlateModal">CLOSE</button>
     </div>
     <div id="plate-modal-body" style="padding:0.75rem;overflow-y:auto;font-family:var(--mono);font-size: 0.75rem;">
       <div class="empty-state">Load a clip and click READ PLATES.</div>

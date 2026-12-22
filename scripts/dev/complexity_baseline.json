@@ -1,6 +1,3 @@
 {
-  "src/surveillance/engine/compression/layer_encoder.py::LayerSegmentEncoder.add_frame": 30,
-  "src/surveillance/engine/compression/roi_encoder.py::ROIEncoder._build_output_kwargs": 17,
-  "src/surveillance/engine/compression/roi_encoder.py::ROIEncoder.encode_segment": 19,
   "src/surveillance/engine/pipeline/pipeline.py::run_pipeline": 74
 }

@@ -126,12 +126,18 @@ class CompressLibraryViewModel(application: Application) : AndroidViewModel(appl
     fun delete(record: CompressionRecord) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                try {
-                    getApplication<Application>().contentResolver.delete(Uri.parse(record.outputUri), null, null)
+                val resolver = getApplication<Application>().contentResolver
+                // A SecurityException means the file still exists but is no longer ours to
+                // delete; dropping the record then would orphan it, so keep the record.
+                val dropRecord = try {
+                    resolver.delete(Uri.parse(record.outputUri), null, null)
+                    true
+                } catch (_: SecurityException) {
+                    false
                 } catch (_: Exception) {
-                    // Already gone (e.g. deleted from Files first) is fine.
+                    true // already gone (e.g. deleted from Files first)
                 }
-                store.delete(record.outputUri)
+                if (dropRecord) store.delete(record.outputUri)
             }
             reload()
         }

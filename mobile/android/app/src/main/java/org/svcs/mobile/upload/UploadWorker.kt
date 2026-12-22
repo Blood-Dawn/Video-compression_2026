@@ -60,6 +60,10 @@ class UploadWorker(
 ) : CoroutineWorker(appContext, params) {
 
     companion object {
+        /** A missing token on a quiet (cam) job is retried until the attempts run out. */
+        internal fun shouldRetryWhenUnpaired(quiet: Boolean, runAttemptCount: Int): Boolean =
+            quiet && runAttemptCount + 1 < MAX_RUN_ATTEMPTS
+
         /** True only for a cancel by the app or user, the one stop after
          *  which WorkManager does not run this upload again. */
         internal fun discardOnStop(stopReason: Int): Boolean =
@@ -123,6 +127,10 @@ class UploadWorker(
                 .build()
     }
 
+    // Security cam clips: no per-clip notification, and the staged file may be the only copy.
+    private val quiet: Boolean
+        get() = inputData.getBoolean(KEY_QUIET, false)
+
     private val displayName: String
         get() = inputData.getString(KEY_DISPLAY_NAME) ?: "video"
 
@@ -138,7 +146,6 @@ class UploadWorker(
         val file = File(path)
         // Security cam clips (quiet): the desktop watcher compresses them, so the
         // server must not also start a Library compress for each one.
-        val quiet = inputData.getBoolean(KEY_QUIET, false)
         val checkpoints = DataStoreCheckpointStore(applicationContext, trackingId)
         if (!file.isFile) {
             return fail("The phone's copy of the video is gone; pick it again.", file, checkpoints)
@@ -152,6 +159,9 @@ class UploadWorker(
             val token = store.token()
             val fingerprint = store.fingerprint()
             if (url.isNullOrBlank() || token.isNullOrBlank()) {
+                // token() also returns null on a transient Keystore or DataStore
+                // failure, so a cam clip is kept and retried before it is deleted.
+                if (shouldRetryWhenUnpaired(quiet, runAttemptCount)) return Result.retry()
                 return fail("Not paired with a server any more. Pair under MORE, then upload again.", file, checkpoints)
             }
 
@@ -216,7 +226,7 @@ class UploadWorker(
 
     private suspend fun fail(message: String, file: File?, checkpoints: CheckpointStore?): Result {
         if (file != null && checkpoints != null) cleanup(file, checkpoints)
-        notifyDone("Upload failed", message)
+        if (!quiet) notifyDone("Upload failed", message)
         return Result.failure(workDataOf(KEY_ERROR to message))
     }
 

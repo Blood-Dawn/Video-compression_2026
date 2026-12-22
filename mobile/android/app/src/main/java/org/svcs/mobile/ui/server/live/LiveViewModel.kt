@@ -2,6 +2,7 @@ package org.svcs.mobile.ui.server.live
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -74,6 +75,7 @@ class LiveViewModel(
     private val api: SvcsApiClient?,
     private val lastSourceProvider: suspend () -> String = { "" },
     private val lastSourceSaver: suspend (String) -> Unit = {},
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     private companion object {
@@ -95,6 +97,10 @@ class LiveViewModel(
     /** Every background loop this VM owns, so all of them can be cancelled. */
     private var readyJob: Job? = null
     private var healthJob: Job? = null
+
+    /** Bumped by every new attach or start, so a late [onLeave] or [stopStream]
+     *  cannot overwrite the state a newer visit has already set. */
+    private var visit = 0
 
     /**
      * The camera_id this app started, or null.
@@ -119,9 +125,10 @@ class LiveViewModel(
         // Cancel anything a previous visit left running, so repeated visits
         // cannot stack readiness loops on top of each other.
         cancelJobs()
+        visit++
         readyJob = viewModelScope.launch {
             val remembered = lastSourceProvider()
-            when (val st = withContext(Dispatchers.IO) { client.hlsStatus() }) {
+            when (val st = withContext(ioDispatcher) { client.hlsStatus() }) {
                 is Fetched.Ok -> {
                     val s = st.value
                     if (s.running && !s.cameraId.isNullOrBlank()) {
@@ -155,6 +162,7 @@ class LiveViewModel(
             return
         }
         cancelJobs()
+        visit++
         readyJob = viewModelScope.launch {
             lastSourceSaver(src)
             _state.value = LiveState.Starting(DEFAULT_CAMERA, 0)
@@ -163,7 +171,7 @@ class LiveViewModel(
             // started the stream; recording the claim first means onCleared
             // can release the slot instead of leaking it.
             startedCamera = DEFAULT_CAMERA
-            when (val r = withContext(Dispatchers.IO) {
+            when (val r = withContext(ioDispatcher) {
                 client.hlsStart(src, DEFAULT_CAMERA, mode)
             }) {
                 HlsStartResult.Started ->
@@ -172,7 +180,7 @@ class LiveViewModel(
                     // One stream slot server-wide. Attach to whatever holds it
                     // rather than reporting a conflict the user cannot act on.
                     startedCamera = null
-                    val st = withContext(Dispatchers.IO) { client.hlsStatus() }
+                    val st = withContext(ioDispatcher) { client.hlsStatus() }
                     val cam = (st as? Fetched.Ok)?.value?.cameraId ?: DEFAULT_CAMERA
                     awaitReady(cam, weStarted = false,
                                sourceLabel = (st as? Fetched.Ok)?.value?.inputSource)
@@ -209,7 +217,7 @@ class LiveViewModel(
             // both hides the real problem and burns the server's failed-auth
             // budget: 10 failures in 300s locks this IP out of EVERY route for
             // five minutes, which would break HOME, LIBRARY and METRICS too.
-            when (val st = withContext(Dispatchers.IO) { client.hlsStatus() }) {
+            when (val st = withContext(ioDispatcher) { client.hlsStatus() }) {
                 Fetched.Unauthorized -> {
                     _state.value = LiveState.Error(REPAIR_MSG,
                                                    sourceLabel ?: "",
@@ -236,7 +244,7 @@ class LiveViewModel(
                 is Fetched.Failed -> Unit  // transient; keep waiting
             }
 
-            if (withContext(Dispatchers.IO) { client.playlistReady(cameraId) }) {
+            if (withContext(ioDispatcher) { client.playlistReady(cameraId) }) {
                 _state.value = LiveState.Ready(
                     cameraId = cameraId,
                     url = client.playlistUrl(cameraId),
@@ -273,7 +281,7 @@ class LiveViewModel(
             while (isActive) {
                 delay(HEALTH_POLL_MS)
                 val client = api ?: return@launch
-                when (val st = withContext(Dispatchers.IO) { client.hlsStatus() }) {
+                when (val st = withContext(ioDispatcher) { client.hlsStatus() }) {
                     Fetched.Unauthorized -> {
                         startedCamera = null
                         _state.value = LiveState.Error(REPAIR_MSG,
@@ -335,15 +343,16 @@ class LiveViewModel(
         val mine = startedCamera ?: return
         val client = api ?: return
         startedCamera = null
+        val myVisit = visit
         viewModelScope.launch {
-            val stillMine = when (val st = withContext(Dispatchers.IO) {
+            val stillMine = when (val st = withContext(ioDispatcher) {
                 client.hlsStatus()
             }) {
                 is Fetched.Ok -> st.value.running && st.value.cameraId == mine
                 else -> false
             }
-            if (stillMine) withContext(Dispatchers.IO) { client.hlsStop() }
-            _state.value = LiveState.Idle(lastSourceProvider())
+            if (stillMine) withContext(ioDispatcher) { client.hlsStop() }
+            if (visit == myVisit) _state.value = LiveState.Idle(lastSourceProvider())
         }
     }
 
@@ -352,9 +361,10 @@ class LiveViewModel(
         val client = api ?: return
         cancelJobs()
         startedCamera = null
+        val myVisit = visit
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { client.hlsStop() }
-            _state.value = LiveState.Idle(lastSourceProvider())
+            withContext(ioDispatcher) { client.hlsStop() }
+            if (visit == myVisit) _state.value = LiveState.Idle(lastSourceProvider())
         }
     }
 

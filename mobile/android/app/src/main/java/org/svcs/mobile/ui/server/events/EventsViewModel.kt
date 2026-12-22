@@ -28,6 +28,8 @@ data class EventsState(
     val editorExcludes: List<List<Double>> = emptyList(),
     val editorLines: List<ZoneLine> = emptyList(),
     val editorMessage: String? = null,
+    /** False when [editorMessage] reports a failure. */
+    val editorOk: Boolean = true,
     /** The full config last loaded for [loadedCamera]. SAVE replaces the
      *  server's whole config, so it starts from this and changes only the
      *  excludes and lines the phone edits. */
@@ -114,7 +116,7 @@ class EventsViewModel(
         _state.update { s ->
             if (isLine) {
                 s.copy(editorLines = s.editorLines +
-                    ZoneLine(id = "line${s.editorLines.size + 1}", line = q))
+                    ZoneLine(id = nextLineId(s.editorLines.map { it.id }), line = q))
             } else {
                 s.copy(editorExcludes = s.editorExcludes + listOf(q))
             }
@@ -134,12 +136,13 @@ class EventsViewModel(
                         editorLines = r.value.config.lines,
                         loadedConfig = r.value.config,
                         loadedCamera = cam,
+                        editorOk = true,
                         editorMessage = "Loaded ${r.value.config.exclude.size} zone(s), " +
                             "${r.value.config.lines.size} line(s) for $cam.")
                     Fetched.Unauthorized -> s.copy(
-                        editorMessage = "Token rejected. Re-pair under MORE.")
+                        editorMessage = "Token rejected. Re-pair under MORE.", editorOk = false)
                     is Fetched.Failed -> s.copy(
-                        editorMessage = "Load failed: ${r.detail}")
+                        editorMessage = "Load failed: ${r.detail}", editorOk = false)
                 }
             }
         }
@@ -159,13 +162,14 @@ class EventsViewModel(
                 when (val current = withContext(ioDispatcher) { client.getZones(cam) }) {
                     is Fetched.Ok -> current.value.config
                     Fetched.Unauthorized -> {
-                        _state.update { it.copy(editorMessage = "Token rejected. Re-pair under MORE.") }
+                        _state.update { it.copy(editorMessage = "Token rejected. Re-pair under MORE.", editorOk = false) }
                         return@launch
                     }
                     is Fetched.Failed -> {
                         _state.update {
                             it.copy(editorMessage = "Could not read the current zones for $cam, " +
-                                "so nothing was saved. ${current.detail}")
+                                "so nothing was saved. ${current.detail}",
+                                editorOk = false)
                         }
                         return@launch
                     }
@@ -177,14 +181,22 @@ class EventsViewModel(
                 when (r) {
                     is Fetched.Ok -> s.copy(
                         editorMessage = "Saved for $cam. Applies to the next run.",
+                        editorOk = true,
                         loadedConfig = cfg,
                         loadedCamera = cam)
                     Fetched.Unauthorized -> s.copy(
-                        editorMessage = "Token rejected. Re-pair under MORE.")
+                        editorMessage = "Token rejected. Re-pair under MORE.", editorOk = false)
                     is Fetched.Failed -> s.copy(
-                        editorMessage = "Save failed: ${r.detail}")
+                        editorMessage = "Save failed: ${r.detail}", editorOk = false)
                 }
             }
         }
     }
+}
+
+/** First "lineN" not already taken; ids loaded from the desktop can be arbitrary. */
+internal fun nextLineId(existing: List<String>): String {
+    var n = existing.size + 1
+    while ("line$n" in existing) n++
+    return "line$n"
 }

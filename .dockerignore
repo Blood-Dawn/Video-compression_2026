@@ -14,7 +14,8 @@ build
 dist
 installer/build
 installer/dist
-tools/                # vendored Windows FFmpeg - the container uses apt ffmpeg
+# vendored Windows FFmpeg - the container uses apt ffmpeg
+tools/
 *.spec
 
 # Bulk data and outputs are mounted at runtime, not baked in.

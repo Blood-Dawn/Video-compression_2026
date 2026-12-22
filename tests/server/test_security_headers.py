@@ -61,3 +61,12 @@ def test_a_route_can_still_set_its_own_value():
     resp = app.test_client().get("/custom")
     assert resp.headers["Referrer-Policy"] == "no-referrer"
     assert resp.headers["X-Frame-Options"] == SECURITY_HEADERS["X-Frame-Options"]
+
+
+def test_dashboard_loads_no_font_or_stylesheet_from_a_foreign_host():
+    from pathlib import Path
+    html = Path(__file__).resolve().parents[2].joinpath(
+        "src/surveillance/server/web/templates/index.html").read_text(encoding="utf-8")
+    assert "fonts.googleapis.com" not in html
+    assert "fonts.gstatic.com" not in html
+    assert "font-src 'self'" in SECURITY_HEADERS["Content-Security-Policy"]

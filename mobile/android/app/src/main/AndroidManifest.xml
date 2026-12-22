@@ -39,7 +39,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Fall roadmap Phase 1: the standalone on-device compressor runs as a
-         mediaProcessing foreground service (Android 14+) so the OS does not
+         mediaProcessing foreground service (Android 15+) so the OS does not
          kill a multi-minute encode the moment the app backgrounds. See
          STANDALONE-COMPRESSOR-ROADMAP.md section 4, Phase 1 - this is the
          one Play-relevant permission a fully open-source, no-store-required
@@ -112,10 +112,10 @@
             android:exported="false"
             android:foregroundServiceType="camera" />
 
-        <!-- Fall 3.18: exposes only getExternalFilesDir()/updates/ (where
-             UpdateManager downloads and verifies a new APK) as a content://
-             URI, so the system package installer can read it without this
-             app granting broader file access. See res/xml/file_paths.xml
+        <!-- Fall 3.18: exposes getExternalFilesDir()/updates/ (where
+             UpdateManager downloads and verifies a new APK) and cacheDir/clips/
+             (decrypted clips handed to a video player) as content:// URIs,
+             and nothing else, so no broader file access is granted. See res/xml/file_paths.xml
              and org.svcs.mobile.update.UpdateManager.installReadyUpdate. -->
         <provider
             android:name="androidx.core.content.FileProvider"

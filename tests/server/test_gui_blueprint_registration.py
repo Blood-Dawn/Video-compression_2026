@@ -214,13 +214,18 @@ def test_no_unexpected_routes():
 
 def test_index_html_fetches_are_all_served():
     """Every /api or /media URL fetched by the dashboard resolves to a route."""
-    html = (SRC / "surveillance" / "server" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
+    web = SRC / "surveillance" / "server" / "web"
+    # The dashboard code moved from index.html into static/js (vendor excluded).
+    sources = [web / "templates" / "index.html"]
+    sources += [p for p in sorted((web / "static" / "js").rglob("*.js")) if "vendor" not in p.parts]
+    html = "\n".join(p.read_text(encoding="utf-8") for p in sources)
     # Collect URL-ish literals beginning with /api or /media, trimming JS
     # template params (${...}) and query strings to the static prefix.
     found = set()
     for m in re.finditer(r"['\"`](/(?:api|media)[a-zA-Z0-9_/.\-]*)", html):
         url = m.group(1)
         found.add(url)
+    assert len(found) > 50, f"scan found only {len(found)} URLs; the dashboard sources moved again?"
     # Build a matcher: a fetched URL is "served" if it equals a registered rule
     # or shares the registered rule's static prefix (for <param> rules).
     registered = set(_rules())

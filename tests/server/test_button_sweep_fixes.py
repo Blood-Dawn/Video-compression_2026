@@ -98,7 +98,7 @@ def test_encrypt_page_browse_buttons_ask_for_the_right_kind():
 
 def test_compress_this_video_after_upload_starts_the_run():
     js = (JS / "pipeline.js").read_text(encoding="utf-8")
-    assert 'onclick="startPipeline()">Compress this video' in js
+    assert 'data-on-click="startPipeline">Compress this video' in js
     assert "switchTab(\\'home\\')\">Compress this video" not in js
 
 
@@ -200,7 +200,7 @@ def test_setup_reopened_from_change_can_be_cancelled():
     js = (JS / "setup.js").read_text(encoding="utf-8")
     html = (SRC / "surveillance" / "server" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
     dialogs = (JS / "dialogs.js").read_text(encoding="utf-8")
-    assert 'id="setup-cancel-btn" onclick="closeSetup()" hidden' in html
+    assert 'id="setup-cancel-btn" data-on-click="closeSetup" hidden' in html
     assert "_showSetupOverlay(true, reopened !== false)" in js
     assert "await openSetup(false)" in js                 # first run: no Cancel
     assert 'el.dataset.reopened !== "1"' in dialogs       # Escape works only then

@@ -97,7 +97,7 @@ class WorkManagerServerUploads(context: Context) : ServerUploads {
         // cancelled or crashed upload. Clear it before adding a new copy.
         val dir = UploadWorker.stagingDir(app)
         dir.listFiles()?.forEach { it.delete() }
-        DataStoreCheckpointStore.clearAll(app)
+        DataStoreCheckpointStore.clearLibrary(app)
         dir.mkdirs()
 
         if (dir.usableSpace < size + FREE_SPACE_MARGIN) {

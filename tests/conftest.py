@@ -27,6 +27,8 @@ SRC = Path(__file__).parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from surveillance.server.services import gui_state_persist as _gui_state_persist  # noqa: E402
+from surveillance.storage import paths as _paths  # noqa: E402
 from surveillance.storage.db import initialize_database, insert_segment  # noqa: E402
 from surveillance.events import push_notify as _push_notify  # noqa: E402
 from surveillance.events import event_webhook as _event_webhook  # noqa: E402
@@ -177,29 +179,32 @@ def _isolate_gui_state(tmp_path, monkeypatch):
 
     Tests that move the library folder or change retention call
     _save_gui_state(), which used to overwrite the real file under
-    %LOCALAPPDATA%. Patch the path on both import spellings of the module.
+    %LOCALAPPDATA%. The path is bound at import time, so patch the constant.
     """
-    for modname in ("surveillance.server.services.gui_state_persist", "surveillance.server.services.gui_state_persist"):
-        try:
-            mod = __import__(modname, fromlist=["_GUI_STATE_FILE"])
-        except Exception:
-            continue
-        monkeypatch.setattr(mod, "_GUI_STATE_FILE", tmp_path / "gui_state.json", raising=False)
+    monkeypatch.setattr(_gui_state_persist, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
     yield
+
 
 @pytest.fixture(autouse=True)
 def _isolate_state_files(tmp_path, monkeypatch):
-    """Send every surveillance.storage.paths.state_file() (job history, indexes, cpu averages)
-    to the test's own folder, so no test writes the developer's real state."""
-    for modname in ("surveillance.storage.paths", "surveillance.storage.paths"):
-        try:
-            mod = __import__(modname, fromlist=["state_file"])
-        except Exception:
-            continue
+    """Send every user directory (data, config, cache) and state_file() to the test's folder.
 
-        def _state_file(name, _root=tmp_path / "state"):
-            _root.mkdir(parents=True, exist_ok=True)
-            return _root / name
+    state_file() and camera_frames_dir() resolve through data_dir() and cache_dir()
+    at call time, so patching those covers modules that bound state_file by name
+    at import (zones_config, device_tokens, upload_sources). Constants computed at
+    import time are patched separately above.
+    """
+    for name in ("data_dir", "config_dir", "cache_dir"):
+        def _dir(_name=name):
+            d = tmp_path / "userdirs" / _name
+            d.mkdir(parents=True, exist_ok=True)
+            return d
 
-        monkeypatch.setattr(mod, "state_file", _state_file, raising=False)
+        monkeypatch.setattr(_paths, name, _dir)
+
+    def _state_file(name, _root=tmp_path / "state"):
+        _root.mkdir(parents=True, exist_ok=True)
+        return _root / name
+
+    monkeypatch.setattr(_paths, "state_file", _state_file)
     yield

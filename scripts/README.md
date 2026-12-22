@@ -27,6 +27,9 @@ own tooling under `mobile/android/` (Gradle, `verify-toolchain.ps1`).
 | `dev/complexity_ratchet.py` | Fail when a function above complexity 15 is new or got worse than `dev/complexity_baseline.json` (needs radon). |
 | `dev/pipeline_characterize.py` | Run run_pipeline on a real clip in every mode and compare sizes, hashes and detection counts before and after a refactor (`run`, then `compare`). |
 | `data/update_planner.py` | Keep the Fall 2026 planner CSV and Markdown in `docs/project-records/` in sync. |
+| `release/stamp_release_version.py` | Stamp one release version into pyproject.toml, uv.lock, the Inno Setup file, Install-SVCS.ps1 and `APP_VERSION` (`--check` to verify). |
+| `release/download_enhance_models.py` | Fetch the super-resolution weight files from their upstream sources. |
+| `dev/pentest_probe.py` | In-process pentest probes against the dashboard with LAN-style requests; the exit code is the number of findings. |
 | `release/winget_validate.ps1` | Validate the winget manifests; `-Recompute` rehashes a built installer. |
 
 ## Benchmarks, data and research

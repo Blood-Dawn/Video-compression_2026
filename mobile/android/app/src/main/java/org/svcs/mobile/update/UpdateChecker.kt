@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Fall 3.18: checks GitHub releases for a newer MOBILE build, mirroring the
- * desktop's `gui.services.update_manager.check_for_update()` (same repo,
+ * desktop's `surveillance.server.services.update_manager.check_for_update()` (same repo,
  * same releases endpoint, same "silent on any failure" contract) but with
  * the roles reversed: a desktop release is picked by "has a .exe asset",
  * a mobile release here is picked by "has an .apk asset" - the two filters
@@ -64,18 +64,20 @@ object UpdateChecker {
 
     /**
      * Builds the full check result from a release list + the running app's
-     * own version. Picks the arm64 APK over a universal one when both are
-     * offered (smaller download, and this project's release checklist
-     * always ships arm64 - see docs/RELEASE-CHECKLIST.md).
+     * own version. Picks the split APK for the best ABI in [supportedAbis]
+     * (most preferred first), else the universal one, else any APK.
      */
-    fun buildResult(releases: List<GitHubRelease>?, currentVersion: String): UpdateCheckResult {
+    fun buildResult(
+        releases: List<GitHubRelease>?,
+        currentVersion: String,
+        supportedAbis: List<String> = listOf("arm64-v8a"),
+    ): UpdateCheckResult {
         val base = UpdateCheckResult(currentVersion = currentVersion)
         if (releases == null) return base
 
         val best = pickBestMobileRelease(releases) ?: return base.copy(checked = true)
         val apkAssets = best.assets.filter { it.name.lowercase().endsWith(".apk") }
-        val chosenApk = apkAssets.firstOrNull { !it.name.lowercase().contains("universal") }
-            ?: apkAssets.firstOrNull()
+        val chosenApk = chooseApk(apkAssets, supportedAbis)
         val checksumAsset = best.assets.firstOrNull {
             it.name.lowercase() == CHECKSUM_ASSET_NAME
         }
@@ -89,6 +91,14 @@ object UpdateChecker {
             checksumUrl = checksumAsset?.browserDownloadUrl,
             checked = true,
         )
+    }
+
+    internal fun chooseApk(apkAssets: List<GitHubAsset>, supportedAbis: List<String>): GitHubAsset? {
+        for (abi in supportedAbis) {
+            apkAssets.firstOrNull { it.name.lowercase().contains(abi.lowercase()) }?.let { return it }
+        }
+        return apkAssets.firstOrNull { it.name.lowercase().contains("universal") }
+            ?: apkAssets.firstOrNull()
     }
 
     /** Best-effort fetch: the parsed release list, or null on ANY failure
@@ -109,8 +119,11 @@ object UpdateChecker {
     }
 
     /** One-call convenience: fetch + build the result, never throwing. */
-    fun checkForUpdate(client: OkHttpClient, currentVersion: String): UpdateCheckResult =
-        buildResult(fetchReleases(client), currentVersion)
+    fun checkForUpdate(
+        client: OkHttpClient,
+        currentVersion: String,
+        supportedAbis: List<String> = listOf("arm64-v8a"),
+    ): UpdateCheckResult = buildResult(fetchReleases(client), currentVersion, supportedAbis)
 
     /** A short-timeout client for this check alone - GitHub, not the SVCS
      * server, so it must not reuse SvcsApi's auth-interceptor client. */

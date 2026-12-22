@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
  * from the Claude Design project). As of the 2026-11 UI redesign, SvcsTextDim was lightened
  * and SvcsBorderCtl and SvcsAmberText were added by hand to fix contrast, and a light palette
  * was added. The old generator input does not know about any of this. Update both palettes
- * and docs/DESIGN_SYSTEM.md together, and keep the dashboard's CSS variables in step.
+ * and docs/design/DESIGN_SYSTEM.md together, and keep the dashboard's CSS variables in step.
  * The design folder is no longer on this branch; recover it with
  * `git show 4558c5e:mobile/design/tokens/colors.css`.
  *

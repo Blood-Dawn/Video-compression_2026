@@ -68,11 +68,11 @@ object AppVersionCompare {
         val match = VERSION_RE.matchEntire(raw?.trim().orEmpty()) ?: return Parsed.LOWEST
         val (major, minor, patch, stage, num) = match.destructured
         return Parsed(
-            major = major.toInt(),
-            minor = minor.toInt(),
-            patch = patch.toInt(),
+            major = major.toIntOrNull() ?: return Parsed.LOWEST,
+            minor = minor.toIntOrNull() ?: return Parsed.LOWEST,
+            patch = patch.toIntOrNull() ?: return Parsed.LOWEST,
             stageRank = STAGE_RANK[stage] ?: 4,
-            stageNum = if (num.isBlank()) 0 else num.toInt(),
+            stageNum = if (num.isBlank()) 0 else num.toIntOrNull() ?: return Parsed.LOWEST,
         )
     }
 

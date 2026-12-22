@@ -63,4 +63,10 @@ class AppVersionCompareTest {
         assertTrue(AppVersionCompare.isNewer("2.2.0-beta2", "2.2.0-beta"))
         assertTrue(AppVersionCompare.isNewer("2.2.0rc2", "2.2.0rc1"))
     }
+
+    @Test
+    fun oversizedNumberIsLowestInsteadOfThrowing() {
+        assertEquals(AppVersionCompare.Parsed.LOWEST, AppVersionCompare.parse("v99999999999.0.0"))
+        assertFalse(AppVersionCompare.isNewer("v1.0.0-beta99999999999", "1.0.0"))
+    }
 }

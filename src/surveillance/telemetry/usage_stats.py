@@ -31,8 +31,10 @@ import json
 import logging
 import os
 import re
+import threading
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlsplit
 
 _log = logging.getLogger(__name__)
 
@@ -169,13 +171,21 @@ def _default_emit(payload: dict) -> None:
     url = os.environ.get(ENV_URL, "").strip()
     if not url:
         return
+    if urlsplit(url).scheme not in ("http", "https"):
+        _log.debug("usage_stats: ignoring a non http(s) endpoint")
+        return
+    # The POST can take seconds; keep it off the caller's (encode) thread.
+    threading.Thread(target=_post, args=(url, payload), name="svcs-usage-post", daemon=True).start()
+
+
+def _post(url: str, payload: dict) -> None:
     try:  # pragma: no cover - network, opt-in endpoint only
         import urllib.request
         req = urllib.request.Request(
             url, data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"}, method="POST",
         )
-        urllib.request.urlopen(req, timeout=3).close()
+        urllib.request.urlopen(req, timeout=3).close()  # nosec B310: scheme checked above
     except Exception as exc:  # noqa: BLE001 - telemetry must never raise
         _log.debug("usage_stats: post failed: %s", exc)
 
@@ -186,7 +196,7 @@ def record_event(event_type: str, path: Path | None = None, **fields) -> dict | 
     Returns the sanitized payload that was emitted, or None if usage stats are
     disabled (nothing is built, written, or sent). Never raises.
     """
-    if not is_enabled(path):
+    if event_type not in _ALLOWED_FIELDS or not is_enabled(path):
         return None
     try:
         payload = sanitize_event(event_type, fields)

@@ -49,7 +49,7 @@ async function loadSegments() {
           ? `<button class="btn-play-sm x-act" title="Encrypt this clip" aria-label="Encrypt clip from ${escHtml(ts)}" ${svcsOn('click', 'promptEncryptSegment', [s.file_path])}>Encrypt</button>`
           : `<span style="color:var(--text-dim);font-size:0.75rem;"> - </span>`;
       const compMb = s.file_size_kb / 1024;
-      const sizeStr = compMb >= 1 ? `${compMb.toFixed(1)} MB` : `${s.file_size_kb} KB`;
+      const sizeStr = compMb >= 1 ? `${compMb.toFixed(1)} MB` : `${numText(s.file_size_kb)} KB`;
       const qualityStr = s.sharpness_label
         ? escHtml(s.sharpness_label.split(' ')[0])
         : '<span style="color:var(--text-dim)"> - </span>';
@@ -71,8 +71,8 @@ async function loadSegments() {
       const tod = s.time_of_day
         ? `${_SEG_TOD_TAGS[s.time_of_day] || ''} ${escHtml(s.time_of_day)}`.trim()
         : dash;
-      const carsStr   = s.vehicle_count > 0 ? s.vehicle_count : (s.target_detected && (s.object_type || '').includes('vehicle') ? '+' : dash);
-      const peopleStr = s.person_count  > 0 ? s.person_count  : (s.target_detected && (s.object_type || '').includes('person')  ? '+' : dash);
+      const carsStr   = s.vehicle_count > 0 ? numText(s.vehicle_count) : (s.target_detected && (s.object_type || '').includes('vehicle') ? '+' : dash);
+      const peopleStr = s.person_count  > 0 ? numText(s.person_count)  : (s.target_detected && (s.object_type || '').includes('person')  ? '+' : dash);
       // A legacy "cam_00" camera_id falls back to a name derived from the
       // file path, so recordings are not a wall of identical "cam_00" rows.
       // Author: Bloodawn (KheivenD), 2026-05-03 (UI fix pass).
@@ -96,17 +96,17 @@ async function loadSegments() {
       // Focusable with Enter/Space so keyboard users can open the details
       // panel too; focus shows the same tooltip as hover.
       return `<tr data-seg-idx="${idx}" class="seg-row" style="${rowStyle}" tabindex="0" role="button" aria-label="Show details for clip from ${escHtml(ts)}" ${svcsOn('mouseenter', '_onSegRowEnter', ['$event', idx])}${svcsOn('mousemove', '_moveTooltip', ['$event'])}${svcsOn('mouseleave', '_hideTooltip')}${svcsOn('focus', '_onSegRowFocus', ['$event', idx])}${svcsOn('blur', '_hideTooltip')}${svcsOn('keydown', '_onSegRowKey', ['$event', idx])}${svcsOn('click', '_metricsRowClick', [idx])}>
-        <td>${ts}</td>
+        <td>${escHtml(ts)}</td>
         <td title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}${staleTag}</td>
         <td style="color:${modeColor};font-size:0.75rem;font-weight:bold;letter-spacing:0.04em;">${escHtml(mode)}</td>
         <td style="color:var(--teal)">${objType}</td>
         <td class="c-color">${color}</td>
         <td class="c-scene" style="font-size:0.75rem">${scene}</td>
         <td class="c-light" style="font-size:0.75rem">${tod}</td>
-        <td class="c-motion">${s.roi_count}</td>
+        <td class="c-motion">${numText(s.roi_count)}</td>
         <td class="c-cars" style="font-weight:bold;color:${s.vehicle_count>0?'var(--teal)':'var(--text-dim)'};">${carsStr}</td>
         <td class="c-people" style="font-weight:bold;color:${s.person_count>0?'var(--yellow)':'var(--text-dim)'};">${peopleStr}</td>
-        <td>${s.duration_s}s</td>
+        <td>${numText(s.duration_s)}s</td>
         <td>${sizeStr}</td>
         <td style="color:${qualityColor};font-size:0.75rem">${qualityStr}</td>
         <td>${playBtn}</td>
@@ -154,10 +154,10 @@ function _updateHomeRecent(segments) {
       ${svcsOn('mousemove', '_moveTooltip', ['$event'])}
       ${svcsOn('mouseleave', '_hideTooltip')}
       style="border-bottom:1px solid rgba(42,68,102,0.4);cursor:pointer;">
-      <td style="padding:0.25rem 0.5rem;color:var(--text-dim);white-space:nowrap;">${formatTimestamp(s.timestamp)}</td>
+      <td style="padding:0.25rem 0.5rem;color:var(--text-dim);white-space:nowrap;">${escHtml(formatTimestamp(s.timestamp))}</td>
       <td style="padding:0.25rem 0.5rem;font-family:var(--mono);font-size:0.75rem;" title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}</td>
       <td style="padding:0.25rem 0.5rem;"> ${escHtml(s.object_type || ' - ')}</td>
-      <td style="padding:0.25rem 0.5rem;text-align:right;font-family:var(--mono);font-size:0.75rem;">${sizeMb >= 1 ? sizeMb.toFixed(1) + ' MB' : s.file_size_kb + ' KB'}</td>
+      <td style="padding:0.25rem 0.5rem;text-align:right;font-family:var(--mono);font-size:0.75rem;">${sizeMb >= 1 ? sizeMb.toFixed(1) + ' MB' : numText(s.file_size_kb) + ' KB'}</td>
       <td style="padding:0.25rem 0.5rem;text-align:center;">${playBtn}</td>
     </tr>`;
   }).join('');
@@ -513,6 +513,8 @@ function promptDecrypt(filePath) {
 
 function closeDecryptModal() {
   document.getElementById('decrypt-overlay').classList.remove('open');
+  // Do not leave the password in the DOM for autofill or the console.
+  document.getElementById('decrypt-password').value = '';
   _decryptTargetPath = null;
 }
 

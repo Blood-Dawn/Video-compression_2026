@@ -36,6 +36,12 @@ def _limit_arg(default: int):
         return None, (jsonify({"error": "limit must be an integer"}), 400)
 
 
+def _limit_arg(default: int) -> int:
+    """The ?limit= value clamped to 1..500. A negative LIMIT in SQLite means
+    "no limit", so an unclamped value could return the whole table."""
+    return max(1, min(int(request.args.get("limit", default)), 500))
+
+
 @queries_bp.route("/api/query_segments")
 def api_query_segments():
     """Filter segments by object_type (and optionally camera_id, time range).

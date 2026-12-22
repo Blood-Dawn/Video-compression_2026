@@ -781,12 +781,6 @@ def _build_enhancer(scale, device, model, every_n, max_roi_px, upscale_output):
 
 
 def _log_encryption_notice(password, key_file) -> None:
-    if not password and not key_file:
-        log.warning(
-            "encrypt=True but no password or key file provided. "
-            "Segments will not be encrypted until one is supplied."
-        )
-        return
     log.info("Encryption enabled (AES-256-GCM, %s mode).",
              "key file" if key_file else "password")
 
@@ -811,6 +805,10 @@ class _PipelineRun:
     def __init__(self, o):
         self.o = o
         validate_mode(o.mode)
+        if o.encrypt and not o.encrypt_password and not o.encrypt_key_file:
+            # Fail closed: silently writing plaintext after asking for
+            # encryption is worse than refusing to start.
+            raise ValueError("encrypt=True requires encrypt_password or encrypt_key_file")
         self.mode = o.mode
         self.input_source = o.input_source
         self.output_dir = o.output_dir

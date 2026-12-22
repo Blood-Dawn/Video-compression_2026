@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from surveillance.events import event_log  # noqa: E402
-from surveillance.telemetry.tail import iter_lines_backwards  # noqa: E402
+from surveillance.storage.tail import iter_lines_backwards  # noqa: E402
 
 SAMPLES = {
     "empty": "",

@@ -22,6 +22,7 @@ import subprocess
 import sys
 
 from surveillance.server.logging_setup import log
+from surveillance.server.security.path_safety import windows_tool
 
 #: Filters per picker kind: (title, WinForms filter, tkinter filetypes).
 _VIDEO_EXT = ("*.mp4 *.avi *.mov *.mkv *.ts *.m4v *.wmv *.flv *.mpg *.mpeg *.dav "
@@ -64,7 +65,7 @@ def _run_powershell(body: str, timeout: int) -> str:
     if sys.platform == "win32":
         kwargs["creationflags"] = _NO_WINDOW
     result = subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-STA", "-Command", ps],
+        [windows_tool("powershell"), "-NoProfile", "-NonInteractive", "-STA", "-Command", ps],
         **kwargs)
     code = getattr(result, "returncode", 0)
     if code != 0:

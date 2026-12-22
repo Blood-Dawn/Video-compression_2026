@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SVCS: Selective Video Compression System</title>
+<meta name="claude:search" content="SVCS selective video compression system overview desktop Android app modes YOLO MOG2 ROI encoder CDnet results team">
+<meta name="description" content="SVCS keeps the pixels that move and drops the rest. Desktop app for Windows plus an Android companion. Overview, modes, results, install and team.">
+<style>
+/* Fonts are self hosted (SIL OFL 1.1, licenses in fonts/) so opening the page sends no request to a third party. */
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/bricolage-grotesque-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:800;font-display:swap;src:url(fonts/bricolage-grotesque-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/instrument-sans-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/instrument-sans-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/instrument-sans-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/jetbrains-mono-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+</style>
+<style>
+:root{
+  --blue:#1d3f9e; --navy:#0b1650; --cream:#fff6e0; --paper:#fff8ea;
+  --orange:#ff8a2a; --green:#0f0; --red:#ff4d3d; --ink:#0d1033;
+  --display:'Bricolage Grotesque',system-ui,sans-serif;
+  --text:'Instrument Sans',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --u:min(1vw,1.8vh);
+}
+*{box-sizing:border-box}
+html{scroll-snap-type:y proximity;scroll-behavior:smooth}
+body{margin:0;background:var(--blue);color:var(--cream);font:400 17px/1.5 var(--text);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3{font-family:var(--display);font-weight:800;line-height:.98;letter-spacing:-.02em;margin:0}
+a{color:inherit}
+::selection{background:var(--orange);color:var(--ink)}
+
+/* film grain and scanlines; off when effects are off */
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50;mix-blend-mode:overlay;opacity:.5}
+body.plain #fx{display:none}
+
+/* a stage fills the window */
+.ch{min-height:100vh;scroll-snap-align:start;position:relative;padding:calc(var(--u)*7) calc(var(--u)*6);display:flex;flex-direction:column;justify-content:center}
+.ch .in{max-width:1320px;width:100%;margin:0 auto}
+.ch.alt{background:var(--navy)}
+.ch.paper{background:var(--paper);color:var(--ink)}
+.ch.orange{background:var(--orange);color:var(--ink)}
+.kicker{font:700 13px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;opacity:.75;margin-bottom:18px}
+h2{font-size:clamp(44px,calc(var(--u)*7.4),118px)}
+.ch p.big{font-size:clamp(19px,calc(var(--u)*2.1),28px);line-height:1.35;max-width:46em;font-weight:600}
+.claude{color:var(--orange)}
+.paper .claude,.orange .claude{color:var(--blue)}
+
+/* pill buttons */
+.pill{display:inline-flex;align-items:center;gap:.5em;background:var(--green);color:#000;border:0;border-radius:999px;padding:.7em 1.2em .75em;font:700 18px/1 var(--text);text-decoration:none;cursor:pointer;transition:transform .15s}
+.pill:hover{transform:translateY(-2px)}
+.pill.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.pill:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+
+/* title stage */
+#s-title h1{font-size:clamp(58px,min(calc(var(--u)*10),9.4vw),170px);text-wrap:balance}
+#s-title h1 span{display:block}
+#s-title .cols{display:flex;gap:calc(var(--u)*6);margin-top:calc(var(--u)*4);align-items:flex-start}
+#s-title .lead{flex:1 1 57%;font-size:clamp(18px,calc(var(--u)*2.2),27px);line-height:1.38;font-weight:600}
+#s-title .side{flex:1 1 43%;font-size:clamp(19px,calc(var(--u)*2.5),31px);line-height:1.28;font-weight:700}
+#s-title .btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.badges span{font:500 12px/1 var(--mono);border:1.5px solid currentColor;border-radius:999px;padding:7px 11px;opacity:.85}
+
+/* live demo */
+#s-demo .grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:calc(var(--u)*4);align-items:center;margin-top:28px}
+.screen{position:relative;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 0 2px var(--cream),0 30px 60px rgba(0,0,0,.35)}
+#scene{display:block;width:100%;aspect-ratio:16/9}
+.screen .tag{position:absolute;left:12px;top:12px;font:500 12px/1 var(--mono);background:rgba(0,0,0,.6);padding:7px 9px;border-radius:6px;color:#fff}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:20px 0 16px}
+.modes button{font:700 15px/1.1 var(--text);border:2px solid var(--cream);background:transparent;color:var(--cream);border-radius:12px;padding:12px 8px;cursor:pointer}
+.modes button b{display:block;font:800 30px/1 var(--display);margin-bottom:4px}
+.modes button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#000}
+.meter{height:16px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--orange);width:100%;transition:width .3s}
+.readout{display:flex;justify-content:space-between;font:500 13px/1 var(--mono);margin-top:10px}
+#modeText{font-size:19px;line-height:1.45;font-weight:600;min-height:6.5em}
+.small{font-size:14px;opacity:.75}
+
+/* pipeline */
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:34px;counter-reset:s}
+.step{border-top:4px solid currentColor;padding-top:14px}
+.step b{display:block;font:800 56px/1 var(--display);color:var(--orange)}
+.step h3{font-size:24px;margin:10px 0 8px}
+.step p{margin:0;font-size:15.5px;line-height:1.45}
+
+/* stamp sheet */
+.sheet{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:30px;background:#cdbd95;padding:8px;border-radius:4px}
+/* perforations only along the edge: the transparent border carries the punched holes, the padding box stays solid */
+.stamp{position:relative;padding:8px 8px 10px;color:var(--ink);border:7px solid transparent;background:var(--paper) border-box;
+  -webkit-mask:linear-gradient(#000 0 0) padding-box,radial-gradient(circle 4px at 7px 7px,transparent 97%,#000) -7px -7px/14px 14px border-box;
+  mask:linear-gradient(#000 0 0) padding-box,radial-gradient(circle 4px at 7px 7px,transparent 97%,#000) -7px -7px/14px 14px border-box}
+.stamp .art{height:110px;border-radius:2px;display:flex;align-items:flex-end;padding:10px;font:800 40px/1 var(--display);color:var(--cream)}
+.stamp h3{font-size:19px;margin:12px 0 6px;letter-spacing:-.01em}
+.stamp p{margin:0;font-size:14px;line-height:1.42}
+.stamp .who{display:block;margin-top:8px;font:500 11px/1.3 var(--mono);opacity:.7}
+.a1{background:var(--blue)}.a2{background:var(--orange);color:var(--ink)!important}.a3{background:var(--navy)}.a4{background:#2a7a3f}
+.a5{background:var(--red)}.a6{background:#5b3fa0}.a7{background:#0d6e7a}.a8{background:var(--ink)}
+
+/* numbers */
+.hero-num{display:flex;align-items:baseline;flex-wrap:wrap;gap:18px;margin:26px 0 6px}
+.hero-num .n{font:800 clamp(56px,calc(var(--u)*8),120px)/.9 var(--display)}
+.hero-num .arrow{font:800 clamp(40px,calc(var(--u)*6),90px)/1 var(--display)}
+.bars{margin-top:30px;display:grid;gap:9px}
+.bar{display:grid;grid-template-columns:200px 1fr 70px;gap:14px;align-items:center;font-weight:700;font-size:15px}
+.bar .t{height:26px;background:rgba(13,16,51,.12);border-radius:4px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--blue);width:0;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.bar .v{font-family:var(--mono);font-weight:500;text-align:right}
+.note{margin-top:18px;font-size:14px;opacity:.8;max-width:60em}
+
+/* two column text */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*5);margin-top:30px}
+.list{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.list li{padding-left:28px;position:relative;font-size:16.5px;line-height:1.45}
+.list li::before{content:"";position:absolute;left:0;top:.45em;width:12px;height:12px;border-radius:50%;background:var(--green)}
+.paper .list li::before,.orange .list li::before{background:var(--blue)}
+.list b{font-weight:700}
+
+/* QR handoff */
+.handoff{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:30px}
+.handoff div{border:2px solid currentColor;border-radius:14px;padding:16px}
+.handoff b{font:800 34px/1 var(--display);display:block;margin-bottom:8px;color:var(--orange)}
+.handoff p{margin:0;font-size:15px}
+.upload{margin-top:26px;border-radius:14px;background:rgba(255,255,255,.08);padding:18px}
+.upload .meter i{background:var(--green)}
+
+/* install */
+.cmd{display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--cream);border-radius:12px;padding:14px 14px 14px 18px;margin:10px 0 18px;font:500 14px/1.4 var(--mono);overflow-x:auto}
+.cmd code{flex:1;min-width:0;white-space:pre;overflow-x:auto}
+.cmd button{flex:none;font:700 13px/1 var(--text);background:var(--orange);color:var(--ink);border:0;border-radius:999px;padding:9px 14px;cursor:pointer}
+
+/* team */
+.team{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:30px}
+.person{border-top:4px solid var(--ink);padding-top:12px}
+.person h3{font-size:24px}
+.person a{font:500 12px/1 var(--mono);display:inline-block;margin:8px 0}
+.person p{margin:0;font-size:14.5px;line-height:1.42}
+
+footer{background:var(--ink);color:var(--cream);padding:36px calc(var(--u)*6);font-size:14px}
+footer .in{max-width:1320px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+
+/* fixed controls */
+#flat{position:fixed;right:16px;bottom:16px;z-index:60;font:700 13px/1 var(--text);background:var(--cream);color:var(--ink);border:0;border-radius:999px;padding:10px 14px;cursor:pointer}
+#more{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;font:700 13px/1 var(--text);background:var(--navy);color:#fff;border:2px solid #fff;border-radius:999px;padding:9px 16px;cursor:pointer;animation:nudge 2s ease-in-out infinite}
+#more.gone{opacity:0;pointer-events:none;transition:opacity .3s}
+@keyframes nudge{50%{transform:translate(-50%,5px)}}
+nav.dots{position:fixed;right:16px;top:50%;transform:translateY(-50%);z-index:60;display:grid;gap:9px}
+nav.dots a{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.35);display:block;box-shadow:0 0 0 1.5px rgba(0,0,0,.25)}
+nav.dots a.on{background:var(--green)}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(24px);transition:opacity .7s,transform .7s}
+.rv.on{opacity:1;transform:none}
+body.plain .rv{opacity:1;transform:none;transition:none}
+body.plain #more{animation:none}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}#more{animation:none}html{scroll-behavior:auto}}
+
+/* narrow windows: one column */
+@media (max-width:900px){
+  .ch{padding:64px 20px}
+  #s-title .cols,#s-demo .grid,.two{display:block}
+  #s-title .side{margin-top:18px}
+  .steps,.handoff{grid-template-columns:1fr 1fr}
+  .sheet{grid-template-columns:1fr 1fr}
+  .team{grid-template-columns:1fr 1fr}
+  .bar{grid-template-columns:120px 1fr 56px;font-size:13px}
+  nav.dots{display:none}
+  .modes button b{font-size:24px}
+}
+@media (max-width:480px){
+  .steps,.handoff,.sheet,.team{grid-template-columns:1fr}
+  #flat{font-size:12px;padding:8px 11px}
+}
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+<nav class="dots" aria-label="Sections"></nav>
+
+<!-- 1. Title -->
+<section class="ch" id="s-title" data-name="Start">
+ <div class="in">
+  <div class="kicker">SVCS 3.4 &middot; Windows desktop + Android</div>
+  <h1><span>Keep what moves.</span><span class="claude">Drop the rest.</span></h1>
+  <div class="cols">
+   <p class="lead">SVCS is the Selective Video Compression System. It watches security and surveillance footage, finds the parts where something is happening, and spends the bits there. Empty hallways and parked cars cost almost nothing. A person walking through the frame keeps full detail.</p>
+   <div class="side">
+    One desktop app does the heavy work. One Android app records, compresses on the phone, and sends clips home over your own network.
+    <div class="btns">
+     <a class="pill" href="https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0">Download 3.4</a>
+     <a class="pill ghost" href="https://github.com/Blood-Dawn/Video-compression_2026">Source on GitHub</a>
+    </div>
+   </div>
+  </div>
+  <div class="badges"><span>Python + Flask</span><span>OpenCV MOG2</span><span>YOLOv8n ONNX</span><span>FFmpeg ROI encode</span><span>Kotlin + Compose</span><span>AGPL 3.0</span></div>
+ </div>
+</section>
+
+<!-- 2. Demo -->
+<section class="ch alt" id="s-demo" data-name="Try it">
+ <div class="in">
+  <div class="kicker">Try it</div>
+  <h2>Four ways to throw away <span class="claude">nothing you need.</span></h2>
+  <div class="grid">
+   <div class="screen rv">
+    <canvas id="scene" width="960" height="540" aria-label="Animated parking lot scene showing what each mode keeps"></canvas>
+    <div class="tag" id="sceneTag">MODE 0 &middot; full frame</div>
+   </div>
+   <div class="rv">
+    <div class="modes" role="group" aria-label="Compression mode">
+     <button data-m="0" aria-pressed="true"><b>0</b>Every frame</button>
+     <button data-m="1" aria-pressed="false"><b>1</b>Active only</button>
+     <button data-m="2" aria-pressed="false"><b>2</b>Objects + plate</button>
+     <button data-m="3" aria-pressed="false"><b>3</b>Objects only</button>
+    </div>
+    <p id="modeText"></p>
+    <div class="meter"><i id="keepBar"></i></div>
+    <div class="readout"><span>pixels kept this frame</span><span id="keepPct">100%</span></div>
+    <p class="small">A drawing, not real footage. The meter counts pixels in this sketch so you can see the idea. Measured results are two stages down.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- 3. Pipeline -->
+<section class="ch" id="s-pipe" data-name="How it works">
+ <div class="in">
+  <div class="kicker">How it works</div>
+  <h2>Five steps between a camera and a <span class="claude">small file.</span></h2>
+  <div class="steps">
+   <div class="step rv"><b>01</b><h3>Ingest</h3><p>Files, a watch folder, RTSP cameras, or clips sent from the phone. Several streams can run at once.</p></div>
+   <div class="step rv"><b>02</b><h3>Find motion</h3><p>OpenCV MOG2 background subtraction marks what changed. CLAHE lifts contrast at night so shadows don't hide people.</p></div>
+   <div class="step rv"><b>03</b><h3>Confirm it</h3><p>YOLOv8n on ONNX Runtime checks that the motion is a person or vehicle, not leaves or rain. Detections carry over 5 frames to save CPU.</p></div>
+   <div class="step rv"><b>04</b><h3>Encode by activity</h3><p>FFmpeg gets raw frames on stdin. Stretches with a person or vehicle get the mode's high quality CRF. Empty stretches drop to CRF 40.</p></div>
+   <div class="step rv"><b>05</b><h3>Index and check</h3><p>Every clip lands in a SQLite index with its events. PSNR, SSIM and VMAF measure quality in benchmarks, and an optional VMAF target picks the CRF.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 4. Encoder -->
+<section class="ch paper" id="s-enc" data-name="Encoder">
+ <div class="in">
+  <div class="kicker">The encoder</div>
+  <h2>Quality follows <span class="claude">the action.</span></h2>
+  <div class="two">
+   <p class="big rv">A normal encoder spends the same effort on an empty hallway as on a person walking down it. SVCS checks every segment for people and vehicles and hands FFmpeg a different quality setting depending on what it found, so the bits go where something is happening.</p>
+   <ul class="list rv">
+    <li><b>A foreground CRF per mode</b>: 26 for Mode 0, 18 for Mode 1, 23 for Mode 2, 38 for Mode 3. Segments with nothing in them drop to CRF 40.</li>
+    <li><b>Optional in-frame ROI</b> (x264 and x265 only): FFmpeg's addroi filter lowers quality in grid cells that have stayed static, while anything that moved keeps full quality.</li>
+    <li><b>Codec picked per mode.</b> H.264 for Modes 0 and 1, SVT-AV1 for Modes 2 and 3. NVENC is used when a supported GPU is present.</li>
+    <li><b>Never bigger than the source file.</b> For file inputs the output bitrate is capped at the input's own bitrate.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<!-- 5. Feature sheet -->
+<section class="ch" id="s-sheet" data-name="Features">
+ <div class="in">
+  <div class="kicker">What's inside</div>
+  <h2>One sheet of <span class="claude">features.</span></h2>
+  <div class="sheet rv">
+   <div class="stamp"><div class="art a1">D</div><h3>Desktop dashboard</h3><p>Flask app on localhost:5000 (HTTPS on 5443). Queue jobs, watch progress, browse the index.</p><span class="who">Windows installer</span></div>
+   <div class="stamp"><div class="art a2">0-3</div><h3>Four modes</h3><p>Full frame, active stretches, objects over a clean plate, or object pixels alone.</p><span class="who">Built by Riley</span></div>
+   <div class="stamp"><div class="art a3">ROI</div><h3>Dual CRF encoder</h3><p>High quality CRF while something is in frame, CRF 40 while nothing is, plus optional in-frame ROI.</p><span class="who">Built by Jorge</span></div>
+   <div class="stamp"><div class="art a4">RTSP</div><h3>Live cameras</h3><p>Several RTSP streams plus a watch folder that picks up new files on its own.</p><span class="who">Built by Jorge</span></div>
+   <div class="stamp"><div class="art a5">Z</div><h3>Zones and alerts</h3><p>Draw zones, set line crossing or loitering rules, get an alert or a webhook.</p><span class="who">Zone editor by Riley</span></div>
+   <div class="stamp"><div class="art a6">dB</div><h3>Quality metrics</h3><p>PSNR, SSIM and VMAF for benchmarks, plus an optional VMAF target that picks the CRF for you.</p><span class="who">Built by Victor</span></div>
+   <div class="stamp"><div class="art a7">DB</div><h3>Event index</h3><p>SQLite tables for clips, detections and events, with queries tuned for search.</p><span class="who">Built by Ashleyn</span></div>
+   <div class="stamp"><div class="art a8">GCM</div><h3>Encrypted export</h3><p>AES-256-GCM with a key from PBKDF2 at 600,000 rounds.</p><span class="who">CBC to GCM move by Victor</span></div>
+  </div>
+ </div>
+</section>
+
+<!-- 6. Results -->
+<section class="ch orange" id="s-num" data-name="Results">
+ <div class="in">
+  <div class="kicker">Measured, not promised</div>
+  <h2>What the numbers say.</h2>
+  <div class="hero-num rv"><span class="n">12.1 MB</span><span class="arrow">to</span><span class="n">0.13 MB</span></div>
+  <p class="big rv">A hallway clip with people walking through, run in Mode 3. Only the people are stored.</p>
+  <p class="big rv" style="margin-top:22px">Across all 52 clips of the CDnet 2014 benchmark in Mode 0, the full frame mode, 1,400.4 MB came out as 1,004.2 MB. That is 28.3% smaller while keeping every frame. Average saving by category:</p>
+  <div class="bars" id="bars"></div>
+  <p class="note">Source: docs/measurements/all_videos_mode0_20261108.csv in the repo. Modes 2 and 3 shrink CDnet clips much further (6 to 16 times smaller than standard compression) because they drop the static background.</p>
+ </div>
+</section>
+
+<!-- 7. Android -->
+<section class="ch alt" id="s-phone" data-name="Android">
+ <div class="in">
+  <div class="kicker">The Android app</div>
+  <h2>Your phone is a <span class="claude">camera, a compressor and a courier.</span></h2>
+  <div class="two">
+   <ul class="list rv">
+    <li><b>On-device compression</b> with Media3 Transformer and size presets for chat apps and email.</li>
+    <li><b>Smart Compress</b> runs YOLOv8n as a 3.3 MB INT8 LiteRT model, right on the phone.</li>
+    <li><b>Server mode</b> turns an old phone into a camera with HLS live view, zones and alerts.</li>
+    <li>Kotlin and Jetpack Compose. Android 10 and newer (minSdk 29, target 35).</li>
+   </ul>
+   <div class="rv">
+    <p class="big" style="margin-top:0">Pairing takes one scan. The desktop shows a QR code, the phone reads it, and every upload after that goes straight to your machine.</p>
+   </div>
+  </div>
+  <div class="handoff rv">
+   <div><b>1</b><p>Desktop shows a QR code with its address, a one time token and its certificate fingerprint.</p></div>
+   <div><b>2</b><p>The phone scans it with CameraX and ZXing, then pins that certificate.</p></div>
+   <div><b>3</b><p>Tap Send to desktop. The clip goes up in chunks through WorkManager.</p></div>
+   <div><b>4</b><p>The desktop shows who sent it, by phone name, and drops it in the queue.</p></div>
+  </div>
+  <div class="upload rv">
+   <strong>Resumable on purpose.</strong> In testing, a 75 MB upload was force stopped at 43%. When the app came back it picked up where it left off, byte for byte.
+   <div class="meter" style="margin-top:14px"><i id="upBar" style="width:0"></i></div>
+   <div class="readout"><span id="upText">waiting</span><span id="upPct">0%</span></div>
+  </div>
+ </div>
+</section>
+
+<!-- 8. Security -->
+<section class="ch paper" id="s-sec" data-name="Security">
+ <div class="in">
+  <div class="kicker">Security</div>
+  <h2>Footage stays <span class="claude">yours.</span></h2>
+  <div class="two">
+   <p class="big rv">SVCS runs on your own hardware. No cloud account, no upload to a vendor. The phone talks to your desktop and nothing else.</p>
+   <ul class="list rv">
+    <li><b>AES-256-GCM</b> for encrypted exports, 12 byte nonce and 16 byte tag, key from PBKDF2-HMAC-SHA256 at 600k iterations.</li>
+    <li><b>Certificate pinning</b> on the phone, from the fingerprint in the pairing QR code.</li>
+    <li><b>SSRF and webhook tests</b> keep alert hooks from reaching where they shouldn't.</li>
+    <li><b>Open source under AGPL 3.0</b>, so anyone can read what it does.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<!-- 9. Install -->
+<section class="ch" id="s-get" data-name="Install">
+ <div class="in">
+  <div class="kicker">Get it</div>
+  <h2>Install in <span class="claude">one line.</span></h2>
+  <div class="two">
+   <div class="rv">
+    <h3 style="font-size:28px">Windows desktop</h3>
+    <div class="cmd"><code>irm https://raw.githubusercontent.com/Blood-Dawn/Video-compression_2026/main/installer/Install-SVCS.ps1 | iex</code><button data-copy>Copy</button></div>
+    <p>Or grab <b>SVCS-Setup-3.4.0.exe</b> from the <a href="https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0">v3.4.0 release</a>. The installer isn't code signed yet, so check it against <b>SHA256SUMS.txt</b> on the release page before you run it (the one line installer prints the hash for you). SmartScreen will then ask you to confirm.</p>
+    <h3 style="font-size:28px;margin-top:26px">Android</h3>
+    <p>Download <b>svcs-mobile-v3.4.0-showcase.apk</b> from the same release. It installs next to any older build.</p>
+   </div>
+   <div class="rv">
+    <h3 style="font-size:28px">Run from source</h3>
+    <div class="cmd"><code>uv sync --frozen
+uv run python run_gui.py --host 127.0.0.1</code><button data-copy>Copy</button></div>
+    <p>Needs FFmpeg on your PATH and opencv-contrib. Then open localhost:5000.</p>
+    <div class="cmd"><code>cd mobile/android && ./gradlew testDebugUnitTest</code><button data-copy>Copy</button></div>
+    <p>Android builds need JDK 17 and SDK 35. The 3.4 release passed 2,761 desktop tests and 172 Android unit tests.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- 10. Team -->
+<section class="ch paper" id="s-team" data-name="Team">
+ <div class="in">
+  <div class="kicker">Group 22 &middot; EGN 4950C, Florida Atlantic University</div>
+  <h2>Who built it.</h2>
+  <div class="team">
+   <div class="person rv"><h3>Kheiven D'Haiti</h3><a href="https://github.com/Blood-Dawn">@Blood-Dawn</a><p>Team lead. Framework scaffold, pipeline, YOLO gate, dashboard, Android app, security, CI, installer, and every merge.</p></div>
+   <div class="person rv"><h3>Riley Roberts</h3><a href="https://github.com/sRileyRoberts">@sRileyRoberts</a><p>Built Modes 0 to 3, the split screen demo and the zone editor.</p></div>
+   <div class="person rv"><h3>Jorge Sanchez</h3><a href="https://github.com/sanchez-jorge">@sanchez-jorge</a><p>Dual CRF encoder, watch folder, multi RTSP, MOG2 vs KNN study, 1 hour stress test, upload worker.</p></div>
+   <div class="person rv"><h3>Victor De Souza Teixeira</h3><a href="https://github.com/victort29">@victort29</a><p>Quality metrics, Real-ESRGAN option, CBC to GCM encryption, SSRF and webhook tests.</p></div>
+   <div class="person rv"><h3>Ashleyn Montano</h3><a href="https://github.com/ashleyn07">@ashleyn07</a><p>SQLite database, queries, and MOG2 tuning.</p></div>
+  </div>
+  <p class="note" style="margin-top:28px">Faculty advisor Dr. Kalva. Sponsor and project advisor Cody K. Hayashi, DIU / NIWC Pacific.</p>
+ </div>
+</section>
+
+<!-- 11. Limits -->
+<section class="ch alt" id="s-next" data-name="Next">
+ <div class="in">
+  <div class="kicker">Honest limits and what's next</div>
+  <h2>Still <span class="claude">being built.</span></h2>
+  <div class="two">
+   <ul class="list rv">
+    <li>Security camera mode was tested on an emulator with 1 minute clips. Long runs on real phones are next.</li>
+    <li>The Windows installer is unsigned for now. Signing through SignPath Foundation is planned.</li>
+    <li>The optional Real-ESRGAN upscaler comes from Tencent ARC Lab. Leave it off where sourcing rules matter.</li>
+   </ul>
+   <ul class="list rv">
+    <li>Benchmarks on low power boards such as a Raspberry Pi 5 and an Intel N100.</li>
+    <li>A Home Assistant and Frigate add-on.</li>
+    <li>Better detection in dark footage and local search by description.</li>
+   </ul>
+  </div>
+  <div class="btns" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:34px">
+   <a class="pill" href="https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0">Download 3.4</a>
+   <a class="pill ghost" href="https://github.com/Blood-Dawn/Video-compression_2026/blob/main/DEV.md">Developer guide</a>
+  </div>
+ </div>
+</section>
+
+<footer><div class="in"><span>SVCS &middot; Selective Video Compression System &middot; AGPL 3.0</span><a href="https://github.com/Blood-Dawn/Video-compression_2026">github.com/Blood-Dawn/Video-compression_2026</a></div></footer>
+
+<button id="flat" aria-pressed="false">See it without effects</button>
+<button id="more" aria-label="Scroll to next section">Scroll</button>
+
+<script>
+(function(){
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const body = document.body;
+if (reduce) body.classList.add('plain');
+
+/* section dots and scroll pill */
+const stages=[...document.querySelectorAll('.ch')];
+const nav=document.querySelector('nav.dots');
+stages.forEach(s=>{const a=document.createElement('a');a.href='#'+s.id;a.title=s.dataset.name;a.setAttribute('aria-label',s.dataset.name);nav.appendChild(a)});
+const dots=[...nav.children];
+const more=document.getElementById('more');
+let current=0;
+// the current stage is the one filling most of the window, so a stage that
+// only peeks in at the bottom never makes the Scroll button skip ahead
+const ratios=new Map();
+const io=new IntersectionObserver(es=>{
+  es.forEach(e=>ratios.set(e.target,e.intersectionRatio*e.target.offsetHeight/innerHeight));
+  let best=current,bestR=-1;
+  stages.forEach((s,i)=>{const r=ratios.get(s)||0;if(r>bestR){bestR=r;best=i}});
+  current=best;dots.forEach((d,i)=>d.classList.toggle('on',i===current));
+  more.classList.toggle('gone',current===stages.length-1);
+},{threshold:[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1]});
+stages.forEach(s=>io.observe(s));
+more.onclick=()=>{const n=stages[Math.min(current+1,stages.length-1)];n.scrollIntoView({behavior:reduce?'auto':'smooth'})};
+
+/* reveal */
+const rio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');rio.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll('.rv').forEach(el=>rio.observe(el));
+
+/* effects toggle */
+const flat=document.getElementById('flat');
+function setFlat(on){body.classList.toggle('plain',on);flat.setAttribute('aria-pressed',on);flat.textContent=on?'Turn effects back on':'See it without effects'}
+setFlat(body.classList.contains('plain'));
+flat.onclick=()=>setFlat(!body.classList.contains('plain'));
+
+/* grain */
+const fx=document.getElementById('fx'),fc=fx.getContext('2d');
+function sizeFx(){fx.width=innerWidth/2|0;fx.height=innerHeight/2|0}
+sizeFx();addEventListener('resize',sizeFx);
+let gframe=0;
+function grain(){
+  if(!body.classList.contains('plain')&&(gframe++%3===0)){
+    const w=fx.width,h=fx.height,img=fc.createImageData(w,h),d=img.data;
+    for(let i=0;i<d.length;i+=4){const v=Math.random()*255|0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=((i/4/w|0)%3===0)?34:22}
+    fc.putImageData(img,0,0);
+  }
+  requestAnimationFrame(grain);
+}
+if(!reduce) grain();
+
+/* the scene */
+const cv=document.getElementById('scene'),c=cv.getContext('2d');
+const W=cv.width,H=cv.height;
+const text={
+ 0:'<b>Mode 0, every frame.</b> Nothing is dropped. Stretches with people or vehicles get the higher quality setting, empty stretches a lower one. The safe default.',
+ 1:'<b>Mode 1, active only.</b> Stretches with no motion are cut out. When the lot is empty the file stops growing, and it resumes the moment something moves.',
+ 2:'<b>Mode 2, objects over a plate.</b> SVCS stores one clean background plate, then only the moving objects on top of it. Playback puts them back together.',
+ 3:'<b>Mode 3, objects only.</b> Just the object pixels, nothing else. The smallest files, for when you only care about who and what came through.'
+};
+const tags={0:'MODE 0 · full frame',1:'MODE 1 · active stretches',2:'MODE 2 · objects + plate',3:'MODE 3 · objects only'};
+let mode=0;
+const btns=[...document.querySelectorAll('.modes button')];
+btns.forEach(b=>b.onclick=()=>{mode=+b.dataset.m;btns.forEach(x=>x.setAttribute('aria-pressed',x===b));
+  document.getElementById('modeText').innerHTML=text[mode];document.getElementById('sceneTag').textContent=tags[mode]});
+document.getElementById('modeText').innerHTML=text[0];
+
+function drawBackground(){
+  c.fillStyle='#38404f';c.fillRect(0,0,W,H);
+  c.fillStyle='#2a303c';c.fillRect(0,0,W,150);
+  // building
+  c.fillStyle='#4b5466';c.fillRect(60,30,360,120);c.fillRect(520,50,300,100);
+  c.fillStyle='#ffd27a';for(let x=80;x<400;x+=46)c.fillRect(x,55,24,30);for(let x=540;x<800;x+=46)c.fillRect(x,75,24,26);
+  // lines
+  c.strokeStyle='#e8e2cc';c.lineWidth=4;
+  for(let x=40;x<W;x+=120){c.beginPath();c.moveTo(x,220);c.lineTo(x+30,330);c.stroke();c.beginPath();c.moveTo(x,400);c.lineTo(x+30,510);c.stroke()}
+  // parked cars
+  const cars=[[70,240,'#7a2f2f'],[310,240,'#2f5a7a'],[550,250,'#6b6b6b'],[190,420,'#3e6b3a'],[670,420,'#8a7a2f']];
+  cars.forEach(([x,y,col])=>{c.fillStyle=col;c.beginPath();c.roundRect(x,y,80,60,10);c.fill();c.fillStyle='rgba(255,255,255,.25)';c.fillRect(x+12,y+10,56,14)});
+  // tree
+  c.fillStyle='#2f4a35';c.beginPath();c.arc(890,250,55,0,7);c.fill();
+}
+function actors(t){
+  const list=[];
+  // walker crosses every 9 s, absent for part of the loop
+  const p=(t/9000)%1;
+  if(p<.62){const x=-40+p/.62*(W+80);list.push({x,y:350+Math.sin(p*40)*3,w:26,h:64,col:'#ff8a2a',kind:'p'})}
+  // car drives through between .3 and .9 of a 12 s loop
+  const q=(t/12000)%1;
+  if(q>.35&&q<.85){const x=W+60-(q-.35)/.5*(W+200);list.push({x,y:372,w:110,h:56,col:'#e6e6e6',kind:'c'})}
+  return list;
+}
+function drawActor(a){
+  c.fillStyle=a.col;
+  if(a.kind==='p'){c.beginPath();c.arc(a.x+a.w/2,a.y-8,11,0,7);c.fill();c.beginPath();c.roundRect(a.x,a.y,a.w,a.h-10,8);c.fill()}
+  else{c.beginPath();c.roundRect(a.x,a.y,a.w,a.h,12);c.fill();c.fillStyle='#223';c.fillRect(a.x+18,a.y+10,70,16)}
+}
+function box(a){const pad=10;return [a.x-pad,a.y-24-pad,a.w+pad*2,a.h+24+pad*2]}
+let shown=100;
+function frame(t){
+  const acts=actors(t);
+  const active=acts.length>0;
+  let keep=100;
+  c.clearRect(0,0,W,H);
+  if(mode===0){drawBackground();acts.forEach(drawActor);keep=100}
+  else if(mode===1){
+    if(active){drawBackground();acts.forEach(drawActor);keep=100}
+    else{c.fillStyle='#111';c.fillRect(0,0,W,H);c.fillStyle='#777';c.font='700 28px Instrument Sans, sans-serif';c.textAlign='center';c.fillText('no motion: frame skipped',W/2,H/2);keep=0}
+  }
+  else if(mode===2){
+    c.save();c.globalAlpha=.35;drawBackground();c.restore();
+    acts.forEach(drawActor);
+    let area=0;acts.forEach(a=>{const[b0,b1,b2,b3]=box(a);area+=b2*b3});keep=area/(W*H)*100;
+    c.fillStyle='rgba(255,255,255,.75)';c.font='600 15px Instrument Sans, sans-serif';c.textAlign='left';c.fillText('background plate stored once',16,H-18);
+  }
+  else{
+    c.fillStyle='#000';c.fillRect(0,0,W,H);acts.forEach(drawActor);
+    let area=0;acts.forEach(a=>{area+=a.w*(a.h+20)});keep=area/(W*H)*100;
+  }
+  if(mode!==1||active){
+    c.strokeStyle='#0f0';c.lineWidth=3;
+    acts.forEach(a=>{const[x,y,w,h]=box(a);c.strokeRect(x,y,w,h);c.fillStyle='#0f0';c.font='700 13px JetBrains Mono, monospace';c.textAlign='left';c.fillText(a.kind==='p'?'person':'car',x,y-6)});
+  }
+  shown+=(keep-shown)*.2;
+  document.getElementById('keepBar').style.width=shown.toFixed(1)+'%';
+  document.getElementById('keepPct').textContent=(shown<10?shown.toFixed(1):Math.round(shown))+'%';
+}
+let start=performance.now(),visible=true;
+new IntersectionObserver(e=>visible=e[0].isIntersecting).observe(cv);
+function loop(now){if(visible)frame(reduce?2500:now-start);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* bars */
+const cats=[['Thermal',45.3],['Baseline',40.9],['Intermittent motion',36.8],['Shadow',34.4],['Bad weather',32.8],['PTZ',31.1],['Camera jitter',28.9],['Low framerate',28.7],['Night',28.2],['Turbulence',22.7],['Dynamic background',22.1]];
+const bars=document.getElementById('bars');
+cats.forEach(([n,v])=>{const d=document.createElement('div');d.className='bar';d.innerHTML='<span>'+n+'</span><span class="t"><i data-v="'+v+'"></i></span><span class="v">'+v.toFixed(1)+'%</span>';bars.appendChild(d)});
+new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){bars.querySelectorAll('i').forEach(i=>i.style.width=(i.dataset.v/50*100)+'%');o.disconnect()}},{threshold:.2}).observe(bars);
+
+/* resumable upload story */
+const up=document.getElementById('upBar'),ut=document.getElementById('upText'),upc=document.getElementById('upPct');
+let played=false;
+new IntersectionObserver(es=>{if(es[0].isIntersecting&&!played){played=true;runUpload()}},{threshold:.6}).observe(up);
+function runUpload(){
+  let p=0,phase=0;
+  const step=()=>{
+    if(phase===0){p+=1.2;if(p>=43){p=43;phase=1;ut.textContent='app force stopped at 43%';setTimeout(()=>{phase=2;ut.textContent='resumed at 43%, no restart';step()},reduce?0:1400);up.style.width=p+'%';upc.textContent=Math.round(p)+'%';return}ut.textContent='uploading 75 MB clip'}
+    else if(phase===2){p+=1.2;if(p>=100){p=100;ut.textContent='done, file matches byte for byte';up.style.width='100%';upc.textContent='100%';return}}
+    up.style.width=p+'%';upc.textContent=Math.round(p)+'%';
+    setTimeout(step,reduce?0:40);
+  };
+  step();
+}
+
+/* copy buttons */
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{
+  const t=b.previousElementSibling.textContent;
+  try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(e){
+    const r=document.createRange();r.selectNodeContents(b.previousElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected'}
+  setTimeout(()=>b.textContent='Copy',1600);
+});
+})();
+</script>
+</body>
+</html>

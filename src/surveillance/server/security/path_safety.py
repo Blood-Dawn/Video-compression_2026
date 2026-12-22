@@ -11,11 +11,29 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - path-safety extraction).
 """
 
 import ipaddress
+import os
 from pathlib import Path
 from urllib.parse import urlparse
 
 from surveillance.server.state import _SAFE_FILENAME_RE
 from surveillance.telemetry.redact import scrub_url_credentials
+
+
+def windows_tool(name: str) -> str:
+    """Absolute path of a stock Windows tool ("powershell" or "arp").
+
+    CreateProcess searches the current directory before PATH, so a planted
+    powershell.exe could run in the app's place. Elsewhere, or when the stock
+    file is missing, the bare name is returned and PATH decides as before.
+    """
+    if os.name != "nt":
+        return name
+    root = os.environ.get("SystemRoot") or r"C:\Windows"
+    stock = {
+        "powershell": os.path.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+        "arp": os.path.join(root, "System32", "ARP.EXE"),
+    }.get(name)
+    return stock if stock and os.path.isfile(stock) else name
 
 
 def _safe_output_dir(raw: str) -> Path:

@@ -1,9 +1,10 @@
-"""Stamp one version into the three files that must agree on release day.
+"""Stamp one version into the files that must agree on release day.
 
     python scripts/release/stamp_release_version.py v2.2.4-beta
     python scripts/release/stamp_release_version.py 2.2.5.dev0 --check
 
-The installer, pyproject.toml and src/surveillance/telemetry/version.py each carry the version.
+The installer, pyproject.toml, uv.lock, Install-SVCS.ps1 and
+src/surveillance/telemetry/version.py each carry the version.
 A release built while they still said "2.2.1.dev0" shipped an installer that
 reported itself as older than its own v2.2.1-beta tag, so a fresh install
 offered an update to the version it already had (issue #20).
@@ -36,6 +37,21 @@ TARGETS = (
         "tag",
     ),
     (
+        "uv.lock",
+        re.compile(r'^(name = "video-compression"\r?\nversion = ")[^"]+(")', re.M),
+        "pep440",
+    ),
+    (
+        "installer/Install-SVCS.ps1",
+        re.compile(r"^(\s*\[string\]\$Tag\s*=\s*'v)[^']+(')", re.M),
+        "tag",
+    ),
+    (
+        "installer/Install-SVCS.ps1",
+        re.compile(r"^(\s*\[string\]\$Version\s*=\s*')[^']+(')", re.M),
+        "tag",
+    ),
+    (
         "src/surveillance/telemetry/version.py",
         re.compile(r'^(APP_VERSION\s*=\s*")[^"]+(")', re.M),
         "tag",
@@ -56,7 +72,7 @@ def spellings(raw: str) -> dict[str, str]:
 
 
 def stamp(raw: str, root: Path = ROOT, check: bool = False) -> list[str]:
-    """Rewrite the three files. Returns the files that differ (or changed)."""
+    """Rewrite the version files. Returns the files that differ (or changed)."""
     forms = spellings(raw)
     changed = []
     for rel, pattern, kind in TARGETS:
@@ -66,7 +82,8 @@ def stamp(raw: str, root: Path = ROOT, check: bool = False) -> list[str]:
         if n != 1:
             raise RuntimeError(f"version line not found in {rel}")
         if new != text:
-            changed.append(rel)
+            if rel not in changed:
+                changed.append(rel)
             if not check:
                 path.write_bytes(new.encode("utf-8"))
     return changed

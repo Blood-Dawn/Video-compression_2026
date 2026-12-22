@@ -196,9 +196,9 @@ function _renderArchiveSegments(segments, showToast) {
   tbody.innerHTML = segments.map((s, idx) => {
     const isEnc = s.file_path && s.file_path.endsWith('.enc');
     const playBtn = isEnc
-      ? `<button class="btn-play-sm btn-enc" onclick="event.stopPropagation();promptDecrypt('${jsAttr(s.file_path)}')">[ENC]</button>`
+      ? `<button class="btn-play-sm btn-enc" ${svcsOn('click', 'promptDecrypt', [s.file_path], { stop: true })}>[ENC]</button>`
       : s.playable_url
-        ? `<button class="btn-play-sm" onclick="event.stopPropagation();playSegment('${jsAttr(s.playable_url)}','${jsAttr(s.file_path)}')">▶</button>`
+        ? `<button class="btn-play-sm" ${svcsOn('click', 'playSegment', [s.playable_url, s.file_path], { stop: true })}>▶</button>`
         : ' - ';
 
     // Type badge
@@ -210,7 +210,7 @@ function _renderArchiveSegments(segments, showToast) {
 
     // Color dot
     const colorVal = s.dominant_color || '';
-    const dotHex = _COLOR_HEX[colorVal] || '';
+    const dotHex = Object.hasOwn(_COLOR_HEX, colorVal) ? _COLOR_HEX[colorVal] : '';
     const colorCell = colorVal
       ? `<span class="color-dot" style="background:${dotHex};"></span>${escHtml(colorVal)}`
       : '<span style="color:var(--text-dim)"> - </span>';
@@ -231,22 +231,22 @@ function _renderArchiveSegments(segments, showToast) {
     const modeColor = _segModeColor(mode);
 
     return `<tr class="seg-row" data-seg-idx="${idx}"
-      onmouseenter="_onArchiveRowEnter(event, ${idx})"
-      onmousemove="_moveTooltip(event)"
-      onmouseleave="_hideTooltip()"
+      ${svcsOn('mouseenter', '_onArchiveRowEnter', ['$event', idx])}
+      ${svcsOn('mousemove', '_moveTooltip', ['$event'])}
+      ${svcsOn('mouseleave', '_hideTooltip')}
       style="cursor:default;">
-      <td style="color:var(--text-dim)">${formatTimestamp(s.timestamp)}</td>
+      <td style="color:var(--text-dim)">${escHtml(formatTimestamp(s.timestamp))}</td>
       <td title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}</td>
       <td style="color:${modeColor};font-weight:bold;letter-spacing:0.04em;">${escHtml(mode)}</td>
       <td><span class="arc-badge ${typeCls}">${escHtml(s.object_type || 'unknown')}</span></td>
       <td style="font-size:0.75rem">${colorCell}</td>
       <td style="font-size:0.75rem">${sceneCell}</td>
       <td style="font-size:0.75rem">${todCell}</td>
-      <td style="color:var(--amber);text-align:center">${s.roi_count}</td>
-      <td style="color:var(--text-dim)">${s.duration_s}s</td>
+      <td style="color:var(--amber);text-align:center">${numText(s.roi_count)}</td>
+      <td style="color:var(--text-dim)">${numText(s.duration_s)}s</td>
       <td style="color:var(--text-dim)">${sizeMb} MB</td>
-      <td style="color:var(--teal);text-align:center">${(s.vehicle_count > 0) ? s.vehicle_count : (typeLower.includes('vehicle') ? '<span title="Detected (legacy segment)" style="opacity:0.6">+</span>' : '<span style="color:var(--text-dim)"> - </span>')}</td>
-      <td style="color:var(--yellow);text-align:center">${(s.person_count > 0) ? s.person_count : (typeLower.includes('person') ? '<span title="Detected (legacy segment)" style="opacity:0.6">+</span>' : '<span style="color:var(--text-dim)"> - </span>')}${(s.pose_verified_person_count > 0) ? `<span title="${s.pose_verified_person_count} pose-verified (YOLO keypoints confirmed a human skeleton)" style="color:var(--teal);margin-left:0.25rem;">[P]</span>` : ''}</td>
+      <td style="color:var(--teal);text-align:center">${(s.vehicle_count > 0) ? numText(s.vehicle_count) : (typeLower.includes('vehicle') ? '<span title="Detected (legacy segment)" style="opacity:0.6">+</span>' : '<span style="color:var(--text-dim)"> - </span>')}</td>
+      <td style="color:var(--yellow);text-align:center">${(s.person_count > 0) ? numText(s.person_count) : (typeLower.includes('person') ? '<span title="Detected (legacy segment)" style="opacity:0.6">+</span>' : '<span style="color:var(--text-dim)"> - </span>')}${(s.pose_verified_person_count > 0) ? `<span title="${numText(s.pose_verified_person_count)} pose-verified (YOLO keypoints confirmed a human skeleton)" style="color:var(--teal);margin-left:0.25rem;">[P]</span>` : ''}</td>
       <td>${playBtn}</td>
     </tr>`;
   }).join('');

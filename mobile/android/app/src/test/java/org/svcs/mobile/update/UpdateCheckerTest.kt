@@ -84,4 +84,24 @@ class UpdateCheckerTest {
         val result = UpdateChecker.buildResult(listOf(release), currentVersion = "1.2.1-beta")
         assertNull(result.checksumUrl)
     }
+
+    @Test
+    fun x86PhoneGetsTheX86SplitNotTheArm64One() {
+        val release = GitHubRelease(
+            tagName = "v1.3.0-beta",
+            assets = listOf(apkAsset("svcs-arm64-v8a.apk"), apkAsset("svcs-x86_64.apk"), apkAsset("svcs-universal.apk")),
+        )
+        val result = UpdateChecker.buildResult(listOf(release), "1.2.1-beta", listOf("x86_64"))
+        assertEquals("svcs-x86_64.apk", result.downloadName)
+    }
+
+    @Test
+    fun phoneWithNoMatchingSplitFallsBackToUniversal() {
+        val release = GitHubRelease(
+            tagName = "v1.3.0-beta",
+            assets = listOf(apkAsset("svcs-arm64-v8a.apk"), apkAsset("svcs-universal.apk")),
+        )
+        val result = UpdateChecker.buildResult(listOf(release), "1.2.1-beta", listOf("armeabi-v7a"))
+        assertEquals("svcs-universal.apk", result.downloadName)
+    }
 }

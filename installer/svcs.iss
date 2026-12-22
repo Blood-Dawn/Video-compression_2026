@@ -75,7 +75,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Everything EXCEPT the bundled FFmpeg and AI Super-Resolution models goes in
 ; the required "main" component.
 Source: "..\dist\SVCS\*"; DestDir: "{app}"; \
-    Excludes: "_internal\ffmpeg\*,_internal\models\*,_internal\src\gui\static\src\*,\SVCS-Unlock.exe"; \
+    Excludes: "_internal\ffmpeg\*,_internal\models\*,\SVCS-Unlock.exe"; \
     Flags: ignoreversion recursesubdirs createallsubdirs; Components: main
 ; The .enc viewer is listed on its own (no skipifsourcedoesntexist) so ISCC
 ; fails loudly if build.ps1 did not produce it; the [Registry] .enc

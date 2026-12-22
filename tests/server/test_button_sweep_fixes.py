@@ -55,7 +55,7 @@ def test_pick_file_uses_powershell_on_windows_never_sys_executable(monkeypatch):
     monkeypatch.setattr(subprocess, "run", fake_run)
     monkeypatch.setattr(sys, "platform", "win32")
     assert native_dialog.pick_file("enc") == "C:\\clips\\a.mp4.enc"
-    assert seen["cmd"][0] == "powershell"
+    assert Path(seen["cmd"][0]).stem.lower() == "powershell"
     assert "-c" not in seen["cmd"] and sys.executable not in seen["cmd"]
     script = seen["cmd"][-1]
     assert "OpenFileDialog" in script and "*.enc" in script
@@ -98,7 +98,7 @@ def test_encrypt_page_browse_buttons_ask_for_the_right_kind():
 
 def test_compress_this_video_after_upload_starts_the_run():
     js = (JS / "pipeline.js").read_text(encoding="utf-8")
-    assert 'onclick="startPipeline()">Compress this video' in js
+    assert 'data-on-click="startPipeline">Compress this video' in js
     assert "switchTab(\\'home\\')\">Compress this video" not in js
 
 
@@ -200,7 +200,7 @@ def test_setup_reopened_from_change_can_be_cancelled():
     js = (JS / "setup.js").read_text(encoding="utf-8")
     html = (SRC / "surveillance" / "server" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
     dialogs = (JS / "dialogs.js").read_text(encoding="utf-8")
-    assert 'id="setup-cancel-btn" onclick="closeSetup()" hidden' in html
+    assert 'id="setup-cancel-btn" data-on-click="closeSetup" hidden' in html
     assert "_showSetupOverlay(true, reopened !== false)" in js
     assert "await openSetup(false)" in js                 # first run: no Cancel
     assert 'el.dataset.reopened !== "1"' in dialogs       # Escape works only then

@@ -251,4 +251,29 @@ class EventsViewModelTest {
         assertTrue(fake.saveZonesCalls.isEmpty())
         assertTrue(vm.state.value.editorMessage!!.contains("nothing was saved"))
     }
+
+    @Test
+    fun `a failed save marks the message as a failure and a good save clears it`() = runTest {
+        val fake = FakeSvcsApi()
+        val vm = EventsViewModel(fake, ioDispatcher = testDispatcher)
+        testDispatcher.scheduler.runCurrent()
+
+        fake.saveZonesResult = Fetched.Failed("boom")
+        vm.saveZones()
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(false, vm.state.value.editorOk)
+
+        fake.saveZonesResult = Fetched.Ok(ZonesConfigResponse())
+        vm.saveZones()
+        testDispatcher.scheduler.runCurrent()
+        vm.viewModelScope.cancel()
+        assertEquals(true, vm.state.value.editorOk)
+    }
+
+    @Test
+    fun `nextLineId skips ids already loaded from the desktop`() {
+        assertEquals("line2", nextLineId(emptyList<String>() + "line1"))
+        assertEquals("line4", nextLineId(listOf("line1", "line3")))
+        assertEquals("line3", nextLineId(listOf("gate", "line1")))
+    }
 }

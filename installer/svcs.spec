@@ -169,7 +169,7 @@ hiddenimports = [
     # M2 TASK 2.2: the SLIM default build runs object detection on ONNX
     # Runtime, NOT PyTorch - so ultralytics / torch / torchvision are NO LONGER
     # hiddenimports here and are actively EXCLUDED below. onnxruntime is the
-    # inference engine instead. (gui.app imports nothing torch eagerly - the
+    # inference engine instead. (surveillance.server.app imports nothing torch eagerly - the
     # detector/enhancer import torch lazily - so the frozen app starts fine
     # without it; verified by an import audit.) Author: Bloodawn (KheivenD),
     # 2026-06-03.
@@ -290,7 +290,7 @@ excludes = [
 
 # ── cv2 / OpenCV explicit collection ──────────────────────────────────────
 # The opencv-contrib-python 4.x wheel loads its native extension through a
-# loader shim (cv2/__init__.py + surveillance/config.py / config-3.py) rather than a plain
+# loader shim (cv2/__init__.py + cv2/config.py / config-3.py) rather than a plain
 # top-level cv2.pyd. PyInstaller's static analysis followed our first-party
 # `import cv2` but did NOT collect the extension binary, the config shims, or
 # the cv2/data dir - so the slim build shipped with NO cv2 at all and the

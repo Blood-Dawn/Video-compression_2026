@@ -49,7 +49,6 @@ import kotlinx.coroutines.withContext
 import org.svcs.mobile.JobNotifier
 import org.svcs.mobile.data.TokenStore
 import org.svcs.mobile.net.Capabilities
-import org.svcs.mobile.net.Fetched
 import org.svcs.mobile.net.ProbeResult
 import org.svcs.mobile.net.SvcsApi
 import org.svcs.mobile.net.SvcsApiClient
@@ -203,39 +202,20 @@ fun SvcsApp(
     // Closed-app push transport remains open work per MOBILE-ARCHITECTURE.
     val appContext = context.applicationContext
     LaunchedEffect(sessionEpoch) {
-        var lastSeen: Double? = null
-        var baselined = false
-        var lastEvent: String? = null
-        var eventBaselined = false
+        val pollState = ShellPollState()
         while (true) {
             val client = api
             if (client != null) {
-                val r = withContext(Dispatchers.IO) { client.jobsRecent(1) }
-                if (r is Fetched.Ok) {
-                    val newest = r.value.jobs.firstOrNull()
-                    val ts = newest?.endedAt
-                    if (!baselined) {
-                        lastSeen = ts
-                        baselined = true
-                    } else if (newest != null && ts != null && ts != lastSeen) {
-                        lastSeen = ts
-                        JobNotifier.notifyJobDone(
-                            appContext, newest.label, newest.status, newest.kind)
-                    }
-                }
-                // R6 Track A4: behavior events ride the same poll cadence.
-                val er = withContext(Dispatchers.IO) { client.eventsRecent(1) }
-                if (er is Fetched.Ok) {
-                    val ev = er.value.events.firstOrNull()
-                    val et = ev?.wallTime
-                    if (!eventBaselined) {
-                        lastEvent = et
-                        eventBaselined = true
-                    } else if (ev != null && et != null && et != lastEvent) {
-                        lastEvent = et
-                        JobNotifier.notifyJobDone(
-                            appContext, ev.headline(), "detected")
-                    }
+                val step = pollShellOnce(
+                    client, pollState, Dispatchers.IO,
+                    notifyJob = { label, status, kind ->
+                        JobNotifier.notifyJobDone(appContext, label, status, kind)
+                    },
+                    notifyEvent = { JobNotifier.notifyJobDone(appContext, it, "detected") },
+                )
+                if (step == PollStep.Unauthorized) {
+                    serverProblem = serverProblemFor(ProbeResult.BadCredential)
+                    return@LaunchedEffect
                 }
             }
             delay(10_000)

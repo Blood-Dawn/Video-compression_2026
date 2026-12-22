@@ -33,7 +33,8 @@ object ClipDecryptor {
     const val TAG_SIZE = 16
     const val HEADER_SIZE = NONCE_SIZE + SALT_SIZE + TAG_SIZE
     const val PBKDF2_ITERS = 600_000
-    const val MAX_BYTES = 200L * 1024 * 1024
+    // doFinal holds ciphertext and plaintext together, so peak heap is about twice this.
+    const val MAX_BYTES = 48L * 1024 * 1024
 
     sealed interface Result {
         data class Ok(val output: File) : Result
@@ -107,6 +108,8 @@ object ClipDecryptor {
             return Result.WrongKeyOrCorrupt
         } catch (e: javax.crypto.BadPaddingException) {
             return Result.WrongKeyOrCorrupt
+        } catch (e: OutOfMemoryError) {
+            return Result.TooLarge
         } finally {
             if (!published) part.delete()
         }

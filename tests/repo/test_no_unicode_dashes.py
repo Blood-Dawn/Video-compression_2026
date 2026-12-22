@@ -66,7 +66,7 @@ SCAN_DIRS = ["src", "tests", "docs", "installer", "scripts", ".github", "mobile"
 # Directories never descended into. ".gradle", ".idea" and ".cxx" are Android
 # build caches: adding "mobile" to SCAN_DIRS without them made this test walk
 # tens of thousands of generated files and took it from 0.3s to 4s.
-SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "dist", "build",
+SKIP_DIRS = {".git", "node_modules", ".venv", "venv",
              ".pytest_tmp", "__pycache__",
              ".gradle", ".idea", ".cxx", ".kotlin"}
 # "data", "logs" and "tools" used to be in SKIP_DIRS too. Those names only
@@ -77,13 +77,19 @@ SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "dist", "build",
 # pick that file first.
 
 
+# Generated output folders. docs/build holds tracked prose, so they are only
+# skipped outside docs.
+BUILD_OUTPUT_DIRS = {"build", "dist"}
+
+
 def _iter_text_files():
     for d in SCAN_DIRS:
         base = ROOT / d
         if not base.is_dir():
             continue
         for dirpath, dirnames, filenames in os.walk(base):
-            dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
+            skip = SKIP_DIRS if d == "docs" else SKIP_DIRS | BUILD_OUTPUT_DIRS
+            dirnames[:] = [x for x in dirnames if x not in skip]
             for f in filenames:
                 if (os.path.splitext(f)[1].lower() in EXTS
                         or f in EXTENSIONLESS_NAMES):
@@ -203,3 +209,11 @@ def test_src_tree_is_clean():
                 if EM in t or EN in t:
                     bad.append(str(p.relative_to(ROOT)))
     assert not bad, bad
+
+
+def test_docs_build_is_scanned():
+    """docs/build holds tracked prose; an unanchored build skip once hid it."""
+    docs_build = {str(p.relative_to(ROOT)).replace("\\", "/") for p in (ROOT / "docs" / "build").glob("*.md")}
+    assert docs_build, "expected tracked markdown under docs/build"
+    missing = docs_build - _scanned()
+    assert not missing, f"docs/build files are not guarded: {sorted(missing)}"

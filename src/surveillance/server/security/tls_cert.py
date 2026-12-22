@@ -156,7 +156,8 @@ def start_https_listener(app, host: str, port: int | None = None) -> dict | None
     start (the plain HTTP server is unaffected either way).
     """
     global _info
-    if not https_enabled():
+    from surveillance.server import edition
+    if edition.is_field() or not https_enabled():
         return None
     try:
         import ssl

@@ -35,7 +35,7 @@ function load(file, extra = {}) {
     document, console: { error() {}, log() {}, warn() {} },
     window: { addEventListener() {} },
     escHtml: (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'),
-    jsAttr: (s) => String(s),
+    svcsOn: () => '',
     formatTimestamp: (t) => 'T' + t,
     _segCamLabel: (s) => s.camera_id,
     Event: function Event(type) { this.type = type; },

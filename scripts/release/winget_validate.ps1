@@ -11,7 +11,7 @@
     the EXACT released asset (do this after rebuilding the installer).
 
     This does NOT submit anything. The public submission is owner-gated; see
-    docs/winget-submission.md and docs/BLOCKERS.md.
+    docs/releases/winget-submission.md and docs/BLOCKERS.md.
 
 .PARAMETER Recompute
     Recompute InstallerSha256 from -InstallerPath and patch the installer

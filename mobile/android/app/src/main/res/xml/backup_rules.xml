@@ -4,4 +4,7 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="." />
     <exclude domain="file" path="datastore" />
+    <exclude domain="file" path="pending_uploads" />
+    <exclude domain="file" path="security_cam" />
+    <exclude domain="file" path="compression_history.json" />
 </full-backup-content>

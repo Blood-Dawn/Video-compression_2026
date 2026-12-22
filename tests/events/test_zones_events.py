@@ -139,3 +139,17 @@ def test_wrong_shaped_stored_config_loads_as_defaults(tmp_path):
         cfg = zc.load_camera_config(cam, path_override=p)
         assert cfg == {"exclude": [], "lines": [], "zones": [], "loiter_s": 30.0,
                        "class_filter": []}
+
+
+def test_a_failing_notifier_is_logged_at_debug_and_the_append_still_counts(tmp_path, monkeypatch, caplog):
+    import logging
+    from surveillance.events import event_log, push_notify
+
+    def boom(*a, **k):
+        raise RuntimeError("notifier down")
+
+    monkeypatch.setattr(push_notify, "publish_events", boom)
+    with caplog.at_level(logging.DEBUG, logger=event_log.log.name):
+        n = event_log.append_events(tmp_path, [{"kind": "line_crossing"}], camera_id="c")
+    assert n == 1
+    assert "push publish skipped" in caplog.text

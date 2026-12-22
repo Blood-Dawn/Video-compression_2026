@@ -12,11 +12,13 @@ import time
 import uuid as _uuid
 from pathlib import Path
 
-from flask import Blueprint, jsonify, request
+from flask import has_request_context, Blueprint, jsonify, request
 
 from surveillance.server.state import (_state_lock, _status)
 from surveillance.server.logging_setup import log
-from surveillance.server.security.path_safety import (_safe_output_dir, is_safe_input_source,
+from surveillance.server.security.auth import SCHEME_BEARER, current_auth_scheme
+from surveillance.server.security.path_safety import (_safe_output_dir, allowed_media_roots,
+                                      confine_to_allowed, is_safe_input_source,
                                       redact_input_source)
 from surveillance.server.services.cloud_detection import _default_output_dir
 from surveillance.server.services import pipeline_runner as _pipeline_runner
@@ -176,6 +178,21 @@ def _parse_input_source(data: dict):
     return raw_input, None
 
 
+_OUTSIDE_MEDIA_ROOTS = "must be inside one of your media folders"
+
+
+def _confine_for_device_token(path: str):
+    """``path`` resolved inside the media roots when a device token is calling.
+
+    A paired phone may not choose where files go or probe arbitrary paths, so
+    its paths are confined and a refusal is one identical message whether the
+    path exists or not. The dashboard password keeps its free choice.
+    """
+    if not has_request_context() or current_auth_scheme() != SCHEME_BEARER:
+        return path
+    return str(confine_to_allowed(path, allowed_media_roots()))
+
+
 def _validate_encrypt_inputs(data: dict):
     """Check the encryption key file and credentials.
 
@@ -184,9 +201,12 @@ def _validate_encrypt_inputs(data: dict):
     otherwise the encoder writes plaintext while the dashboard's ENCRYPT chip
     claims it is encrypted.
     """
-    encrypt_key_file = (data.get("encrypt_key_file") or "").strip() or None
+    encrypt_key_file = str(data.get("encrypt_key_file") or "").strip() or None
     if encrypt_key_file:
-        kf = Path(encrypt_key_file).resolve()
+        try:
+            kf = Path(_confine_for_device_token(encrypt_key_file)).resolve()
+        except (ValueError, OSError):
+            return None, f"encrypt_key_file {_OUTSIDE_MEDIA_ROOTS}"
         if not kf.exists():
             return None, f"encrypt_key_file not found: {kf}"
         if not kf.is_file():
@@ -311,9 +331,14 @@ def api_start():
     # Default output dir: the folder chosen in Setup, else a local default;
     # never an implicit cloud folder (see _default_output_dir).
     # Author: Bloodawn (KheivenD), 2026-05-02.
-    raw_out = data.get("output_dir", "").strip() or _default_output_dir()
+    raw_out = str(data.get("output_dir") or "").strip()
+    if raw_out:
+        try:
+            raw_out = _confine_for_device_token(raw_out)
+        except ValueError:
+            return jsonify({"error": f"output_dir {_OUTSIDE_MEDIA_ROOTS}"}), 400
     try:
-        output_dir = str(_safe_output_dir(raw_out))
+        output_dir = str(_safe_output_dir(raw_out or _default_output_dir()))
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 

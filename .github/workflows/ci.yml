@@ -129,7 +129,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           uv pip install pip-audit==2.10.1
-          uv run pip-audit -r requirements.txt --no-deps --disable-pip
+          # GHSA-rr9w-vmjp-9cg9 (pillow 13.0.0) has no fixed release yet. Remove
+          # this ignore as soon as pillow ships a fix and the lock is upgraded.
+          uv run pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       # Project pytest config (basetemp=.pytest_tmp, --tb=short -ra) comes
       # from pyproject.toml. Coverage is reported; once the first run prints

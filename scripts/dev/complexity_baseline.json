@@ -5,8 +5,5 @@
   "src/surveillance/engine/detection/pose_onnx_backend.py::YoloPoseOnnxDetector.infer": 18,
   "src/surveillance/engine/enhancement/plate_reader.py::PlateReader.read_plates_from_video": 21,
   "src/surveillance/engine/motion/tuning_experiment.py::main": 23,
-  "src/surveillance/engine/pipeline/pipeline.py::run_pipeline": 74,
-  "src/surveillance/events/push_notify.py::_check_url": 20,
-  "src/surveillance/server/security/device_tokens.py::note_device": 17,
-  "src/surveillance/server/security/path_safety.py::is_safe_input_source": 20
+  "src/surveillance/engine/pipeline/pipeline.py::run_pipeline": 74
 }

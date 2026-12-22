@@ -261,29 +261,43 @@ def _address_refused(ip) -> str:
     return ""
 
 
-def _check_url(url, *, require_path: bool, label: str,
-               credential_field: str) -> "tuple[bool, str, list, str]":
-    """The one SSRF check behind every public guard. Returns (ok, reason, addrs, host)."""
-    s = str(url or "").strip()
+def _parse_checked(s: str, label: str, credential_field: str):
+    """Shape checks on the raw text. Returns (reason, parsed); reason is "" when fine."""
     if not s:
-        return False, f"empty {label} URL", [], ""
+        return f"empty {label} URL", None
     if len(s) > 2048:
-        return False, f"{label} URL is too long", [], ""
+        return f"{label} URL is too long", None
     try:
         parsed = urlparse(s)
     except ValueError:
-        return False, f"{label} URL could not be parsed", [], ""
+        return f"{label} URL could not be parsed", None
     scheme = (parsed.scheme or "").lower()
     if scheme not in ("http", "https"):
-        return False, f"scheme not allowed: {scheme or 'none'}", [], ""
+        return f"scheme not allowed: {scheme or 'none'}", None
     if parsed.username or parsed.password:
-        return False, f"credentials in the URL are not allowed, use the {credential_field}", [], ""
+        return f"credentials in the URL are not allowed, use the {credential_field}", None
+    return "", parsed
+
+
+def _host_of(parsed) -> "str | None":
+    """Lowercase host, or None when it cannot be read."""
     try:
         # A trailing dot is the fully-qualified spelling of the same name
         # ("metadata.google.internal."), so it must not slip past the
-        # hostname blocklist below.
-        host = (parsed.hostname or "").lower().rstrip(".")
+        # hostname blocklist.
+        return (parsed.hostname or "").lower().rstrip(".")
     except ValueError:
+        return None
+
+
+def _check_url(url, *, require_path: bool, label: str,
+               credential_field: str) -> "tuple[bool, str, list, str]":
+    """The one SSRF check behind every public guard. Returns (ok, reason, addrs, host)."""
+    why, parsed = _parse_checked(str(url or "").strip(), label, credential_field)
+    if why:
+        return False, why, [], ""
+    host = _host_of(parsed)
+    if host is None:
         return False, f"{label} URL host could not be parsed", [], ""
     if not host:
         return False, f"no host in the {label} URL", [], ""

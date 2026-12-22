@@ -497,6 +497,8 @@ async function startPipeline() {
   const cameraId = _isLiveSource(inputSrc)
     ? (document.getElementById('camera-id').value.trim() || 'cam_00')
     : (document.getElementById('camera-id-auto').value || _autoCamera(inputSrc));
+  // A password typed earlier and then abandoned is not sent with a plain run.
+  const _encryptOn = document.getElementById('encrypt-toggle').checked;
   const config = {
     input_source:     inputSrc,
     camera_id:        cameraId,
@@ -514,8 +516,8 @@ async function startPipeline() {
     enhance_device:   document.getElementById('enhance-device').value,
     upscale_output:   document.getElementById('upscale-output-toggle').checked,
     encrypt:          document.getElementById('encrypt-toggle').checked,
-    encrypt_password: document.getElementById('encrypt-password').value,
-    encrypt_key_file: document.getElementById('encrypt-keyfile').value.trim(),
+    encrypt_password: _encryptOn ? document.getElementById('encrypt-password').value : '',
+    encrypt_key_file: _encryptOn ? document.getElementById('encrypt-keyfile').value.trim() : '',
     object_filter:    document.getElementById('object-filter-toggle').checked,
     overlays:         document.getElementById('overlay-toggle') ? document.getElementById('overlay-toggle').checked : true,
     filter_confidence: parseFloat(document.getElementById('filter-confidence').value),

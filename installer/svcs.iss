@@ -66,7 +66,7 @@ Name: "custom";  Description: "Custom installation"; Flags: iscustom
 [Components]
 Name: "main";           Description: "SVCS dashboard + ONNX detector"; Types: full compact custom; Flags: fixed
 Name: "ffmpeg";         Description: "Bundled FFmpeg (~243 MB) - uncheck to use a system FFmpeg on PATH"; Types: full
-Name: "enhance_models"; Description: "AI Super-Resolution models (ESPCN/FSRCNN/EDSR/LapSRN, ~115 MB) - uncheck to use plain bicubic upscaling"; Types: full
+Name: "enhance_models"; Description: "AI Super-Resolution models (ESPCN/FSRCNN/EDSR/LapSRN and Real-ESRGAN General, ~120 MB) - uncheck to use plain bicubic upscaling"; Types: full
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

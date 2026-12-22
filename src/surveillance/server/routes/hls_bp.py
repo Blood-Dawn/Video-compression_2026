@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/hls_bp.py
-
 Live HLS streaming: start/stop the stream, latency stats, and serving
 the playlist and .ts segments.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).

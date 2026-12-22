@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/usage_bp.py
-
 Opt-in usage-stats consent routes.
 
 Backs the first-run consent banner and the settings toggle:

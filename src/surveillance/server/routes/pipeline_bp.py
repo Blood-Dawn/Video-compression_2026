@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/pipeline_bp.py
-
 Pipeline control: status, recent jobs, start and stop.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """

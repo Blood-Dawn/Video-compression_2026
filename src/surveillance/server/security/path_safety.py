@@ -1,6 +1,4 @@
 """
-src/surveillance/server/security/path_safety.py
-
 Path-traversal guards for the dashboard, extracted from surveillance/server/app.py (TASK 1.2).
 
 These are pure functions - no shared state, no threads, no I/O beyond

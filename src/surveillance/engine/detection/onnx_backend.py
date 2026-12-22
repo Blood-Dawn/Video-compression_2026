@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/detection/onnx_backend.py
-
 ONNX Runtime backend for YOLOv8-nano object detection (M2 TASK 2.1).
 
 This is the slim-install inference path: it runs the exact same YOLOv8n model

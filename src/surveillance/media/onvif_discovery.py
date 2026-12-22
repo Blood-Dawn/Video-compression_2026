@@ -1,6 +1,4 @@
 """
-src/surveillance/media/onvif_discovery.py
-
 ONVIF / WS-Discovery camera discovery + RTSP URL building (M-CAM TASK 1).
 
 Finds ONVIF cameras on the local network with WS-Discovery (a SOAP "Probe"

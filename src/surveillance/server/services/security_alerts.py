@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/security_alerts.py
-
 Security cam alerts that say what was seen.
 
 When a clip from a paired phone finishes compressing, this looks at what the

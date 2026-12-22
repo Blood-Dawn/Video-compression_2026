@@ -1,6 +1,4 @@
 """
-src/surveillance/crypto/encryption.py
-
 AES-256-GCM encryption/decryption for compressed video segments.
 
 Government requirement (Cody Hayashi, NIWC Pacific):
@@ -56,9 +54,6 @@ import shutil
 import tempfile
 from pathlib import Path
 
-# ---------------------------------------------------------------------------
-# Dependency guard: give a helpful error if `cryptography` is missing.
-# ---------------------------------------------------------------------------
 try:
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
     from cryptography.hazmat.backends import default_backend
@@ -69,10 +64,6 @@ try:
 except ImportError:  # pragma: no cover
     _CRYPTO_AVAILABLE = False
 
-
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
 
 NONCE_SIZE    = 12       # GCM standard nonce length (bytes)
 SALT_SIZE     = 16       # Salt length for PBKDF2 (bytes)
@@ -88,10 +79,6 @@ _CHUNK_SIZE = 1 << 20
 # Raw-key mode stores zeros in the salt field; the value is ignored on decrypt.
 _ZERO_SALT = b"\x00" * SALT_SIZE
 
-
-# ---------------------------------------------------------------------------
-# Public helpers
-# ---------------------------------------------------------------------------
 
 def _side_path(out_path: Path) -> Path:
     """Create a uniquely named side file next to out_path (never shared)."""
@@ -157,10 +144,6 @@ def derive_key(password: str | bytes, salt: bytes, iterations: int = PBKDF2_ITER
     )
     return kdf.derive(password)
 
-
-# ---------------------------------------------------------------------------
-# Core encrypt / decrypt
-# ---------------------------------------------------------------------------
 
 def _fsync_dir(folder: Path) -> None:
     """Flush a folder's entries so a rename survives a power cut (POSIX only)."""
@@ -344,10 +327,6 @@ def decrypt_file(
     return out_path
 
 
-# ---------------------------------------------------------------------------
-# Internal helpers
-# ---------------------------------------------------------------------------
-
 def _require_crypto() -> None:
     """Raise a helpful RuntimeError if the cryptography package is missing."""
     if not _CRYPTO_AVAILABLE:
@@ -389,10 +368,6 @@ def _stream(context, src, dst) -> None:
         dst.write(context.update(chunk))
     dst.write(context.finalize())
 
-
-# ---------------------------------------------------------------------------
-# CLI convenience (python -m surveillance.crypto.encryption or python encryption.py)
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":  # pragma: no cover
     import argparse

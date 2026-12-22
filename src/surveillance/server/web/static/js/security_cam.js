@@ -88,7 +88,7 @@ function scRender(d) {
             return '<span class="x-tag' + (t === "person" ? " is-person" : t === "vehicle" ? " is-vehicle" : "") + '">' + _scEsc(t) + "</span>";
           }).join("");
           return '<div class="sc-alert">' +
-            (a.thumb ? '<img class="sc-alert-img" loading="lazy" alt="" src="' + _scEsc(a.thumb) + '">' : '<span class="sc-alert-img"></span>') +
+            (/^\/(?!\/)/.test(a.thumb || "") ? '<img class="sc-alert-img" loading="lazy" alt="" src="' + _scEsc(a.thumb) + '">' : '<span class="sc-alert-img"></span>') +
             '<div><b>' + _scEsc(a.title) + '</b><div class="x-hint x-mono">' + _scEsc(_scWhen(a.when)) + " &middot; " + _scEsc(a.name) + "</div>" +
             (tags ? '<div class="x-tags">' + tags + "</div>" : "") + "</div></div>";
         }).join("")

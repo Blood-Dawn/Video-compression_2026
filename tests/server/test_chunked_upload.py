@@ -174,10 +174,12 @@ def test_stale_upload_is_swept_after_ttl(client, monkeypatch, tmp_path):
     uid = _begin(client)
     part, meta = ing._paths(uid)
     assert part.exists() and meta.exists()
-    # Back-date the sidecar past the TTL instead of waiting two days.
+    # Back-date both files past the TTL instead of waiting two days. A fresh
+    # .part would mean chunks arrived recently, which keeps the upload alive.
     old = time.time() - ing._UPLOAD_TTL_SECONDS - 60
     import os
     os.utime(meta, (old, old))
+    os.utime(part, (old, old))
     # The sweep runs at the top of every /begin.
     _begin(client, name="another.mp4")
     assert not part.exists()

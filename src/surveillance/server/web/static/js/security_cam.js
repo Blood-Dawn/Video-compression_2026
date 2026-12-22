@@ -68,7 +68,7 @@ function scRender(d) {
   lens.innerHTML = (d.segment_choices || []).map(function (s) {
     const pressed = s === d.segment_seconds;
     return '<button type="button" class="btn btn-ghost seg-pbtn' + (pressed ? " on" : "") +
-      '" aria-pressed="' + pressed + '" onclick="scSetLength(' + s + ')">' + _scEsc(_scLen(s)) + "</button>";
+      '" aria-pressed="' + pressed + '"' + svcsOn('click', 'scSetLength', [s]) + '>' + _scEsc(_scLen(s)) + "</button>";
   }).join("");
   document.getElementById("sc-mode").value = d.mode;
 

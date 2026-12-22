@@ -135,7 +135,7 @@ private fun ZoneEditor(vm: EventsViewModel) {
             style = MaterialTheme.typography.labelSmall, color = SvcsTextDim,
         )
         state.editorMessage?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = SvcsGreen,
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = if (state.editorOk) SvcsGreen else SvcsRed,
                 modifier = Modifier.padding(vertical = 4.dp))
         }
 

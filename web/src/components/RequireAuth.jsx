@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 // Wrap any page that needs a signed-in user. Sends anonymous visitors to
 // /login and remembers where they were headed.

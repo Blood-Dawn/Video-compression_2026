@@ -82,6 +82,11 @@ object SmartCompressAnalyzer {
             detector?.close()
             retriever.release()
         }
-        return Result(hasActivity = boxes.isNotEmpty(), framesSampled = sampled, boxes = boxes)
+        return resultFor(sampled, boxes)
     }
+
+    /** No decodable frame means "unknown", and unknown must assume activity. */
+    internal fun resultFor(sampled: Int, boxes: List<NormBox>): Result =
+        if (sampled == 0) Result(hasActivity = true, framesSampled = 0)
+        else Result(hasActivity = boxes.isNotEmpty(), framesSampled = sampled, boxes = boxes)
 }

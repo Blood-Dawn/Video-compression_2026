@@ -243,7 +243,7 @@ async function scanVideos() {
     }
     listEl.innerHTML = data.videos.map(v => {
       const name = v.split('/').pop();
-      return `<div onclick="document.getElementById('input-source').value='${jsAttr(v)}';_onInputSourceChange('${jsAttr(v)}')"
+      return `<div ${svcsOn('click', 'pickInputSourceVideo', [v])}
                    style="font-family:var(--mono);font-size:0.75rem;color:var(--amber);
                           cursor:pointer;padding:0.2rem 0;border-bottom:1px solid var(--border);"
                    title="${escHtml(v)}">▸ ${escHtml(name)}</div>`;
@@ -310,7 +310,7 @@ function _uploadVideoFile(file) {
     const total = file.size || 0;
     _upCard('', file.name, 'Starting upload...',
       '<div class="x-bar"><span id="up-fill"></span></div>' +
-      '<button class="btn btn-ghost" onclick="uploadCancel()">Cancel upload</button>');
+      '<button class="btn btn-ghost" data-on-click="uploadCancel">Cancel upload</button>');
     const form = new FormData();
     form.append('file', file);
     const xhr = new XMLHttpRequest();
@@ -337,8 +337,8 @@ function _uploadVideoFile(file) {
       document.getElementById('input-source').value = data.path;
       _onInputSourceChange(data.path);
       _upCard('is-done', data.filename || file.name, 'Uploaded and ready (' + _fmtUpBytes(total) + ').',
-        '<div class="x-row"><button class="btn btn-primary" onclick="startPipeline()">Compress this video</button>' +
-        '<button class="btn btn-ghost" onclick="switchTab(\'library\')">Open in Library</button></div>');
+        '<div class="x-row"><button class="btn btn-primary" data-on-click="startPipeline">Compress this video</button>' +
+        '<button class="btn btn-ghost" data-on-click="switchTab" data-args-click=\'["library"]\'>Open in Library</button></div>');
       resolve();
     };
     xhr.onerror = () => {
@@ -808,3 +808,8 @@ function _hideTooltip() {
 }
 
 // ── Status polling ────────────────────────────────────────────
+
+function pickInputSourceVideo(path) {
+  document.getElementById('input-source').value = path;
+  _onInputSourceChange(path);
+}

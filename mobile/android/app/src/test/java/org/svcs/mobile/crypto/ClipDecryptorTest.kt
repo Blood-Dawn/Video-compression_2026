@@ -69,4 +69,11 @@ class ClipDecryptorTest {
         assertEquals(ClipDecryptor.Result.BadKeyFile,
             ClipDecryptor.decrypt(enc(keyEnc), out, rawKey = ByteArray(5)))
     }
+
+    @Test fun sizeCapBoundary() {
+        val over = tmp.newFile().also { java.io.RandomAccessFile(it, "rw").use { f -> f.setLength(ClipDecryptor.MAX_BYTES + 1) } }
+        assertTrue(ClipDecryptor.decrypt(over, File(tmp.root, "big.mp4"), rawKey = ByteArray(32)) is ClipDecryptor.Result.TooLarge)
+        val at = tmp.newFile().also { java.io.RandomAccessFile(it, "rw").use { f -> f.setLength(ClipDecryptor.MAX_BYTES) } }
+        assertFalse(ClipDecryptor.decrypt(at, File(tmp.root, "ok.mp4"), rawKey = ByteArray(32)) is ClipDecryptor.Result.TooLarge)
+    }
 }

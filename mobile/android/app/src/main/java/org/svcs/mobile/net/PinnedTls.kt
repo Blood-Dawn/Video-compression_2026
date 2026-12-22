@@ -38,6 +38,15 @@ object PinnedTls {
         MessageDigest.getInstance("SHA-256").digest(cert.encoded)
             .joinToString("") { "%02x".format(it) }
 
+    const val PIN_MISMATCH_DETAIL = "server certificate does not match the pinned fingerprint"
+
+    /** Thrown on a certificate that is not the pinned one, so callers can tell it from other TLS failures. */
+    class PinMismatchException : CertificateException(PIN_MISMATCH_DETAIL)
+
+    /** True if [e] or any cause is a [PinMismatchException]. */
+    fun isPinMismatch(e: Throwable): Boolean =
+        generateSequence(e) { it.cause }.take(10).any { it is PinMismatchException }
+
     /** Trusts only a leaf certificate whose SHA-256 equals [expectedHex]. */
     class PinnedTrustManager(expectedHex: String) : X509TrustManager {
         private val expected = normalize(expectedHex)
@@ -47,9 +56,7 @@ object PinnedTls {
             val leaf = chain?.firstOrNull()
                 ?: throw CertificateException("server sent no certificate")
             if (fingerprintOf(leaf) != expected) {
-                throw CertificateException(
-                    "server certificate does not match the pinned fingerprint",
-                )
+                throw PinMismatchException()
             }
             leaf.checkValidity()
         }

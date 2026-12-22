@@ -11,8 +11,8 @@ Why not point PyInstaller at run_gui.py directly?
 1. ``run_gui.py`` tries to call ``uv sync`` on first run. That makes
    sense in dev (auto-install enhance extras) but is wrong inside a
    frozen .exe: the user almost certainly doesn't have `uv` on PATH
-   and there's no pyproject.toml next to the binary anyway. We set
-   ``SVCS_NO_AUTOSYNC=1`` here so the GUI skips that step.
+   and there's no pyproject.toml next to the binary anyway. We append
+   ``--no-sync`` to argv here so the GUI skips that step.
 
 2. The frozen exe runs from a different cwd than the source tree, and
    ``sys.path`` has to be primed before we try to import ``surveillance``.

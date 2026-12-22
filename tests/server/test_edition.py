@@ -26,7 +26,7 @@ from surveillance.server import edition                     # noqa: E402
 import surveillance.server.app as app_mod                   # noqa: E402
 
 
-# ── edition resolution ────────────────────────────────────────────────────────
+# edition resolution
 
 def test_default_is_server(monkeypatch):
     monkeypatch.delenv("SVCS_EDITION", raising=False)
@@ -62,7 +62,7 @@ def test_env_overrides_marker(monkeypatch, tmp_path):
     assert edition.get_edition() == "server"
 
 
-# ── blueprint registration ────────────────────────────────────────────────────
+# blueprint registration
 
 def _routes(flask_app):
     return {r.rule for r in flask_app.url_map.iter_rules() if r.endpoint != "static"}
@@ -119,7 +119,7 @@ def test_module_app_is_server_by_default():
     assert any(r.startswith("/api/hls") for r in rules)
 
 
-# ── template gating ───────────────────────────────────────────────────────────
+# template gating
 
 def test_index_template_gates_tools_tab(monkeypatch):
     monkeypatch.setenv("SVCS_EDITION", "field")
@@ -139,7 +139,7 @@ def test_index_template_server_shows_tools(monkeypatch):
     assert "OFFLINE BUILD" not in html
 
 
-# ── run_gui field enforcement ─────────────────────────────────────────────────
+# run_gui field enforcement
 
 def test_field_forces_localhost_and_optout(monkeypatch):
     """The field build must override a LAN --host to 127.0.0.1 and set the
@@ -169,7 +169,7 @@ def test_field_forces_localhost_and_optout(monkeypatch):
     assert os.environ.get("SVCS_DISABLE_USAGE_STATS") == "1"
 
 
-# ── the python -m surveillance.server.app entry must ALSO honor field (review fix) ─────────────
+# the python -m surveillance.server.app entry must ALSO honor field (review fix)
 
 def test_field_safe_host_forces_loopback_field(monkeypatch):
     """Review fix: the `python -m surveillance.server.app` entry reads SVCS_DASHBOARD_HOST and

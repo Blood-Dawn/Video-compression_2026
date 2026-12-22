@@ -326,7 +326,6 @@ class ObjectFilter:
         # permissive detector slots in here without touching the pipeline.
         self.backend = str(backend or "torch").lower()
 
-        # Resolve device
         if device == "auto":
             try:
                 import torch
@@ -413,7 +412,6 @@ class ObjectFilter:
             return
         try:
             self._model = YOLO(str(weights))
-            # Run on the right device
             if self._device == "cuda":
                 self._model.to("cuda")
             self._backend = "torch"

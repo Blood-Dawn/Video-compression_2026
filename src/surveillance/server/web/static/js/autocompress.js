@@ -57,7 +57,7 @@ function _acRequestBody() {
   return body;
 }
 
-// ── Folder picker (reuses the Library native-dialog endpoint) ─────────────────
+// Folder picker (reuses the Library native-dialog endpoint)
 async function acBrowseFolder() {
   try {
     const data = await (await fetch("/api/library/browse_folder")).json();
@@ -68,7 +68,7 @@ async function acBrowseFolder() {
 }
 window.acBrowseFolder = acBrowseFolder;
 
-// ── Delete-original opt-in: one-time warning on enable ────────────────────────
+// Delete-original opt-in: one-time warning on enable
 function acOnDeleteToggle() {
   const cb = document.getElementById("ac-delete-original");
   const warn = document.getElementById("ac-delete-warn");
@@ -87,7 +87,6 @@ function acOnDeleteToggle() {
 }
 window.acOnDeleteToggle = acOnDeleteToggle;
 
-// ── ON/OFF ────────────────────────────────────────────────────────────────────
 async function acToggle() {
   if (_acRunning) { await _acStop(); return; }
   await _acStart();
@@ -128,7 +127,7 @@ async function _acStop() {
   }
 }
 
-// ── Batch pass over existing clips ────────────────────────────────────────────
+// Batch pass over existing clips
 async function acScanNow() {
   const body = _acRequestBody();
   if (!body.folder) { _acStatusLine("Pick a folder first."); return; }
@@ -163,7 +162,6 @@ async function acScanNow() {
 }
 window.acScanNow = acScanNow;
 
-// ── Status rendering ──────────────────────────────────────────────────────────
 function _acStatusLine(text) {
   const el = document.getElementById("ac-status-line");
   if (el) el.textContent = text;
@@ -263,7 +261,7 @@ async function acRefreshStatus() {
 }
 window.acRefreshStatus = acRefreshStatus;
 
-// ── Live log (reuse SSE /api/logs) ────────────────────────────────────────────
+// Live log (reuse SSE /api/logs)
 function _acStartLog() {
   if (_acLogSource) return;
   try {
@@ -287,7 +285,7 @@ function _acStopLog() {
   if (_acLogSource) { _acLogSource.close(); _acLogSource = null; }
 }
 
-// ── Retention / disk budget (R4 Phase 3) ──────────────────────────────────────
+// Retention / disk budget (R4 Phase 3)
 let _retLoaded = false;
 
 function _retFmtDays(d) {
@@ -427,7 +425,7 @@ async function retentionPurgeNow() {
 }
 window.retentionPurgeNow = retentionPurgeNow;
 
-// ── Tab show/hide lifecycle (called from switchTab) ───────────────────────────
+// Tab show/hide lifecycle (called from switchTab)
 function acOnTabShow() {
   acRefreshStatus();
   retentionRefresh();

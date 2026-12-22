@@ -74,7 +74,7 @@ def phone():
     return secret, rec
 
 
-# ── the happy path ───────────────────────────────────────────────────────────
+# the happy path
 
 
 def test_a_new_device_has_no_endpoint(api, phone):
@@ -128,7 +128,7 @@ def test_a_store_written_before_6_9_still_loads(isolated_store):
     assert device_tokens.verify_token(secret) is not None
 
 
-# ── who may call it ──────────────────────────────────────────────────────────
+# who may call it
 
 
 def test_no_credential_is_401(api):
@@ -151,7 +151,7 @@ def test_a_revoked_token_cannot_register(api, phone):
     assert resp.status_code == 401
 
 
-# ── what may be registered ───────────────────────────────────────────────────
+# what may be registered
 
 
 @pytest.mark.parametrize("bad", [
@@ -179,7 +179,7 @@ def test_a_non_object_body_is_refused(api, phone):
     assert resp.status_code == 400
 
 
-# ── the operator's view and revocation ───────────────────────────────────────
+# the operator's view and revocation
 
 
 def test_the_device_list_shows_a_boolean_never_the_url(api, phone):

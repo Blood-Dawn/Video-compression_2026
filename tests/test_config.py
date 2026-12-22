@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from surveillance import config  # noqa: E402
 
 
-# ── Compression defaults ──────────────────────────────────────────────────
+# Compression defaults
 
 
 class TestCompressionDefaults:
@@ -67,7 +67,7 @@ class TestCompressionDefaults:
         assert config.SEGMENT_SECONDS > 0
 
 
-# ── Background subtraction re-exports ─────────────────────────────────────
+# Background subtraction re-exports
 
 
 class TestBgSubtractionReExports:
@@ -90,7 +90,7 @@ class TestBgSubtractionReExports:
         assert config.VAR_THRESHOLD_NIGHT > config.VAR_THRESHOLD_DAY
 
 
-# ── Warmup, min area ──────────────────────────────────────────────────────
+# Warmup, min area
 
 
 class TestDetectionDefaults:
@@ -105,7 +105,7 @@ class TestDetectionDefaults:
         )
 
 
-# ── Enhancement defaults ──────────────────────────────────────────────────
+# Enhancement defaults
 
 
 class TestEnhancementDefaults:
@@ -123,7 +123,7 @@ class TestEnhancementDefaults:
         assert 100 < config.ENHANCE_MAX_ROI_PX < 1000
 
 
-# ── Encryption re-export ──────────────────────────────────────────────────
+# Encryption re-export
 
 
 class TestEncryptionReExport:
@@ -137,7 +137,7 @@ class TestEncryptionReExport:
         assert config.PBKDF2_ITERS == encryption.PBKDF2_ITERS
 
 
-# ── HLS streaming defaults ────────────────────────────────────────────────
+# HLS streaming defaults
 
 
 class TestHLSDefaults:
@@ -153,7 +153,7 @@ class TestHLSDefaults:
         assert 2 <= config.HLS_LATENCY_TARGET_S <= 30
 
 
-# ── Timeouts ──────────────────────────────────────────────────────────────
+# Timeouts
 
 
 class TestTimeouts:
@@ -168,7 +168,7 @@ class TestTimeouts:
         assert config.CPU_SAMPLER_JOIN_TIMEOUT_S > 0
 
 
-# ── GUI defaults ──────────────────────────────────────────────────────────
+# GUI defaults
 
 
 class TestGuiDefaults:
@@ -185,7 +185,7 @@ class TestGuiDefaults:
         assert config.LOG_BUFFER_SIZE > 0
 
 
-# ── Public surface ────────────────────────────────────────────────────────
+# Public surface
 
 
 class TestExports:

@@ -141,7 +141,6 @@ function _applyMeasuredToLibrary() {
   if (note) note.textContent = `Measured: ${r.saved_pct}% smaller than the source files`;
 }
 
-// ── Metrics library summary ────────────────────────────────────
 function _updateLibrarySummary(segments) {
   const n = segments.length;
   let totalKb = 0, totalDur = 0, encCount = 0;
@@ -167,14 +166,13 @@ function _updateLibrarySummary(segments) {
   if (typeof loadSpeedPanel === 'function') loadSpeedPanel();
 }
 
-// ── Metrics row click ──────────────────────────────────────────
+// Metrics row click
 let _selectedSegIdx = null;
 
 function _metricsRowClick(idx) {
   const s = _segmentData[idx];
   if (!s) return;
   _selectedSegIdx = idx;
-  // Highlight row
   document.querySelectorAll('#segments-tbody tr.seg-row').forEach((r, i) => {
     r.classList.toggle('row-selected', i === idx);
   });
@@ -234,13 +232,11 @@ function showMetricsDetail(s) {
     }
   }
 
-  // Encryption badge
   const encBadge = document.getElementById('metrics-enc-badge');
   if (encBadge) {
     encBadge.style.display = (s.file_path && s.file_path.endsWith('.enc')) ? '' : 'none';
   }
 
-  // Encrypt button
   const encBtn = document.getElementById('metrics-enc-btn');
   if (encBtn) {
     if (s.file_path && s.file_path.endsWith('.enc')) {
@@ -263,7 +259,6 @@ function showMetricsDetail(s) {
     tlBtn.onclick = () => makeTimelapseForSegment(s.file_path);
   }
 
-  // Meta grid
   const grid = document.getElementById('metrics-meta-grid');
   if (!grid) return;
   const isEnc = s.file_path && s.file_path.endsWith('.enc');
@@ -387,7 +382,7 @@ function _onSegRowKey(evt, idx) {
   }
 }
 
-// ── Segment inline playback ────────────────────────────────────
+// Segment inline playback
 
 // Decrypted clips play from blob: URLs, and each one pins the whole decrypted
 // video in memory until it is revoked. Revoke the old URL once no <video> on
@@ -463,7 +458,7 @@ function closeSearchPreview() {
   if (video) { _setVideoSrc(video, ''); video.load(); }
 }
 
-// ── Decrypt modal ──────────────────────────────────────────────
+// Decrypt modal
 let _decryptTargetPath = null;
 
 function promptDecrypt(filePath) {
@@ -540,4 +535,4 @@ async function doDecrypt() {
   }
 }
 
-// ── Browse for video file (native OS dialog, local only) ──────
+// Browse for video file (native OS dialog, local only)

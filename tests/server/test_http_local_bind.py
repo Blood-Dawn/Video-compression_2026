@@ -16,7 +16,7 @@ import pytest
 from surveillance.server.security.auth import plain_http_host
 
 
-# ── the pure decision ─────────────────────────────────────────────────────────
+# the pure decision
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.20", "100.64.0.7", "example.com"])
 def test_network_bind_keeps_http_on_loopback(host):
@@ -33,7 +33,7 @@ def test_opt_out_serves_http_on_the_requested_host(host):
     assert plain_http_host(host, http_on_network=True) == host
 
 
-# ── run_gui wiring ───────────────────────────────────────────────────────────
+# run_gui wiring
 
 def _run_main(monkeypatch, argv, https_info):
     """Run run_gui.main() with a fake app; return (http host, https host)."""

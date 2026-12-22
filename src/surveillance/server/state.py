@@ -23,7 +23,7 @@ import queue
 import re
 import threading
 
-# ── Shared pipeline state (protected by _state_lock) ─────────────────────────
+# Shared pipeline state (protected by _state_lock)
 _state_lock = threading.Lock()
 
 _status: dict = {
@@ -59,7 +59,7 @@ _power_state: dict = {
     "mode_avgs": {},
 }
 
-# ── Demo (split-screen) state (protected by _demo_lock) ──────────────────────
+# Demo (split-screen) state (protected by _demo_lock)
 _demo_lock = threading.Lock()
 _demo_state: dict = {
     "running": False,
@@ -74,7 +74,7 @@ _demo_state: dict = {
     "last_output_root": "",  # absolute path of most recent demo run output
 }
 
-# ── HLS live-stream state (protected by _hls_lock) ───────────────────────────
+# HLS live-stream state (protected by _hls_lock)
 _hls_lock = threading.Lock()
 _hls_state: dict = {
     "running": False,

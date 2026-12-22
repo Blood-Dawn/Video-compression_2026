@@ -890,7 +890,7 @@ def api_library_delete():
                     "failed": failed}), status
 
 
-# ── Trash: list, restore, purge (roadmap 12.4) ─────────────────────────────
+# Trash: list, restore, purge (roadmap 12.4)
 # Delete (above) only ever MOVES a video into a ``.svcs_trash`` folder beside
 # it. These routes finish the story: see what is in the trash, put a video back
 # where it came from, or erase it for good. Erasing is the one irreversible

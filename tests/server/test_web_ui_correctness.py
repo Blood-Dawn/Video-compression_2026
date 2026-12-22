@@ -26,7 +26,7 @@ from surveillance.server.services.nl_query import search  # noqa: E402
 from surveillance.storage.db import get_connection, initialize_database  # noqa: E402
 
 
-# S12 / S13 / S14 (JS) --------------------------------------------------------
+# S12 / S13 / S14 (JS)
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_node_suite_passes():
@@ -42,7 +42,7 @@ def test_retention_panel_has_a_status_line():
     assert 'id="ret-save-status"' in html
 
 
-# S11-013 -------------------------------------------------------------------
+# S11-013
 
 @pytest.fixture()
 def new_york(monkeypatch):
@@ -91,7 +91,7 @@ def test_date_uses_the_local_day(new_york, utc_db):
     assert _paths(search("on 2026-08-02", utc_db)) == {"morning.mp4"}
 
 
-# S13-038 -------------------------------------------------------------------
+# S13-038
 
 def test_tk_picker_that_cannot_open_is_unavailable(monkeypatch):
     # tkinter exits nonzero when there is no display to draw on.

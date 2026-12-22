@@ -38,7 +38,7 @@ def client():
     return gui_module.app.test_client()
 
 
-# ── /api/keygen (S07-001 critical, S07-013) ──────────────────────────────────
+# /api/keygen (S07-001 critical, S07-013)
 
 
 @pytest.fixture()
@@ -110,7 +110,7 @@ def test_dashboard_asks_before_replacing_a_key():
     assert "post(false)" in body and body.index("post(false)") < body.index("post(true)")
 
 
-# ── /api/hls/start (S07-002, S07-003) ─────────────────────────────────────────
+# /api/hls/start (S07-002, S07-003)
 
 
 @pytest.fixture()
@@ -181,7 +181,7 @@ def test_hls_runner_error_messages_drop_the_camera_password(monkeypatch):
     assert err and "hunter2secret" not in err
 
 
-# ── /api/events/recent (S07-028) ─────────────────────────────────────────────
+# /api/events/recent (S07-028)
 
 
 def test_events_recent_caps_the_limit(monkeypatch, client, tmp_path):
@@ -197,7 +197,7 @@ def test_events_recent_caps_the_limit(monkeypatch, client, tmp_path):
     assert seen["limit"] == 1000
 
 
-# ── /api/media and /media (S07-029, S07-032) ─────────────────────────────────
+# /api/media and /media (S07-029, S07-032)
 
 
 @pytest.fixture()
@@ -229,7 +229,7 @@ def test_media_route_does_not_serve_repo_files_outside_the_media_folders(
     assert client.get("/media/docs/shot.png").status_code == 404
 
 
-# ── /api/upload (S07-031) ────────────────────────────────────────────────────
+# /api/upload (S07-031)
 
 
 def test_two_uploads_with_one_name_never_share_a_file(tmp_path, monkeypatch):
@@ -266,7 +266,7 @@ def test_two_uploads_with_one_name_never_share_a_file(tmp_path, monkeypatch):
     assert sorted(Path(p).read_bytes()[:1] for p in results) == [b"A", b"B"]
 
 
-# ── /api/browse (S07-035) ────────────────────────────────────────────────────
+# /api/browse (S07-035)
 
 
 def test_browse_refuses_a_remote_client(client, monkeypatch):

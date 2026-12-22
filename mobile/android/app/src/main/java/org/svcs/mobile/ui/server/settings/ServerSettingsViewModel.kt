@@ -61,7 +61,7 @@ data class ServerSettingsState(
     /** 0.8.0: whether an upload auto-starts a mode1 compress. */
     val autoCompressUpload: Boolean = true,
 
-    // ── 0.9.0 / R6 Track C: the SERVER's closed-app push settings ────────
+    // 0.9.0 / R6 Track C: the SERVER's closed-app push settings
     // These are not phone preferences. The server is what posts to ntfy, so
     // this screen is a remote control for a server-side config, and every
     // field here has to be fetched before it can be shown truthfully.
@@ -270,7 +270,7 @@ class ServerSettingsViewModel @JvmOverloads constructor(
         }
     }
 
-    // ── R6 Track C: the server's push settings ───────────────────────────
+    // R6 Track C: the server's push settings
 
     /** An API client on the SAVED pairing, or null if there is not one yet. */
     private fun pairedApi(): SvcsApiClient? {

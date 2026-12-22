@@ -20,7 +20,7 @@ import okhttp3.OkHttpClient
  */
 class FakeSvcsApi : SvcsApiClient {
 
-    // ── probe / pairing ──────────────────────────────────────────────────
+    // probe / pairing
 
     var probeResult: ProbeResult = ProbeResult.Ok(Capabilities(app = "SVCS"))
     var probeCount = 0
@@ -33,7 +33,7 @@ class FakeSvcsApi : SvcsApiClient {
 
     override fun httpClient(): OkHttpClient = OkHttpClient()
 
-    // ── library ──────────────────────────────────────────────────────────
+    // library
 
     var libraryPageResult: Fetched<LibraryPage> = Fetched.Ok(LibraryPage())
     var libraryPageCalls = mutableListOf<LibraryPageCall>()
@@ -74,7 +74,7 @@ class FakeSvcsApi : SvcsApiClient {
     var jobsRecentResult: Fetched<JobsRecent> = Fetched.Ok(JobsRecent())
     override fun jobsRecent(limit: Int): Fetched<JobsRecent> = jobsRecentResult
 
-    // ── uploads ──────────────────────────────────────────────────────────
+    // uploads
 
     var uploadBeginResult: Fetched<UploadBegin> =
         Fetched.Ok(UploadBegin(uploadId = "up1", offset = 0, chunkHint = 1_048_576))
@@ -92,7 +92,7 @@ class FakeSvcsApi : SvcsApiClient {
     override fun uploadFinish(uploadId: String, sha256: String): Fetched<UploadFinish> =
         uploadFinishResult
 
-    // ── events / zones ───────────────────────────────────────────────────
+    // events / zones
 
     var eventsRecentResult: Fetched<EventsRecent> = Fetched.Ok(EventsRecent())
     var eventsRecentCount = 0
@@ -115,7 +115,7 @@ class FakeSvcsApi : SvcsApiClient {
         return saveZonesResult
     }
 
-    // ── push settings ────────────────────────────────────────────────────
+    // push settings
 
     var getPushConfigResult: Fetched<PushConfigResponse> = Fetched.Ok(PushConfigResponse())
     override fun getPushConfig(): Fetched<PushConfigResponse> = getPushConfigResult
@@ -145,7 +145,7 @@ class FakeSvcsApi : SvcsApiClient {
         return testPushResult
     }
 
-    // ── metrics / status ─────────────────────────────────────────────────
+    // metrics / status
 
     var systemMetricsResult: Fetched<SystemMetrics> = Fetched.Ok(SystemMetrics())
     override fun systemMetrics(): Fetched<SystemMetrics> = systemMetricsResult
@@ -174,7 +174,7 @@ class FakeSvcsApi : SvcsApiClient {
     var securityCamResult: Fetched<SecurityCamInfo> = Fetched.Ok(SecurityCamInfo())
     override fun securityCam(): Fetched<SecurityCamInfo> = securityCamResult
 
-    // ── live (HLS) ───────────────────────────────────────────────────────
+    // live (HLS)
 
     var hlsStatusResult: Fetched<HlsStatus> = Fetched.Ok(HlsStatus())
     override fun hlsStatus(): Fetched<HlsStatus> = hlsStatusResult

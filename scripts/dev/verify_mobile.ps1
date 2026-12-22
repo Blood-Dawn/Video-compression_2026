@@ -87,7 +87,7 @@ function Finish([int]$Code, [string]$Why) {
     exit $Code
 }
 
-# ---- Toolchain -------------------------------------------------------------
+# Toolchain
 Write-Output 'SVCS mobile verify'
 Write-Output ('=' * 60)
 
@@ -127,7 +127,7 @@ Say '[ok]' "sdk      $sdk"
 Say '[ok]' "adb      $($script:Adb)"
 Say '[ok]' "java     $((& java -version 2>&1 | Select-Object -First 1))"
 
-# ---- Device ----------------------------------------------------------------
+# Device
 function Get-AttachedDevices {
     $lines = & $script:Adb devices 2>&1 | Select-String -Pattern "\tdevice$"
     $out = @()
@@ -180,7 +180,7 @@ $api = (& $script:Adb @script:SerialArgs shell getprop ro.build.version.sdk 2>&1
 $abi = (& $script:Adb @script:SerialArgs shell getprop ro.product.cpu.abi 2>&1 | Out-String).Trim()
 Say '[ok]' "device   $target (API $api, $abi)"
 
-# ---- Build -----------------------------------------------------------------
+# Build
 $apkDir = Join-Path $androidDir 'app\build\outputs\apk\debug'
 if (-not $SkipBuild) {
     Say '[build]' 'gradlew assembleDebug (this can take several minutes)'
@@ -211,7 +211,7 @@ if (-not (Test-Path $apk)) {
 if (-not $apk -or -not (Test-Path $apk)) { Finish 2 "No debug APK found under $apkDir" }
 Say '[ok]' ("apk      {0} ({1:N0} bytes)" -f (Split-Path $apk -Leaf), (Get-Item $apk).Length)
 
-# ---- Install ---------------------------------------------------------------
+# Install
 $inst = & $script:Adb @script:SerialArgs install -r $apk 2>&1 | Out-String
 if ($inst -notmatch 'Success') {
     Finish 4 "adb install did not report Success: $($inst.Trim())"
@@ -224,7 +224,7 @@ if ([int]$api -ge 33) {
     & $script:Adb @script:SerialArgs shell pm grant $appId android.permission.POST_NOTIFICATIONS 2>&1 | Out-Null
 }
 
-# ---- Launch ----------------------------------------------------------------
+# Launch
 & $script:Adb @script:SerialArgs shell am force-stop $appId 2>&1 | Out-Null
 & $script:Adb @script:SerialArgs logcat -c 2>&1 | Out-Null
 
@@ -234,7 +234,7 @@ if ($start -match 'Error' -or $start -notmatch 'Status:\s*ok') {
 }
 Say '[ok]' 'am start -W reported Status: ok'
 
-# ---- Assertions ------------------------------------------------------------
+# Assertions
 $resumed = $false
 $deadline = (Get-Date).AddSeconds($TimeoutSec)
 while ((Get-Date) -lt $deadline) {

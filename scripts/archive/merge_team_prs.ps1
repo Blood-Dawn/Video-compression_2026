@@ -1,4 +1,3 @@
-# =============================================================================
 #  merge_team_prs.ps1
 #  Integrates PRs #8, #9, #10 into dev with KD fixes applied.
 #  Run from inside the project root with venv active.
@@ -8,7 +7,6 @@
 #
 #  After this script: push dev and close PRs #8, #9, #10 on GitHub with
 #  comment: "Integrated into dev with fixes applied. See commit for details."
-# =============================================================================
 
 $ErrorActionPreference = 'Stop'
 
@@ -27,17 +25,12 @@ if (-not (Test-Path 'requirements.txt')) {
     exit 1
 }
 
-# ---------------------------------------------------------------------------
-# Sync dev with origin
-# ---------------------------------------------------------------------------
 Write-Step 'Syncing dev with origin...'
 git checkout dev
 git pull origin dev
 Write-OK 'dev is up to date'
 
-# ---------------------------------------------------------------------------
 # PR #8 - Victor: Enhancement Benchmarking
-# ---------------------------------------------------------------------------
 Write-Step 'Merging PR #8 (victort29/feature/enhancement-milestone2)...'
 git fetch origin feature/enhancement-milestone2
 
@@ -75,9 +68,7 @@ Closes #8'
 
 Write-OK 'PR #8 committed'
 
-# ---------------------------------------------------------------------------
 # PR #9 - Jorge: Algorithm Comparison and Stress Test
-# ---------------------------------------------------------------------------
 Write-Step 'Merging PR #9 (sanchez-jorge/feature/benchmarking-milestone2)...'
 git fetch origin feature/benchmarking-milestone2
 
@@ -116,9 +107,7 @@ Closes #9'
 
 Write-OK 'PR #9 committed'
 
-# ---------------------------------------------------------------------------
 # PR #10 - Jorge: Detection Tuning
-# ---------------------------------------------------------------------------
 Write-Step 'Merging PR #10 (sanchez-jorge/feature/detection-tuning)...'
 git fetch origin feature/detection-tuning
 
@@ -158,9 +147,6 @@ Closes #10'
 
 Write-OK 'PR #10 committed'
 
-# ---------------------------------------------------------------------------
-# Clean up temp fix files
-# ---------------------------------------------------------------------------
 Write-Step 'Cleaning up temp fix files...'
 Remove-Item '_fix_benchmark_enhancer.py'
 Remove-Item '_fix_test_pipeline_stress.py'
@@ -169,9 +155,7 @@ git add -u
 git commit -m 'chore: remove temporary KD fix files used during PR integration'
 Write-OK 'Cleanup done'
 
-# ---------------------------------------------------------------------------
 # Done -- user must push
-# ---------------------------------------------------------------------------
 Write-Host ''
 Write-Host '=============================================' -ForegroundColor Magenta
 Write-Host '  All PRs integrated into dev!' -ForegroundColor Green

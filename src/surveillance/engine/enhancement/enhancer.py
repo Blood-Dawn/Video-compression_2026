@@ -173,7 +173,7 @@ def detect_gpu() -> dict:
         import torch
         result["torch_version"] = torch.__version__
 
-        # ── CUDA (NVIDIA) ────────────────────────────────────────────
+        # CUDA (NVIDIA)
         if torch.cuda.is_available():
             result["cuda_available"] = True
             idx = torch.cuda.current_device()
@@ -214,7 +214,7 @@ def detect_gpu() -> dict:
                     "Expect 5-20× faster SR than CPU."
                 )
 
-        # ── MPS (Apple Silicon) ──────────────────────────────────────
+        # MPS (Apple Silicon)
         elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
             result["mps_available"] = True
             result["available"]   = True

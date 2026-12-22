@@ -158,7 +158,7 @@ def _path_under_any(p: Path, roots: list[Path]) -> bool:
     return any(p_res == r or r in p_res.parents for r in roots)
 
 
-# ── request helpers shared by /api/encrypt and /api/decrypt ──────────────────
+# request helpers shared by /api/encrypt and /api/decrypt
 #
 # Each returns (value, error_response). A handler keeps its early returns:
 #     value, err = helper(...)

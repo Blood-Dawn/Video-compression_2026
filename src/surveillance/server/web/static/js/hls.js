@@ -204,6 +204,6 @@ async function _hlsPollStatus() {
   } catch (_) { /* ignore network blips */ }
 }
 
-// ── Local RTSP Server (MediaMTX) ─────────────────────────────
+// Local RTSP Server (MediaMTX)
 let _rtspPollTimer = null;
 

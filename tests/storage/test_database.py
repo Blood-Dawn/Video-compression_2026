@@ -20,9 +20,7 @@ from surveillance.storage.db import (
 ALL_TIME_HOURS = 10**6
 
 
-# ---------------------------------------------------------------------------
 # Schema creation
-# ---------------------------------------------------------------------------
 
 class TestInitializeDatabase:
     def test_creates_db_file(self, tmp_db, tmp_path):
@@ -53,9 +51,7 @@ class TestInitializeDatabase:
         assert mode == "wal"
 
 
-# ---------------------------------------------------------------------------
 # Insert and basic retrieval
-# ---------------------------------------------------------------------------
 
 class TestInsertSegment:
     def test_single_insert_returns_one_row(self, tmp_db):
@@ -127,9 +123,7 @@ class TestInsertSegment:
         assert row[0] == 0
 
 
-# ---------------------------------------------------------------------------
 # query_recent_targets
-# ---------------------------------------------------------------------------
 
 class TestQueryRecentTargets:
     def test_excludes_other_cameras(self, seeded_db):
@@ -171,9 +165,7 @@ class TestQueryRecentTargets:
         assert rows[0][1] > rows[1][1]   # first row is more recent
 
 
-# ---------------------------------------------------------------------------
 # query_segments_by_target_count (Milestone 2)
-# ---------------------------------------------------------------------------
 
 class TestQuerySegmentsByTargetCount:
     def test_returns_highest_roi_first(self, seeded_db):
@@ -207,9 +199,7 @@ class TestQuerySegmentsByTargetCount:
         assert query_segments_by_target_count(db_path=tmp_db) == []
 
 
-# ---------------------------------------------------------------------------
 # query_daily_storage_summary (Milestone 2)
-# ---------------------------------------------------------------------------
 
 class TestQueryDailyStorageSummary:
     def test_aggregates_by_date_and_camera(self, seeded_db):

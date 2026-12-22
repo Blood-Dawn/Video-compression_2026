@@ -131,7 +131,7 @@ def _is_trusted_asset_url(url) -> bool:
     return bool(_ASSET_NAME_RE.match(segments[-1]))
 
 
-# ── Fall 3.17: find the newest desktop release (shared with setup_bp) ────────
+# Fall 3.17: find the newest desktop release (shared with setup_bp)
 
 def _is_mobile_only(release: dict) -> bool:
     """True if a GitHub release ships APKs and no Windows installer."""
@@ -254,7 +254,7 @@ def check_for_update(current_version: str | None = None) -> dict:
     return result
 
 
-# ── Fall 3.18: download, verify, install ─────────────────────────────────────
+# Fall 3.18: download, verify, install
 
 _lock = threading.Lock()
 _state = {

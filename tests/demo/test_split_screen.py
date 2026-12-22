@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from surveillance.demo import split_screen  # noqa: E402
 
 
-# ── Fixtures ──────────────────────────────────────────────────────────────
+# Fixtures
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def four_dummy_frames():
     return out
 
 
-# ── Core invariant: draw_label not called by build_composite_frame ────────
+# Core invariant: draw_label not called by build_composite_frame
 
 
 class TestNoDoubleLabel:
@@ -83,7 +83,7 @@ class TestNoDoubleLabel:
         assert bottom_right.sum() == 0
 
 
-# ── Composite output shape and contents ───────────────────────────────────
+# Composite output shape and contents
 
 
 class TestCompositeOutput:
@@ -119,7 +119,7 @@ class TestCompositeOutput:
         assert abs(int(br[0]) - 160) < 5
 
 
-# ── draw_label still works for callers that want it (e.g. legacy code) ────
+# draw_label still works for callers that want it (e.g. legacy code)
 
 
 class TestDrawLabelStillFunctional:

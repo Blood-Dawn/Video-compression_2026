@@ -43,9 +43,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def _has_ffmpeg() -> bool:
     """Return True iff the system ffmpeg binary is available on PATH."""
@@ -128,18 +126,14 @@ def _run_mode(src_path: Path, out_dir: Path, mode: str) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
 # Skip if ffmpeg isn't installed (the streaming encoder needs it).
-# ---------------------------------------------------------------------------
 
 pytestmark = pytest.mark.skipif(not _has_ffmpeg(),
                                 reason="ffmpeg binary not installed; "
                                 "end-to-end mode benchmark requires it")
 
 
-# ---------------------------------------------------------------------------
 # Tests
-# ---------------------------------------------------------------------------
 
 class TestModeSizeHierarchy:
     """End-to-end smoke + size benchmark across all four modes."""

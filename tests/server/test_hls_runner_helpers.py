@@ -14,7 +14,7 @@ if str(SRC) not in sys.path:
 from surveillance.server.services import hls_runner as hr  # noqa: E402
 
 
-# -- ffmpeg command ----------------------------------------------------------
+# ffmpeg command
 
 
 def test_ffmpeg_command_has_the_flags_mobile_playback_needs(monkeypatch):
@@ -35,7 +35,7 @@ def test_ffmpeg_command_has_the_flags_mobile_playback_needs(monkeypatch):
     assert "-an" in cmd
 
 
-# -- frame size probe --------------------------------------------------------
+# frame size probe
 
 
 class FakeCap:
@@ -89,7 +89,7 @@ def test_a_set_stop_event_stops_the_probe_before_any_read():
     assert outcome == "stopped" and cap.released and cap.reads == 0
 
 
-# -- capture opening ---------------------------------------------------------
+# capture opening
 
 
 class OpenCap:

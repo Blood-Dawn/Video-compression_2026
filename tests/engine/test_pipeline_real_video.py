@@ -36,7 +36,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 
-# ── Test data fixtures ────────────────────────────────────────────────────
+# Test data fixtures
 
 _DATA_ROOT = Path(__file__).resolve().parents[2] / "data" / "samples" / "cdnet_mp4"
 
@@ -86,7 +86,7 @@ def _require_ffmpeg():
         pytest.skip("ffmpeg binary not on PATH; pipeline can't run")
 
 
-# ── Quick smoke: clips are valid and playable ─────────────────────────────
+# Quick smoke: clips are valid and playable
 
 
 class TestClipSanity:
@@ -108,7 +108,7 @@ class TestClipSanity:
         assert _probe_duration(clip) > 0
 
 
-# ── Full pipeline against real footage ────────────────────────────────────
+# Full pipeline against real footage
 
 
 class TestPipelineOnRealVideo:
@@ -207,7 +207,7 @@ class TestPipelineOnRealVideo:
             assert dur >= 0  # duration may be 0 on the first partial flush
 
 
-# ── Mode 3 (object-only blackout) on a real clip ──────────────────────────
+# Mode 3 (object-only blackout) on a real clip
 
 
 class TestMode3OnRealVideo:
@@ -241,7 +241,7 @@ class TestMode3OnRealVideo:
         assert segments, "mode3 produced no segments on real video"
 
 
-# ── Encoder fallback: libsvtav1 -> libx264 when not available ─────────────
+# Encoder fallback: libsvtav1 -> libx264 when not available
 
 
 class TestCodecFallback:

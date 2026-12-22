@@ -161,7 +161,7 @@ private fun ScreenHeader(title: String, subtitle: String = "") {
     }
 }
 
-// ── EMPTY ─────────────────────────────────────────────────────────────────
+// EMPTY
 
 @Composable
 private fun EmptyView(lifetime: CompressViewModel.Lifetime, onPick: () -> Unit) {
@@ -246,7 +246,7 @@ private fun Step(n: String, label: String, modifier: Modifier) {
     }
 }
 
-// ── CONFIGURE ─────────────────────────────────────────────────────────────
+// CONFIGURE
 
 private fun qualityBlurb(p: QualityPreset): String = when (p) {
     QualityPresets.HIGH -> "Keeps the original resolution at about 10 Mbps. For videos you want to keep."
@@ -471,7 +471,7 @@ private fun EstimatePanel(s: CompressState, vm: CompressViewModel) {
     }
 }
 
-// ── RUNNING ───────────────────────────────────────────────────────────────
+// RUNNING
 
 @Composable
 private fun RunningView(s: CompressState, vm: CompressViewModel) {
@@ -533,7 +533,7 @@ private fun RunningView(s: CompressState, vm: CompressViewModel) {
     }
 }
 
-// ── DONE ──────────────────────────────────────────────────────────────────
+// DONE
 
 @Composable
 private fun DoneView(s: CompressState, vm: CompressViewModel) {
@@ -650,7 +650,7 @@ private fun SizeBar(label: String, bytes: Long, fraction: Float, color: Color) {
     }
 }
 
-// ── FAILED ────────────────────────────────────────────────────────────────
+// FAILED
 
 @Composable
 private fun FailedView(s: CompressState, onRetry: () -> Unit, onBack: () -> Unit) {

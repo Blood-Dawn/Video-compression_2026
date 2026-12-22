@@ -17,7 +17,7 @@ from surveillance.server.services.nl_query import parse, search  # noqa: E402
 from surveillance.storage.db.schema import get_connection, initialize_database  # noqa: E402
 
 
-# ── parser: the ten-phrase acceptance table ──────────────────────────────────
+# parser: the ten-phrase acceptance table
 
 CASES = [
     ("red car", {"colors": ["red"], "classes": ["car"]}),
@@ -48,7 +48,7 @@ def test_unknown_terms_degrade_to_free_text_not_error():
     assert got["clauses"], "unknown words must still produce a LIKE clause"
 
 
-# ── DB-level: correctness and SQL safety ─────────────────────────────────────
+# DB-level: correctness and SQL safety
 
 @pytest.fixture()
 def seeded_db(tmp_path: Path) -> str:

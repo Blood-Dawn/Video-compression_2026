@@ -73,9 +73,7 @@ def _run_in_fresh_process(script: str) -> subprocess.CompletedProcess:
     )
 
 
-# ---------------------------------------------------------------------------
 # Round trip across a fresh process (stand-in for "a different install")
-# ---------------------------------------------------------------------------
 
 @pytest.mark.skipif(not _SAMPLE.exists(), reason="sample dataset not checked out")
 def test_password_roundtrip_survives_a_fresh_process(tmp_path):
@@ -163,9 +161,7 @@ def test_tampered_ciphertext_is_rejected_in_a_fresh_process(tmp_path):
     assert "authentication failed" in result.stderr or "RuntimeError" in result.stderr
 
 
-# ---------------------------------------------------------------------------
 # Format-level interop: decrypt without ever importing our own module
-# ---------------------------------------------------------------------------
 
 def test_format_decrypts_with_independent_aes_gcm_primitives(tmp_path):
     """ The honest version of "can other software decrypt this": reimplement

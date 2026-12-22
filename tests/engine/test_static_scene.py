@@ -57,7 +57,7 @@ def _feed(enc, boxes, frames, w=1600, h=900):
         enc._note_roi_activity(boxes, w, h)
 
 
-# ── the static score and its gate ─────────────────────────────────────────────
+# the static score and its gate
 
 def test_cold_start_is_never_static(tmp_path):
     """Before enough evidence the scene is NOT trusted as static, so a caller
@@ -109,7 +109,7 @@ def test_score_is_tracked_without_roi_qp(tmp_path):
     assert e.scene_is_static()
 
 
-# ── R4 ROI parity ─────────────────────────────────────────────────────────────
+# R4 ROI parity
 
 def test_measuring_staticity_did_not_change_the_r4_qoffset(tmp_path):
     """Whatever the scene measures, the encoder output is the R4 formula. 5.2
@@ -135,7 +135,7 @@ def test_background_qoffset_cap_stays_at_the_measured_knee(tmp_path):
     assert e._background_qoffset() == pytest.approx(0.6)
 
 
-# ── the subject keeps its quality ─────────────────────────────────────────────
+# the subject keeps its quality
 
 def test_active_cells_are_never_in_the_degraded_set(tmp_path):
     """No addroi rect may cover a cell with recent foreground activity."""
@@ -157,7 +157,7 @@ def test_active_cells_are_never_in_the_degraded_set(tmp_path):
         assert not covered, f"degrade rect {f} covers the ACTIVE (subject) cell"
 
 
-# ── the measurement that killed the harder-QP idea ────────────────────────────
+# the measurement that killed the harder-QP idea
 
 def _noisy_static_clip(path: Path, ffmpeg: str) -> bool:
     """A realistic static camera: one fixed TEXTURED frame plus per-frame sensor

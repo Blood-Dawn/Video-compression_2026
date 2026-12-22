@@ -54,9 +54,7 @@ ROI_SIZES = [
 ]
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def _make_frame(width: int, height: int) -> np.ndarray:
     """Create a synthetic BGR frame (random noise, uint8)."""
@@ -98,9 +96,7 @@ def _time_calls(fn, n: int) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
 # Benchmark functions
-# ---------------------------------------------------------------------------
 
 def benchmark_upscale_frame(enhancer: Enhancer, n_frames: int) -> list:
     """
@@ -156,9 +152,7 @@ def benchmark_upscale_roi(enhancer: Enhancer, n_frames: int) -> list:
     return results
 
 
-# ---------------------------------------------------------------------------
 # Report
-# ---------------------------------------------------------------------------
 
 def print_frame_table(results: list):
     print("\n" + "=" * 72)
@@ -221,9 +215,7 @@ def save_csv(results: list, path: str):
     log.info(f"CSV saved: {path}")
 
 
-# ---------------------------------------------------------------------------
 # Entry point
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Benchmark Enhancer CPU inference time")

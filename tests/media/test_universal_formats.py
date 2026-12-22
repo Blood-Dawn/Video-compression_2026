@@ -35,7 +35,7 @@ from surveillance.media.ffmpeg import ffmpeg_available             # noqa: E402
 _SAMPLE = ROOT / "data" / "samples" / "parking_input.mp4"
 
 
-# ── the central format sets ───────────────────────────────────────────────────
+# the central format sets
 
 def test_all_ingest_is_union():
     assert vf.ALL_INGEST_EXTS == (vf.STANDARD_VIDEO_EXTS | vf.PROPRIETARY_VIDEO_EXTS)
@@ -69,7 +69,7 @@ def test_is_video_ext_and_proprietary():
     assert not vf.is_proprietary(None)
 
 
-# ── the ingest gates reference the shared set ─────────────────────────────────
+# the ingest gates reference the shared set
 
 def test_upload_gate_accepts_vendor_exts():
     from surveillance.server.state import _ALLOWED_EXTENSIONS
@@ -87,7 +87,7 @@ def test_library_gate_accepts_vendor_exts():
     assert ".dav" in VIDEO_EXTS and ".264" in VIDEO_EXTS
 
 
-# ── FrameSource FFmpeg decode fallback ────────────────────────────────────────
+# FrameSource FFmpeg decode fallback
 
 @pytest.mark.skipif(not _SAMPLE.is_file(), reason="sample clip not present")
 def test_opencv_path_unchanged(monkeypatch):

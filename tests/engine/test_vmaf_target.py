@@ -43,7 +43,7 @@ def iso_cache(tmp_path, monkeypatch):
     return tmp_path
 
 
-# ── clamping ──────────────────────────────────────────────────────────────────
+# clamping
 
 def test_clamp_target_band():
     assert vt.clamp_target(93) == 93.0
@@ -65,7 +65,7 @@ def test_crf_bounds_per_codec():
     assert lo_h == lo_a == vt._SEARCH_CRF_MIN
 
 
-# ── interpolation (pure) ──────────────────────────────────────────────────────
+# interpolation (pure)
 
 def test_interpolate_bisects_without_a_bracket():
     assert vt.interpolate_crf([], target=93.0, lo=14, hi=46) == 30
@@ -94,7 +94,7 @@ def test_interpolate_bisects_when_all_points_clear_the_target():
     assert vt.interpolate_crf(m, target=93.0, lo=14, hi=46) == 30
 
 
-# ── the search, against a synthetic monotonic curve ───────────────────────────
+# the search, against a synthetic monotonic curve
 
 def _fake_curve(crf: int) -> float:
     """Synthetic monotonic decreasing CRF -> VMAF, FITTED to the real curve
@@ -207,7 +207,7 @@ def test_higher_target_yields_lower_crf(iso_cache, monkeypatch, tmp_path):
     assert strict.crf < loose.crf
 
 
-# ── graceful fallback (never raise, never hang) ───────────────────────────────
+# graceful fallback (never raise, never hang)
 
 def test_fallback_when_ffmpeg_missing(iso_cache, monkeypatch, tmp_path):
     src = tmp_path / "clip.mp4"
@@ -264,7 +264,7 @@ def test_search_never_raises_on_internal_error(iso_cache, monkeypatch, tmp_path)
     assert res.crf == 27 and not res.used_target       # degraded, did not raise
 
 
-# ── sample offsets ────────────────────────────────────────────────────────────
+# sample offsets
 
 def test_sample_offsets_spread_across_the_clip():
     offs = vt.sample_offsets(duration=100.0, samples=3, sample_seconds=2.0)
@@ -279,7 +279,7 @@ def test_sample_offsets_short_clip():
     assert vt.sample_offsets(duration=0.0, samples=3, sample_seconds=2.0) == [0.0]
 
 
-# ── route plumbing ────────────────────────────────────────────────────────────
+# route plumbing
 
 def test_route_clamp_float_or_none():
     from surveillance.server.routes.pipeline_bp import _clamp_float_or_none as c
@@ -293,7 +293,7 @@ def test_route_clamp_float_or_none():
     assert c(200, 85, 97) == 97.0            # clamped down
 
 
-# ── real-encode assumption check (guarded) ────────────────────────────────────
+# real-encode assumption check (guarded)
 
 @pytest.mark.skipif(not (_SAMPLE.is_file() and ffmpeg_available()),
                     reason="sample clip or ffmpeg not available")

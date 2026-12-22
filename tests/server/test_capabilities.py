@@ -48,7 +48,7 @@ def field_client():
     return _client("field")
 
 
-# ── shape ─────────────────────────────────────────────────────────────────────
+# shape
 
 def test_returns_200_and_the_expected_shape(server_client):
     r = server_client.get("/api/capabilities")
@@ -82,7 +82,7 @@ def test_advertises_both_auth_schemes(server_client):
     assert auth["token_management"] is True
 
 
-# ── the endpoint exists in BOTH editions ──────────────────────────────────────
+# the endpoint exists in BOTH editions
 
 def test_present_in_server_edition(server_client):
     assert server_client.get("/api/capabilities").status_code == 200
@@ -93,7 +93,7 @@ def test_present_in_field_edition(field_client):
     assert field_client.get("/api/capabilities").status_code == 200
 
 
-# ── flags track the real url_map ──────────────────────────────────────────────
+# flags track the real url_map
 
 def test_server_edition_reports_streaming_available(server_client):
     d = server_client.get("/api/capabilities").get_json()
@@ -152,7 +152,7 @@ def test_every_flag_matches_actual_registration(flag, rule, edition):
         f"in the {edition} edition")
 
 
-# ── it must stay cheap ────────────────────────────────────────────────────────
+# it must stay cheap
 
 def test_probe_does_no_disk_or_subprocess_work():
     """This is the pairing screen's connectivity probe, so it must be cheap.

@@ -67,7 +67,7 @@ def _build_argv(w=320, h=240, fps=25.0, playlist="out/playlist.m3u8"):
     ]
 
 
-# ── M0.3: the encoder settings ────────────────────────────────────────────────
+# M0.3: the encoder settings
 
 def test_runner_forces_yuv420p():
     """The output chroma must be pinned, or Android cannot decode the stream."""
@@ -156,7 +156,7 @@ def test_real_encode_is_android_decodable(tmp_path):
         f"segments are longer than configured: {target[0]}")
 
 
-# ── M0.4: the segment Content-Type ────────────────────────────────────────────
+# M0.4: the segment Content-Type
 
 @pytest.fixture()
 def client():
@@ -183,7 +183,7 @@ def test_ts_segment_content_type_is_mp2t(client, tmp_path):
                                          hls_dir=None, last_segment_fetch=None)
 
 
-# ── M0.5: the idle watchdog ───────────────────────────────────────────────────
+# M0.5: the idle watchdog
 
 def test_segment_fetch_stamps_liveness(client, tmp_path):
     """A real segment hit records liveness for the watchdog."""

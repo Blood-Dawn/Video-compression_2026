@@ -18,9 +18,7 @@ from surveillance.engine.compression.roi_encoder import ROIEncoder
 from surveillance.storage.db import get_connection
 
 
-# ---------------------------------------------------------------------------
 # Fixtures
-# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def encoder(tmp_path):
@@ -40,9 +38,7 @@ def db_path(tmp_path):
     return str(tmp_path / "meta.db")
 
 
-# ---------------------------------------------------------------------------
 # Skip marker - skip all tests if ffmpeg is not installed
-# ---------------------------------------------------------------------------
 
 pytestmark = pytest.mark.skipif(
     shutil.which("ffmpeg") is None,
@@ -50,9 +46,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-# ---------------------------------------------------------------------------
 # encode_segment() - happy path
-# ---------------------------------------------------------------------------
 
 class TestEncodeSegment:
     def test_object_only_frame_keeps_only_bbox_pixels(self, encoder):
@@ -195,9 +189,7 @@ class TestEncodeSegment:
         assert row[0] == 2
 
 
-# ---------------------------------------------------------------------------
 # ValueError guards
-# ---------------------------------------------------------------------------
 
 class TestEncodeSegmentErrors:
     def test_empty_frames_raises(self, encoder):
@@ -240,9 +232,7 @@ class TestEncodeSegmentErrors:
                                    camera_id="cam_err", fps=10.0)
 
 
-# ---------------------------------------------------------------------------
 # get_file_size()
-# ---------------------------------------------------------------------------
 
 class TestGetFileSize:
     def test_returns_size_for_existing_file(self, encoder, tiny_frames, tmp_path):
@@ -254,9 +244,7 @@ class TestGetFileSize:
         assert encoder.get_file_size("/nonexistent/path/file.mp4") == 0
 
 
-# ---------------------------------------------------------------------------
 # get_storage_report()
-# ---------------------------------------------------------------------------
 
 class TestGetStorageReport:
     def test_report_keys_present(self, encoder, tiny_frames):
@@ -284,7 +272,6 @@ class TestGetStorageReport:
         assert report["total_bytes"] == 0
 
 
-# ---------------------------------------------------------------------------
 # Encryption honesty (2026-09-24 dishonesty audit, task #86)
 #
 # encrypt=True with no usable credential (or a missing cryptography package,
@@ -297,7 +284,6 @@ class TestGetStorageReport:
 # fix: finish_segment() now increments encoder.encryption_failures on every
 # path that ends up writing plaintext despite encrypt=True, so
 # surveillance.server.services.pipeline_runner can publish it into _status honestly.
-# ---------------------------------------------------------------------------
 
 def _stream_write(enc, camera_id, n=8, shape=(180, 320, 3), **begin_kwargs):
     """Write n frames through the real streaming API (begin/write/finish),

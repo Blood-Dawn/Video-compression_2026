@@ -95,7 +95,7 @@ except ImportError:  # pragma: no cover  (the module is always importable in rea
     VAR_THRESHOLD_NIGHT = 60
 
 
-# ── Enhancement (Real-ESRGAN / bicubic) ───────────────────────────────────
+# Enhancement (Real-ESRGAN / bicubic)
 
 # Run the enhancer every N foreground ROIs to keep the pipeline real-time
 # on CPU. 5 means roughly 1 in 5 detected regions get a fresh SR pass;

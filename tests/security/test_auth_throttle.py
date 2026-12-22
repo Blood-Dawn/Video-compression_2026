@@ -64,7 +64,7 @@ def _bearer(tok):
     return {"Authorization": f"Bearer {tok}"}
 
 
-# ── the lockout ───────────────────────────────────────────────────────────────
+# the lockout
 
 def test_repeated_failures_eventually_lock_out(client):
     seen_429 = False
@@ -153,7 +153,7 @@ def test_bad_bearer_tokens_are_also_throttled(client, tmp_path, monkeypatch):
     assert seen_429, "token guessing is unthrottled"
 
 
-# ── logging: the part that must not leak ──────────────────────────────────────
+# logging: the part that must not leak
 
 def test_failed_attempt_is_logged_with_the_source_address(client, caplog):
     with caplog.at_level(logging.WARNING, logger="surveillance.server.security.auth"):
@@ -206,7 +206,7 @@ def test_configured_password_never_reaches_the_log(client, caplog):
     assert "secret" not in blob, "the CONFIGURED password appeared in the log"
 
 
-# ── the throttle table itself ─────────────────────────────────────────────────
+# the throttle table itself
 
 def test_forwarded_headers_are_not_trusted():
     """X-Forwarded-For is attacker-controlled here: nothing sets up ProxyFix.

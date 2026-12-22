@@ -110,7 +110,7 @@ _PRESET_LIST: list[Preset] = [
                     "Every frame at high quality, single-pass.",
         mode="mode0", foreground_crf=16, background_crf=22, codec="auto",
     ),
-    # ── Consumer cameras (M-CAM TASK 4) ─────────────────────────────────────
+    # Consumer cameras (M-CAM TASK 4)
     # Tuned for consumer footage: lower-res, noisier sensors, mostly-static
     # scenes with sparse events. CRFs are deliberately CONSERVATIVE - consumer
     # cameras already soften detail, so we don't compress the foreground hard.
@@ -141,7 +141,7 @@ _PRESET_LIST: list[Preset] = [
         mode="mode2", foreground_crf=20, background_crf=42, codec="auto",
         object_filter=False,
     ),
-    # ── General (non-surveillance) ──────────────────────────────────────────
+    # General (non-surveillance)
     Preset(
         key="screen_recording",
         label="Screen recording",

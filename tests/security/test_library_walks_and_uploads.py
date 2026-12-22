@@ -34,7 +34,7 @@ def lib_client(tmp_path, monkeypatch):
     return app.test_client(), remembered
 
 
-# -- S08-011: listing is read-only --------------------------------------------
+# S08-011: listing is read-only
 
 
 def test_listing_does_not_persist_the_folder(lib_client, tmp_path):
@@ -68,7 +68,7 @@ def test_remember_refuses_the_home_folder(lib_client):
     assert remembered == []
 
 
-# -- S08-012: bounded walks, per-folder locks ----------------------------------
+# S08-012: bounded walks, per-folder locks
 
 
 def test_walk_stops_at_the_folder_budget(tmp_path, monkeypatch):
@@ -157,7 +157,7 @@ def test_trash_search_has_a_depth_limit(tmp_path):
     assert (deep / lib.TRASH_DIRNAME) not in found
 
 
-# -- S11-027: broad folders are never media roots ------------------------------
+# S11-027: broad folders are never media roots
 
 
 @pytest.mark.parametrize("make", [
@@ -191,7 +191,7 @@ def test_a_broad_output_dir_setting_is_not_trusted():
                 cfg["output_dir"] = saved
 
 
-# -- S07-031: upload content and name races ------------------------------------
+# S07-031: upload content and name races
 
 
 @pytest.mark.parametrize("head", [

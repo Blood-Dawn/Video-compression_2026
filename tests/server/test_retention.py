@@ -60,7 +60,7 @@ def _mkclip(comp_dir: Path, name: str, age_days: float = 0.0, size: int = 1000):
     return p
 
 
-# ── policy round-trip ─────────────────────────────────────────────────────────
+# policy round-trip
 
 def test_policy_defaults_disabled(iso):
     pol = ret.get_policy()
@@ -106,7 +106,7 @@ def test_get_policy_survives_malformed_stored_value(iso, monkeypatch):
     assert pol["max_total_gb"] == 0.0
 
 
-# ── purge: disabled / unlimited are no-ops ────────────────────────────────────
+# purge: disabled / unlimited are no-ops
 
 def test_disabled_is_noop(iso):
     comp = cidx.compressed_subdir(iso / "out")
@@ -126,7 +126,7 @@ def test_enabled_but_unlimited_is_noop(iso):
     assert old.exists()
 
 
-# ── age purge ─────────────────────────────────────────────────────────────────
+# age purge
 
 def test_age_purge_deletes_old_keeps_new(iso):
     comp = cidx.compressed_subdir(iso / "out")
@@ -149,7 +149,7 @@ def test_freshness_window_protects_recent_files(iso):
     assert just_written.exists(), "a file inside the freshness window must survive"
 
 
-# ── size purge (oldest first) ─────────────────────────────────────────────────
+# size purge (oldest first)
 
 def test_size_purge_oldest_first_until_under_budget(iso):
     comp = cidx.compressed_subdir(iso / "out")
@@ -165,7 +165,7 @@ def test_size_purge_oldest_first_until_under_budget(iso):
     assert c.exists()                        # newest kept
 
 
-# ── safety: confinement + extension filter ────────────────────────────────────
+# safety: confinement + extension filter
 
 def test_never_touches_files_outside_compressed_dir(iso):
     comp = cidx.compressed_subdir(iso / "out")
@@ -235,7 +235,7 @@ def test_missing_compressed_dir_is_safe(iso):
     assert summary["errors"] == []
 
 
-# ── index pruning ─────────────────────────────────────────────────────────────
+# index pruning
 
 def test_purge_prunes_dead_index_entries(iso):
     comp = cidx.compressed_subdir(iso / "out")
@@ -267,7 +267,7 @@ def test_prune_missing_is_locked_and_keeps_live_entries(iso):
     assert cidx.lookup(dead_src) is None
 
 
-# ── estimate ──────────────────────────────────────────────────────────────────
+# estimate
 
 def test_estimate_reports_disk_and_usage(iso):
     comp = cidx.compressed_subdir(iso / "out")
@@ -278,7 +278,7 @@ def test_estimate_reports_disk_and_usage(iso):
     assert est["used_gb"] is not None
 
 
-# ── endpoints ─────────────────────────────────────────────────────────────────
+# endpoints
 
 def test_retention_endpoints(iso, monkeypatch):
     from surveillance.server.app import app
@@ -332,7 +332,7 @@ def test_daemon_calls_retention_after_scan(iso, monkeypatch):
     assert called.get("dir") == str(iso / "out")
 
 
-# ── purge preview (what "Purge now" would remove) ─────────────────────────────
+# purge preview (what "Purge now" would remove)
 
 def test_preview_matches_what_purge_removes_by_age_and_size(iso):
     comp = cidx.compressed_subdir(iso / "out")

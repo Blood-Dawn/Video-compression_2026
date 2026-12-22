@@ -57,7 +57,7 @@ def _suppress(of, frame):
     assert of._is_suppressed(100, 100, 60, 60), "the cell should be suppressed by now"
 
 
-# S02-011 -------------------------------------------------------------------
+# S02-011
 
 def test_person_entering_suppressed_cell_is_found_within_recheck_window():
     onnx = _ScriptedOnnx()
@@ -84,7 +84,7 @@ def test_suppressed_cell_still_saves_most_classifier_calls():
     assert onnx.calls - before <= 3
 
 
-# S02-012 -------------------------------------------------------------------
+# S02-012
 
 def test_onnx_failure_keeps_boxes_and_warns_once(caplog):
     of = _make_filter(_BrokenOnnx())
@@ -120,7 +120,7 @@ def test_class_names_in_returns_empty_set_for_a_clean_miss():
     assert det.class_names_in(np.zeros((8, 8, 3), dtype=np.uint8)) == set()
 
 
-# S02-022 -------------------------------------------------------------------
+# S02-022
 
 _MODELS = [(onnx_backend, "yolov8n.onnx"), (pose_onnx_backend, "yolov8n-pose.onnx")]
 

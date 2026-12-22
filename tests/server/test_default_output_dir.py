@@ -45,7 +45,7 @@ def _cloud_mod():
     return cloud_detection
 
 
-# ── Fixtures ──────────────────────────────────────────────────────────────
+# Fixtures
 
 
 @pytest.fixture
@@ -70,7 +70,7 @@ def reset_state(app_mod):
         app_mod._status["config"] = {}
 
 
-# ── Resolution order ──────────────────────────────────────────────────────
+# Resolution order
 
 
 class TestPersistedTakesPriority:

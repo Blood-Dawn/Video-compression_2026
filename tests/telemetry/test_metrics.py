@@ -60,9 +60,7 @@ def test_compute_ssim_returns_float():
     assert isinstance(compute_ssim(frame, frame), float)
 
 
-# ---------------------------------------------------------------------------
 # compute_compression_ratio
-# ---------------------------------------------------------------------------
 
 def test_compute_compression_ratio_basic():
     assert compute_compression_ratio(6000, 1000) == pytest.approx(6.0)
@@ -102,9 +100,7 @@ def test_compute_compression_ratio_returns_float():
     assert isinstance(compute_compression_ratio(500, 100), float)
 
 
-# ---------------------------------------------------------------------------
 # compression_ratio (path-based wrapper)
-# ---------------------------------------------------------------------------
 
 def test_compression_ratio_from_paths():
     """Path-based wrapper must return same result as compute_compression_ratio."""
@@ -125,9 +121,7 @@ def test_compression_ratio_missing_file_raises():
         compression_ratio("/nonexistent/original.bin", "/nonexistent/compressed.bin")
 
 
-# ---------------------------------------------------------------------------
 # foreground_coverage
-# ---------------------------------------------------------------------------
 
 def test_foreground_coverage_all_foreground():
     mask = np.full((100, 100), 255, dtype=np.uint8)
@@ -155,9 +149,7 @@ def test_foreground_coverage_returns_float():
     assert isinstance(foreground_coverage(mask), float)
 
 
-# ---------------------------------------------------------------------------
 # storage_savings_report
-# ---------------------------------------------------------------------------
 
 def test_storage_savings_report_keys():
     report = storage_savings_report(10_000_000, 2_000_000)

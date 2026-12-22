@@ -31,7 +31,7 @@ def _route_module(endpoint_suffix):
     raise LookupError(endpoint_suffix)
 
 
-# S07-004 -------------------------------------------------------------------
+# S07-004
 
 @pytest.fixture()
 def hls(monkeypatch, tmp_path):
@@ -78,7 +78,7 @@ def test_two_concurrent_hls_starts_launch_one_annotator(hls):
     assert len(started) == 1
 
 
-# S10-045 / S10-046 ---------------------------------------------------------
+# S10-045 / S10-046
 
 def _runner():
     import surveillance.server.services.hls_runner as hr
@@ -178,7 +178,7 @@ def test_setup_crash_frees_the_slot(monkeypatch, tmp_path):
     assert popen_calls == [], "FFmpeg must not start when setup fails"
 
 
-# S07-005 -------------------------------------------------------------------
+# S07-005
 
 def test_encrypt_writes_into_the_setup_encrypted_folder(tmp_path, monkeypatch):
     import surveillance.server.routes.encryption_bp as eb
@@ -212,7 +212,7 @@ def test_encrypt_no_longer_trusts_the_repo_source_tree(monkeypatch, tmp_path):
                    if r != Path(r.anchor))
 
 
-# S10-002 -------------------------------------------------------------------
+# S10-002
 
 def test_parallel_scans_compress_a_clip_once(monkeypatch, tmp_path):
     import surveillance.server.services.autocompress_runner as ac
@@ -250,7 +250,7 @@ def test_parallel_scans_compress_a_clip_once(monkeypatch, tmp_path):
     assert calls == ["clip.mp4"]
 
 
-# S10-027 -------------------------------------------------------------------
+# S10-027
 
 def test_db_default_is_the_app_output_folder(monkeypatch, tmp_path):
     import surveillance.server.services.db_helpers as dbh
@@ -271,7 +271,7 @@ def test_db_uses_configured_output_folder(monkeypatch, tmp_path):
         assert dbh._get_archive_db_path() == (tmp_path / "metadata.db").resolve()
 
 
-# S10-034 -------------------------------------------------------------------
+# S10-034
 
 def test_demo_import_failure_reports_error(monkeypatch):
     import builtins
@@ -295,7 +295,7 @@ def test_demo_import_failure_reports_error(monkeypatch):
     assert "matplotlib" in state["error"]
 
 
-# Review follow-up for PR 103 ------------------------------------------------
+# Review follow-up for PR 103
 
 def test_a_stop_during_folder_preparation_does_not_leave_a_stream_running(hls):
     # The slot is claimed only after the folder is ready, in the same lock hold

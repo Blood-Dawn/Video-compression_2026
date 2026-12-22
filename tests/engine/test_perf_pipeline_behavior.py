@@ -101,9 +101,7 @@ def test_background_subtractor_masks_and_regions_are_deterministic():
     assert outs[0][1], "the bright block should be detected"
 
 
-# ---------------------------------------------------------------------------
 # upscale_output without enhance used to crash on the first eligible ROI
-# ---------------------------------------------------------------------------
 
 class _Source:
     def __init__(self, frames):

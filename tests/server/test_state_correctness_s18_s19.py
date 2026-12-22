@@ -86,7 +86,7 @@ def _read_only_sentinels(monkeypatch):
     monkeypatch.setattr(Path, "touch", touch)
 
 
-def test_read_only_watch_folder_is_scanned_once(tmp_path, monkeypatch):
+def test_dry_run_on_a_read_only_watch_folder_records_nothing(tmp_path, monkeypatch):
     watch, out = tmp_path / "sdcard", tmp_path / "out"
     watch.mkdir()
     (watch / "clip.mp4").write_bytes(b"\0" * 2048)
@@ -96,7 +96,7 @@ def test_read_only_watch_folder_is_scanned_once(tmp_path, monkeypatch):
     second = wf.scan_and_ingest(watch, str(out), dry_run=True, settle_seconds=0, stable_checks=1)
 
     assert (first, second) == (1, 0)
-    assert (out / wf.DONE_LIST_NAME).exists()
+    assert not (out / wf.DONE_LIST_NAME).exists()
 
 
 def test_read_only_folder_does_not_stop_a_real_encode(tmp_path, monkeypatch):

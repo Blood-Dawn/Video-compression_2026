@@ -304,3 +304,59 @@ def test_rrdbnet_upscales_a_realworld_tiny_roi_when_weights_present(model_id):
     out = e.upscale_frame(tiny)
     assert out.shape == (40, 76, 3)
     assert out.dtype == np.uint8
+
+
+def test_concurrent_upscales_never_overlap_in_the_backend():
+    import threading
+    import time
+
+    active = []
+    overlaps = []
+
+    class _Backend:
+        def upsample(self, frame):
+            active.append(1)
+            if len(active) > 1:
+                overlaps.append(1)
+            time.sleep(0.02)
+            active.pop()
+            return np.repeat(np.repeat(frame, 2, axis=0), 2, axis=1)
+
+    enh = Enhancer(scale=2)
+    enh._using_nn = True
+    enh._upsampler = _Backend()
+    frame = np.zeros((16, 16, 3), np.uint8)
+    threads = [threading.Thread(target=lambda: enh.upscale_frame(frame)) for _ in range(2)]
+    threads += [threading.Thread(target=lambda: enh.upscale_roi(frame, (0, 0, 8, 8)))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert overlaps == []
+
+
+def test_default_enhancer_takes_the_first_model_that_loads(monkeypatch):
+    from surveillance.engine.enhancement import enhancer as em
+    built = []
+
+    class FakeEnhancer:
+        def __init__(self, scale=4, device=None, model="bicubic"):
+            built.append(model)
+            self.backend = "bicubic" if model in ("realesrgan", "realesrgan_onnx") else f"{model}-cpu"
+
+    monkeypatch.setattr(em, "Enhancer", FakeEnhancer)
+    assert em.build_default_enhancer(4, None).backend == "fsrcnn-cpu"
+    assert built == ["realesrgan", "realesrgan_onnx", "fsrcnn"]
+
+
+def test_default_enhancer_falls_back_to_bicubic_when_nothing_loads(monkeypatch):
+    from surveillance.engine.enhancement import enhancer as em
+
+    class Bicubic:
+        backend = "bicubic"
+
+        def __init__(self, **k):
+            pass
+
+    monkeypatch.setattr(em, "Enhancer", Bicubic)
+    assert em.build_default_enhancer().backend == "bicubic"

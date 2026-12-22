@@ -28,8 +28,10 @@ try:
         decrypt_file as _decrypt_file,
         encrypt_file as _encrypt_file,
         generate_key as _generate_key,
+        is_available as _crypto_installed,
     )
-    _CRYPTO_AVAILABLE = True
+    # The module imports even without cryptography; is_available says whether it works.
+    _CRYPTO_AVAILABLE = _crypto_installed()
 except ImportError:
     _CRYPTO_AVAILABLE = False
     _decrypt_file = _encrypt_file = _generate_key = None

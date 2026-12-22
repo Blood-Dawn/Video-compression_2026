@@ -42,6 +42,27 @@ def _import_plate_reader():
     return PlateReader
 
 
+_status_reader = None
+_status_lock = threading.Lock()
+
+
+def _reader_for_status():
+    """One shared PlateReader for status checks.
+
+    Constructing a PlateReader builds the OCR backend (ONNX sessions, or torch
+    models), and the GUI asks for status on every page load. A reader whose OCR
+    backend is missing is rebuilt next time, since that build loads nothing and
+    an install may have finished.
+    """
+    global _status_reader
+    reader_cls = _import_plate_reader()
+    with _status_lock:
+        if (type(_status_reader) is not reader_cls
+                or not getattr(_status_reader, "ocr_available", False)):
+            _status_reader = reader_cls()
+        return _status_reader
+
+
 @plates_bp.route("/api/enhance/plates/status")
 def api_plate_reader_status():
     """Return install/availability info for the plate-reader UI.
@@ -50,9 +71,7 @@ def api_plate_reader_status():
     "Read Plates" button or show a "OCR backend not installed" hint.
     """
     try:
-        PlateReader = _import_plate_reader()
-        reader = PlateReader()
-        return jsonify(reader.status())
+        return jsonify(_reader_for_status().status())
     except Exception as exc:  # noqa: BLE001
         log.warning("Plate reader status check failed: %s", exc)
         return jsonify({

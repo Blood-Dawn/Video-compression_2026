@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-const db = vi.hoisted(() => ({ select: null, insert: null, del: null }));
+const db = vi.hoisted(() => ({ select: null, insert: null, del: null, update: null }));
+const refreshProfile = vi.hoisted(() => vi.fn());
 
 vi.mock("../lib/supabase", () => ({
   supabase: {
@@ -10,13 +11,13 @@ vi.mock("../lib/supabase", () => ({
       select: () => ({ order: () => Promise.resolve(db.select()) }),
       insert: (row) => Promise.resolve(db.insert(row)),
       delete: () => ({ eq: (_col, id) => Promise.resolve(db.del(id)) }),
-      update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+      update: () => ({ eq: () => Promise.resolve(db.update()) }),
     }),
   },
 }));
 
-vi.mock("../context/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "u1" }, profile: { display_name: "Op" } }),
+vi.mock("../context/useAuth", () => ({
+  useAuth: () => ({ user: { id: "u1" }, profile: { display_name: "Op" }, refreshProfile }),
 }));
 
 import Settings from "../pages/Settings";
@@ -33,6 +34,8 @@ beforeEach(() => {
   db.select = () => ({ data: [TOKEN], error: null });
   db.insert = () => ({ error: null });
   db.del = () => ({ error: null });
+  db.update = () => ({ error: null });
+  refreshProfile.mockClear();
 });
 
 afterEach(() => {
@@ -87,5 +90,24 @@ describe("Settings", () => {
     });
     expect(screen.getByRole("alert").textContent).toContain("was not revoked");
     expect(screen.getByText("Garage PC")).toBeTruthy();
+  });
+
+  it("refreshes the profile after a successful display name save", async () => {
+    await renderSettings();
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText("Display name").closest("form"));
+    });
+    expect(screen.getByText("Saved.")).toBeTruthy();
+    expect(refreshProfile).toHaveBeenCalledOnce();
+  });
+
+  it("does not refresh the profile when the save fails", async () => {
+    db.update = () => ({ error: { message: "denied" } });
+    await renderSettings();
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText("Display name").closest("form"));
+    });
+    expect(screen.getByText("denied")).toBeTruthy();
+    expect(refreshProfile).not.toHaveBeenCalled();
   });
 });

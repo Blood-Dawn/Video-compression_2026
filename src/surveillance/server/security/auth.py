@@ -34,6 +34,7 @@ from __future__ import annotations
 import functools
 import hmac
 import ipaddress
+import json
 import logging
 import os
 import threading
@@ -74,22 +75,38 @@ def current_auth_scheme() -> str:
     return getattr(g, "svcs_auth_scheme", SCHEME_NONE)
 
 
-def password_only(view):
+_PASSWORD_REQUIRED = ("This action needs the dashboard password, "
+                      "not a device token.")
+
+
+def refuse_device_token(message: str = _PASSWORD_REQUIRED):
+    """A 403 Response when the caller holds a device token, else None.
+
+    For routes where only one method (or one field) needs the password, so a
+    decorator would be too coarse.
+    """
+    if current_auth_scheme() != SCHEME_BEARER:
+        return None
+    return Response(json.dumps({"error": message}), 403,
+                    {"Content-Type": "application/json"})
+
+
+def password_only(view=None, *, message: str = _PASSWORD_REQUIRED):
     """Refuse a route to device-token callers with 403.
 
     A paired phone holds a long-lived token that is easier to lose than the
     dashboard password, so routes that change where files go, install
     software, push camera streams or change settings need the password.
+    Usable bare (``@password_only``) or with a custom ``message``.
     """
-    @functools.wraps(view)
-    def wrapper(*args, **kwargs):
-        if current_auth_scheme() == SCHEME_BEARER:
-            return Response(
-                '{"error": "This action needs the dashboard password, '
-                'not a device token."}',
-                403, {"Content-Type": "application/json"})
-        return view(*args, **kwargs)
-    return wrapper
+    def decorate(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            refusal = refuse_device_token(message)
+            return refusal if refusal is not None else fn(*args, **kwargs)
+        return wrapper
+    return decorate(view) if view is not None else decorate
+
 
 # Hosts that mean "this machine only" - auth optional.
 # An empty host is NOT here: a socket bound to "" listens on every interface.
@@ -114,6 +131,16 @@ def is_localhost(host: str | None) -> bool:
         return ipaddress.ip_address(h.strip("[]")).is_loopback
     except ValueError:
         return False
+
+
+def is_loopback_addr(addr: str | None) -> bool:
+    """True if a client socket address is this machine (v4, v6 or v4-mapped v6)."""
+    try:
+        ip = ipaddress.ip_address((addr or "").strip())
+    except ValueError:
+        return False
+    mapped = getattr(ip, "ipv4_mapped", None)
+    return (mapped or ip).is_loopback
 
 
 def resolve_credentials(
@@ -266,6 +293,33 @@ def _client_ip() -> str:
     return request.remote_addr or "unknown"
 
 
+def _throttle_key(ip: str) -> str:
+    """The throttle bucket for a client: the address, or the /64 for IPv6.
+
+    One IPv6 host owns a whole /64, so keying on the exact address would hand
+    an attacker a fresh failure budget per address.
+    """
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if addr.version == 6:
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
+def _prune_locked(now: float) -> None:
+    """Drop expired lockouts, then the earliest-expiring ones above the cap."""
+    for key in [k for k, until in _locked_until.items() if now >= until]:
+        del _locked_until[key]
+    excess = len(_locked_until) - (_MAX_TRACKED_IPS - 1)  # room for the entry about to be added
+    if excess > 0:
+        for key in sorted(_locked_until, key=_locked_until.get)[:excess]:
+            del _locked_until[key]
+
+
 def _reset_throttle() -> None:
     """Clear all throttle state. For tests and for a clean process start."""
     with _fail_lock:
@@ -274,6 +328,7 @@ def _reset_throttle() -> None:
 
 
 def _is_locked_out(ip: str, now: float | None = None) -> bool:
+    ip = _throttle_key(ip)
     now = now if now is not None else time.monotonic()
     with _fail_lock:
         until = _locked_until.get(ip)
@@ -288,6 +343,7 @@ def _is_locked_out(ip: str, now: float | None = None) -> bool:
 
 def _record_failure(ip: str, now: float | None = None) -> bool:
     """Record one failed attempt. Returns True if this trips a lockout."""
+    ip = _throttle_key(ip)
     now = now if now is not None else time.monotonic()
     with _fail_lock:
         if len(_fail_times) >= _MAX_TRACKED_IPS and ip not in _fail_times:
@@ -299,6 +355,7 @@ def _record_failure(ip: str, now: float | None = None) -> bool:
         times.append(now)
         _fail_times[ip] = times
         if len(times) >= _FAIL_MAX:
+            _prune_locked(now)
             _locked_until[ip] = now + _LOCKOUT_S
             _fail_times.pop(ip, None)
             return True
@@ -308,7 +365,7 @@ def _record_failure(ip: str, now: float | None = None) -> bool:
 def _record_success(ip: str) -> None:
     """Clear the failure history for an address that just authenticated."""
     with _fail_lock:
-        _fail_times.pop(ip, None)
+        _fail_times.pop(_throttle_key(ip), None)
 
 
 def is_private_bind(host: str) -> bool:

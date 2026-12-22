@@ -27,6 +27,17 @@ import numpy as np
 T = TypeVar("T")
 
 
+def _filter_value(value: str) -> str:
+    """Escape a value for an FFmpeg filter option: backslash and the filter
+    separators would otherwise end the option and start another one. The
+    value passes through two parsers (the filtergraph, then the option list),
+    so each special character gets two backslashes."""
+    value = str(value).replace("\\", "/")
+    for ch in ("'", ":", ",", ";", "[", "]"):
+        value = value.replace(ch, "\\\\" + ch)
+    return value
+
+
 def compute_psnr(original: np.ndarray, compressed: np.ndarray) -> float:
     """PSNR in dB. Higher is better. >40 dB is considered very good."""
     if original.shape != compressed.shape:
@@ -89,7 +100,7 @@ def compute_vmaf(reference_path: str, distorted_path: str,
     try:
         opts = f"log_path={log_name}:log_fmt=json"
         if model:
-            opts = f"model=path={model}:" + opts
+            opts = f"model=path={_filter_value(model)}:" + opts
         # First input is the DISTORTED stream (libvmaf convention).
         filtergraph = f"[0:v][1:v]libvmaf={opts}"
         cmd = [

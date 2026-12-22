@@ -315,7 +315,7 @@ function _showUpdateNotif(info) {
   const actionButtons = info.download_url
     ? [{ label: "Update now", fn: () => downloadUpdate() }]
     : (info.release_url
-      ? [{ label: "View release", fn: () => window.open(info.release_url, "_blank") }]
+      ? [{ label: "View release", fn: () => { if (/^https:\/\//.test(info.release_url)) window.open(info.release_url, "_blank", "noopener,noreferrer"); } }]
       : null);
   _updateNotifCard = pushNotif(
     "Update available",

@@ -16,6 +16,12 @@ from surveillance.storage.db import (query_by_type, query_daily_storage_summary,
 queries_bp = Blueprint("queries", __name__)
 
 
+def _limit_arg(default: int) -> int:
+    """The ?limit= value clamped to 1..500. A negative LIMIT in SQLite means
+    "no limit", so an unclamped value could return the whole table."""
+    return max(1, min(int(request.args.get("limit", default)), 500))
+
+
 @queries_bp.route("/api/query_segments")
 def api_query_segments():
     """Filter segments by object_type (and optionally camera_id, time range).
@@ -72,7 +78,10 @@ def api_nl_search():
                         "db_path": str(db_path)})
     from surveillance.server.services.nl_query import search as _nl_search
     try:
-        limit = int(request.args.get("limit", 100))
+        limit = _limit_arg(100)
+    except ValueError:
+        return jsonify({"error": "limit must be a whole number"}), 400
+    try:
         result = _nl_search(q, str(db_path), limit=limit)
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)}), 500
@@ -114,7 +123,10 @@ def api_busiest():
         return jsonify({"segments": [], "db_path": str(db_path)})
 
     try:
-        limit = int(request.args.get("limit", 20))
+        limit = _limit_arg(20)
+    except ValueError:
+        return jsonify({"error": "limit must be a whole number"}), 400
+    try:
         rows = query_segments_by_target_count(db_path=str(db_path), limit=limit)
     except Exception as exc:
         if _is_empty_db_error(exc):

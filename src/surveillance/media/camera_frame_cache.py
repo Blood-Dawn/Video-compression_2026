@@ -31,7 +31,7 @@ from surveillance.storage.paths import camera_frames_dir
 
 log = logging.getLogger(__name__)
 
-_CAM_RE = re.compile(r"^[a-zA-Z0-9_\-]{1,64}$")
+_CAM_RE = re.compile(r"[a-zA-Z0-9_\-]{1,64}")
 
 # A live run writes at most this often per camera; the zone editor only
 # needs "recent enough to line up zones", not every frame.
@@ -43,7 +43,7 @@ PLACEHOLDER_HEIGHT = 360
 
 def _safe_id(camera_id: str) -> str | None:
     camera_id = str(camera_id or "")
-    return camera_id if _CAM_RE.match(camera_id) else None
+    return camera_id if _CAM_RE.fullmatch(camera_id) else None
 
 
 def frame_cache_path(camera_id: str) -> Path | None:

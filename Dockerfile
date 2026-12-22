@@ -5,7 +5,7 @@
 # Runs the Flask dashboard on the slim ONNX path (post-M2): object detection is
 # ONNX Runtime, NOT torch, so the FINAL image is hundreds of MB rather than the
 # 4 GB+ a torch image would be. FFmpeg comes from the distro (on PATH -
-# utils.ffmpeg resolves it). App dependencies install from the committed
+# surveillance.media.ffmpeg resolves it). App dependencies install from the committed
 # uv.lock for reproducibility.
 #
 # Build:  docker build -t svcs:latest .
@@ -13,53 +13,11 @@
 #           -e SVCS_DASHBOARD_USER=operator -e SVCS_DASHBOARD_PASSWORD=secret \
 #           -v "$PWD/outputs:/app/outputs" svcs:latest
 #
-# --- yolov8n.onnx (planner TASK 3.16 fix) -----------------------------------
-# yolov8n.onnx and yolov8n.pt are both gitignored (*.pt, *.onnx) - neither is
-# committed, so a clean `git clone` + `docker build` used to fail at
-# `COPY yolov8n.onnx ./` because the file simply didn't exist in the build
-# context. Root-caused and fixed here (2026-09-22) with a throwaway builder
-# stage: it installs the one-time export toolchain (CPU-only torch +
-# ultralytics + onnx/onnxslim, matching docs/build/onnx-models.md), lets
-# ultralytics auto-download the small (~6 MB) yolov8n.pt checkpoint from its
-# own release assets, exports it to ONNX, and only the resulting ~12 MB
-# yolov8n.onnx file crosses into the final image. The final image still has NO
-# torch in it. This does mean the FIRST `docker build` (or any build after the
-# builder-stage layers are invalidated) downloads the export toolchain, so it
-# is slower than a pure-cache rebuild - that is expected and is the tradeoff
-# for a build that works unmodified from a genuinely clean checkout.
+# yolov8n.onnx is committed and copied below, so the image ships the same
+# detector as every other channel.
 #
 # Author: Bloodawn (KheivenD), 2026-06-03 (TASK 4.2 - Docker image).
-# Fix: Bloodawn (KheivenD) + Claude, 2026-09-22 (planner TASK 3.16).
 
-# --- Stage 1: export yolov8n.onnx (discarded after the copy below) ---------
-FROM python:3.11-slim AS onnx-builder
-WORKDIR /export
-# ultralytics pulls in the full (non-headless) opencv-python as a transitive
-# dependency, which dynamic-links against a handful of X11/GL shared libs at
-# IMPORT time even though this throwaway stage never opens a display or a
-# window. python:3.11-slim has none of them, so `import ultralytics` failed
-# with "ImportError: libxcb.so.1: cannot open shared object file" - caught by
-# the SAME clean-clone verification (TASK 3.16) that found the missing-onnx
-# bug this stage exists to fix, one layer further in. The standard fix for
-# "opencv-python on a headless minimal image" is these five packages.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 \
-    && rm -rf /var/lib/apt/lists/*
-# CPU-only torch wheel keeps this throwaway stage from pulling a multi-GB CUDA
-# build; only used to run the export, never shipped in the final image.
-RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
-        torch torchvision \
-    && pip install --no-cache-dir \
-        "ultralytics>=8.0.0" \
-        "onnx>=1.16.0,<1.18.0" \
-        "onnxslim>=0.1.0"
-# Auto-downloads yolov8n.pt (ultralytics fetches it from its own release
-# assets when the checkpoint isn't already present), then exports to ONNX -
-# same command as docs/build/onnx-models.md's manual dev step.
-RUN python -c "from ultralytics import YOLO; YOLO('yolov8n.pt').export(format='onnx', imgsz=640, simplify=True)"
-
-# --- Stage 2: the actual slim runtime image ---------------------------------
 FROM python:3.11-slim
 
 # Runtime system libs: ffmpeg (encode/probe), plus the GL/glib shared libs that
@@ -73,7 +31,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # uv for fast, reproducible installs from the lockfile.
-RUN pip install --no-cache-dir uv
+RUN pip install --no-cache-dir uv==0.11.7
 
 WORKDIR /app
 
@@ -92,7 +50,23 @@ RUN uv sync --frozen --no-dev --no-install-project
 # --- Application layer -------------------------------------------------------
 COPY src/ ./src/
 COPY run_gui.py ./
-COPY --from=onnx-builder /export/yolov8n.onnx ./
+COPY yolov8n.onnx ./
+
+# Per-install state (session secret, paired phones, TLS key and certificate,
+# compressed index, push and webhook settings) lives under platformdirs, which
+# honours XDG_*. Pointing it at one directory lets compose keep it in a volume,
+# so recreating the container does not unpair every phone.
+ENV XDG_DATA_HOME=/app/state \
+    XDG_CONFIG_HOME=/app/state/config \
+    XDG_CACHE_HOME=/app/state/cache
+
+# Run unprivileged. The venv and source stay root-owned and read-only; only the
+# output and state directories are writable. A bind-mounted ./outputs must be
+# writable by uid 10001.
+RUN useradd --system --create-home --uid 10001 svcs \
+    && mkdir -p /app/outputs /app/state \
+    && chown -R svcs /app/outputs /app/state
+USER svcs
 
 EXPOSE 5000
 

@@ -2,11 +2,10 @@
 <!--
   FileProvider path config for Fall 3.18 (mobile auto-update pipeline).
 
-  Exposes ONLY the app's own "updates" subfolder of its external files dir
-  (where UpdateManager.downloadAndVerify writes the downloaded APK) as a
-  content:// URI, for handing to the system package installer via
-  ACTION_VIEW. Nothing else the app can read or write is exposed through
-  this provider.
+  Exposes two folders as content:// URIs and nothing else: the "updates"
+  subfolder of the external files dir (where UpdateManager.downloadAndVerify
+  writes the downloaded APK, for the system package installer) and the
+  "clips" subfolder of the cache dir (decrypted clips for a video player).
 
   Author: Bloodawn (KheivenD), 2026-09-24 (Fall 3.18 - auto-update pipeline).
 -->

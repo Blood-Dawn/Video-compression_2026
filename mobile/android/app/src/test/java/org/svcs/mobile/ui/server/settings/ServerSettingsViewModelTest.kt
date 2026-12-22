@@ -446,6 +446,25 @@ class ServerSettingsViewModelTest {
     }
 
     @Test
+    fun `a probe result is dropped when the fingerprint changes mid flight`() = runTest {
+        val fake = FakeSvcsApi().apply {
+            probeResult = ProbeResult.Ok(Capabilities(app = "SVCS", editionLabel = "Field Edition"))
+        }
+        val vm = newViewModel(fake)
+        testDispatcher.scheduler.runCurrent()
+        vm.onServerUrlChanged("https://192.168.1.42:5443")
+        vm.onTokenChanged("tok")
+        vm.onFingerprintChanged(goodFp)
+
+        vm.testConnection()
+        vm.onFingerprintChanged(goodFp.reversed())
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(false, vm.state.value.ok)
+        assertEquals(null, vm.state.value.capabilities)
+    }
+
+    @Test
     fun `editing the fingerprint clears the connected state`() = runTest {
         val fake = FakeSvcsApi().apply {
             probeResult = ProbeResult.Ok(Capabilities(app = "SVCS", editionLabel = "Field Edition"))

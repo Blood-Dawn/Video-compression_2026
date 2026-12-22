@@ -12,7 +12,7 @@
     the ONLY missing runtime dependency (rich). onnxruntime / numpy / pyyaml /
     tqdm are already SVCS core deps.
 
-    Validated end-to-end in docs/PLATES-VALIDATION.md.
+    Validated end-to-end in docs/testing/PLATES-VALIDATION.md.
 
     Run from the repo root with the SVCS venv active (or pass -Python):
 
@@ -70,7 +70,7 @@ if ($Verify) {
     $verify = @'
 import sys
 sys.path.insert(0, "src")
-from enhancement.plate_reader import _select_backend
+from surveillance.engine.enhancement.plate_reader import _select_backend
 b = _select_backend("auto")
 det = bool(getattr(b, "detector_available", False))
 print("selected OCR backend:", b.name, "| ocr:", b.available, "| detector:", det)

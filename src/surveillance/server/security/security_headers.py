@@ -32,10 +32,12 @@ from flask import Flask, Response
 
 SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
-    # script-src waits until the template's inline handlers move to
-    # addEventListener (S06-025); these directives break nothing today.
+    # The page has no inline <script> or on* attribute, so scripts may only
+    # come from this origin.
     "Content-Security-Policy": ("object-src 'none'; base-uri 'none'; "
-                                "form-action 'self'; frame-ancestors 'none'"),
+                                "form-action 'self'; frame-ancestors 'none'; "
+                                "font-src 'self'; script-src 'self'; "
+                                "worker-src 'self' blob:"),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
 }

@@ -57,9 +57,17 @@ class DataStoreCheckpointStore(
     }
 
     companion object {
-        /** Drop every checkpoint. Only safe when no upload is queued or running. */
-        suspend fun clearAll(context: Context) {
-            context.uploadStore.edit { it.clear() }
+        /** Tracking id prefix of Security cam clips, which have their own work chain. */
+        const val CAM_PREFIX = "seccam_"
+
+        internal fun isLibraryKey(name: String): Boolean = !name.startsWith(CAM_PREFIX)
+
+        /** Drop the Library checkpoints. Only safe when no Library upload is queued or running;
+         *  a cam clip upload in flight keeps its server upload_id. */
+        suspend fun clearLibrary(context: Context) {
+            context.uploadStore.edit { prefs ->
+                prefs.asMap().keys.filter { isLibraryKey(it.name) }.forEach { prefs.remove(it) }
+            }
         }
     }
 }

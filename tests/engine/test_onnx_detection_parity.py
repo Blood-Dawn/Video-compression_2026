@@ -30,9 +30,7 @@ SRC = REPO / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-pytest.importorskip("onnxruntime", reason="onnxruntime not installed")
-pytest.importorskip("cv2", reason="opencv not installed")
-
+import onnxruntime  # noqa: E402,F401
 import cv2  # noqa: E402
 
 from surveillance.engine.detection.onnx_backend import COCO_NAMES, YoloOnnxDetector  # noqa: E402

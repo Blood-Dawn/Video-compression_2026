@@ -313,6 +313,40 @@ def _clip_box(box, w: int, h: int) -> tuple[int, int, int, int] | None:
     return None
 
 
+
+def _validated_segment_inputs(frames, bboxes_per_frame, background_frame):
+    """Check the buffered-segment inputs; return bboxes_per_frame, defaulting to none."""
+    if not frames:
+        raise ValueError("frames must not be empty")
+    shape = frames[0].shape
+    if any(f.shape != shape for f in frames):
+        raise ValueError("All frames must have the same shape")
+    if background_frame is not None and background_frame.shape != shape:
+        raise ValueError("background_frame must have the same shape as frames")
+    if bboxes_per_frame is None:
+        bboxes_per_frame = [[] for _ in frames]
+    if len(bboxes_per_frame) != len(frames):
+        raise ValueError(
+            f"bboxes_per_frame length {len(bboxes_per_frame)} "
+            f"must match frames length {len(frames)}"
+        )
+    return bboxes_per_frame
+
+
+def _require_encoded_output(output_path, return_code: int, timestamp: str) -> None:
+    """Raise unless FFmpeg exited cleanly and left a non-empty file."""
+    if return_code != 0:
+        raise RuntimeError(
+            f"FFmpeg failed while encoding segment {timestamp} "
+            f"(exit code {return_code})."
+        )
+    if not output_path.exists() or output_path.stat().st_size == 0:
+        raise RuntimeError(
+            f"FFmpeg produced no output for segment {timestamp}. "
+            "Check that ffmpeg is installed and on PATH."
+        )
+
+
 class ROIEncoder:
     """
     Encodes video with separate quality tiers for foreground and background.
@@ -600,46 +634,57 @@ class ROIEncoder:
         gop = int(round(self.gop_seconds * safe_fps)) if self.gop_seconds else 0
         kbps = self.max_bitrate_kbps
         kw: dict = {"vcodec": codec, "pix_fmt": "yuv420p"}
-
         if codec in ("libaom-av1", "av1"):
-            kw["crf"] = crf
-            kw["cpu-used"] = 8     # fastest
-            kw["row-mt"] = 1       # multi-threaded rows
-            if gop:
-                kw["g"] = gop
+            kw.update(self._av1_aom_kwargs(crf, gop))
         elif codec == "libsvtav1":
-            kw["crf"] = crf
-            kw["preset"] = 10
-            params = []
-            if gop:
-                params.append(f"keyint={gop}")
-            if kbps:
-                # SVT-AV1's capped CRF: soft max bitrate in kbps (CRF-only).
-                params.append(f"mbr={kbps}")
-            if params:
-                kw["svtav1-params"] = ":".join(params)
+            kw.update(self._svtav1_kwargs(crf, gop, kbps))
         elif codec in ("h264_nvenc", "hevc_nvenc", "av1_nvenc"):
-            # Constant-quality VBR: the NVENC analogue of CRF. b:v 0 lets CQ
-            # drive the rate; av1_nvenc's CQ scale (0-63) got the same +5
-            # translation as the software AV1 encoders in __init__.
-            kw["rc"] = "vbr"
-            kw["cq"] = crf
-            kw["b:v"] = "0"
-            kw["preset"] = _NVENC_PRESETS.get(self.preset, "p4")
-            if gop:
-                kw["g"] = gop
-            if kbps:
-                kw["maxrate"] = f"{kbps}k"
-                kw["bufsize"] = f"{2 * kbps}k"
+            kw.update(self._nvenc_kwargs(crf, gop, kbps))
         else:  # libx264 / libx265
-            kw["crf"] = crf
-            kw["preset"] = self.preset
-            if gop:
-                kw["g"] = gop
-            if kbps:
-                # Classic capped CRF: CRF quality target bounded by VBV.
-                kw["maxrate"] = f"{kbps}k"
-                kw["bufsize"] = f"{2 * kbps}k"
+            kw.update(self._x26x_kwargs(crf, gop, kbps))
+        return kw
+
+    @staticmethod
+    def _av1_aom_kwargs(crf: int, gop: int) -> dict:
+        kw: dict = {"crf": crf, "cpu-used": 8, "row-mt": 1}   # fastest, threaded rows
+        if gop:
+            kw["g"] = gop
+        return kw
+
+    @staticmethod
+    def _svtav1_kwargs(crf: int, gop: int, kbps) -> dict:
+        kw: dict = {"crf": crf, "preset": 10}
+        params = []
+        if gop:
+            params.append(f"keyint={gop}")
+        if kbps:
+            # SVT-AV1's capped CRF: soft max bitrate in kbps (CRF-only).
+            params.append(f"mbr={kbps}")
+        if params:
+            kw["svtav1-params"] = ":".join(params)
+        return kw
+
+    def _nvenc_kwargs(self, crf: int, gop: int, kbps) -> dict:
+        # Constant-quality VBR: the NVENC analogue of CRF. b:v 0 lets CQ
+        # drive the rate; av1_nvenc's CQ scale (0-63) got the same +5
+        # translation as the software AV1 encoders in __init__.
+        kw: dict = {"rc": "vbr", "cq": crf, "b:v": "0",
+                    "preset": _NVENC_PRESETS.get(self.preset, "p4")}
+        if gop:
+            kw["g"] = gop
+        if kbps:
+            kw["maxrate"] = f"{kbps}k"
+            kw["bufsize"] = f"{2 * kbps}k"
+        return kw
+
+    def _x26x_kwargs(self, crf: int, gop: int, kbps) -> dict:
+        kw: dict = {"crf": crf, "preset": self.preset}
+        if gop:
+            kw["g"] = gop
+        if kbps:
+            # Classic capped CRF: CRF quality target bounded by VBV.
+            kw["maxrate"] = f"{kbps}k"
+            kw["bufsize"] = f"{2 * kbps}k"
         return kw
 
     def _build_vf(self, frame_w: int, frame_h: int) -> str | None:
@@ -808,22 +853,8 @@ class ROIEncoder:
             ValueError: If frames is empty or frames have inconsistent shapes.
             RuntimeError: If FFmpeg fails or the output file is missing/empty.
         """
-        if not frames:
-            raise ValueError("frames must not be empty")
-
+        bboxes_per_frame = _validated_segment_inputs(frames, bboxes_per_frame, background_frame)
         shape = frames[0].shape
-        if any(f.shape != shape for f in frames):
-            raise ValueError("All frames must have the same shape")
-        if background_frame is not None and background_frame.shape != shape:
-            raise ValueError("background_frame must have the same shape as frames")
-
-        if bboxes_per_frame is None:
-            bboxes_per_frame = [[] for _ in frames]
-        if len(bboxes_per_frame) != len(frames):
-            raise ValueError(
-                f"bboxes_per_frame length {len(bboxes_per_frame)} "
-                f"must match frames length {len(frames)}"
-            )
 
         has_targets = any(len(b) > 0 for b in bboxes_per_frame)
         crf = self.foreground_crf if has_targets else self.background_crf
@@ -835,13 +866,7 @@ class ROIEncoder:
         h, w = shape[:2]
         _ffmpeg_args = (
             ffmpeg
-            .input(
-                "pipe:0",
-                format="rawvideo",
-                pix_fmt="bgr24",
-                s=f"{w}x{h}",
-                framerate=fps,
-            )
+            .input("pipe:0", format="rawvideo", pix_fmt="bgr24", s=f"{w}x{h}", framerate=fps)
             .output(
                 str(output_path),
                 # Legacy buffered path stays on libx264 (demo/back-compat) but
@@ -865,16 +890,7 @@ class ROIEncoder:
                 mode_label=mode_label,
                 fps=fps,
             )
-            if return_code != 0:
-                raise RuntimeError(
-                    f"FFmpeg failed while encoding segment {timestamp} "
-                    f"(exit code {return_code})."
-                )
-            if not output_path.exists() or output_path.stat().st_size == 0:
-                raise RuntimeError(
-                    f"FFmpeg produced no output for segment {timestamp}. "
-                    "Check that ffmpeg is installed and on PATH."
-                )
+            _require_encoded_output(output_path, return_code, timestamp)
 
             # The pipe carries video only; re-attach the source's audio.
             if source_path:

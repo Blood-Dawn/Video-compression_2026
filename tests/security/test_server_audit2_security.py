@@ -423,3 +423,32 @@ def test_install_refuses_an_installer_swapped_after_verification(tmp_path, monke
     result = um.install_and_restart()
     assert result["ok"] is False and launched == []
     um.reset()
+
+
+# -- error text ---------------------------------------------------------------
+
+def test_timelapse_failure_does_not_return_ffmpeg_output(api, tmp_path, monkeypatch):
+    from surveillance.server.routes import timelapse_bp
+    clip = tmp_path / "a.mp4"
+    clip.write_bytes(b"x")
+    monkeypatch.setattr(timelapse_bp, "allowed_media_roots", lambda: [tmp_path])
+    monkeypatch.setattr(timelapse_bp, "make_timelapse",
+                        lambda *a, **k: (False, f"ffmpeg failed: cannot open {clip}"))
+    resp = api.post("/api/timelapse", json={"path": str(clip)}, headers=BASIC)
+    assert resp.status_code == 500
+    assert str(tmp_path) not in resp.get_data(as_text=True)
+
+
+def test_rtsp_push_failure_does_not_return_exception_text(api, tmp_path, monkeypatch):
+    clip = tmp_path / "ok.mp4"
+    clip.write_bytes(b"x")
+    monkeypatch.setattr(rtsp_bp, "allowed_media_roots", lambda: [tmp_path])
+    monkeypatch.setattr(rtsp_bp._rtsp_mgr, "is_running", lambda: True)
+
+    def boom(*a, **k):
+        raise RuntimeError(f"cannot read {clip}")
+
+    monkeypatch.setattr(rtsp_bp._rtsp_mgr, "push", boom)
+    resp = api.post("/api/rtsp/push", json={"video_path": str(clip)}, headers=BASIC)
+    assert resp.status_code == 500
+    assert str(tmp_path) not in resp.get_data(as_text=True)

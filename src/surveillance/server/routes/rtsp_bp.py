@@ -107,7 +107,8 @@ def api_rtsp_push():
     try:
         _rtsp_mgr.push(str(vp), stream_name)
     except Exception as exc:  # noqa: BLE001 - report any launch failure to the UI
-        return jsonify({"error": str(exc)}), 500
+        log.error("RTSP push failed: %s", exc, exc_info=True)
+        return jsonify({"error": "Could not start the push, see the server log"}), 500
 
     rtsp_url = f"rtsp://localhost:8554/{stream_name}"
     log.info("RTSP push started: %s -> %s", vp.name, rtsp_url)

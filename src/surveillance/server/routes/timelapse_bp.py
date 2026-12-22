@@ -61,7 +61,8 @@ def api_timelapse():
     finally:
         _TIMELAPSE_SLOT.release()
     if not ok:
-        return jsonify({"error": result}), 500
+        log.warning("Timelapse failed: %s", result)
+        return jsonify({"error": "Timelapse failed, see the server log"}), 500
 
     log.info("Timelapse generated: %s -> %s (%.0fx)", src.name, out_path.name, speed)
     return jsonify({

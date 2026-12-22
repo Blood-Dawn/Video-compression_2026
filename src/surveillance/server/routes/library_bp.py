@@ -314,7 +314,8 @@ def _walk_and_classify(folder: Path, recursive: bool) -> dict:
                 truncated = True
                 break
     except OSError as exc:
-        return {"items": [], "exts": [], "truncated": False, "error": str(exc)}
+        log.warning("Library folder walk failed: %s", exc)
+        return {"items": [], "exts": [], "truncated": False, "error": "could not read folder"}
     truncated = truncated or budget.exhausted
 
     _classify_items(items)
@@ -605,7 +606,8 @@ def api_library_list_dirs():
     try:
         dirs, video_count = _scan_dir_entries(base)
     except OSError as exc:
-        return jsonify({"error": str(exc), "path": str(base)}), 200
+        log.warning("Folder listing failed for %s: %s", base, exc)
+        return jsonify({"error": "could not read folder", "path": str(base)}), 200
 
     parent = str(base.parent) if base.parent != base else None
     # On Windows a drive root's parent is itself; expose "" so the UI can go to

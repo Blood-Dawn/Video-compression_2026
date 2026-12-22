@@ -206,3 +206,15 @@ class TestMultiFrameSource:
             assert count == 2
             assert sum(r.is_open for r in msrc._readers) == 2
             msrc.release()
+
+
+class TestCredentialScrubbing:
+    def test_stream_opened_log_and_metadata_hide_the_password(self, caplog):
+        import logging
+        with caplog.at_level(logging.INFO), patch("cv2.VideoCapture", return_value=_make_fake_cap()):
+            msrc = MultiFrameSource(["rtsp://u:hunter2@host/x"])
+            msrc.open()
+            meta = msrc.get_metadata()
+            msrc.release()
+        assert "hunter2" not in caplog.text
+        assert "hunter2" not in repr(meta)

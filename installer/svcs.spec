@@ -133,8 +133,11 @@ _DNN_SUPERRES_FILES = (
     "EDSR_x2.pb", "EDSR_x3.pb", "EDSR_x4.pb",
     "LapSRN_x2.pb", "LapSRN_x4.pb", "LapSRN_x8.pb",
 )
+# ONNX Runtime ships for the detector, so the torch-free Real-ESRGAN General
+# model (the enhancer's realesrgan_onnx choice) works in this build.
+_ONNX_SUPERRES_FILES = ("realesr-general-x4v3.onnx",)
 _models_dir = REPO_ROOT / "models"
-for _name in _DNN_SUPERRES_FILES:
+for _name in _DNN_SUPERRES_FILES + _ONNX_SUPERRES_FILES:
     _f = _models_dir / _name
     if _f.exists():
         datas.append((str(_f), "models"))

@@ -101,3 +101,40 @@ def test_index_uses_app_data_by_default(monkeypatch, tmp_path):
     ci.record(src, out)
     assert (tmp_path / ci.INDEX_FILENAME).is_file()
     assert ci.is_compressed(src) is True
+
+
+def test_parent_folder_named_compressed_is_not_an_output(tmp_path, idx):
+    src = _mkfile(tmp_path / "Compressed" / "footage" / "a.mp4")
+    out = _mkfile(tmp_path / "Compressed" / "compressed" / "a.mp4")
+    root = tmp_path / "Compressed"
+    assert ci.classify(src, index_path=idx, root=root) == "original"
+    assert ci.classify(out, index_path=idx, root=root) == "compressed"
+    assert ci.classify(src, index_path=idx, root=tmp_path / "elsewhere") == "original"
+
+
+def test_prune_missing_survives_junk_entries(tmp_path, idx):
+    import json
+    gone = tmp_path / "gone.mp4"
+    idx.write_text(json.dumps({"schema": ci.SCHEMA_VERSION, "entries": {
+        "a": "junk", "b": {"output": None}, "c": {"output": str(gone)}}}))
+    assert ci.prune_missing(index_path=idx) == 3
+    assert json.loads(idx.read_text())["entries"] == {}
+
+
+def test_failed_save_keeps_the_previous_index_and_warns(tmp_path, idx, monkeypatch, caplog):
+    import logging
+    import os
+    src = _mkfile(tmp_path / "s.mp4")
+    out = _mkfile(tmp_path / "compressed" / "s.mp4")
+    ci.record(src, out, index_path=idx)
+    before = idx.read_text()
+
+    def boom(a, b):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "replace", boom)
+    with caplog.at_level(logging.WARNING):
+        ci.record(_mkfile(tmp_path / "t.mp4"), out, index_path=idx)
+    assert idx.read_text() == before
+    assert "Could not save" in caplog.text
+    assert not list(tmp_path.glob("*.tmp"))

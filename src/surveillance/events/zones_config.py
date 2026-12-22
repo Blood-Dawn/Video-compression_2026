@@ -95,13 +95,8 @@ def _write_atomic(p: Path, text: str) -> None:
 def load_camera_config(camera_id: str, path_override: Path | None = None) -> dict:
     """The stored config for one camera, with every key defaulted."""
     cfg = _load_all(path_override).get(str(camera_id), {})
-    return {
-        "exclude": list(cfg.get("exclude", [])),
-        "lines": list(cfg.get("lines", [])),
-        "zones": list(cfg.get("zones", [])),
-        "loiter_s": float(cfg.get("loiter_s", 30.0)),
-        "class_filter": list(cfg.get("class_filter", [])),
-    }
+    # Hand-edited or damaged data of the wrong shape falls back to defaults.
+    return _clean_config(cfg if isinstance(cfg, dict) else {})
 
 
 def _clamp01(v):

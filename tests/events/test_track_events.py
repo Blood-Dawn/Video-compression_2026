@@ -119,3 +119,13 @@ def test_two_objects_get_two_tracks():
     assert len(crossings) == 1  # only object A crossed
     ids = {t.track_id for t in eng.tracks}
     assert len(ids) == 2
+
+
+def test_stepping_exactly_onto_the_line_still_counts_one_crossing():
+    eng = EventEngine(lines=[VERTICAL_LINE])
+    events = []
+    for i, x in enumerate([0.4, 0.5, 0.6, 0.7]):
+        events.extend(eng.step([_box_at(x, 0.5, w=0.2)], t=i * 0.5))
+    crossings = [e for e in events if e["kind"] == "line_crossing"]
+    assert len(crossings) == 1
+    assert crossings[0]["direction"] == "right"

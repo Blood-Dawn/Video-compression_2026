@@ -313,9 +313,30 @@ def test_remove_stale_only_touches_old_unlock_folders(tmp_path):
 # -- traffic footage scraper ---------------------------------------------------
 
 
-def _load_scraper():
-    pytest.importorskip("bs4")
-    pytest.importorskip("requests")
+class _FakeTag(dict):
+    pass
+
+
+class _FakeSoup:
+    """Just enough BeautifulSoup for the scraper: find_all("source") with .get("src")."""
+
+    def __init__(self, text, _parser):
+        self._text = text
+
+    def find_all(self, name):
+        import re
+        return [_FakeTag(src=m) for m in re.findall(r'<%s[^>]*\bsrc="([^"]*)"' % name, self._text)]
+
+
+def _load_scraper(monkeypatch):
+    """bs4 and requests are not pinned dependencies, so stub them and always run."""
+    import types
+    bs4 = types.ModuleType("bs4")
+    bs4.BeautifulSoup = _FakeSoup
+    requests = types.ModuleType("requests")
+    requests.get = lambda *a, **kw: None
+    monkeypatch.setitem(sys.modules, "bs4", bs4)
+    monkeypatch.setitem(sys.modules, "requests", requests)
     spec = importlib.util.spec_from_file_location(
         "pull_traffic_footage", ROOT / "scripts" / "data" / "pull_traffic_footage.py")
     mod = importlib.util.module_from_spec(spec)
@@ -324,7 +345,7 @@ def _load_scraper():
 
 
 def test_scraper_keeps_tls_verification_and_only_web_urls(monkeypatch):
-    mod = _load_scraper()
+    mod = _load_scraper(monkeypatch)
     seen = {}
 
     class Resp:
@@ -348,7 +369,7 @@ def test_scraper_keeps_tls_verification_and_only_web_urls(monkeypatch):
 
 
 def test_scraper_ffmpeg_call_has_a_protocol_whitelist(monkeypatch, tmp_path):
-    mod = _load_scraper()
+    mod = _load_scraper(monkeypatch)
     cmds = []
 
     class Done:

@@ -189,7 +189,12 @@ python_functions = ["test_*"]
 # fixtures (`pytest-of-<user>` directory). Keeping basetemp inside the repo
 # under .pytest_tmp/ sidesteps all of that. The folder is gitignored.
 # Author: Bloodawn (KheivenD), 2026-05-14.
-addopts = "--basetemp=.pytest_tmp --tb=short -ra"
+addopts = "--basetemp=.pytest_tmp --tb=short -ra -m 'not slow'"
+# The hour-long soak tests are opt-in: run them with `pytest -m slow`.
+markers = [
+    "slow: hour-long soak tests, deselected by default (run with -m slow)",
+    "integration: needs real ffmpeg or other external tools",
+]
 
 # Lint baseline (2026-09-24 cleanup): the pyflakes rules are clean across
 # src, tests, scripts and installer, and this keeps them that way. Run with

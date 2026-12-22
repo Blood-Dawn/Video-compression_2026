@@ -35,7 +35,8 @@ SECURITY_HEADERS = {
     # script-src waits until the template's inline handlers move to
     # addEventListener (S06-025); these directives break nothing today.
     "Content-Security-Policy": ("object-src 'none'; base-uri 'none'; "
-                                "form-action 'self'; frame-ancestors 'none'"),
+                                "form-action 'self'; frame-ancestors 'none'; "
+                                "font-src 'self'"),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
 }

@@ -51,10 +51,11 @@ def _reimport_paths(monkeypatch, tmp_data: Path, tmp_cache: Path,
     monkeypatch.setenv("_TEST_REPO_ROOT_OVERRIDE", str(repo_root))
 
     # Force a fresh import so module-level state runs again
-    if "surveillance.storage.paths" in sys.modules:
-        del sys.modules["surveillance.storage.paths"]
-    if "surveillance.storage.paths" in sys.modules:
-        del sys.modules["surveillance.storage.paths"]
+    # monkeypatch restores the real module and the parent attribute at teardown,
+    # so later tests do not inherit this stubbed copy.
+    import surveillance.storage as storage_pkg
+    monkeypatch.setattr(storage_pkg, "paths", storage_pkg.paths)
+    monkeypatch.delitem(sys.modules, "surveillance.storage.paths", raising=False)
 
     import surveillance.storage.paths as paths  # noqa: E402
     # Pin _REPO_ROOT so the migration looks at our fixture, not the

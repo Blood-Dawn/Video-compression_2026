@@ -30,14 +30,13 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-pytest.importorskip("cv2", reason="opencv not installed")
+import cv2  # noqa: E402,F401
 
 from surveillance.engine.detection.onnx_backend import COCO_NAMES, YoloOnnxDetector  # noqa: E402
 

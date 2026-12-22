@@ -31,7 +31,7 @@ This is meant to be run by hand:
     python scripts/dev/fuzz_ingest_upload.py --skip-decode   # upload cases only, fast
 
 as an authorized self-pentest of Kheiven's own app. See
-docs/security/kali-pentest-guide.md for how to point Wireshark/a Kali VM at
+docs/security/KALI-PENTEST-GUIDE.md for how to point Wireshark/a Kali VM at
 a REAL running instance of SVCS; this script's job is the part that doesn't
 need a second machine at all.
 

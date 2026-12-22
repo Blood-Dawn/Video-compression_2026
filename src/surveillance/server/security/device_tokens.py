@@ -424,6 +424,18 @@ def _auto_label(t: DeviceToken) -> str:
     return t.device_name or t.mac or WAITING_LABEL
 
 
+def _apply_device_report(t, name, mac) -> bool:
+    """Copy a reported name and MAC onto the token. True if any field moved."""
+    changed = False
+    if name and t.device_name != name:
+        t.device_name, changed = name, True
+    if mac and t.mac != mac:
+        t.mac, changed = mac, True
+    if not t.custom_label and t.label != _auto_label(t):
+        t.label, changed = _auto_label(t), True
+    return changed
+
+
 def note_device(token_id: str, device_name: str | None = None,
                 mac: str | None = None) -> bool:
     """Record what a paired phone reported about itself. True if anything changed.
@@ -444,13 +456,7 @@ def note_device(token_id: str, device_name: str | None = None,
         for t in tokens:
             if t.id != token_id or not t.is_usable():
                 continue
-            changed = False
-            if name and t.device_name != name:
-                t.device_name, changed = name, True
-            if mac and t.mac != mac:
-                t.mac, changed = mac, True
-            if not t.custom_label and t.label != _auto_label(t):
-                t.label, changed = _auto_label(t), True
+            changed = _apply_device_report(t, name, mac)
             if changed:
                 _write_all(tokens)
             return changed

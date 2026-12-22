@@ -28,18 +28,11 @@ def _archive_db():
         return None, (jsonify({"error": "archive_dir must be inside one of your media folders"}), 403)
 
 
-def _limit_arg(default: int):
-    """(limit, None) clamped to 1..500, or (None, 400 response) for a non-integer."""
-    try:
-        return max(1, min(int(request.args.get("limit", default)), _MAX_LIMIT)), None
-    except (TypeError, ValueError, OverflowError):
-        return None, (jsonify({"error": "limit must be an integer"}), 400)
-
-
 def _limit_arg(default: int) -> int:
     """The ?limit= value clamped to 1..500. A negative LIMIT in SQLite means
-    "no limit", so an unclamped value could return the whole table."""
-    return max(1, min(int(request.args.get("limit", default)), 500))
+    "no limit", so an unclamped value could return the whole table. Raises
+    ValueError for a non-integer."""
+    return max(1, min(int(request.args.get("limit", default)), _MAX_LIMIT))
 
 
 @queries_bp.route("/api/query_segments")
@@ -102,9 +95,10 @@ def api_nl_search():
         return jsonify({"query": q, "explain": {}, "count": 0, "segments": [],
                         })
     from surveillance.server.services.nl_query import search as _nl_search
-    limit, bad = _limit_arg(100)
-    if bad:
-        return bad
+    try:
+        limit = _limit_arg(100)
+    except ValueError:
+        return jsonify({"error": "limit must be a whole number"}), 400
     try:
         result = _nl_search(q, str(db_path), limit=limit)
     except Exception:  # noqa: BLE001
@@ -151,9 +145,10 @@ def api_busiest():
     if not db_path.exists():
         return jsonify({"segments": []})
 
-    limit, bad = _limit_arg(20)
-    if bad:
-        return bad
+    try:
+        limit = _limit_arg(20)
+    except ValueError:
+        return jsonify({"error": "limit must be a whole number"}), 400
     try:
         rows = query_segments_by_target_count(db_path=str(db_path), limit=limit)
     except Exception as exc:

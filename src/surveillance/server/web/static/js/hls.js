@@ -184,7 +184,7 @@ async function _hlsPollStatus() {
         const err = data.error.toLowerCase();
         const isConnErr = err.includes('connect') || err.includes('unreachable')
                        || err.includes('could not open');
-        const prefix = isConnErr ? ' Connection failed' : ' Stream stopped';
+        const prefix = isConnErr ? 'Connection failed' : 'Stream stopped';
         msgEl.textContent = prefix + ': ' + data.error.slice(0, 160);
         msgEl.style.color = 'var(--red)';
         sideMsg.textContent = prefix;

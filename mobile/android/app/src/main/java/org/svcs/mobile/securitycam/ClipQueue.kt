@@ -11,6 +11,7 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.svcs.mobile.upload.DataStoreCheckpointStore
 import org.svcs.mobile.upload.UploadWorker
 
 /**
@@ -70,7 +71,7 @@ object ClipQueue {
             localPath = file.absolutePath,
             displayName = file.name,
             sha256 = sha256(file),
-            trackingId = "seccam_" + file.nameWithoutExtension,
+            trackingId = DataStoreCheckpointStore.CAM_PREFIX + file.nameWithoutExtension,
             quiet = true,
         )
         WorkManager.getInstance(context).enqueueUniqueWork(

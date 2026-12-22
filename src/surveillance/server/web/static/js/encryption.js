@@ -196,9 +196,9 @@ function _renderArchiveSegments(segments, showToast) {
   tbody.innerHTML = segments.map((s, idx) => {
     const isEnc = s.file_path && s.file_path.endsWith('.enc');
     const playBtn = isEnc
-      ? `<button class="btn-play-sm btn-enc" onclick="event.stopPropagation();promptDecrypt('${jsAttr(s.file_path)}')">[ENC]</button>`
+      ? `<button class="btn-play-sm btn-enc" ${svcsOn('click', 'promptDecrypt', [s.file_path], { stop: true })}>[ENC]</button>`
       : s.playable_url
-        ? `<button class="btn-play-sm" onclick="event.stopPropagation();playSegment('${jsAttr(s.playable_url)}','${jsAttr(s.file_path)}')">▶</button>`
+        ? `<button class="btn-play-sm" ${svcsOn('click', 'playSegment', [s.playable_url, s.file_path], { stop: true })}>▶</button>`
         : ' - ';
 
     // Type badge
@@ -231,9 +231,9 @@ function _renderArchiveSegments(segments, showToast) {
     const modeColor = _segModeColor(mode);
 
     return `<tr class="seg-row" data-seg-idx="${idx}"
-      onmouseenter="_onArchiveRowEnter(event, ${idx})"
-      onmousemove="_moveTooltip(event)"
-      onmouseleave="_hideTooltip()"
+      ${svcsOn('mouseenter', '_onArchiveRowEnter', ['$event', idx])}
+      ${svcsOn('mousemove', '_moveTooltip', ['$event'])}
+      ${svcsOn('mouseleave', '_hideTooltip')}
       style="cursor:default;">
       <td style="color:var(--text-dim)">${escHtml(formatTimestamp(s.timestamp))}</td>
       <td title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}</td>

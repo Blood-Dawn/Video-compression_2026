@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import Card from "../components/ui/Card";
 import JobRow from "../components/JobRow";
 import RoleBadge from "../components/ui/RoleBadge";
@@ -18,7 +18,7 @@ const ROLES = ["admin", "operator", "guest"];
 // and web/SECURITY.md SVCS-WEB-002 for why a direct UPDATE of profiles.role
 // is not how this works instead).
 export default function AdminDashboard() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, refreshProfile } = useAuth();
   const [jobs, setJobs] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +70,8 @@ export default function AdminDashboard() {
       return;
     }
     setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, role: newRole } : u)));
+    // The role in the auth context gates the /admin route; keep it current.
+    if (isSelf) await refreshProfile();
   }
 
   return (

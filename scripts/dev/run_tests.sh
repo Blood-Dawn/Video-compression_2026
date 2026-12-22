@@ -25,7 +25,7 @@ if [ "${NO_SYNC:-0}" != "1" ]; then
   # opencv-python-headless, which collides with the project's opencv and
   # clobbers cv2 (createBackgroundSubtractorMOG2 disappears). Opt in with
   # WITH_PLATES=1 only in an environment dedicated to plate-reader testing.
-  # See docs/test-baseline.md "OpenCV / easyocr conflict" (TASK 0.3b).
+  # See docs/testing/test-baseline.md "OpenCV / easyocr conflict" (TASK 0.3b).
   if [ "${WITH_PLATES:-0}" = "1" ]; then
     echo "    WARNING: WITH_PLATES=1 pulls easyocr; this currently breaks cv2."
     uv sync --extra enhance --extra crash-reporting --extra plates
@@ -47,10 +47,15 @@ if [ -n "${PYTEST_K:-}" ]; then k_args=(-k "${PYTEST_K}"); fi
 
 # --tb=short -ra and basetemp=.pytest_tmp come from pyproject.toml.
 # --no-sync so the run doesn't re-resolve and undo the verified cv2 install.
-uv run --no-sync pytest tests/ "${k_args[@]}" 2>&1 | tee "${log_file}"
+# Keep going after a failure so the summary below still prints; exit with pytest's code.
+set +e
+uv run --no-sync pytest tests/ ${k_args[@]+"${k_args[@]}"} 2>&1 | tee "${log_file}"
+rc=${PIPESTATUS[0]}
+set -e
 
 echo ""
 echo "==> Summary:"
 grep -E "passed|failed|error" "${log_file}" | tail -1
 echo "==> Full log: ${log_file}"
-echo "==> Record the counts in docs/test-baseline.md (date, commit SHA, OS, Python)."
+echo "==> Record the counts in docs/testing/test-baseline.md (date, commit SHA, OS, Python)."
+exit "$rc"

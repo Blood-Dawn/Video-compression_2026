@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Keep docs/PLANNER-FALL-2026.csv and docs/PLANNER-FALL-2026.md in sync.
+Keep docs/project-records/PLANNER-FALL-2026.csv and docs/project-records/PLANNER-FALL-2026.md in sync.
 
 Why this exists: the planner's own maintenance notes say "A planner that
 does not match the report costs points from everyone" -- but the CSV (the
@@ -287,7 +287,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     if current == regenerated:
         print("OK: planner Markdown matches planner CSV.")
         return 0
-    print("MISMATCH: docs/PLANNER-FALL-2026.md is out of sync with docs/PLANNER-FALL-2026.csv.")
+    print("MISMATCH: docs/project-records/PLANNER-FALL-2026.md is out of sync with docs/project-records/PLANNER-FALL-2026.csv.")
     print("Run: python scripts/data/update_planner.py sync-md")
     return 1
 

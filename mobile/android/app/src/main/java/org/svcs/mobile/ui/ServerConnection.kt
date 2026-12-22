@@ -1,5 +1,6 @@
 package org.svcs.mobile.ui
 
+import org.svcs.mobile.net.PinnedTls
 import org.svcs.mobile.net.ProbeResult
 
 /**
@@ -21,7 +22,7 @@ fun serverProblemFor(probe: ProbeResult): ServerProblem? = when (probe) {
     is ProbeResult.NotSvcs -> ServerProblem(
         "The saved server address answered, but not like an SVCS server. Check it in MORE.", needsRepair = true)
     is ProbeResult.Unreachable ->
-        if (probe.detail.contains("pinned fingerprint")) {
+        if (probe.detail.contains(PinnedTls.PIN_MISMATCH_DETAIL)) {
             ServerProblem(
                 "Your server's certificate changed since this phone was paired. Pair again in MORE.",
                 needsRepair = true)

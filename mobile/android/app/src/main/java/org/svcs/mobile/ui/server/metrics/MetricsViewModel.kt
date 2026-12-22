@@ -31,7 +31,7 @@ data class MetricsState(
  * Polls the read-only metrics surfaces (M2.2).
  *
  * Polling, not SSE, on purpose. /api/logs is the only event stream and it is
- * destructive with more than one client (docs/MOBILE-ARCHITECTURE.md B11): each
+ * destructive with more than one client (docs/architecture/MOBILE-ARCHITECTURE.md B11): each
  * log line reaches exactly one listener, so a phone attaching to it would steal
  * lines from the desktop dashboard. These endpoints are idempotent GETs that any
  * number of clients can poll safely.

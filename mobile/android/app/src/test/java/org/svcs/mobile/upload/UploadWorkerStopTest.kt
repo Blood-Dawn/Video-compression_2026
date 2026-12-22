@@ -25,4 +25,11 @@ class UploadWorkerStopTest {
             assertFalse("reason $reason", UploadWorker.discardOnStop(reason))
         }
     }
+
+    @Test
+    fun aCamClipIsRetriedWhenTheTokenReadsAsMissingUntilAttemptsRunOut() {
+        assertTrue(UploadWorker.shouldRetryWhenUnpaired(quiet = true, runAttemptCount = 0))
+        assertFalse(UploadWorker.shouldRetryWhenUnpaired(quiet = true, runAttemptCount = UploadWorker.MAX_RUN_ATTEMPTS - 1))
+        assertFalse(UploadWorker.shouldRetryWhenUnpaired(quiet = false, runAttemptCount = 0))
+    }
 }

@@ -56,10 +56,15 @@ def _get_db_path() -> Path:
 
 
 def _get_archive_db_path() -> Path:
-    """metadata.db from an explicit archive folder, else the output folder's."""
+    """metadata.db from an explicit archive folder, else the output folder's.
+
+    Raises ValueError when the archive folder is outside the media roots, so a
+    device token cannot aim a query at any database on the host.
+    """
     archive_dir = request.args.get("archive_dir", "").strip()
     if archive_dir:
-        return Path(archive_dir).expanduser().resolve() / "metadata.db"
+        from surveillance.server.security.path_safety import allowed_media_roots, confine_to_allowed
+        return confine_to_allowed(Path(archive_dir).expanduser(), allowed_media_roots()) / "metadata.db"
     return (_output_dir() / "metadata.db").resolve()
 
 

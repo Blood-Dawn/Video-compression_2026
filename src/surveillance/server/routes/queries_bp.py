@@ -8,12 +8,32 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 
 from flask import Blueprint, jsonify, request
 
+from surveillance.server.logging_setup import log
 from surveillance.server.services.gui_state_persist import _load_gui_state
 from surveillance.server.services.db_helpers import (_get_archive_db_path, _is_empty_db_error, _rows_to_segment_list,
                                      hourly_detection_counts)
 from surveillance.storage.db import (query_by_type, query_daily_storage_summary, query_segments_by_target_count)
 
 queries_bp = Blueprint("queries", __name__)
+
+_QUERY_FAILED = "Query failed, see the server log"
+_MAX_LIMIT = 500
+
+
+def _archive_db():
+    """(db_path, None), or (None, 403 response) when archive_dir leaves the media roots."""
+    try:
+        return _get_archive_db_path(), None
+    except ValueError:
+        return None, (jsonify({"error": "archive_dir must be inside one of your media folders"}), 403)
+
+
+def _limit_arg(default: int):
+    """(limit, None) clamped to 1..500, or (None, 400 response) for a non-integer."""
+    try:
+        return max(1, min(int(request.args.get("limit", default)), _MAX_LIMIT)), None
+    except (TypeError, ValueError, OverflowError):
+        return None, (jsonify({"error": "limit must be an integer"}), 400)
 
 
 @queries_bp.route("/api/query_segments")
@@ -30,9 +50,11 @@ def api_query_segments():
     if not object_type:
         return jsonify({"error": "object_type is required"}), 400
 
-    db_path = _get_archive_db_path()
+    db_path, denied = _archive_db()
+    if denied:
+        return denied
     if not db_path.exists():
-        return jsonify({"segments": [], "db_path": str(db_path)})
+        return jsonify({"segments": []})
 
     try:
         rows = query_by_type(
@@ -44,10 +66,11 @@ def api_query_segments():
         )
     except Exception as exc:
         if _is_empty_db_error(exc):
-            return jsonify({"segments": [], "db_path": str(db_path)})
-        return jsonify({"error": str(exc)}), 500
+            return jsonify({"segments": []})
+        log.exception("Archive query failed")
+        return jsonify({"error": _QUERY_FAILED}), 500
 
-    return jsonify({"segments": _rows_to_segment_list(rows, db_path.parent), "db_path": str(db_path)})
+    return jsonify({"segments": _rows_to_segment_list(rows, db_path.parent)})
 
 
 @queries_bp.route("/api/nl_search")
@@ -66,33 +89,40 @@ def api_nl_search():
     if not q:
         return jsonify({"error": "q is required"}), 400
 
-    db_path = _get_archive_db_path()
+    db_path, denied = _archive_db()
+    if denied:
+        return denied
     if not db_path.exists():
         return jsonify({"query": q, "explain": {}, "count": 0, "segments": [],
-                        "db_path": str(db_path)})
+                        })
     from surveillance.server.services.nl_query import search as _nl_search
+    limit, bad = _limit_arg(100)
+    if bad:
+        return bad
     try:
-        limit = int(request.args.get("limit", 100))
         result = _nl_search(q, str(db_path), limit=limit)
-    except Exception as exc:  # noqa: BLE001
-        return jsonify({"error": str(exc)}), 500
-    result["db_path"] = str(db_path)
+    except Exception:  # noqa: BLE001
+        log.exception("Archive query failed")
+        return jsonify({"error": _QUERY_FAILED}), 500
     return jsonify(result)
 
 
 @queries_bp.route("/api/daily_summary")
 def api_daily_summary():
     """Return daily storage totals grouped by date and camera."""
-    db_path = _get_archive_db_path()
+    db_path, denied = _archive_db()
+    if denied:
+        return denied
     if not db_path.exists():
-        return jsonify({"rows": [], "db_path": str(db_path)})
+        return jsonify({"rows": []})
 
     try:
         rows = query_daily_storage_summary(db_path=str(db_path))
     except Exception as exc:
         if _is_empty_db_error(exc):
-            return jsonify({"rows": [], "db_path": str(db_path)})
-        return jsonify({"error": str(exc)}), 500
+            return jsonify({"rows": []})
+        log.exception("Archive query failed")
+        return jsonify({"error": _QUERY_FAILED}), 500
 
     result = [
         {
@@ -103,25 +133,30 @@ def api_daily_summary():
         }
         for r in rows
     ]
-    return jsonify({"rows": result, "db_path": str(db_path)})
+    return jsonify({"rows": result})
 
 
 @queries_bp.route("/api/busiest")
 def api_busiest():
     """Return segments with the highest ROI/detection counts (busiest clips)."""
-    db_path = _get_archive_db_path()
+    db_path, denied = _archive_db()
+    if denied:
+        return denied
     if not db_path.exists():
-        return jsonify({"segments": [], "db_path": str(db_path)})
+        return jsonify({"segments": []})
 
+    limit, bad = _limit_arg(20)
+    if bad:
+        return bad
     try:
-        limit = int(request.args.get("limit", 20))
         rows = query_segments_by_target_count(db_path=str(db_path), limit=limit)
     except Exception as exc:
         if _is_empty_db_error(exc):
-            return jsonify({"segments": [], "db_path": str(db_path)})
-        return jsonify({"error": str(exc)}), 500
+            return jsonify({"segments": []})
+        log.exception("Archive query failed")
+        return jsonify({"error": _QUERY_FAILED}), 500
 
-    return jsonify({"segments": _rows_to_segment_list(rows, db_path.parent), "db_path": str(db_path)})
+    return jsonify({"segments": _rows_to_segment_list(rows, db_path.parent)})
 
 
 # Replay the persisted output paths at import so the GUI finds the last
@@ -133,10 +168,12 @@ _load_gui_state()
 @queries_bp.route("/api/detections_by_hour")
 def api_detections_by_hour():
     """Clips with a person and clips with a vehicle, for each hour of the day."""
-    db_path = _get_archive_db_path()
+    db_path, denied = _archive_db()
+    if denied:
+        return denied
     if not db_path.exists():
         return jsonify({"clips": 0, "hours": hourly_detection_counts(db_path)["hours"],
-                        "db_path": str(db_path)})
+                        })
     out = hourly_detection_counts(db_path)
     out["db_path"] = str(db_path)
     return jsonify(out)

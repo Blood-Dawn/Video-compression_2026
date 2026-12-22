@@ -62,6 +62,26 @@ def _load() -> list[dict]:
         return []
 
 
+def _publish_best_effort(entry: dict) -> None:
+    """Closed-app push and generic webhook for a finished job.
+
+    Both run after the history write, so a publishing problem can never cost
+    us the record itself. Both are off by default (the publishers check) and
+    best effort, always.
+    """
+    from surveillance.events.push_notify import publish_job as publish_push
+    try:
+        publish_push(entry)
+    except Exception:  # noqa: BLE001
+        pass
+    # Week 3 TASK 3.9: generic webhook, same contract.
+    from surveillance.events.event_webhook import publish_job as publish_hook
+    try:
+        publish_hook(entry)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def record_job(
     kind: str,
     label: str = "",
@@ -109,17 +129,7 @@ def record_job(
         # R6 TRACK C1: closed-app push for finished runs. Deliberately
         # after the history write, so a push problem can never cost us
         # the record itself. Off by default; the publisher checks.
-        from surveillance.events.push_notify import publish_job as _publish_job
-        try:
-            _publish_job(entry)
-        except Exception:  # noqa: BLE001 - best effort, always
-            pass
-        # Week 3 TASK 3.9: generic webhook, same best-effort contract.
-        from surveillance.events.event_webhook import publish_job as _publish_job_hook
-        try:
-            _publish_job_hook(entry)
-        except Exception:  # noqa: BLE001 - best effort, always
-            pass
+        _publish_best_effort(entry)
         return entry
     except Exception:  # noqa: BLE001 - history must never break a run
         return None

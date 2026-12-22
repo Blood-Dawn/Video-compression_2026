@@ -170,6 +170,22 @@ def detect_dominant_color(frame: np.ndarray, x: int, y: int, w: int, h: int) -> 
 
 # ── Scene type detection ──────────────────────────────────────────────────────
 
+def _direction_sectors(motion_vectors) -> tuple[list[int], int]:
+    """Bin movement directions into 8 sectors (N, NE, E, SE, S, SW, W, NW).
+
+    Returns (counts per sector, number of moving vectors). Near-stationary
+    blobs (magnitude 1 px or less) are ignored.
+    """
+    sectors = [0] * 8
+    n = 0
+    for dx, dy in motion_vectors:
+        if math.hypot(dx, dy) > 1.0:
+            angle = math.degrees(math.atan2(dy, dx)) % 360
+            sectors[int(angle // 45) % 8] += 1
+            n += 1
+    return sectors, n
+
+
 def detect_scene_type(motion_vectors: list[tuple[float, float]], roi_count: int,
                       frame_w: int = 0, frame_h: int = 0) -> str:
     """Heuristic scene-type classifier based on motion direction diversity.
@@ -203,22 +219,12 @@ def detect_scene_type(motion_vectors: list[tuple[float, float]], roi_count: int,
     if not motion_vectors or roi_count < 3:
         return "unknown"
 
-    angles = []
-    for dx, dy in motion_vectors:
-        mag = math.hypot(dx, dy)
-        if mag > 1.0:          # ignore near-stationary blobs
-            angles.append(math.degrees(math.atan2(dy, dx)) % 360)
-
-    if len(angles) < 3:
+    sectors, n_angles = _direction_sectors(motion_vectors)
+    if n_angles < 3:
         return "unknown"
 
-    # Bin into 8 directional sectors (N, NE, E, SE, S, SW, W, NW)
-    sectors = [0] * 8
-    for a in angles:
-        sectors[int(a // 45) % 8] += 1
-
     active_sectors = sum(1 for s in sectors if s > 0)
-    dominant_share = max(sectors) / len(angles)
+    dominant_share = max(sectors) / n_angles
 
     if dominant_share > 0.70:
         # Most motion goes one way → highway / one-way street

@@ -130,18 +130,13 @@ def api_demo_search_debug():
     return jsonify({"roots": roots_info, "manifests": manifests_found})
 
 
-@demo_bp.route("/api/demo/history")
-def api_demo_history():
-    """List previous demo runs by scanning for demo_comp*/manifest.json files.
+def _demo_search_roots(cfg: dict, last_demo_root: str) -> list:
+    """Existing folders to scan for demo manifests, in priority order.
 
-    Returns a list of run objects (newest first), each with:
-      ts, modes, split_screen (URL or None), videos {mode: {view: url}}, dir (folder name)
+    Order: pipeline output_dir, project outputs/, last demo root, then OneDrive
+    SVCS and the OneDrive root. OneDrive detection probes the registry and
+    filesystem; a failure only means those are skipped.
     """
-    with _state_lock:
-        cfg = _status.get("config", {})
-    with _demo_lock:
-        last_demo_root = _demo_state.get("last_output_root", "")
-
     seen_roots: set[Path] = set()
     search_roots: list[Path] = []
 
@@ -151,9 +146,6 @@ def api_demo_history():
             seen_roots.add(rp)
             search_roots.append(rp)
 
-    # Roots in priority order: pipeline output_dir, project outputs/, last demo
-    # root, then OneDrive SVCS and the OneDrive root. OneDrive detection probes
-    # the registry and filesystem; a failure only means those are skipped.
     if cfg.get("output_dir"):
         _add_root(Path(cfg["output_dir"]))
     _add_root(_ROOT / "outputs")
@@ -166,7 +158,11 @@ def api_demo_history():
             _add_root(od_root)
     except Exception as exc:  # noqa: BLE001
         log.debug("OneDrive root detection failed: %s", exc)
+    return search_roots
 
+
+def _find_manifests(search_roots: list) -> list:
+    """(mtime, path) of every demo manifest under the roots, newest first."""
     manifests: list[tuple[float, Path]] = []
     seen: set[Path] = set()
     for root in search_roots:
@@ -180,8 +176,23 @@ def api_demo_history():
                     manifests.append((mp.stat().st_mtime, mp))
                 except OSError:
                     pass
-
     manifests.sort(key=lambda x: x[0], reverse=True)
+    return manifests
+
+
+@demo_bp.route("/api/demo/history")
+def api_demo_history():
+    """List previous demo runs by scanning for demo_comp*/manifest.json files.
+
+    Returns a list of run objects (newest first), each with:
+      ts, modes, split_screen (URL or None), videos {mode: {view: url}}, dir (folder name)
+    """
+    with _state_lock:
+        cfg = _status.get("config", {})
+    with _demo_lock:
+        last_demo_root = _demo_state.get("last_output_root", "")
+
+    manifests = _find_manifests(_demo_search_roots(cfg, last_demo_root))
 
     runs = []
     for mtime, mp in manifests:

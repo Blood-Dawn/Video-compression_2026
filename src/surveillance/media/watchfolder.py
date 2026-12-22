@@ -476,6 +476,26 @@ def scan_and_ingest(
     return ingested_count
 
 
+def _apply_profile(profile, recursive, auto_preset, preset, stable_checks,
+                   settle_seconds, camera_prefix):
+    """Fill every setting still at its default from the named profile."""
+    pk = get_profile(profile).scan_kwargs()
+    if recursive is False:
+        recursive = pk["recursive"]
+    if auto_preset is False:
+        auto_preset = pk["auto_preset"]
+    if preset is None:
+        preset = pk["preset"]
+    if stable_checks == 2:
+        stable_checks = pk["stable_checks"]
+    if settle_seconds == 1.0:
+        settle_seconds = pk["settle_seconds"]
+    if camera_prefix == "external":
+        camera_prefix = pk["camera_prefix"]
+    return (recursive, auto_preset, preset, stable_checks, settle_seconds,
+            camera_prefix)
+
+
 def run_watchfolder(
     watch_dir: str,
     output_dir: str,
@@ -518,20 +538,10 @@ def run_watchfolder(
     # A profile supplies layout-appropriate defaults; an explicitly-passed value
     # (different from this function's own default) wins over the profile.
     if profile:
-        prof = get_profile(profile)
-        pk = prof.scan_kwargs()
-        if recursive is False:
-            recursive = pk["recursive"]
-        if auto_preset is False:
-            auto_preset = pk["auto_preset"]
-        if preset is None:
-            preset = pk["preset"]
-        if stable_checks == 2:
-            stable_checks = pk["stable_checks"]
-        if settle_seconds == 1.0:
-            settle_seconds = pk["settle_seconds"]
-        if camera_prefix == "external":
-            camera_prefix = pk["camera_prefix"]
+        (recursive, auto_preset, preset, stable_checks, settle_seconds,
+         camera_prefix) = _apply_profile(
+            profile, recursive, auto_preset, preset, stable_checks,
+            settle_seconds, camera_prefix)
 
     watch_path = Path(watch_dir)
     watch_path.mkdir(parents=True, exist_ok=True)

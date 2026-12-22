@@ -39,7 +39,7 @@ if (-not $NoSync) {
     # are safe. `plates` (easyocr) is DELIBERATELY EXCLUDED by default: easyocr
     # depends on opencv-python-headless, which collides with the project's opencv
     # install and clobbers cv2 (createBackgroundSubtractorMOG2 disappears -> 8
-    # test files fail at import). See docs/test-baseline.md "OpenCV / easyocr
+    # test files fail at import). See docs/testing/test-baseline.md "OpenCV / easyocr
     # conflict". Plate-reader tests are gated with importorskip and validated in a
     # separate environment until the dependency is fixed (TASK 0.3b).
     # --extra torch: as of M2 TASK 2.2 torch/torchvision/ultralytics are an
@@ -59,7 +59,7 @@ if (-not $NoSync) {
     uv run --no-sync python -c "import cv2; cv2.createBackgroundSubtractorMOG2(); print('cv2 OK', cv2.__version__)"
     if ($LASTEXITCODE -ne 0) {
         Write-Host "cv2 is broken (likely a dual opencv-python / opencv-python-headless install)." -ForegroundColor Red
-        Write-Host "Repair: uv pip uninstall opencv-python opencv-python-headless opencv-contrib-python opencv-contrib-python-headless; then reinstall ONE flavor. See docs/test-baseline.md." -ForegroundColor Red
+        Write-Host "Repair: uv pip uninstall opencv-python opencv-python-headless opencv-contrib-python opencv-contrib-python-headless; then reinstall ONE flavor. See docs/testing/test-baseline.md." -ForegroundColor Red
         exit 1
     }
 }
@@ -85,5 +85,5 @@ else {
     Write-Host "pytest printed no summary line (it may have crashed). Check the log." -ForegroundColor Red
 }
 Write-Host "==> Full log: $logFile"
-Write-Host "==> Record the counts in docs/test-baseline.md (date, commit SHA, OS, Python)."
+Write-Host "==> Record the counts in docs/testing/test-baseline.md (date, commit SHA, OS, Python)."
 exit $testExit

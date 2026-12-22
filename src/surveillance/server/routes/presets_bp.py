@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/presets_bp.py
-
 Encoding presets, content detection, config import/export and Google
 Drive detection.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).

@@ -1,6 +1,4 @@
 """
-src/surveillance/telemetry/logging_config.py
-
 One place to configure logging for the whole SVCS app.
 
 What this does:
@@ -105,9 +103,6 @@ class _JsonFormatter(logging.Formatter):
         if record.exc_info:
             out["exc"] = self.formatException(record.exc_info)
         return json.dumps(out, ensure_ascii=False)
-
-
-# ── Public entry point ────────────────────────────────────────────────────
 
 
 def setup_logging(

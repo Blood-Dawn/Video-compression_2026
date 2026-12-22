@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/library_bp.py
-
 Library / gallery routes (FIX 6).
 
 Browse compressed (or any) videos in-app as a gallery, then send one into the
@@ -899,8 +897,6 @@ def api_library_delete():
 # thing the Library can do, so it needs an explicit ``confirm: true``.
 
 _TRASH_LIST_CAP = 2000
-
-
 
 
 def _safe_trashed(raw, context_folder: str = ""):

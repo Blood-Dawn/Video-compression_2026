@@ -70,9 +70,6 @@ DEFAULT_CONFIG = {
 }
 
 
-# ── config ───────────────────────────────────────────────────────────────────
-
-
 def config_path() -> Path:
     """Resolved lazily, same reasoning as push_notify.config_path()."""
     return _paths.state_file(CONFIG_FILENAME)
@@ -154,9 +151,6 @@ def _save_config_locked(data: dict) -> "tuple[bool, str, dict]":
     except OSError as exc:
         return False, f"could not save webhook config: {exc}", public_config(current)
     return True, "", public_config(cfg)
-
-
-# ── signing + posting ─────────────────────────────────────────────────────────
 
 
 def sign_body(body: bytes, secret: str) -> str:

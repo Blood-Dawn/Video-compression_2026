@@ -4,7 +4,6 @@ surveillance.storage.db.models  -  Constants and types shared by the db modules.
 
 from __future__ import annotations
 
-# ── Shared constants ──────────────────────────────────────────────────────
 # Default database filename. Override via the db_path argument on every
 # function so callers are always explicit. This constant exists only for
 # backward compatibility; new code should pass db_path explicitly.

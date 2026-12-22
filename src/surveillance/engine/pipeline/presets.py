@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/pipeline/presets.py
-
 Surveillance-first named presets (M3 TASK 3.1).
 
 Operators shouldn't have to reason about "Mode 0-3" - they think in terms of

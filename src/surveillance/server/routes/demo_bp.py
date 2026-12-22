@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/demo_bp.py
-
 Demo runner: start a mode-comparison demo, poll its status, and list
 past runs.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).

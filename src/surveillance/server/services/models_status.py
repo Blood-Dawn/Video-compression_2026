@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/models_status.py
-
 Which AI model files this install can find, for the Tools tab "AI models" card.
 
 Read-only: it looks at the same paths the detectors and the enhancer load from

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/tokens_bp.py
-
 Device-token management for the mobile client (M0.10).
 
   * GET    /api/auth/tokens              - list paired devices (no secrets)

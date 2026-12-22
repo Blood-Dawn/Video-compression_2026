@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/queries_bp.py
-
 Archive queries: structured segment search, natural-language search,
 daily summary and busiest hours.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).

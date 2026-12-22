@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/library_labels.py
-
 What was detected in each compressed clip, for the Library grid.
 
 The pipeline records every segment it writes in a metadata.db next to the

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/gui_state_persist.py
-
 Tiny on-disk persistence of the dashboard's last-known output roots,
 extracted from surveillance/server/app.py (TASK 1.2).
 

@@ -7,7 +7,9 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 
 import os
 import time
+import unicodedata
 import uuid
+from urllib.parse import quote
 from pathlib import Path
 from flask import Blueprint, jsonify, request, Response
 
@@ -364,12 +366,25 @@ def _decrypted_response(enc_path, out):
         mimetype="video/mp4",
         headers={"Content-Length": str(size)},
     )
-    # set() with filename= emits the RFC 5987 form, so a CJK or quoted name
-    # does not crash the response.
-    resp.headers.set("Content-Disposition", "attachment", filename=enc_path.stem)
+    resp.headers.set("Content-Disposition", "attachment", **_attachment_names(enc_path.stem))
     if data is None:
         resp.call_on_close(lambda: _discard_decrypted(out))
     return resp
+
+
+def _attachment_names(name: str) -> dict:
+    """Content-Disposition parameters for ``name``.
+
+    A name outside latin-1 (CJK, Cyrillic, emoji) cannot go in a plain
+    ``filename=``: the server would drop the connection after a full decrypt.
+    Such a name gets an ASCII fallback plus the RFC 5987 ``filename*`` form.
+    """
+    try:
+        name.encode("ascii")
+        return {"filename": name}
+    except UnicodeEncodeError:
+        simple = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+        return {"filename": simple or "decrypted", "filename*": f"UTF-8''{quote(name)}"}
 
 
 @encryption_bp.route("/api/decrypt", methods=["POST"])

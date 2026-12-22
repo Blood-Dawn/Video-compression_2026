@@ -823,6 +823,14 @@ def _log_mode2_guards(clean_seconds, clean_frames, post_warmup_frames,
              lag_seconds, lag_frames)
 
 
+def _quietly(what: str, fn) -> None:
+    """Run one cleanup step; log and swallow a failure so the next step still runs."""
+    try:
+        fn()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Cleanup step failed (%s): %s", what, exc)
+
+
 class _PipelineRun:
     """One pipeline run: setup, the frame loop, segment handling and teardown.
 
@@ -837,12 +845,23 @@ class _PipelineRun:
         self.input_source = o.input_source
         self.output_dir = o.output_dir
         self.stop_event = o.stop_event
-        self._open_source()
-        self._setup_events()
-        self.subtractor = BackgroundSubtractor(method=o.bg_method)
-        self._build_encoder()
-        self._setup_enhancement()
-        self._init_state()
+        try:
+            self._open_source()
+            self._setup_events()
+            self.subtractor = BackgroundSubtractor(method=o.bg_method)
+            self._build_encoder()
+            self._setup_enhancement()
+            self._init_state()
+        except BaseException:
+            # run() never starts, so its teardown would never release these.
+            self._abandon_setup()
+            raise
+
+    def _abandon_setup(self) -> None:
+        for name, close in (("src", "release"), ("enh", "shutdown"), ("demo_writer", "close")):
+            res = getattr(self, name, None)
+            if res is not None:
+                _quietly(f"close {name}", getattr(res, close))
 
     # -- setup ---------------------------------------------------------------
 
@@ -1157,7 +1176,10 @@ class _PipelineRun:
             while self._next_frame():
                 pass
         except KeyboardInterrupt:
+            # Re-raised after teardown so a caller (watchfolder) cannot mistake
+            # a half-encoded file for a finished one.
             log.info("Interrupted by user.")
+            raise
         finally:
             self._teardown()
 
@@ -1369,6 +1391,12 @@ class _PipelineRun:
     # -- teardown ------------------------------------------------------------
 
     def _teardown(self) -> None:
+        try:
+            self._close_final_segment()
+        finally:
+            self._release_resources()
+
+    def _close_final_segment(self) -> None:
         stopping = _stop_requested(self.stop_event)
         # Close any open pipe for the final partial segment
         if self.segment_open and self.frames_in_segment > 0:
@@ -1387,20 +1415,20 @@ class _PipelineRun:
             # Pipe open but no frames written. Discard cleanly.
             self.encoder.abort_segment()
 
-        self.src.release()
+    def _release_resources(self) -> None:
+        """Every step runs even if an earlier one fails, so nothing leaks."""
+        _quietly("release the source", self.src.release)
         if self.obj_filter is not None:
-            self.obj_filter.reset_suppression()
+            _quietly("reset suppression", self.obj_filter.reset_suppression)
         if self.o.show_preview:
-            cv2.destroyAllWindows()
-
+            _quietly("close preview windows", cv2.destroyAllWindows)
         # Shut down the enhancement thread pool. Cancel any pending work.
         if self.enh is not None:
-            self.enh.shutdown()
-
-        log.info("Storage report: " + str(self.encoder.get_storage_report()))
-
+            _quietly("stop the enhancer", self.enh.shutdown)
         if self.demo_writer is not None:
-            self.demo_writer.close()
+            _quietly("close the demo writer", self.demo_writer.close)
+        _quietly("storage report",
+                 lambda: log.info("Storage report: %s", self.encoder.get_storage_report()))
 
 
 def run_pipeline(
@@ -1531,7 +1559,7 @@ if __name__ == "__main__":
     parser.add_argument("--camera-id", default="cam_00")
     parser.add_argument("--output", default="outputs/")
     parser.add_argument("--segment", type=int, default=60, help="Segment duration in seconds")
-    parser.add_argument("--method", default="MOG2", choices=["MOG2", "KNN"])
+    parser.add_argument("--method", default="MOG2", choices=["MOG2", "KNN", "GMG"])
     parser.add_argument(
         "--mode",
         default="mode0",
@@ -1560,7 +1588,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--enhance-model",
         default="bicubic",
-        help="Enhancement backend label. The current Enhancer auto-selects available backend.",
+        help="Enhancement model: bicubic, realesrgan, realesrgan_onnx or a dnn_superres name; falls back to bicubic when its weights are missing.",
     )
     parser.add_argument(
         "--enhance-scale",
@@ -1577,7 +1605,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--mode2-clean-seconds",
         type=float,
-        default=2.0,
+        default=1.0,
         help="Consecutive detection-free seconds before mode2 refreshes the clean background.",
     )
     parser.add_argument("--password", default=None, help="Passphrase for AES-256-GCM encryption (PBKDF2).")
@@ -1588,7 +1616,7 @@ if __name__ == "__main__":
                              "h264_nvenc/hevc_nvenc/av1_nvenc (GPU). Unknown/missing -> libx264.")
     parser.add_argument("--crf", type=int, default=None, help="Foreground CRF override (mode default if unset).")
     parser.add_argument("--max-bitrate-kbps", type=int, default=0,
-                        help="Storage cap in kbps (capped CRF). 0 = uncapped.")
+                        help="Storage cap in kbps (capped CRF). 0 = cap at the source file's own bitrate.")
     parser.add_argument("--gop-seconds", type=int, default=20,
                         help="Keyframe interval in seconds (long GOP for static cameras). 0 = ffmpeg default.")
     parser.add_argument("--denoise", default="auto", choices=["", "auto", "hqdn3d", "atadenoise"],
@@ -1608,29 +1636,32 @@ if __name__ == "__main__":
     if input_src != 0:
         input_src = int(input_src) if str(input_src).isdigit() else input_src
 
-    run_pipeline(
-        input_source=input_src,
-        camera_id=args.camera_id,
-        output_dir=args.output,
-        segment_seconds=args.segment,
-        bg_method=args.method,
-        show_preview=args.preview,
-        warmup_frames=args.warmup,
-        enhance=args.enhance,
-        enhance_scale=args.enhance_scale,
-        mode=args.mode,
-        demo=args.demo,
-        enhance_model=args.enhance_model,
-        encrypt=args.encrypt,
-        encrypt_password=args.password,
-        encrypt_key_file=args.key_file,
-        mode2_clean_seconds=args.mode2_clean_seconds,
-        mode2_background_lag_seconds=args.mode2_background_lag_seconds,
-        codec=args.codec,
-        crf=args.crf,
-        max_bitrate_kbps=args.max_bitrate_kbps,
-        gop_seconds=args.gop_seconds,
-        denoise=args.denoise,
-        roi_qp=args.roi_qp,
-        target_vmaf=args.target_vmaf,
-    )
+    try:
+        run_pipeline(
+            input_source=input_src,
+            camera_id=args.camera_id,
+            output_dir=args.output,
+            segment_seconds=args.segment,
+            bg_method=args.method,
+            show_preview=args.preview,
+            warmup_frames=args.warmup,
+            enhance=args.enhance,
+            enhance_scale=args.enhance_scale,
+            mode=args.mode,
+            demo=args.demo,
+            enhance_model=args.enhance_model,
+            encrypt=args.encrypt,
+            encrypt_password=args.password,
+            encrypt_key_file=args.key_file,
+            mode2_clean_seconds=args.mode2_clean_seconds,
+            mode2_background_lag_seconds=args.mode2_background_lag_seconds,
+            codec=args.codec,
+            crf=args.crf,
+            max_bitrate_kbps=args.max_bitrate_kbps,
+            gop_seconds=args.gop_seconds,
+            denoise=args.denoise,
+            roi_qp=args.roi_qp,
+            target_vmaf=args.target_vmaf,
+        )
+    except KeyboardInterrupt:
+        raise SystemExit(130)

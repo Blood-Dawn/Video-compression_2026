@@ -128,8 +128,6 @@ _PLATE_RE = re.compile(r"[A-Z0-9]+")
 
 # Characters PaddleOCR routinely confuses - useful to remember when the
 # operator is reading the surfaced result and choosing whether to trust it.
-_AMBIGUOUS_PAIRS = {("0", "O"), ("1", "I"), ("1", "L"), ("5", "S"),
-                    ("8", "B"), ("2", "Z"), ("6", "G"), ("Q", "0")}
 
 
 def _normalise_plate_text(raw: str) -> str | None:

@@ -167,7 +167,7 @@ def detect_dominant_color(frame: np.ndarray, x: int, y: int, w: int, h: int) -> 
 
 
 def _direction_sectors(motion_vectors) -> tuple[list[int], int]:
-    """Bin movement directions into 8 sectors (N, NE, E, SE, S, SW, W, NW).
+    """Bin movement directions into 8 sectors (E, SE, S, SW, W, NW, N, NE).
 
     Returns (counts per sector, number of moving vectors). Near-stationary
     blobs (magnitude 1 px or less) are ignored.

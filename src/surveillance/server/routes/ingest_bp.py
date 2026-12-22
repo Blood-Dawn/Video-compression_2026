@@ -217,10 +217,8 @@ def api_upload_limit():
     if request.method == "GET":
         return jsonify({"config": _limits.public_config()})
     if current_auth_scheme() == SCHEME_BEARER:
-        return Response(
-            '{"error": "Changing the upload limit requires the dashboard '
-            'password, not a device token."}',
-            403, {"Content-Type": "application/json"})
+        return jsonify({"error": "Changing the upload limit requires the dashboard "
+                                 "password, not a device token."}), 403
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or "max_upload_gb" not in data:
         return jsonify({"error": "Request body must be a JSON object with max_upload_gb"}), 400

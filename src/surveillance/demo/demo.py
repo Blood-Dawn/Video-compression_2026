@@ -252,23 +252,6 @@ def build_roi_focus_frame(
     return out
 
 
-def draw_regions(frame: np.ndarray, regions: list[list[int]]) -> np.ndarray:
-    """
-    Draw ROI boxes from JSONL metadata, with a light green tint inside each.
-    Each region is [x, y, w, h].
-    """
-    out = frame.copy()
-    h, w = out.shape[:2]
-
-    for x1, y1, x2, y2 in _clipped_regions(regions, w, h):
-        cv2.rectangle(out, (x1, y1), (x2, y2), _BOX_COLOR, 2)
-        roi = out[y1:y2, x1:x2]
-        tint = np.full_like(roi, (0, 60, 0))
-        out[y1:y2, x1:x2] = cv2.addWeighted(roi, 0.8, tint, 0.2, 0)
-
-    return out
-
-
 def draw_region_boxes(frame: np.ndarray, regions: list[list[int]]) -> np.ndarray:
     """
     Draw ROI boxes from JSONL metadata without applying any tint.

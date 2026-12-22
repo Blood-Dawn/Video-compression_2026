@@ -6,7 +6,8 @@ Operators shouldn't have to reason about "Mode 0-3" - they think in terms of
 encode config tuple (mode, foreground-CRF, background-CRF, codec, ...) built on
 the settled decisions:
 
-  * progressive foreground CRF: mode0=18, mode1=18, mode2=23, mode3=38;
+  * progressive foreground CRF: mode0=26, mode1=18, mode2=23, mode3=38;
+    presets always pass their CRF, so the pipeline default only covers raw mode runs;
   * per-mode default codec ("auto" -> H.264 for mode0/1, AV1 for mode2/3);
   * object detection (ONNX) gates the foreground so leaves/shadows aren't kept.
 

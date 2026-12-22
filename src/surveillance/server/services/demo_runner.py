@@ -3,8 +3,8 @@ Split-screen / multi-mode demo worker, extracted from surveillance/server/app.py
 
 `_run_demo_thread` runs run_all_demos() in a background thread, pushes progress
 into surveillance.server.state._demo_state, and drives the per-mode CPU sampler so the metrics
-tab's "CPU Usage by Mode" card populates from demo runs. The /api/demo* routes
-(still in app.py until TASK 1.3) spawn and read this.
+tab's "CPU Usage by Mode" card populates from demo runs. The /api/demo* routes in
+routes/demo_bp.py spawn and read this.
 
 Imports surveillance.server.state (the shared demo dict + lock), surveillance.server.services.cpu_sampler (the
 per-mode sampler hooks - an acyclic service->service dependency), and

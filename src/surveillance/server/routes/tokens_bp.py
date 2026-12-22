@@ -20,7 +20,7 @@ Author: Bloodawn (KheivenD), 2026-07-18 (M0.10 - device tokens).
 from flask import Blueprint, Response, jsonify, request
 
 from surveillance.server.security import device_tokens
-from surveillance.server.security.auth import SCHEME_BEARER, current_auth_scheme
+from surveillance.server.security.auth import current_auth_scheme, refuse_device_token
 from surveillance.server.logging_setup import log
 
 tokens_bp = Blueprint("tokens", __name__)
@@ -62,12 +62,8 @@ def _require_password_auth():
 
     None means the caller is allowed to proceed.
     """
-    if current_auth_scheme() == SCHEME_BEARER:
-        return Response(
-            '{"error": "Token management requires the dashboard password, '
-            'not a device token."}',
-            403, {"Content-Type": "application/json"})
-    return None
+    return refuse_device_token(
+        "Token management requires the dashboard password, not a device token.")
 
 
 _MAX_TTL_DAYS = 3650

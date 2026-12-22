@@ -32,11 +32,11 @@ import time
 import uuid
 from pathlib import Path
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from surveillance.server.security import device_tokens as _device_tokens
-from surveillance.server.security.auth import SCHEME_BEARER, current_auth_scheme, current_device_id
+from surveillance.server.security.auth import current_device_id, refuse_device_token
 from surveillance.server.logging_setup import log
 from surveillance.server.security import path_safety as _ps
 from surveillance.server.services import upload_sources as _upload_sources
@@ -216,9 +216,10 @@ def api_upload_limit():
     """
     if request.method == "GET":
         return jsonify({"config": _limits.public_config()})
-    if current_auth_scheme() == SCHEME_BEARER:
-        return jsonify({"error": "Changing the upload limit requires the dashboard "
-                                 "password, not a device token."}), 403
+    refusal = refuse_device_token(
+        "Changing the upload limit requires the dashboard password, not a device token.")
+    if refusal is not None:
+        return refusal
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or "max_upload_gb" not in data:
         return jsonify({"error": "Request body must be a JSON object with max_upload_gb"}), 400

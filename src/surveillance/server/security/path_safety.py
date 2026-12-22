@@ -1,5 +1,5 @@
 """
-Path-traversal guards for the dashboard, extracted from surveillance/server/app.py (TASK 1.2).
+Path-traversal guards for the dashboard, extracted from surveillance/server/app.py.
 
 These are pure functions - no shared state, no threads, no I/O beyond
 ``Path.resolve()``. They gate every route that turns a user-supplied path or
@@ -36,13 +36,8 @@ def windows_tool(name: str) -> str:
 
 
 def _safe_output_dir(raw: str) -> Path:
-    """Resolve output_dir and verify it stays within the project root or is absolute
-    and already trusted (e.g. a cloud sync folder outside the repo).
-
-    We don't restrict to project root because legitimate use cases include pointing
-    at OneDrive/Google Drive mounts. Instead we block path traversal tricks and
-    require the directory to be absolute or resolvable.
-    """
+    """Resolve output_dir. It is not confined to the project root, because
+    pointing at a OneDrive or Google Drive folder is a normal setup."""
     return Path(raw).resolve()
 
 
@@ -75,7 +70,7 @@ def _safe_filename(name: str) -> str:
 # This replaces the ad-hoc, inconsistent per-route checks (some of which were
 # dead `'..' in p.parts` tests that resolve() had already collapsed).
 
-def is_within(path, root) -> bool:
+def is_within(path: str | Path, root: str | Path) -> bool:
     """True if ``path`` (resolved) equals or is nested under ``root`` (resolved)."""
     try:
         p = Path(path).resolve()
@@ -157,7 +152,6 @@ def claim_unique_path(folder: Path, stem: str, suffix: str) -> Path:
     The name is claimed with O_EXCL, so two uploads with the same name can
     never pick the same destination and overwrite each other.
     """
-    import os
     counter = 0
     while True:
         name = f"{stem}{suffix}" if counter == 0 else f"{stem}_{counter}{suffix}"

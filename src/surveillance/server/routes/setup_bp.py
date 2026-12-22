@@ -15,9 +15,6 @@ Author: Bloodawn (KheivenD), 2026-06-03 (FIX 1 - setup + destinations).
 """
 
 import shutil
-# Tests patch setup_bp.urllib.request.urlopen, the same module object
-# update_manager calls.
-import urllib.request  # noqa: F401
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request

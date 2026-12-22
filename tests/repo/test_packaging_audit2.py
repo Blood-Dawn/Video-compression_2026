@@ -116,7 +116,10 @@ def test_doc_paths_named_in_scripts_exist():
 
 # A14-013 --------------------------------------------------------------------
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
+@pytest.mark.skipif(
+    sys.platform == "win32" or shutil.which("bash") is None,
+    reason="run_tests.sh is a POSIX script; on Windows bash is the WSL launcher",
+)
 def test_run_tests_sh_prints_summary_and_keeps_the_failure_code(tmp_path):
     dest = tmp_path / "scripts" / "dev"
     dest.mkdir(parents=True)

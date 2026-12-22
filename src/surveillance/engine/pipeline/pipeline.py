@@ -1211,25 +1211,30 @@ class _PipelineRun:
             self.plate.learn(frame, mask)
         raw_regions = self.subtractor.get_foreground_regions(mask)
 
+        # R5 TASK 5.6: exclude-zone mask. A region dropped here never
+        # becomes foreground at all - no event, no ROI bits - which is
+        # the double win the spec names (fewer false alerts AND smaller
+        # files, e.g. mask the road and the tree line, watch the door).
+        # It runs before classification so a masked car never reaches the
+        # segment's class metadata either.
+        if self._zone_cfg and self._zone_cfg["exclude"]:
+            raw_regions = self._zone_filter(raw_regions, self._zone_cfg["exclude"],
+                                            self.frame_w, self.frame_h)
+
         regions, region_labels = _classify_regions(
             self.obj_filter, frame, raw_regions,
             self.stats if self.segment_open else None,
             self.frames_in_segment / max(self.fps, 1.0))
 
-        # R5 TASK 5.6: exclude-zone mask. A region dropped here never
-        # becomes foreground at all - no event, no ROI bits - which is
-        # the double win the spec names (fewer false alerts AND smaller
-        # files, e.g. mask the road and the tree line, watch the door).
-        if self._zone_cfg and self._zone_cfg["exclude"]:
-            regions = self._zone_filter(regions, self._zone_cfg["exclude"],
-                                        self.frame_w, self.frame_h)
-
         # R5 TASK 5.7: behavior events on tracked objects (line-crossing,
-        # loitering, direction), recorded to <output_dir>/events.jsonl.
-        if self._event_engine is not None and not _step_events(
-                self._event_engine, self._append_events, regions, self.frame_w,
-                self.frame_h, self.source_frame_index / max(self.fps, 1.0),
-                self.output_dir, self.camera_id, region_labels):
+        # loitering, direction), recorded to <output_dir>/events.jsonl. Not during
+        # warmup: the subtractor is still adapting and its blobs are noise.
+        if (self._event_engine is not None
+                and self.source_frame_index >= self.effective_warmup
+                and not _step_events(
+                    self._event_engine, self._append_events, regions, self.frame_w,
+                    self.frame_h, self.source_frame_index / max(self.fps, 1.0),
+                    self.output_dir, self.camera_id, region_labels)):
             self._event_engine = None
         return regions, region_labels
 
@@ -1251,14 +1256,14 @@ class _PipelineRun:
         mode = self.mode
         regions, region_labels = self._detect(frame)
 
-        # Per-frame metadata accumulation
-        if self.segment_open:
-            self.stats.observe_frame(frame, regions)
-
         if self._in_warmup():
             return True
         if self.source_frame_index < self.effective_warmup:
             regions = []
+
+        # Per-frame metadata accumulation
+        if self.segment_open:
+            self.stats.observe_frame(frame, regions)
 
         self.post_warmup_frame_count += 1
 

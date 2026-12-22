@@ -1320,6 +1320,9 @@ class _PipelineRun:
         if not mode_decision.buffer_frame:
             # Modes 1 and 3: a frame with no activity is not part of any segment
             return True
+        return self._write_and_count_opening(frame, regions, region_labels)
+
+    def _write_and_count_opening(self, frame, regions, region_labels) -> bool:
         was_open = self.segment_open
         keep_going = self._write_frame(frame, regions, region_labels)
         if self.segment_open and not was_open:

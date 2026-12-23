@@ -6,7 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +54,7 @@ internal fun KindChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClipTile(
     item: LibraryItem,
@@ -118,7 +120,9 @@ internal fun ClipTile(
                 Text(it, style = MaterialTheme.typography.labelSmall,
                     color = SvcsTextDim, maxLines = 1)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Wraps a whole action to the next line on narrow tiles instead of
+            // breaking its label apart.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (playable) {
                     Text("PLAY", style = MaterialTheme.typography.labelSmall,
                         color = SvcsAmber,

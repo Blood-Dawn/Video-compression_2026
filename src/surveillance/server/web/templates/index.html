@@ -4253,6 +4253,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <input id="nl-search-q" type="text" class="x-grow" placeholder="red car after 9pm on cam2"
                    data-on-keydown="@enter" data-args-keydown='["runNlSearch"]' aria-label="Describe what you are looking for, in plain English"/>
             <button class="btn btn-primary" data-on-click="runNlSearch">Search</button>
+            <button class="btn btn-ghost" data-on-click="runVisualSearch" title="Ranks clips by what their pictures look like, using a model that runs on this computer">Search by picture</button>
           </div>
           <div class="x-chips" aria-label="Examples">
             <span class="x-chips-lbl">Try</span>
@@ -4261,6 +4262,15 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <button type="button" class="x-chip" data-on-click="xSearchExample" data-args-click='["$this"]'>truck yesterday morning</button>
           </div>
           <div id="nl-search-explain" class="x-hint x-mono" role="status"></div>
+        </div>
+
+        <div class="x-card" id="vs-card" hidden>
+          <div class="x-row x-between">
+            <p class="x-hint" id="vs-status" role="status"></p>
+            <button type="button" class="btn btn-primary" id="vs-setup" data-on-click="vsSetup" hidden>Download the model</button>
+          </div>
+          <p class="x-hint">Describing the whole thing works better than one word: "white pickup truck with a ladder rack".</p>
+          <div id="vs-results" class="x-shots"></div>
         </div>
 
         <details class="x-card source-advanced" id="arc-filters-panel">
@@ -4934,6 +4944,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/files.js') }}"></script>
   <script src="{{ url_for('static', filename='js/demo.js') }}"></script>
   <script src="{{ url_for('static', filename='js/encryption.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/visual_search.js') }}"></script>
   <script src="{{ url_for('static', filename='js/job_filters.js') }}"></script>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
   <script src="{{ url_for('static', filename='js/jobs_panel.js') }}"></script>

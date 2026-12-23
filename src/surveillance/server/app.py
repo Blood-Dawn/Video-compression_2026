@@ -137,11 +137,13 @@ def register_blueprints(flask_app: Flask, edition: str | None = None) -> None:
     from surveillance.server.routes.update_bp import update_bp
     from surveillance.server.routes.timelapse_bp import timelapse_bp
     from surveillance.server.routes.security_cam_bp import security_cam_bp
+    from surveillance.server.routes.visual_search_bp import visual_search_bp
     all_bps = [ui_bp, sse_bp, metrics_bp, presets_bp, encryption_bp, plates_bp,
                queries_bp, rtsp_bp, demo_bp, hls_bp, files_bp, pipeline_bp,
                cameras_bp, usage_bp, setup_bp, library_bp, autocompress_bp,
                tokens_bp, capabilities_bp, savings_bp, events_bp, ingest_bp,
-               push_bp, webhook_bp, update_bp, timelapse_bp, security_cam_bp]
+               push_bp, webhook_bp, update_bp, timelapse_bp, security_cam_bp,
+               visual_search_bp]
     if field:
         server_only = {rtsp_bp, hls_bp}
         all_bps = [bp for bp in all_bps if bp not in server_only]

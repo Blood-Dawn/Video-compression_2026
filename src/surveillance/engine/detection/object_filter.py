@@ -653,6 +653,9 @@ class ObjectFilter:
         crop = frame[top:top + side, left:left + side]
         if self._backend == "onnx":
             seen = [(d.class_name, d.xyxy) for d in self._onnx.infer(crop)]
+            # infer() reports a failed run with an empty list and this flag.
+            if getattr(self._onnx, "last_infer_failed", False):
+                raise RuntimeError("ONNX inference failed")
         else:
             seen = [(r.names.get(int(b.cls[0]), ""), [float(v) for v in b.xyxy[0]])
                     for r in self._model(crop, verbose=False, conf=self.confidence,

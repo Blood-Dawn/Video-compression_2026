@@ -62,3 +62,19 @@ def test_a_small_box_is_judged_with_its_surroundings():
 def test_a_neighbour_in_the_surroundings_does_not_count():
     detector = _Detector((150, 150, 170, 170))          # inside the crop, outside the box
     assert _filter(detector).filter(_positions(), [R(x=100, y=100, w=24, h=20)]) == []
+
+
+class _BrokenDetector:
+    """ONNX backend whose inference fails: infer() returns [] and sets the flag."""
+
+    last_infer_failed = False
+
+    def infer(self, crop):
+        self.last_infer_failed = True
+        return []
+
+
+def test_a_failing_detector_keeps_the_box_when_looking_around_it():
+    f = _filter(_BrokenDetector())
+    kept = f.filter(_positions(), [R(x=100, y=100, w=24, h=20)])
+    assert len(kept) == 1 and f.detector_failing

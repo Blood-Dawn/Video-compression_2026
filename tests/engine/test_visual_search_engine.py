@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from surveillance.engine.search import model_files
-from surveillance.engine.search.clip_model import preprocess
-from surveillance.engine.search.clip_tokenizer import ClipTokenizer
+from surveillance.engine.search.embed_model import preprocess
+from surveillance.engine.search.tokenizer import MAX_TOKENS, Tokenizer
 from surveillance.engine.search.frames import crops_for
 
 
@@ -54,16 +54,29 @@ def test_preprocess_keeps_the_edges_of_a_wide_frame():
     frame[:, :20] = 255
     out = preprocess(frame)
     assert out.shape == (3, 224, 224)
-    assert out[0, 112, 3] > 1.0   # the bright left edge survived the resize
+    assert out[0, 112, 3] > 0.9   # the bright left edge survived the resize
 
 
-def test_tokenizer_applies_merges_in_rank_order(tmp_path):
-    words = ["<|startoftext|>", "<|endoftext|>", "c", "a", "r</w>", "ca", "car</w>", "9</w>"]
-    (tmp_path / "vocab.json").write_text(json.dumps({w: i for i, w in enumerate(words)}))
-    (tmp_path / "merges.txt").write_text("#version: 0.2\nc a\nca r</w>\n")
-    tokenizer = ClipTokenizer(tmp_path / "vocab.json", tmp_path / "merges.txt")
-    assert tokenizer.encode("  CAR 9 ") == [0, 6, 7, 1]
-    assert len(tokenizer.encode("car " * 200)) == 77
+def _tokenizer(tmp_path):
+    words = ["<pad>", "c", "a", "r", "9", "\u2581", "ca", "car", "\u25819", "<0xC3>", "<0xA9>"]
+    data = {"added_tokens": [{"id": 11, "content": "<eos>"}],
+            "model": {"vocab": {w: i for i, w in enumerate(words)},
+                      "merges": [["c", "a"], ["ca", "r"], "\u2581 9"]}}
+    (tmp_path / "tokenizer.json").write_text(json.dumps(data), encoding="utf-8")
+    return Tokenizer(tmp_path / "tokenizer.json")
+
+
+def test_tokenizer_applies_merges_in_rank_order_then_ends_and_pads(tmp_path):
+    ids = _tokenizer(tmp_path).encode("  CAR   9 ")
+    assert ids[:4] == [7, 8, 11, 0]
+    assert len(ids) == MAX_TOKENS
+
+
+def test_tokenizer_spells_unknown_characters_as_bytes_and_cuts_long_text(tmp_path):
+    tokenizer = _tokenizer(tmp_path)
+    assert tokenizer.encode("\u00e9")[:3] == [9, 10, 11]
+    long = tokenizer.encode("car " * 200)
+    assert len(long) == MAX_TOKENS and long[-1] == 11
 
 
 def _serve(monkeypatch, tmp_path, content: bytes, expected: bytes):

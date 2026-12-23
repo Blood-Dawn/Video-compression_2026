@@ -260,7 +260,7 @@ def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: 
         "enhance": bool(data.get("enhance", False)),
         "enhance_model": data.get("enhance_model", "bicubic"),
         "enhance_scale": data.get("enhance_scale", 4),
-        "enhance_every_n": _number_at_least(data, "enhance_every_n", int, 5, 1),
+        "enhance_every_n": _number_at_least(data, "enhance_every_n", int, 1, 1),
         "enhance_max_roi_px": _number(data, "enhance_max_roi_px", int, 200),
         "enhance_device": data.get("enhance_device", "auto"),
         "upscale_output": bool(data.get("upscale_output", False)),

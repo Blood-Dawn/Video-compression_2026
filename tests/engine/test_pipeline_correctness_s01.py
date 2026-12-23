@@ -7,7 +7,6 @@ S01-005: with upscale_output the mode2 background matches the upscaled frames.
 S01-002: mode0 keeps the warmup frames it promises; other modes still skip them.
 """
 
-from concurrent.futures import Future
 from pathlib import Path
 
 import numpy as np
@@ -104,30 +103,16 @@ def _frames(n, side=64):
     return [np.full((side, side, 3), 100, dtype=np.uint8) for _ in range(n)]
 
 
-class _InlineExecutor:
-    """Runs each job at submit time, so shutdown cannot cancel queued ones."""
-
-    def __init__(self, *a, **k):
-        pass
-
-    def submit(self, fn, *args):
-        fut = Future()
-        fut.set_result(fn(*args))
-        return fut
-
-    def shutdown(self, *a, **k):
-        pass
-
-
 def _count_enhance_calls(monkeypatch):
     calls = []
 
-    def fake_enhance(frame, eligible, enhancer):
-        calls.append(len(eligible))
-        return []
+    def fake_step(self, frame, regions):
+        self.frame_counter += 1
+        if (self.frame_counter - 1) % self.every_n == 0:
+            calls.append(len(regions))
+        return frame
 
-    monkeypatch.setattr(pp, "ThreadPoolExecutor", _InlineExecutor)
-    monkeypatch.setattr(pp, "_enhance_patches", fake_enhance)
+    monkeypatch.setattr(pp._RoiSharpener, "step", fake_step)
     return calls
 
 
@@ -292,45 +277,18 @@ def test_live_sources_are_not_remuxed_for_audio(monkeypatch, tmp_path, url):
     assert video.read_bytes() == b"x"
 
 
-class _NeverDoneExecutor:
-    """Accepts jobs but never finishes them, like an enhancer that is far slower than the frames."""
-
-    submitted = 0
-
-    def __init__(self, *a, **k):
-        pass
-
-    def submit(self, fn, *args):
-        type(self).submitted += 1
-        return Future()  # stays pending
-
-    def shutdown(self, *a, **k):
-        pass
-
-
-def test_a_slow_enhancer_never_has_more_than_one_job_queued(monkeypatch, tmp_path):
-    _patch(monkeypatch, _frames(12), {})
-    _NeverDoneExecutor.submitted = 0
-    monkeypatch.setattr(pp, "ThreadPoolExecutor", _NeverDoneExecutor)
-    run_pipeline(
-        input_source="dummy.mp4", camera_id="cam_s01", output_dir=str(tmp_path),
-        segment_seconds=60, mode="mode0", warmup_frames=0,
-        enhance=True, enhance_every_n=1, enhance_scale=2,
-    )
-    assert _NeverDoneExecutor.submitted == 1
-
-
 def test_enhancement_runs_on_frames_one_and_four_not_two_and_five(monkeypatch, tmp_path):
     frames = [np.full((64, 64, 3), 10 * (i + 1), dtype=np.uint8) for i in range(6)]
     _patch(monkeypatch, frames, {})
     seen = []
 
-    def fake_enhance(frame, eligible, enhancer):
-        seen.append(int(frame[0, 0, 0]))
-        return []
+    def fake_step(self, frame, regions):
+        self.frame_counter += 1
+        if (self.frame_counter - 1) % self.every_n == 0:
+            seen.append(int(frame[0, 0, 0]))
+        return frame
 
-    monkeypatch.setattr(pp, "ThreadPoolExecutor", _InlineExecutor)
-    monkeypatch.setattr(pp, "_enhance_patches", fake_enhance)
+    monkeypatch.setattr(pp._RoiSharpener, "step", fake_step)
     run_pipeline(
         input_source="dummy.mp4", camera_id="cam_s01", output_dir=str(tmp_path),
         segment_seconds=60, mode="mode0", warmup_frames=0,

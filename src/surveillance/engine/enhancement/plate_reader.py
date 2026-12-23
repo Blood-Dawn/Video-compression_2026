@@ -53,6 +53,8 @@ from typing import Any, Sequence
 import cv2
 import numpy as np
 
+from surveillance.media.frame_source import FrameSource
+
 log = logging.getLogger(__name__)
 
 
@@ -699,7 +701,7 @@ class PlateReader:
             warnings=[warning],
         )
 
-    def _sample_video(self, cap, stride: int, cap_max: int, roi_boxes):
+    def _sample_video(self, source, stride: int, cap_max: int, roi_boxes):
         """OCR every stride-th frame. Returns the per-text frames, confidences,
         first bbox and the number of frames examined."""
         per_text_frames: dict[str, list[int]] = defaultdict(list)
@@ -708,16 +710,12 @@ class PlateReader:
         frame_idx = 0
         examined = 0
         while examined < cap_max:
-            if frame_idx % stride != 0:
-                # grab() advances without decoding into a BGR array; only the
-                # sampled frames pay for read().
-                if not cap.grab():
-                    break
-                frame_idx += 1
-                continue
-            ok, frame = cap.read()
+            ok, frame = source.read()
             if not ok or frame is None:
                 break
+            if frame_idx % stride != 0:
+                frame_idx += 1
+                continue
 
             for crop in self._crops_for_frame(frame, roi_boxes):
                 upscaled = self._upscale(crop)
@@ -785,11 +783,14 @@ class PlateReader:
         if not path.exists():
             return self._empty_result(path, f"Video file not found: {path}")
 
-        cap = cv2.VideoCapture(str(path))
-        if not cap.isOpened():
-            return self._empty_result(path, f"OpenCV could not open: {path}")
+        # FrameSource falls back to FFmpeg when OpenCV cannot decode the file,
+        # which is the usual case for the AV1 clips of modes 2 and 3.
+        try:
+            source = FrameSource(path)
+        except RuntimeError as exc:
+            return self._empty_result(path, str(exc))
 
-        frames_total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        frames_total = int(source.total_frames or 0)
         if not self._ocr.available:
             warnings.append(
                 "No OCR backend installed. Install the ONNX plate reader with "
@@ -804,16 +805,16 @@ class PlateReader:
             if self._enhancer is None and self._enhancer_lazy:
                 self._enhancer = self._make_enhancer()
         except BaseException:
-            cap.release()
+            source.release()
             raise
 
         self._sr_attempts = 0
         self._sr_fallbacks = 0
         try:
             per_text_frames, per_text_confs, per_text_bboxes, examined = self._sample_video(
-                cap, max(1, int(sample_every_n_frames)), max(1, int(max_frames)), roi_boxes)
+                source, max(1, int(sample_every_n_frames)), max(1, int(max_frames)), roi_boxes)
         finally:
-            cap.release()
+            source.release()
 
         candidates = _rank_candidates(per_text_frames, per_text_confs, per_text_bboxes,
                                       min_consensus_votes, examined)
@@ -843,8 +844,15 @@ class PlateReader:
 
     def _make_enhancer(self):
         # Imported here so a status check never pulls in the SR stack.
-        from surveillance.engine.enhancement.enhancer import build_default_enhancer
-        return build_default_enhancer(self._sr_scale, self._device)
+        from surveillance.engine.enhancement.enhancer import Enhancer
+        # Small, fast models only. On a plate test (21 sizes and JPEG levels of
+        # one plate) FSRCNN read 7, plain bicubic 6, Real-ESRGAN 4, and
+        # Real-ESRGAN took 11 to 40 times longer on whole frames.
+        for model in ("fsrcnn", "espcn"):
+            enhancer = Enhancer(scale=self._sr_scale, device=self._device, model=model)
+            if enhancer.backend != "bicubic":
+                return enhancer
+        return Enhancer(scale=self._sr_scale, device=self._device, use_nn=False, model="bicubic")
 
     def _crops_for_frame(
         self,

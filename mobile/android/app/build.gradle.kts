@@ -60,8 +60,10 @@ android {
         //      the file instead of shrinking it (reported: a 3.5 MB clip
         //      came back over 30 MB). Compression is now capped at the
         //      source's own bitrate whenever no explicit limit is set.
-        versionCode = 20
-        versionName = "3.4.0"
+        // 21 = 4.0.0: Android 14 compression crash fix, safer in-app update,
+        //      pairing and share-in hardening, server tab fixes.
+        versionCode = 21
+        versionName = "4.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

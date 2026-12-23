@@ -23,6 +23,12 @@ Contents: [What's new](#whats-new-december-2026) |
 The capstone course ended with the final showcase on 2026-12-09. Development
 continues after it on the same repo.
 
+- **v4.0.0** (Dec 23): Deep search, search by picture, known vehicles, the
+  plate reader in the Windows build, a security and correctness pass and the
+  move to one `surveillance` package. Release assets are
+  `SVCS-Setup-4.0.0.exe`, `svcs-mobile-v4.0.0.apk` (and `-universal`),
+  `SVCS-4.0.0-macOS-arm64.zip` and `SHA256SUMS.txt`. See
+  `docs/releases/release-notes-v4.0.0.md`.
 - **v3.4.0 released** (Dec 9, tag `v3.4.0`): the desktop and Android apps now
   share one version number. Release assets are `SVCS-Setup-3.4.0.exe`
   (unsigned), `svcs-mobile-v3.4.0-showcase.apk` (package

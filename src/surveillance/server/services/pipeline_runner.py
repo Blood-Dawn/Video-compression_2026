@@ -233,7 +233,7 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
             enhance=config.get("enhance", False),
             enhance_model=config.get("enhance_model", "bicubic"),
             enhance_scale=int(config.get("enhance_scale", 4)),
-            enhance_every_n=int(config.get("enhance_every_n", 5)),
+            enhance_every_n=int(config.get("enhance_every_n", 1)),
             enhance_max_roi_px=int(config.get("enhance_max_roi_px", 200)),
             enhance_device=config.get("enhance_device", "auto"),
             upscale_output=config.get("upscale_output", False),

@@ -426,7 +426,7 @@ class _SegmentStats:
         self.prev_centroids: list = []     # previous frame's centroids
         self.brightness_sum = 0.0
         self.brightness_n = 0
-        self.pose_confirmed = 0            # pose-verified person detections
+        self.pose_confirmed = 0            # most pose-verified people in one frame
         self.peak_people = 0               # most person regions in one frame
         self.peak_vehicles = 0             # most vehicle regions in one frame
 
@@ -440,6 +440,10 @@ class _SegmentStats:
         names = list(region_labels)
         self.peak_people = max(self.peak_people, sum(1 for n in names if _PERSON_CLASSES & set(n)))
         self.peak_vehicles = max(self.peak_vehicles, sum(1 for n in names if _VEHICLE_CLASSES & set(n)))
+
+    def note_pose(self, confirmed: int) -> None:
+        """Keep the most pose-verified people seen in one frame."""
+        self.pose_confirmed = max(self.pose_confirmed, confirmed)
 
     def note_classes(self, labels, t_seconds: float) -> None:
         """Remember stored classes seen in this segment and when each first showed up."""
@@ -611,7 +615,7 @@ def _classify_regions(obj_filter, frame, raw_regions, stats, t_seconds):
         stats.note_counts(obj_filter.last_detected_classes.values())
         # Pose-verified subset of person detections (planner 6.11).
         if hasattr(obj_filter, "pose_confirmed_count"):
-            stats.pose_confirmed += obj_filter.pose_confirmed_count()
+            stats.note_pose(obj_filter.pose_confirmed_count())
     return regions, labels
 
 
@@ -1224,8 +1228,10 @@ class _PipelineRun:
             # The opening frame was classified before a segment existed to
             # collect its stats, so count it now.
             self.stats.observe_frame(frame, regions)
+            if self.obj_filter is not None and hasattr(self.obj_filter, "last_detected_classes"):
+                self.stats.note_counts(self.obj_filter.last_detected_classes.values())
             if self.obj_filter is not None and hasattr(self.obj_filter, "pose_confirmed_count"):
-                self.stats.pose_confirmed += self.obj_filter.pose_confirmed_count()
+                self.stats.note_pose(self.obj_filter.pose_confirmed_count())
         return keep_going
 
     def _write_frame(self, frame, regions, region_labels) -> bool:

@@ -178,14 +178,19 @@ def _playable(db_path, ranked: list, limit: int) -> list[dict]:
     return results
 
 
+def phrase_vector(model, phrase: str) -> np.ndarray:
+    """One unit vector for a description, averaged over a few wordings."""
+    query = sum(model.embed_text(t.format(phrase)) for t in _TEMPLATES)
+    return query / np.linalg.norm(query)
+
+
 def search(q: str, db_path: str | Path, model, limit: int = 24) -> dict:
     """The clips whose pictures best match the phrase, closest first."""
     initialize_database(db_path)
     vectors.ensure_tables(db_path)
     filters = split_filters(q)
     phrase = filters["rest"] or q.strip().lower()
-    query = sum(model.embed_text(t.format(phrase)) for t in _TEMPLATES)
-    query = query / np.linalg.norm(query)
+    query = phrase_vector(model, phrase)
     best = _best_per_clip(db_path, model.model_id, filters, query)
     limit = max(1, min(int(limit), 100))
     ranked = sorted(best.items(), key=lambda item: item[1][0], reverse=True)

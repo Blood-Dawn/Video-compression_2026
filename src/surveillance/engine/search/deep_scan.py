@@ -1,0 +1,77 @@
+"""
+Go through one video twice a second and list every car, person and pet in it.
+"""
+from __future__ import annotations
+
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Callable, Iterator
+
+import cv2
+import numpy as np
+
+from surveillance.engine.search.tracks import Track, Tracker
+from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS, ffmpeg_path
+
+SAMPLE_SECONDS = 0.5
+_WIDTH = 1920
+_STILL_PIXELS = 12      # changed thumbnail pixels below which nothing has moved
+_RECHECK = 10           # run the detector at least every this many frames
+
+
+def read_ppm(stream) -> np.ndarray | None:
+    """The next picture of an FFmpeg ``image2pipe`` PPM stream, or None at the end."""
+    if not stream.readline().startswith(b"P6"):
+        return None
+    width, height = (int(v) for v in stream.readline().split())
+    stream.readline()                       # maximum value, always 255
+    data = stream.read(width * height * 3)
+    if len(data) < width * height * 3:
+        return None
+    rgb = np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3)
+    return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+
+
+def stream_frames(path: Path, every: float = SAMPLE_SECONDS) -> Iterator[tuple[float, np.ndarray]]:
+    """(seconds, BGR frame) every ``every`` seconds, one at a time (AV1 included).
+
+    Raises ValueError when FFmpeg cannot read the file at all.
+    """
+    cmd = [ffmpeg_path(), "-v", "error", "-nostdin", *LOCAL_INPUT_PROTOCOLS, "-i", str(path),
+           "-vf", f"fps=1/{every}:round=up,scale='min({_WIDTH},iw)':-2",
+           "-f", "image2pipe", "-c:v", "ppm", "-"]
+    with tempfile.TemporaryFile() as errors:
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errors) as process:
+            count = 0
+            try:
+                while (frame := read_ppm(process.stdout)) is not None:
+                    yield count * every, frame
+                    count += 1
+            finally:
+                process.kill()
+        if not count:
+            errors.seek(0)
+            raise ValueError(errors.read().decode(errors="replace")[-300:] or "no video frames")
+
+
+def _moved(thumb: np.ndarray, previous: np.ndarray | None) -> bool:
+    if previous is None:
+        return True
+    return np.count_nonzero(cv2.absdiff(thumb, previous) > 25) > _STILL_PIXELS
+
+
+def scan(path: Path, detector, progress: Callable[[float], None] = lambda s: None) -> list[Track]:
+    """Every appearance in the video. ``progress`` gets the seconds done."""
+    tracker = Tracker()
+    previous, found, reused = None, [], 0
+    for seconds, frame in stream_frames(path):
+        thumb = cv2.resize(frame, (320, 180), interpolation=cv2.INTER_AREA)
+        # A scene that has not changed holds the same things; skip the model.
+        if reused >= _RECHECK or _moved(thumb, previous):
+            found, previous, reused = detector.infer(frame), thumb, 0
+        else:
+            reused += 1
+        tracker.update(seconds, found, frame)
+        progress(seconds)
+    return tracker.results()

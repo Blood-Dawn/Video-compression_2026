@@ -62,6 +62,11 @@ def reader_ready() -> bool:
     return bool(ready) and _detector() is not None
 
 
+def plate_reader():
+    """The shared reader when plate reading is installed, else None."""
+    return _reader() if reader_ready() else None
+
+
 def _vehicle_crops(frames, detector):
     for seconds, frame in frames:
         for found in detector.infer(frame):
@@ -73,8 +78,14 @@ def _vehicle_crops(frames, detector):
 def read_clip(path: Path, duration: float, reader, detector) -> list[tuple[str, float, float]]:
     """(plate, first second seen, mean confidence) for each plate in one clip."""
     frames = sample_frames(path, duration, every=_EVERY_SECONDS, limit=_MAX_FRAMES, width=_WIDTH)
+    return agreed_plates(reader, _vehicle_crops(frames, detector))
+
+
+def agreed_plates(reader, crops) -> list[tuple[str, float, float]]:
+    """(plate, first second seen, mean confidence) for each plate that at least
+    two of the (seconds, picture) crops agree on."""
     votes: dict[str, list] = defaultdict(list)
-    for seconds, crop in _vehicle_crops(frames, detector):
+    for seconds, crop in crops:
         for text, confidence in reader.read_images([crop])[0]:
             votes[plates.plate_key(text)].append((confidence, seconds, text))
     found = []

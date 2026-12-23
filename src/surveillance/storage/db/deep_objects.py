@@ -1,0 +1,88 @@
+"""
+Tables for Deep search, kept in the same metadata.db as the segments.
+
+``deep_videos`` holds one row per scanned file; ``deep_objects`` one row per
+car, person or pet seen in it, with a small picture and its search vectors.
+Both go away when the file they came from is deleted or encrypted.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from surveillance.storage.db.schema import get_connection
+
+_OBJECT_COLUMNS = ("id", "video_id", "name", "first_s", "last_s", "moved", "box", "colors",
+                   "plate", "vec")
+
+
+def ensure_tables(db_path: str | Path) -> None:
+    with get_connection(db_path) as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS deep_videos ("
+                     " id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL UNIQUE,"
+                     " duration REAL NOT NULL, scanned_at TEXT NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS deep_objects ("
+                     " id INTEGER PRIMARY KEY AUTOINCREMENT, video_id INTEGER NOT NULL,"
+                     " name TEXT NOT NULL, first_s REAL NOT NULL, last_s REAL NOT NULL,"
+                     " moved INTEGER NOT NULL, box TEXT NOT NULL, colors TEXT NOT NULL,"
+                     " plate TEXT, vec BLOB NOT NULL, thumb BLOB NOT NULL)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_deep_video ON deep_objects(video_id)")
+
+
+def save(db_path: str | Path, path: str, duration: float, scanned_at: str,
+         objects: list[dict]) -> int:
+    """Replace whatever was stored for ``path``. Returns the video's id."""
+    with get_connection(db_path) as conn:
+        _remove(conn, "path = ?", path)
+        video_id = conn.execute(
+            "INSERT INTO deep_videos (path, duration, scanned_at) VALUES (?, ?, ?)",
+            (path, duration, scanned_at)).lastrowid
+        conn.executemany(
+            "INSERT INTO deep_objects (video_id, name, first_s, last_s, moved, box, colors,"
+            " plate, vec, thumb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [(video_id, o["name"], o["first_s"], o["last_s"], int(o["moved"]),
+              json.dumps(o["box"]), json.dumps(o["colors"]), o["plate"], o["vec"], o["thumb"])
+             for o in objects])
+    return video_id
+
+
+def _remove(conn, where: str, value) -> None:
+    conn.execute("DELETE FROM deep_objects WHERE video_id IN"
+                 f" (SELECT id FROM deep_videos WHERE {where})", (value,))
+    conn.execute(f"DELETE FROM deep_videos WHERE {where}", (value,))
+
+
+def forget(db_path: str | Path, video_id: int) -> None:
+    with get_connection(db_path) as conn:
+        _remove(conn, "id = ?", video_id)
+
+
+def videos(db_path: str | Path) -> list[dict]:
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            "SELECT v.id, v.path, v.duration, v.scanned_at, COUNT(o.id) FROM deep_videos v"
+            " LEFT JOIN deep_objects o ON o.video_id = v.id"
+            " GROUP BY v.id ORDER BY v.scanned_at DESC, v.id DESC").fetchall()
+    return [dict(zip(("id", "path", "duration", "scanned_at", "objects"), row)) for row in rows]
+
+
+def objects(db_path: str | Path, video_id: int | None = None) -> list[dict]:
+    """Stored appearances (without their pictures), in the order they were seen."""
+    where, params = ("WHERE video_id = ?", (video_id,)) if video_id else ("", ())
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            f"SELECT {', '.join(_OBJECT_COLUMNS)} FROM deep_objects {where}"
+            " ORDER BY video_id DESC, first_s", params).fetchall()
+    out = [dict(zip(_OBJECT_COLUMNS, row)) for row in rows]
+    for item in out:
+        item["box"], item["colors"] = json.loads(item["box"]), json.loads(item["colors"])
+    return out
+
+
+def thumb(db_path: str | Path, object_id: int) -> tuple[str, bytes] | None:
+    """(video path, JPEG) for one appearance."""
+    with get_connection(db_path) as conn:
+        found = conn.execute(
+            "SELECT v.path, o.thumb FROM deep_objects o JOIN deep_videos v ON v.id = o.video_id"
+            " WHERE o.id = ?", (object_id,)).fetchone()
+    return (found[0], found[1]) if found else None

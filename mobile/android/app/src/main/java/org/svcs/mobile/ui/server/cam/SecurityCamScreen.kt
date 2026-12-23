@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +26,10 @@ import org.svcs.mobile.net.SecurityCamClip
 import org.svcs.mobile.securitycam.DEFAULT_CLIP_SECONDS
 import org.svcs.mobile.securitycam.SecurityCamBus
 import org.svcs.mobile.securitycam.SecurityCamService
+import org.svcs.mobile.ui.components.SvcsPanel
+import org.svcs.mobile.ui.components.SvcsPrimaryButton
+import org.svcs.mobile.ui.components.SvcsSecondaryButton
+import org.svcs.mobile.ui.compress.ScreenHeader
 import org.svcs.mobile.ui.theme.SvcsGreen
 import org.svcs.mobile.ui.theme.SvcsRed
 import org.svcs.mobile.ui.theme.SvcsTextDim
@@ -71,15 +73,15 @@ fun SecurityCamScreen(vm: SecurityCamViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Security cam", style = MaterialTheme.typography.titleLarge)
+        ScreenHeader("SECURITY CAM")
         Text(
             "This phone records short clips and sends each one to the desktop, " +
                 "which compresses it when it arrives.",
             color = SvcsTextDim,
         )
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SvcsPanel(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Before you start", style = MaterialTheme.typography.titleMedium)
                 CheckRow(
                     linked,
@@ -90,8 +92,8 @@ fun SecurityCamScreen(vm: SecurityCamViewModel) {
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SvcsPanel(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Clip length", style = MaterialTheme.typography.titleMedium)
                 Text(clipLengthLabel(clipSeconds), style = MaterialTheme.typography.headlineSmall)
                 Text("Change it on the desktop, under its Security cam tab.", color = SvcsTextDim)
@@ -99,28 +101,30 @@ fun SecurityCamScreen(vm: SecurityCamViewModel) {
         }
 
         if (cam.running) {
-            Button(
+            SvcsSecondaryButton(
+                "Stop recording",
                 onClick = { SecurityCamService.stop(context) },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Stop recording") }
+                danger = true,
+            )
             Text(
                 "Recording. This clip is sent in ${countdownLabel(cam.secondsLeft)}.",
                 color = SvcsGreen,
             )
         } else {
-            Button(
+            SvcsPrimaryButton(
+                "Start recording",
                 onClick = {
                     if (cameraGranted) SecurityCamService.start(context, clipSeconds)
                     else cameraLauncher.launch(Manifest.permission.CAMERA)
                 },
                 enabled = linked,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Start recording") }
+            )
         }
         cam.error?.let { Text(it, color = SvcsRed) }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SvcsPanel(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("This phone", style = MaterialTheme.typography.titleMedium)
                 Text("Recorded this session: ${cam.clipsRecorded}")
                 Text("Sent: ${ui.counts.sent}   Waiting: ${ui.counts.waiting}   Failed: ${ui.counts.failed}")
@@ -131,8 +135,8 @@ fun SecurityCamScreen(vm: SecurityCamViewModel) {
         }
 
         val recent = ui.info?.recent.orEmpty()
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SvcsPanel(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Compressed on the desktop", style = MaterialTheme.typography.titleMedium)
                 if (recent.isEmpty()) {
                     Text("Nothing yet. Clips show up here once the desktop has compressed them.", color = SvcsTextDim)

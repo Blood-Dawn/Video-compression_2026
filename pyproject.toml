@@ -1,6 +1,6 @@
 [project]
 name = "Video-compression"
-version = "3.4.0"
+version = "4.0.0"
 description = "Open-source selective video compression for static surveillance cameras"
 readme = "README.md"
 # 3.11+ matches CONTRIBUTING.md; the code uses 3.10+ syntax.

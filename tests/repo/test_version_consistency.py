@@ -25,13 +25,13 @@ from pathlib import Path
 from surveillance.telemetry.version import APP_VERSION, is_newer
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPECTED = "3.4.0"
+EXPECTED = "4.0.0"
 
 # The last tag this project actually published for the desktop app. Update
 # this the moment a newer desktop tag ships - if you forget, this test
 # starts failing instead of silently letting APP_VERSION fall behind it
 # again, which is exactly how the update-check nag bug happened.
-_LAST_PUBLISHED_DESKTOP_TAG = "v3.4.0"
+_LAST_PUBLISHED_DESKTOP_TAG = "v4.0.0"
 
 
 def _pyproject_version():

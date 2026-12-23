@@ -259,8 +259,12 @@ class _FastPlateOcrBackend(_OcrBackend):
         """Derive a [0,1] confidence from a PlatePrediction's char_probs."""
         probs = getattr(pred, "char_probs", None)
         try:
-            # A NumPy array has no truth value, so test for None by name.
-            vals = [float(p) for p in ([] if probs is None else probs) if p is not None]
+            # A NumPy array has no truth value, so test for None by name. There
+            # is one value per slot, and the empty slots after the last
+            # character score near 1, so only the characters are averaged.
+            text = getattr(pred, "plate", None) or ""
+            vals = [float(p) for p in ([] if probs is None else probs[:len(text) or None])
+                    if p is not None]
             if vals:
                 return max(0.0, min(1.0, sum(vals) / len(vals)))
         except (TypeError, ValueError):

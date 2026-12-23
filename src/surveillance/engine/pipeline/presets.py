@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/pipeline/presets.py
-
 Surveillance-first named presets (M3 TASK 3.1).
 
 Operators shouldn't have to reason about "Mode 0-3" - they think in terms of
@@ -8,7 +6,8 @@ Operators shouldn't have to reason about "Mode 0-3" - they think in terms of
 encode config tuple (mode, foreground-CRF, background-CRF, codec, ...) built on
 the settled decisions:
 
-  * progressive foreground CRF: mode0=18, mode1=18, mode2=23, mode3=38;
+  * progressive foreground CRF: mode0=26, mode1=18, mode2=23, mode3=38;
+    presets always pass their CRF, so the pipeline default only covers raw mode runs;
   * per-mode default codec ("auto" -> H.264 for mode0/1, AV1 for mode2/3);
   * object detection (ONNX) gates the foreground so leaves/shadows aren't kept.
 
@@ -24,10 +23,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-VALID_MODES = {"mode0", "mode1", "mode2", "mode3"}
+from surveillance.engine.pipeline.modes import VALID_MODES
+
 VALID_CODECS = {"auto", "libsvtav1", "libaom-av1", "libx264"}
 VALID_BG_METHODS = {"MOG2", "KNN", "GMG"}
-_CRF_MIN, _CRF_MAX = 0, 63
+CRF_MIN, CRF_MAX = 0, 63
 
 
 @dataclass(frozen=True)
@@ -112,7 +112,7 @@ _PRESET_LIST: list[Preset] = [
                     "Every frame at high quality, single-pass.",
         mode="mode0", foreground_crf=16, background_crf=22, codec="auto",
     ),
-    # ── Consumer cameras (M-CAM TASK 4) ─────────────────────────────────────
+    # Consumer cameras (M-CAM TASK 4)
     # Tuned for consumer footage: lower-res, noisier sensors, mostly-static
     # scenes with sparse events. CRFs are deliberately CONSERVATIVE - consumer
     # cameras already soften detail, so we don't compress the foreground hard.
@@ -143,7 +143,7 @@ _PRESET_LIST: list[Preset] = [
         mode="mode2", foreground_crf=20, background_crf=42, codec="auto",
         object_filter=False,
     ),
-    # ── General (non-surveillance) ──────────────────────────────────────────
+    # General (non-surveillance)
     Preset(
         key="screen_recording",
         label="Screen recording",
@@ -213,8 +213,8 @@ def validate_encode_config(cfg: dict) -> None:
     fg = cfg.get("crf")
     bg = cfg.get("background_crf")
     for name, v in (("crf", fg), ("background_crf", bg)):
-        if not isinstance(v, int) or not (_CRF_MIN <= v <= _CRF_MAX):
-            raise ValueError(f"{name} must be an int in [{_CRF_MIN},{_CRF_MAX}], got {v!r}")
+        if not isinstance(v, int) or not (CRF_MIN <= v <= CRF_MAX):
+            raise ValueError(f"{name} must be an int in [{CRF_MIN},{CRF_MAX}], got {v!r}")
     if fg > bg:
         raise ValueError(f"foreground CRF ({fg}) must be <= background CRF ({bg})")
     ss = cfg.get("segment_seconds", 60)

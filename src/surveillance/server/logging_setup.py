@@ -1,6 +1,4 @@
 """
-src/surveillance/server/logging_setup.py
-
 Logging wiring for the Flask dashboard, extracted from ``surveillance/server/app.py``.
 
 Owns the three handlers (SSE queue, plain file, console), the root logger
@@ -45,7 +43,7 @@ class _QueueLogHandler(logging.Handler):
         try:
             state._log_queue.put_nowait(item)
         except queue.Full:
-            pass  # drop oldest; client will re-fetch on reconnect
+            pass  # the newest line is dropped from the queue; reconnecting clients read the history
 
 
 # The log file lives in the platform cache dir: an installed app cannot write

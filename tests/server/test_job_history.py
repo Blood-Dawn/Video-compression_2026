@@ -38,7 +38,7 @@ def jobs_file(tmp_path, monkeypatch):
     return tmp_path / "job_history.json"
 
 
-# ── service ───────────────────────────────────────────────────────────────────
+# service
 
 def test_record_and_recent_roundtrip(jobs_file):
     e = jh.record_job("pipeline", label="clip.mp4", started_at=100.0,
@@ -80,7 +80,7 @@ def test_corrupt_history_treated_as_empty(jobs_file):
     assert [j["label"] for j in jh.recent_jobs()] == ["fresh"]
 
 
-# ── endpoint ──────────────────────────────────────────────────────────────────
+# endpoint
 
 def test_api_jobs_recent(jobs_file):
     from surveillance.server.app import app
@@ -92,7 +92,7 @@ def test_api_jobs_recent(jobs_file):
     assert jobs[0]["counts"]["compressed"] == 3
 
 
-# ── pipeline runner hook ──────────────────────────────────────────────────────
+# pipeline runner hook
 
 def _run_thread(monkeypatch, fake_pipeline, config=None, stop_set=False):
     monkeypatch.setattr(pr, "run_pipeline", fake_pipeline)
@@ -166,7 +166,7 @@ def test_factory_reset_covers_job_history():
     assert "job_history.json" in _paths.STATE_FILE_NAMES
 
 
-# ── autocompress batch pass ───────────────────────────────────────────────────
+# autocompress batch pass
 
 @pytest.fixture()
 def iso(tmp_path, monkeypatch, jobs_file):

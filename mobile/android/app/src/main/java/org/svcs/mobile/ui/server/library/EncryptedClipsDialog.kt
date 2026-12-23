@@ -1,5 +1,6 @@
 package org.svcs.mobile.ui.server.library
 
+import org.svcs.mobile.ui.humanBytes
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -144,6 +147,11 @@ fun EncryptedClipsDialog(api: SvcsApiClient, folder: String?, onDismiss: () -> U
                             value = password, onValueChange = { password = it },
                             label = { Text("Password") }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
+                            // Password keyboard, no suggestions: the IME must not learn it.
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                autoCorrectEnabled = false,
+                            ),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -175,11 +183,7 @@ fun EncryptedClipsDialog(api: SvcsApiClient, folder: String?, onDismiss: () -> U
     )
 }
 
-private fun humanBytes(b: Long): String = when {
-    b >= 1_048_576 -> String.format("%.1f MB", b / 1_048_576.0)
-    b >= 1024 -> String.format("%.0f KB", b / 1024.0)
-    else -> "$b B"
-}
+
 
 /** The server supplies [clipName]; keep only its last path segment so the output cannot leave [dir]. */
 internal fun clipOutputFile(dir: File, clipName: String): File {

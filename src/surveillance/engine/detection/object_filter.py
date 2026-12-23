@@ -53,7 +53,6 @@ import numpy as np
 
 log = logging.getLogger(__name__)
 
-# ── Semantic groupings ────────────────────────────────────────────────────────
 _VEHICLE_CLASSES = {"bicycle", "car", "motorcycle", "bus", "truck", "train", "boat", "airplane"}
 _PERSON_CLASSES  = {"person"}
 _ANIMAL_CLASSES  = {"bird", "cat", "dog", "horse", "sheep", "cow",
@@ -97,7 +96,6 @@ def _label_from_classes(classes: set) -> str:
     return "unknown"
 
 
-# ── Color detection ───────────────────────────────────────────────────────────
 # HSV hue ranges for dominant-color labelling.
 # Hue is 0-179 in OpenCV (half of 360°).
 _HUE_RANGES = [
@@ -168,10 +166,8 @@ def detect_dominant_color(frame: np.ndarray, x: int, y: int, w: int, h: int) -> 
     return best_label
 
 
-# ── Scene type detection ──────────────────────────────────────────────────────
-
 def _direction_sectors(motion_vectors) -> tuple[list[int], int]:
-    """Bin movement directions into 8 sectors (N, NE, E, SE, S, SW, W, NW).
+    """Bin movement directions into 8 sectors (E, SE, S, SW, W, NW, N, NE).
 
     Returns (counts per sector, number of moving vectors). Near-stationary
     blobs (magnitude 1 px or less) are ignored.
@@ -242,18 +238,9 @@ def detect_scene_type(motion_vectors: list[tuple[float, float]], roi_count: int,
 # COCO classes that are considered "real targets" worth recording.
 # Everything outside this set (potted plant, kite, sports ball, etc.) is
 # treated as a false detection and discarded.
-DEFAULT_TARGET_CLASSES = {
-    # People
-    "person",
-    # Vehicles
-    "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck",
-    "boat",
-    # Animals (relevant for perimeter security)
-    "bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear",
-    "zebra", "giraffe",
-    # Carried items that indicate a person
-    "backpack", "handbag", "suitcase",
-}
+DEFAULT_TARGET_CLASSES = frozenset(
+    _VEHICLE_CLASSES | _PERSON_CLASSES | _ANIMAL_CLASSES | _CARRIED_CLASSES
+)
 
 # Minimum bbox dimension (px) to bother running YOLO on.
 # Boxes smaller than this are too small for meaningful classification.
@@ -330,7 +317,6 @@ class ObjectFilter:
         # permissive detector slots in here without touching the pipeline.
         self.backend = str(backend or "torch").lower()
 
-        # Resolve device
         if device == "auto":
             try:
                 import torch
@@ -366,9 +352,6 @@ class ObjectFilter:
         # True once the classifier has raised; boxes then pass through.
         self.detector_failing = False
 
-    # ------------------------------------------------------------------
-    # Model loading
-    # ------------------------------------------------------------------
 
     def _load_model(self) -> None:
         # Try ONNX first when requested ("onnx" or "auto"). It falls through to
@@ -420,7 +403,6 @@ class ObjectFilter:
             return
         try:
             self._model = YOLO(str(weights))
-            # Run on the right device
             if self._device == "cuda":
                 self._model.to("cuda")
             self._backend = "torch"
@@ -455,9 +437,6 @@ class ObjectFilter:
         self._pose_available = True
         log.info("ObjectFilter: YOLOv8-nano-pose confirmation loaded on %s", self._device.upper())
 
-    # ------------------------------------------------------------------
-    # Public API
-    # ------------------------------------------------------------------
 
     @property
     def active(self) -> bool:
@@ -567,9 +546,6 @@ class ObjectFilter:
         self._suppressed_cells = None
         self._frame_shape = None
 
-    # ------------------------------------------------------------------
-    # Classification
-    # ------------------------------------------------------------------
 
     @staticmethod
     def _iou(a, b) -> float:
@@ -660,9 +636,6 @@ class ObjectFilter:
 
         return found, pose_confirmed
 
-    # ------------------------------------------------------------------
-    # Suppression grid helpers
-    # ------------------------------------------------------------------
 
     def _init_suppression(self, shape: tuple) -> None:
         h, w = shape[:2]

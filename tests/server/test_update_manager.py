@@ -433,7 +433,7 @@ class TestQuitAppForUpdate:
         assert called.wait(timeout=2), "os._exit was not called"
 
 
-# -- asset URL trust ---------------------------------------------------------
+# asset URL trust
 
 _GOOD = "https://github.com/Blood-Dawn/Video-compression_2026/releases/download/v1.2.3/SVCS-Setup-1.2.3.exe"
 

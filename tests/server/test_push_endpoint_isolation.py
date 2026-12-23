@@ -61,7 +61,7 @@ def _a_untouched(d):
     assert device_tokens.get_push_endpoint(d["a"].id) == A_ENDPOINT
 
 
-# ── reading ──────────────────────────────────────────────────────────────────
+# reading
 
 
 def test_b_reads_only_its_own_empty_endpoint(api, two_devices):
@@ -89,7 +89,7 @@ def test_no_response_b_can_reach_contains_a_endpoint(api, two_devices):
         assert "DEVICEA" not in body, f"{method} {url} leaked A's endpoint"
 
 
-# ── writing ──────────────────────────────────────────────────────────────────
+# writing
 
 
 @pytest.mark.parametrize("field", ["id", "device_id", "token_id", "device", "owner"])
@@ -120,7 +120,7 @@ def test_b_cannot_use_a_route_shaped_like_a_per_device_path(api, two_devices):
     _a_untouched(two_devices)
 
 
-# ── identity cannot leak between requests or be forged ───────────────────────
+# identity cannot leak between requests or be forged
 
 
 def test_a_device_identity_does_not_survive_into_the_next_request(api, two_devices):
@@ -151,7 +151,7 @@ def test_a_revoked_device_cannot_overwrite_after_the_fact(api, two_devices):
     assert device_tokens.get_push_endpoint(two_devices["a"].id) is None
 
 
-# ── the store itself ─────────────────────────────────────────────────────────
+# the store itself
 
 
 def test_an_authenticated_request_does_not_drop_endpoints(api, two_devices):

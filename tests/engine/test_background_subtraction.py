@@ -25,9 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from surveillance.engine.motion.background_subtraction import BackgroundSubtractor, ForegroundRegion
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def make_blank_frame(h=480, w=640):
     """All-black frame - represents static empty background."""
@@ -47,9 +45,7 @@ def train_subtractor(bs, frame, n_frames=60):
         bs.apply(frame)
 
 
-# ---------------------------------------------------------------------------
 # Initialization
-# ---------------------------------------------------------------------------
 
 class TestInitialization:
 
@@ -85,9 +81,7 @@ class TestInitialization:
         assert bs._clahe is not None
 
 
-# ---------------------------------------------------------------------------
 # Mask generation
-# ---------------------------------------------------------------------------
 
 class TestMaskGeneration:
 
@@ -161,9 +155,7 @@ class TestMaskGeneration:
         assert regions == [], "Empty frame after convergence should yield no regions"
 
 
-# ---------------------------------------------------------------------------
 # Morphological cleanup
-# ---------------------------------------------------------------------------
 
 class TestMorphologicalCleanup:
 
@@ -202,9 +194,7 @@ class TestMorphologicalCleanup:
         )
 
 
-# ---------------------------------------------------------------------------
 # Minimum contour area filter
-# ---------------------------------------------------------------------------
 
 class TestMinAreaFilter:
 
@@ -253,9 +243,7 @@ class TestMinAreaFilter:
             assert r.area >= 500, f"Region with area {r.area} slipped past min_area=500"
 
 
-# ---------------------------------------------------------------------------
 # get_foreground_regions
-# ---------------------------------------------------------------------------
 
 class TestGetForegroundRegions:
 
@@ -306,9 +294,7 @@ class TestGetForegroundRegions:
         assert expanded.y + expanded.h <= 480
 
 
-# ---------------------------------------------------------------------------
 # Night mode
-# ---------------------------------------------------------------------------
 
 class TestNightMode:
 
@@ -335,9 +321,7 @@ class TestNightMode:
         assert mask.shape == (360, 480)
 
 
-# ---------------------------------------------------------------------------
 # ForegroundRegion dataclass
-# ---------------------------------------------------------------------------
 
 class TestForegroundRegion:
 

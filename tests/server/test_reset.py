@@ -25,7 +25,7 @@ from surveillance.server.services import cpu_sampler as cs  # noqa: E402
 from surveillance.server import state as gui_state  # noqa: E402
 
 
-# ── paths.reset_state ────────────────────────────────────────────────────────
+# paths.reset_state
 
 def test_reset_state_deletes_known_files(tmp_path, monkeypatch):
     monkeypatch.setattr(paths_mod, "data_dir", lambda: tmp_path)
@@ -47,7 +47,7 @@ def test_state_file_inventory_nonempty():
     assert "gui_state.json" in paths_mod.STATE_FILE_NAMES
 
 
-# ── cpu_sampler historical + reset ───────────────────────────────────────────
+# cpu_sampler historical + reset
 
 def test_reset_mode_avgs_clears(monkeypatch, tmp_path):
     # Point the mode-avg file at tmp so we never delete the real one.
@@ -59,7 +59,7 @@ def test_reset_mode_avgs_clears(monkeypatch, tmp_path):
         assert cs._power_state["mode_avgs"] == {}
 
 
-# ── /api/setup/reset route ───────────────────────────────────────────────────
+# /api/setup/reset route
 
 @pytest.fixture()
 def client():
@@ -102,7 +102,7 @@ def test_reset_route_returns_to_first_run(client, monkeypatch, restore_status):
     assert st["output_dir"] == ""
 
 
-# ── PT-01: a device token cannot factory-reset (pentest 2026-10-03) ──────────
+# PT-01: a device token cannot factory-reset (pentest 2026-10-03)
 # reset_state() deletes device_tokens.json, so a token that could reset would
 # be a stolen phone unpairing every other phone. The route must demand the
 # PASSWORD, the same rule the token-management routes already enforce.

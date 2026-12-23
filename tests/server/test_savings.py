@@ -68,7 +68,7 @@ def _pair(tmp_path, name, source_size, output_size):
     return sig, {"source": str(src), "signature": sig, "output": str(out)}
 
 
-# ── the signature carries the source size ────────────────────────────────────
+# the signature carries the source size
 
 def test_source_size_is_recovered_from_the_signature():
     """No schema change was needed: signatures already encode the source size."""
@@ -88,7 +88,7 @@ def test_unusable_signatures_contribute_nothing(sig):
     assert sav._parse_source_size(sig) == 0
 
 
-# ── measured savings ─────────────────────────────────────────────────────────
+# measured savings
 
 def test_measured_reports_a_real_ratio(tmp_path, fake_index):
     sig, entry = _pair(tmp_path, "clip", source_size=1000, output_size=250)
@@ -165,7 +165,7 @@ def test_a_broken_index_does_not_500(monkeypatch):
     assert m["files"] == 0
 
 
-# ── the recording total carries no ratio ─────────────────────────────────────
+# the recording total carries no ratio
 
 def test_recorded_totals_offer_no_ratio(client):
     """The honesty guard. A live camera capture has no source file, so any
@@ -194,7 +194,7 @@ def test_endpoint_returns_200_on_a_clean_install(client):
     assert d["recorded"]["segments"] >= 0
 
 
-# ── demo branch: one set of display numbers, and segment planning ────────────
+# demo branch: one set of display numbers, and segment planning
 
 def test_measured_carries_the_shared_result_block(tmp_path, fake_index):
     """Dashboard text comes from the shared algorithm, not from page script."""

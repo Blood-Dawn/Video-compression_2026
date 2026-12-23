@@ -16,7 +16,7 @@ Device selection order (automatic, RRDBNet backends only):
 The device can also be forced via the ``device`` constructor argument or the
 ``ENHANCER_DEVICE`` environment variable ("cuda", "mps", "cpu").
 
-Falls back silently to bicubic interpolation when:
+Falls back to bicubic interpolation, with a logged warning, when:
   - the requested model's weights file is missing from models/
   - realesrgan / basicsr packages are not installed (realesrgan/realesrnet only)
   - the selected device fails to initialise (e.g. CUDA out of memory)
@@ -27,8 +27,7 @@ GPU support added: Bloodawn / KheivenD
 torchvision compatibility shim): Bloodawn (KheivenD), 2026-09-24.
 
 Model download:
-    See DEV.md -> "Enhancement Module Setup" for instructions, or run
-    scripts/release/download_enhance_models.py to fetch every weights file at once.
+    Run scripts/release/download_enhance_models.py to fetch every weights file at once.
 """
 
 import logging
@@ -57,7 +56,6 @@ else:
 
 _VALID_SCALES = {2, 3, 4, 8}
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Model registry
 #
 # Every non-bicubic option the GUI can offer resolves through this table.
@@ -68,11 +66,10 @@ _VALID_SCALES = {2, 3, 4, 8}
 # existing Real-ESRGAN loading path, just with different checkpoint weights.
 #
 # Weight sources (all redistributed under permissive licenses - see
-# DEV.md -> "Enhancement Module Setup" for the full attribution list):
+# scripts/release/download_enhance_models.py for each file's source):
 #   ESPCN/LapSRN:  fannymonori/TF-ESPCN, fannymonori/TF-LapSRN (Apache-2.0)
 #   FSRCNN/EDSR:   Saafke/FSRCNN_Tensorflow, Saafke/EDSR_Tensorflow (Apache-2.0)
 #   RealESRGAN/RealESRNet: xinntao/Real-ESRGAN release assets (BSD-3-Clause)
-# ─────────────────────────────────────────────────────────────────────────────
 
 _DNN_SR_MODELS: dict[str, dict] = {
     "espcn":  {"algo": "espcn",  "scales": (2, 3, 4),    "filename": "ESPCN_x{s}.pb"},
@@ -140,10 +137,6 @@ def _ensure_torchvision_functional_tensor_shim() -> None:
     sys.modules[mod_name] = shim
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# GPU / device detection helpers (importable by app.py for /api/gpu_info)
-# ─────────────────────────────────────────────────────────────────────────────
-
 def detect_gpu() -> dict:
     """
     Probe the system for GPU acceleration support.
@@ -179,7 +172,7 @@ def detect_gpu() -> dict:
         import torch
         result["torch_version"] = torch.__version__
 
-        # ── CUDA (NVIDIA) ────────────────────────────────────────────
+        # CUDA (NVIDIA)
         if torch.cuda.is_available():
             result["cuda_available"] = True
             idx = torch.cuda.current_device()
@@ -220,7 +213,7 @@ def detect_gpu() -> dict:
                     "Expect 5-20× faster SR than CPU."
                 )
 
-        # ── MPS (Apple Silicon) ──────────────────────────────────────
+        # MPS (Apple Silicon)
         elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
             result["mps_available"] = True
             result["available"]   = True
@@ -258,10 +251,6 @@ def best_device() -> str:
         return env
     return detect_gpu()["backend"]
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Enhancer class
-# ─────────────────────────────────────────────────────────────────────────────
 
 class Enhancer:
     """
@@ -354,9 +343,6 @@ class Enhancer:
         elif self.model_id in _ONNX_SR_MODELS:
             self._load_onnx()
 
-    # ------------------------------------------------------------------
-    # Internal: ONNX Runtime backend (Real-ESRGAN General x4v3)
-    # ------------------------------------------------------------------
 
     _ONNX_TILE = 128      # input tile edge in pixels; bounds memory per run
     _ONNX_PAD = 8         # overlap so tile seams do not show
@@ -411,9 +397,6 @@ class Enhancer:
         out = np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8)
         return cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
 
-    # ------------------------------------------------------------------
-    # Internal: dnn_superres backends (ESPCN / FSRCNN / EDSR / LapSRN)
-    # ------------------------------------------------------------------
 
     def _load_dnn_superres(self) -> None:
         spec = _DNN_SR_MODELS[self.model_id]
@@ -425,8 +408,7 @@ class Enhancer:
         if not weights_path.exists():
             log.warning(
                 "%s weights not found at %s. Using bicubic fallback. Run "
-                "scripts/release/download_enhance_models.py or see DEV.md -> "
-                "'Enhancement Module Setup'.",
+                "scripts/release/download_enhance_models.py.",
                 self.model_id.upper(), weights_path,
             )
             return
@@ -463,9 +445,6 @@ class Enhancer:
             self._upsampler = None
             self._using_nn = False
 
-    # ------------------------------------------------------------------
-    # Internal: RRDBNet backends (Real-ESRGAN / RealESRNet)
-    # ------------------------------------------------------------------
 
     def _load_rrdbnet(self) -> None:
         """Attempt to load an RRDBNet checkpoint (Real-ESRGAN or RealESRNet)."""
@@ -486,8 +465,7 @@ class Enhancer:
         if not weights_path.exists():
             log.warning(
                 "%s weights not found at %s. Using bicubic fallback. Run "
-                "scripts/release/download_enhance_models.py or see DEV.md -> "
-                "'Enhancement Module Setup'.",
+                "scripts/release/download_enhance_models.py.",
                 self.model_id, weights_path,
             )
             return
@@ -582,7 +560,6 @@ class Enhancer:
             log.warning("torch not installed. Cannot use GPU, falling back to CPU.")
         return "cpu"
 
-    # ------------------------------------------------------------------
     # A crop under this many pixels on a side gets replicate-padded up to
     # this size before RealESRGANer sees it, and the matching (scaled)
     # border is cropped back off the output afterwards - see
@@ -616,7 +593,6 @@ class Enhancer:
         return out
 
     # Public API
-    # ------------------------------------------------------------------
 
     @property
     def backend(self) -> str:

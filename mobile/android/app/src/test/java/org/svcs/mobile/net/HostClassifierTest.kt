@@ -7,11 +7,6 @@ import org.junit.Test
 /**
  * Mirrors tests/server/test_network_guidance.py on the Python side.
  *
- * NOTE: this test has NEVER BEEN RUN. There is no JDK, Android SDK, or Gradle
- * in the environment where this module was written, so it has not been compiled
- * either. Treat it as a specification of intended behavior until someone runs
- * `./gradlew test` and reports back. See mobile/android/README.md.
- *
  * The two cases most worth keeping are the CGNAT and TEST-NET ones: both got
  * the equivalent Python implementation wrong on the first attempt.
  *

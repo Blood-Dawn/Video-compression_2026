@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import org.svcs.mobile.ui.components.StatTile
+import org.svcs.mobile.ui.components.SurfaceCard
 import org.svcs.mobile.ui.theme.SvcsAmber
 import org.svcs.mobile.ui.theme.SvcsBorder
 import org.svcs.mobile.ui.theme.SvcsGreen
@@ -68,10 +70,10 @@ fun HomeScreen(vm: HomeViewModel) {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = SvcsRed)
         }
 
-        // ── what the pipeline is doing right now ──
+        // what the pipeline is doing right now
         Text("PIPELINE", style = MaterialTheme.typography.labelSmall, color = SvcsAmber,
             modifier = Modifier.padding(top = 6.dp))
-        Card {
+        SurfaceCard {
             Text(
                 if (s.running) "RUNNING" else "IDLE",
                 style = MaterialTheme.typography.titleMedium,
@@ -92,20 +94,20 @@ fun HomeScreen(vm: HomeViewModel) {
             }
         }
 
-        // ── the honest compression number ──
+        // the honest compression number
         Text("COMPRESSION SAVINGS", style = MaterialTheme.typography.labelSmall,
             color = SvcsAmber, modifier = Modifier.padding(top = 10.dp))
         if (s.measuredFiles > 0) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("SAVED", humanBytes(s.savedBytes), Modifier.weight(1f),
+                StatTile("SAVED", humanBytes(s.savedBytes), Modifier.weight(1f),
                     accent = SvcsGreen)
-                Stat("SMALLER",
+                StatTile("SMALLER",
                     s.ratio?.let { String.format("%.1fx", it) } ?: "n/a",
                     Modifier.weight(1f), accent = SvcsGreen)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("FILES", s.measuredFiles.toString(), Modifier.weight(1f))
-                Stat("NOW", humanBytes(s.measuredOutputBytes), Modifier.weight(1f))
+                StatTile("FILES", s.measuredFiles.toString(), Modifier.weight(1f))
+                StatTile("NOW", humanBytes(s.measuredOutputBytes), Modifier.weight(1f))
             }
             Text(
                 "Measured against the original files, ${humanBytes(s.measuredSourceBytes)} " +
@@ -113,7 +115,7 @@ fun HomeScreen(vm: HomeViewModel) {
                 style = MaterialTheme.typography.bodyMedium, color = SvcsTextDim,
             )
         } else {
-            Card {
+            SurfaceCard {
                 Text("Nothing compressed yet",
                     style = MaterialTheme.typography.titleMedium, color = SvcsTextDim)
                 Text(
@@ -126,12 +128,12 @@ fun HomeScreen(vm: HomeViewModel) {
             }
         }
 
-        // ── recorded footage: totals only, deliberately no ratio ──
+        // recorded footage: totals only, deliberately no ratio
         Text("RECORDED FOOTAGE", style = MaterialTheme.typography.labelSmall,
             color = SvcsAmber, modifier = Modifier.padding(top = 10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("ON DISK", humanBytes(s.recordedBytes), Modifier.weight(1f))
-            Stat("SEGMENTS", s.recordedSegments.toString(), Modifier.weight(1f))
+            StatTile("ON DISK", humanBytes(s.recordedBytes), Modifier.weight(1f))
+            StatTile("SEGMENTS", s.recordedSegments.toString(), Modifier.weight(1f))
         }
         Text(
             "Live capture has no original file to compare against, so no " +
@@ -139,35 +141,5 @@ fun HomeScreen(vm: HomeViewModel) {
             style = MaterialTheme.typography.bodyMedium, color = SvcsTextDim,
             modifier = Modifier.padding(bottom = 20.dp),
         )
-    }
-}
-
-@Composable
-private fun Card(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .border(1.dp, SvcsBorder, RoundedCornerShape(2.dp))
-            .background(SvcsSurface2)
-            .padding(12.dp),
-        content = content,
-    )
-}
-
-@Composable
-private fun Stat(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    accent: androidx.compose.ui.graphics.Color = SvcsAmber,
-) {
-    Column(
-        modifier
-            .border(1.dp, SvcsBorder, RoundedCornerShape(2.dp))
-            .background(SvcsSurface2)
-            .padding(12.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = SvcsTextDim)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = accent)
     }
 }

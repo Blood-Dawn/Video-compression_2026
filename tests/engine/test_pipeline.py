@@ -22,9 +22,7 @@ from surveillance.engine.pipeline.pipeline import (
 )
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 class DummyFrameSource:
     """
@@ -155,9 +153,7 @@ class SequenceSubtractor:
         return frame
 
 
-# ---------------------------------------------------------------------------
 # Fixtures
-# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def exact_segment_frames():
@@ -189,10 +185,7 @@ def mixed_event_frames():
     ]
 
 
-
-# ---------------------------------------------------------------------------
 # EOF / segment-boundary behavior
-# ---------------------------------------------------------------------------
 
 class TestEOFBoundaryBehavior:
     def test_mode0_does_not_compress_background(
@@ -296,9 +289,7 @@ class TestEOFBoundaryBehavior:
         assert calls["get_storage_report"] == 1
 
 
-# ---------------------------------------------------------------------------
 # mode1 behavior
-# ---------------------------------------------------------------------------
 
 class TestMode1Behavior:
     def test_mode1_buffers_only_frames_with_foreground_regions(
@@ -405,9 +396,7 @@ class TestMode1Behavior:
         assert calls["get_storage_report"] == 1
 
 
-# ---------------------------------------------------------------------------
 # mode2 behavior
-# ---------------------------------------------------------------------------
 
 class TestMode2Behavior:
     def test_mode2_uses_compression_oriented_encoder_settings(
@@ -451,7 +440,7 @@ class TestMode2Behavior:
         )
 
         # mode2 uses ultrafast (per-frame compositing is CPU-heavy) and a
-        # compression-oriented CRF 23 (mode0/1=18 < mode2=23 < mode3=38).
+        # compression-oriented CRF 23 (mode0=26, mode1=18 < mode2=23 < mode3=38).
         assert encoder_kwargs["preset"] == "ultrafast"
         assert encoder_kwargs["foreground_crf"] == 23
 
@@ -737,9 +726,7 @@ class TestMode2Behavior:
         assert calls["background_values_per_write"] == [0] * 9 + [5, 5]
 
 
-# ---------------------------------------------------------------------------
 # mode3 behavior
-# ---------------------------------------------------------------------------
 
 class TestMode3Behavior:
     def test_mode3_encodes_object_only_mp4_segments_with_compression_settings(
@@ -847,7 +834,7 @@ class TestMode3Behavior:
         assert calls["encoded_bboxes_count"] == 3
         assert calls["object_only"] is True
         # mode3 uses ultrafast (CPU) and the most aggressive CRF 38
-        # (mode0/1=18 < mode2=23 < mode3=38).
+        # (mode0=26, mode1=18 < mode2=23 < mode3=38).
         assert calls["init_kwargs"]["preset"] == "ultrafast"
         assert calls["init_kwargs"]["foreground_crf"] == 38
         # run_pipeline now forwards the input source for provenance.
@@ -922,10 +909,8 @@ class TestPerModeCodec:
         assert self._run_capture_codec(monkeypatch, tmp_path, "mode0", "libsvtav1") == "libsvtav1"
 
 
-# ---------------------------------------------------------------------------
 # Auto bitrate cap (2026-09 bug report: compression could make a file bigger
 # than the source - see pipeline.py's rationale next to max_bitrate_kbps).
-# ---------------------------------------------------------------------------
 
 class DummyFrameSourceWithTotal(DummyFrameSource):
     """DummyFrameSource that also reports total_frames, which run_pipeline
@@ -1048,11 +1033,9 @@ class TestAutoBitrateCap:
         assert encoder_kwargs.get("max_bitrate_kbps") == 0
 
 
-# ---------------------------------------------------------------------------
 # Real, content-based time-of-day (replaces the old wall-clock-hour bug:
 # a bright daytime clip processed at 2am used to be tagged "night" no
 # matter what was on screen).
-# ---------------------------------------------------------------------------
 
 class TestTimeOfDayFromBrightness:
     def test_bright_samples_are_day(self):
@@ -1074,12 +1057,10 @@ class TestTimeOfDayFromBrightness:
         assert _time_of_day_from_brightness(samples) == "day"
 
 
-# ---------------------------------------------------------------------------
 # Camera-motion compensation (the "TikTok clip tagged intersection" bug):
 # subtracting each frame's own median object-displacement removes shared
 # camera pan/shake before it reaches the scene-type direction-diversity
 # heuristic.
-# ---------------------------------------------------------------------------
 
 class TestCompensateCameraMotion:
     def test_uniform_pan_is_cancelled_out(self):

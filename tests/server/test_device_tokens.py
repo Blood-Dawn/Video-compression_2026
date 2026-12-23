@@ -50,7 +50,7 @@ def _bearer(token):
     return {"Authorization": f"Bearer {token}"}
 
 
-# ── the store ─────────────────────────────────────────────────────────────────
+# the store
 
 def test_mint_returns_a_prefixed_secret_and_verifies(isolated_store):
     secret, rec = device_tokens.mint_token("Pixel 8")
@@ -167,7 +167,7 @@ def test_token_file_is_in_the_factory_reset_list():
     assert device_tokens.TOKEN_FILE_NAME in STATE_FILE_NAMES
 
 
-# ── the auth guard accepts Bearer alongside Basic ────────────────────────────
+# the auth guard accepts Bearer alongside Basic
 
 @pytest.fixture()
 def guarded_client():
@@ -209,7 +209,7 @@ def test_no_credential_is_still_401(guarded_client, isolated_store):
     assert "Basic" in www and "Bearer" in www
 
 
-# ── the privilege rule ────────────────────────────────────────────────────────
+# the privilege rule
 
 @pytest.fixture()
 def token_api():

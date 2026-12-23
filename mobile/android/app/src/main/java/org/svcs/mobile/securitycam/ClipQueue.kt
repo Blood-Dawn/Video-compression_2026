@@ -5,12 +5,12 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import java.io.File
-import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.svcs.mobile.data.sha256Hex
 import org.svcs.mobile.upload.DataStoreCheckpointStore
 import org.svcs.mobile.upload.UploadWorker
 
@@ -52,18 +52,7 @@ object ClipQueue {
             ?.sortedBy { it.name }
             .orEmpty()
 
-    fun sha256(file: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                md.update(buf, 0, n)
-            }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    fun sha256(file: File): String = sha256Hex(file)
 
     /** Queue one finished clip for upload. Safe to call from a background thread. */
     fun enqueue(context: Context, file: File) {

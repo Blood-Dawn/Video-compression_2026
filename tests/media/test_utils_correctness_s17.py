@@ -10,7 +10,7 @@ from surveillance.crypto.encryption import decrypt_file, encrypt_file
 from surveillance.media.frame_source import FrameSource
 
 
-# S17-027 -------------------------------------------------------------------
+# S17-027
 
 def test_in_place_encrypt_keeps_the_ciphertext(tmp_path):
     clip = tmp_path / "clip.mp4"
@@ -29,7 +29,7 @@ def test_encrypt_still_deletes_the_original_beside_a_new_file(tmp_path):
     assert out.exists() and not clip.exists()
 
 
-# S17-050 -------------------------------------------------------------------
+# S17-050
 
 class _StuckPipe:
     """A stdout whose close() blocks while a read is in flight, like

@@ -70,9 +70,6 @@ DEFAULT_CONFIG = {
 }
 
 
-# ── config ───────────────────────────────────────────────────────────────────
-
-
 def config_path() -> Path:
     """Resolved lazily, same reasoning as push_notify.config_path()."""
     return _paths.state_file(CONFIG_FILENAME)
@@ -156,9 +153,6 @@ def _save_config_locked(data: dict) -> "tuple[bool, str, dict]":
     return True, "", public_config(cfg)
 
 
-# ── signing + posting ─────────────────────────────────────────────────────────
-
-
 def sign_body(body: bytes, secret: str) -> str:
     """``sha256=<hex>`` HMAC of ``body``, or "" when no secret is configured."""
     if not secret:
@@ -199,7 +193,7 @@ def _post(cfg: dict, event_type: str, payload: dict,
         return False, f"could not reach the webhook: {exc}"
 
 
-# ── the fire-and-forget worker (same shape as push_notify's) ─────────────────
+# the fire-and-forget worker (same shape as push_notify's)
 
 _queue: "queue.Queue" = queue.Queue(maxsize=_MAX_QUEUE)
 _worker_lock = threading.Lock()
@@ -290,7 +284,7 @@ def send_test(url: str = None, secret: str = None) -> "tuple[bool, str]":
                                "delivery from your SVCS server."})
 
 
-# ── the two publish entry points, mirroring push_notify's shape ─────────────
+# the two publish entry points, mirroring push_notify's shape
 
 
 def publish_events(events: list, camera_id: str = "") -> int:

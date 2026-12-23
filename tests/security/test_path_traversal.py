@@ -39,7 +39,7 @@ def media_setup(tmp_path, monkeypatch):
     return {"allowed": allowed, "inside": inside, "outside": outside}
 
 
-# ── pure helper ───────────────────────────────────────────────────────────────
+# pure helper
 
 def test_confine_to_allowed_accepts_inside_and_rejects_outside(tmp_path):
     root = tmp_path / "r"
@@ -54,7 +54,7 @@ def test_confine_to_allowed_accepts_inside_and_rejects_outside(tmp_path):
         ps.confine_to_allowed(root / ".." / "escape.mp4", [root])
 
 
-# ── /api/media (SEC-002) ───────────────────────────────────────────────────────
+# /api/media (SEC-002)
 
 def test_api_media_serves_inside_root(client, media_setup):
     resp = client.get("/api/media", query_string={"path": str(media_setup["inside"])})
@@ -73,7 +73,7 @@ def test_api_media_rejects_absolute_system_path(client, media_setup):
         assert resp.status_code in (403, 404)
 
 
-# ── /api/library/file|meta|thumb (SEC-003) ─────────────────────────────────────
+# /api/library/file|meta|thumb (SEC-003)
 
 def test_library_file_rejects_outside_root(client, media_setup):
     resp = client.get("/api/library/file", query_string={"path": str(media_setup["outside"])})
@@ -90,7 +90,7 @@ def test_library_file_serves_inside_root(client, media_setup):
     assert resp.status_code in (200, 206)
 
 
-# ── /media/<path> (SEC-004): no source / DB disclosure ─────────────────────────
+# /media/<path> (SEC-004): no source / DB disclosure
 
 def test_media_path_refuses_source_and_db(client):
     # These exist under the repo root but are NOT media -> must 404.
@@ -98,7 +98,7 @@ def test_media_path_refuses_source_and_db(client):
         assert client.get("/media/" + rel).status_code == 404
 
 
-# ── /api/media_debug (SEC-015): not an existence oracle ────────────────────────
+# /api/media_debug (SEC-015): not an existence oracle
 
 def test_media_debug_does_not_leak_arbitrary_paths(client, media_setup):
     body = client.get("/api/media_debug",

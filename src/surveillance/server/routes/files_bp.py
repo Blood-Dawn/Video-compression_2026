@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/files_bp.py
-
 Segment list, storage stats, media serving, uploads and the hide/cleanup
 actions for the dashboard's metrics table.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
@@ -489,14 +487,6 @@ def api_media():
     if not path:
         abort(400)
     p = Path(path).resolve()
-
-    # Security: reject non-absolute paths (path traversal guard).
-    # We allow any absolute path to a video file that exists on disk - this
-    # dashboard runs on localhost only, so the only risk would be a crafted
-    # URL from the same machine, which is already trusted.
-    if not p.is_absolute():
-        log.warning("api_media: rejected non-absolute path: %s", p)
-        abort(403)
 
     # SEC-002: confine to the operator's media folders. The dashboard binds
     # 0.0.0.0, so the old "localhost only, already trusted" assumption is false;

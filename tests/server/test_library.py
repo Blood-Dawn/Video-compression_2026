@@ -137,7 +137,7 @@ def test_endpoints_reject_non_video(client, tmp_path):
     assert client.post("/api/library/compress", json={"path": str(bad)}).status_code == 400
 
 
-# ── R2.3: search / filter / sort / browse / persistence / thumb fallback ─────
+# R2.3: search / filter / sort / browse / persistence / thumb fallback
 
 @pytest.fixture()
 def flat_folder(tmp_path, monkeypatch):
@@ -283,7 +283,7 @@ def test_thumb_falls_back_gracefully_when_ffmpeg_broken(client, lib_folder, monk
     assert resp.status_code == 404
 
 
-# ── R3.1d: Originals | Compressed | All classification ───────────────────────
+# R3.1d: Originals | Compressed | All classification
 
 @pytest.fixture()
 def kind_folder(tmp_path, monkeypatch):

@@ -26,7 +26,7 @@ def _load_run_gui():
     return mod
 
 
-# S05-001 -------------------------------------------------------------------
+# S05-001
 
 def test_https_listener_state_lands_where_the_token_route_reads_it(monkeypatch):
     import surveillance.server.app
@@ -50,7 +50,7 @@ def test_https_listener_state_lands_where_the_token_route_reads_it(monkeypatch):
     assert started == ["127.0.0.1"], "run_gui used a different tls_cert module"
 
 
-# S05-002 -------------------------------------------------------------------
+# S05-002
 
 def test_extras_sync_is_inexact(monkeypatch, tmp_path):
     mod = _load_run_gui()
@@ -72,7 +72,7 @@ def test_extras_sync_is_inexact(monkeypatch, tmp_path):
     assert seen["cmd"][3:] == ["--extra", "enhance"]
 
 
-# S05-017 -------------------------------------------------------------------
+# S05-017
 
 _needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None,
                                    reason="ffmpeg binary not installed")

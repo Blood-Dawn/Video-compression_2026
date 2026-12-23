@@ -29,7 +29,7 @@ def _exe(mgr):
     return mgr._exe_name
 
 
-# ── resolution across locations ──────────────────────────────────────────────
+# resolution across locations
 
 def test_found_in_writable_tools_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(rs.shutil, "which", lambda n: None)
@@ -86,7 +86,7 @@ def test_download_target_is_writable_tools_dir(tmp_path):
     assert mgr.binary_path == tmp_path / "mediamtx" / _exe(mgr)
 
 
-# ── paths.tools_dir ──────────────────────────────────────────────────────────
+# paths.tools_dir
 
 def test_tools_dir_under_data(tmp_path, monkeypatch):
     monkeypatch.setattr(paths_mod, "data_dir", lambda: tmp_path)
@@ -95,7 +95,7 @@ def test_tools_dir_under_data(tmp_path, monkeypatch):
     assert td.is_dir()
 
 
-# ── dependency-status route ──────────────────────────────────────────────────
+# dependency-status route
 
 @pytest.fixture()
 def client():

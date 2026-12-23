@@ -27,7 +27,7 @@ def _region(x, y, w, h):
     return SimpleNamespace(x=x, y=y, w=w, h=h)
 
 
-# ── config round-trip ────────────────────────────────────────────────────────
+# config round-trip
 
 def test_config_roundtrip_and_validation(tmp_path):
     p = tmp_path / "zones.json"
@@ -48,7 +48,7 @@ def test_config_roundtrip_and_validation(tmp_path):
     assert zones_config.load_camera_config("nope", path_override=p)["exclude"] == []
 
 
-# ── the 5.6 acceptance: masked region produces nothing ───────────────────────
+# the 5.6 acceptance: masked region produces nothing
 
 def test_masked_region_yields_no_foreground_and_no_events():
     # Frame 1000x1000. Exclude the left half; a region in it must vanish,
@@ -78,7 +78,7 @@ def test_no_excludes_passthrough():
     assert zones_config.filter_regions(regions, [], 100, 100) == regions
 
 
-# ── event log ────────────────────────────────────────────────────────────────
+# event log
 
 def test_event_log_roundtrip(tmp_path):
     n = event_log.append_events(tmp_path, [
@@ -94,7 +94,7 @@ def test_event_log_roundtrip(tmp_path):
     assert event_log.read_recent(tmp_path / "missing") == []
 
 
-# ── routes ───────────────────────────────────────────────────────────────────
+# routes
 
 @pytest.fixture()
 def client():

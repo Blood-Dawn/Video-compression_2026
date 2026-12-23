@@ -32,3 +32,6 @@ fun clock(ms: Long): String {
     val t = (ms / 1000).coerceAtLeast(0)
     return "%d:%02d".format(t / 60, t % 60)
 }
+
+/** How much smaller [after] is than [before], as a whole percent. [before] must be positive. */
+fun savedPercent(before: Long, after: Long): Int = ((1.0 - after.toDouble() / before) * 100).toInt()

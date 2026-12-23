@@ -1,11 +1,9 @@
 """
-src/surveillance/server/services/models_status.py
-
 Which AI model files this install can find, for the Tools tab "AI models" card.
 
 Read-only: it looks at the same paths the detectors and the enhancer load from
-and reports present/missing plus the file size. Nothing is downloaded or
-loaded, so the check is instant and safe to call at any time.
+and reports present/missing plus the file size. Nothing is downloaded. The
+detector is opened once per call to read its input size.
 
   * Detectors (YOLO objects, YOLO pose): needed for Modes 1 to 3 and the
     camera search. Missing means those modes cannot pick out targets.
@@ -41,7 +39,7 @@ def models_status() -> dict:
 
     ``ready`` is true when every required detector file is present.
     """
-    from surveillance.engine.detection.onnx_backend import _default_model_path as yolo_path
+    from surveillance.engine.detection.onnx_backend import DETECTOR_SIZES, _default_model_path as yolo_path
     from surveillance.engine.detection.pose_onnx_backend import _default_model_path as pose_path
     from surveillance.engine.enhancement import enhancer as enh
 
@@ -78,7 +76,8 @@ def models_status() -> dict:
             native = 320
         labels = {320: "Fastest", 416: "Fast", 512: "Balanced", 640: "Best quality",
                   960: "Maximum", 1280: "Maximum (very slow)"}
-        for size, label in labels.items():
+        for size in DETECTOR_SIZES:
+            label = labels[size]
             f = base.with_name(f"{base.stem}_{size}{base.suffix}")
             installed = f.is_file() or (base.is_file() and size == native)
             sizes.append({"size": size, "label": label, "installed": bool(installed)})

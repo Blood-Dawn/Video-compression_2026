@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/compression/vmaf_target.py
-
 VMAF-targeted rate control (R5 TASK 5.1). Design: docs/RESEARCH-VMAF-TARGET.md.
 
 A fixed CRF spends fixed EFFORT, not fixed perceived QUALITY, so every clip is
@@ -91,8 +89,6 @@ class CrfSearchResult:
         """True when the search produced the CRF (not a fixed-CRF fallback)."""
         return self.fallback_reason is None
 
-
-# ── helpers ───────────────────────────────────────────────────────────────────
 
 def clamp_target(target: float | None) -> float:
     """Clamp a requested VMAF target into the supported band."""
@@ -191,7 +187,7 @@ def _probe_duration(source) -> float | None:
 def sample_offsets(duration: float, samples: int, sample_seconds: float) -> list[float]:
     """Start offsets spread across the clip (not just the head).
 
-    For 3 samples that is roughly 20%/50%/80% of the duration, pulled back so a
+    For 3 samples that is 25%/50%/75% of the duration, pulled back so a
     sample never runs off the end. A clip shorter than one sample yields a single
     sample at 0.
     """

@@ -62,7 +62,7 @@ class UploadEngineTest {
         )
     }
 
-    // ---- the happy path -------------------------------------------------
+    // the happy path
 
     @Test
     fun uploadsWholeFileVerifiesAndStartsCompress() = runTest {
@@ -87,7 +87,7 @@ class UploadEngineTest {
         assertTrue(server.compressStarted.isEmpty())
     }
 
-    // ---- surviving process death (the point of 4.3) ---------------------
+    // surviving process death (the point of 4.3)
 
     @Test
     fun afterBeingKilledANewRunResumesFromTheServerOffsetNotZero() = runTest {
@@ -154,7 +154,7 @@ class UploadEngineTest {
         assertTrue("still pointing at the same upload", store.load()?.serverUploadId != null)
     }
 
-    // ---- flaky network during a run -------------------------------------
+    // flaky network during a run
 
     @Test
     fun aLostAckDoesNotDuplicateBytes() = runTest {
@@ -199,7 +199,7 @@ class UploadEngineTest {
         assertArrayEquals(payload, server.finishedBytes)
     }
 
-    // ---- finish ----------------------------------------------------------
+    // finish
 
     @Test
     fun hashMismatchStartsOverOnTheNextRun() = runTest {
@@ -216,7 +216,7 @@ class UploadEngineTest {
         assertArrayEquals(payload, server.finishedBytes)
     }
 
-    // ---- things retrying cannot fix ------------------------------------
+    // things retrying cannot fix
 
     @Test
     fun rejectedTokenFailsForGood() = runTest {
@@ -242,7 +242,7 @@ class UploadEngineTest {
         assertEquals(0, server.beginCalls)
     }
 
-    // ---- pieces --------------------------------------------------------
+    // pieces
 
     @Test
     fun fileSourceReadsExactRanges() {
@@ -303,7 +303,7 @@ class UploadEngineTest {
     }
 }
 
-// ---- test doubles -----------------------------------------------------
+// test doubles
 
 private fun sha256(b: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }

@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/pipeline/content_detect.py
-
 Rule-based content auto-detection (M3 TASK 3.2).
 
 Given a clip, sample its first ~30 seconds and extract cheap, explainable
@@ -34,7 +32,6 @@ from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 from surveillance.media.frame_source import FrameSource
 
 
-# ── Tunable thresholds ────────────────────────────────────────────────────────
 # Kept as module constants (not magic numbers in the tree) so they're easy to
 # re-tune against real footage and easy to assert on in tests. All fractions are
 # of the analyzed window, not the whole clip.
@@ -220,11 +217,11 @@ def recommend_preset(signals: ContentSignals) -> PresetRecommendation:
     """Map content signals to a named surveillance preset via a small rule tree.
 
     The branches, in order:
-      1. Idle camera (rare motion, low mean foreground)         -> continuous_cctv
-      2. Sparse motion + close, frame-filling subject           -> doorbell
-      3. Sparse / occasional motion                             -> motion_event
-      4. Busy scene (near-constant motion)                      -> active_scene
-      5. Anything else / no usable signal                       -> generic default
+      1. No usable signal                                       -> generic default
+      2. Idle camera (rare motion, low mean foreground)         -> continuous_cctv
+      3. Busy scene (near-constant motion)                      -> active_scene
+      4. Sparse motion + close, frame-filling subject           -> doorbell
+      5. Sparse / occasional motion                             -> motion_event
 
     Each branch returns a one-line reason quoting the deciding signal so the
     operator can see (and override) the call.
@@ -232,7 +229,7 @@ def recommend_preset(signals: ContentSignals) -> PresetRecommendation:
     s = signals
     pct = lambda x: f"{x * 100:.1f}%"
 
-    # 0. No usable signal (unreadable / empty window): fall back to the default.
+    # 1. No usable signal (unreadable / empty window): fall back to the default.
     if s.frames_analyzed == 0:
         key = DEFAULT_PRESET
         return PresetRecommendation(
@@ -240,21 +237,21 @@ def recommend_preset(signals: ContentSignals) -> PresetRecommendation:
             "No analyzable frames; using the default preset.", s,
         )
 
-    # 1. Mostly idle, static camera -> the biggest storage win.
+    # 2. Mostly idle, static camera -> the biggest storage win.
     if s.activity_frac < IDLE_ACTIVITY_FRAC and s.mean_foreground_frac < STATIC_MEAN_FG_FRAC:
         key = "continuous_cctv"
         reason = (
             f"Mostly static: only {pct(s.activity_frac)} of frames had motion "
             f"({pct(s.mean_foreground_frac)} mean foreground)."
         )
-    # 4. Busy scene -> dual-CRF keeps moving subjects sharp.
+    # 3. Busy scene -> dual-CRF keeps moving subjects sharp.
     elif s.activity_frac >= BUSY_ACTIVITY_FRAC:
         key = "active_scene"
         reason = (
             f"Busy scene: {pct(s.activity_frac)} of frames had motion - "
             "near-constant activity."
         )
-    # 2/3. Sparse, occasional motion -> doorbell if the subject fills the frame,
+    # 4/5. Sparse, occasional motion -> doorbell if the subject fills the frame,
     #      otherwise a general motion-event camera.
     elif s.active_foreground_frac >= CLOSE_SUBJECT_FG_FRAC:
         key = "doorbell"

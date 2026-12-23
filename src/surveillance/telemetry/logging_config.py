@@ -1,6 +1,4 @@
 """
-src/surveillance/telemetry/logging_config.py
-
 One place to configure logging for the whole SVCS app.
 
 What this does:
@@ -8,7 +6,7 @@ What this does:
     of thing a developer wants to skim while running ``python
     run_gui.py`` in a terminal.
   * File output: JSON Lines, one record per line. Goes to
-    ``<cache_dir>/logs/svcs-YYYYMMDD.log`` with daily rotation.
+    ``<cache_dir>/logs/svcs.log``, rotated daily into dated backups.
     Structured fields make this easy to grep, ship to Sentry / a SaaS
     log aggregator, or post-process with jq.
   * Stdlib ``logging`` everywhere. We deliberately do NOT pull in
@@ -44,7 +42,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-# ── Console formatter: human-readable single-line ─────────────────────────
+# Console formatter: human-readable single-line
 
 class _ConsoleFormatter(logging.Formatter):
     """Friendly single-line output for the developer terminal."""
@@ -57,7 +55,7 @@ class _ConsoleFormatter(logging.Formatter):
         return f"{ts} {level} {name}  {msg}"
 
 
-# ── JSON-lines formatter: one record per line, machine-readable ───────────
+# JSON-lines formatter: one record per line, machine-readable
 
 class _JsonFormatter(logging.Formatter):
     """Structured output for the rotating log file.
@@ -107,9 +105,6 @@ class _JsonFormatter(logging.Formatter):
         return json.dumps(out, ensure_ascii=False)
 
 
-# ── Public entry point ────────────────────────────────────────────────────
-
-
 def setup_logging(
     level: str = "INFO",
     json_file: bool = True,
@@ -140,7 +135,7 @@ def setup_logging(
 
     root.setLevel(level.upper())
 
-    # ── Console handler (stderr, human format) ────────────────────────
+    # Console handler (stderr, human format)
     ch = logging.StreamHandler(stream=sys.stderr)
     ch.setLevel(level.upper())
     ch.setFormatter(_ConsoleFormatter())

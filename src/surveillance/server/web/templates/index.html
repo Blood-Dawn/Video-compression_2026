@@ -652,7 +652,7 @@
       display: none;
       align-items: center; justify-content: center;
       /* Above the sticky header (1000), notif dock (9999) and the other
-         overlays (setup 10000 / plate 10001): a completion summary the user
+         overlays (setup 10000): a completion summary the user
          must dismiss cannot sit under anything. */
       z-index: 10500;
     }
@@ -4927,6 +4927,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/setup.js') }}"></script>
   <script src="{{ url_for('static', filename='js/svcs_numbers.js') }}"></script>
   <script src="{{ url_for('static', filename='js/pipeline.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/uploads.js') }}"></script>
   <script src="{{ url_for('static', filename='js/segment_plan.js') }}"></script>
   <script src="{{ url_for('static', filename='js/status.js') }}"></script>
   <script src="{{ url_for('static', filename='js/global_status.js') }}"></script>
@@ -4935,11 +4936,14 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/encryption.js') }}"></script>
   <script src="{{ url_for('static', filename='js/job_filters.js') }}"></script>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/jobs_panel.js') }}"></script>
   <script src="{{ url_for('static', filename='js/hls.js') }}"></script>
   <script src="{{ url_for('static', filename='js/rtsp.js') }}"></script>
   <script src="{{ url_for('static', filename='js/tools.js') }}"></script>
   <script src="{{ url_for('static', filename='js/vendor/uPlot.iife.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/library.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/folder_browser.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/library_trash.js') }}"></script>
   <script src="{{ url_for('static', filename='js/autocompress.js') }}"></script>
   <script src="{{ url_for('static', filename='js/security_cam.js') }}"></script>
 <script src="{{ url_for('static', filename='js/tabs.js') }}"></script>

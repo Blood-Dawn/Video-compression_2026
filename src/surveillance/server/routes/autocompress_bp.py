@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/autocompress_bp.py
-
 Auto-compress routes: the HTTP surface for the AUTO-COMPRESS tab. It drives the
 opt-in daemon (``surveillance.server.services.autocompress_runner``), which watches a folder and
 compresses any video that lands in it into ``<output_dir>/compressed/``. The

@@ -44,9 +44,7 @@ from surveillance.engine.enhancement.enhancement_benchmark import (  # noqa: E40
 )
 
 
-# ---------------------------------------------------------------------------
 # Stub Enhancer used by the segment-walk tests
-# ---------------------------------------------------------------------------
 
 
 class _SharpenStubEnhancer:
@@ -89,9 +87,7 @@ def _write_synthetic_video(path: Path, n_frames: int = 30, w: int = 320, h: int 
         writer.release()
 
 
-# ---------------------------------------------------------------------------
 # Pure metric helpers
-# ---------------------------------------------------------------------------
 
 
 class TestMeasureSharpness:
@@ -143,9 +139,7 @@ class TestMeasureSsim:
         assert measure_ssim(a, b) is None
 
 
-# ---------------------------------------------------------------------------
 # Variant production helpers
-# ---------------------------------------------------------------------------
 
 
 class TestVariantHelpers:
@@ -176,9 +170,7 @@ class TestVariantHelpers:
         assert out.shape == (80, 120, 3)
 
 
-# ---------------------------------------------------------------------------
 # Verdict logic
-# ---------------------------------------------------------------------------
 
 
 class TestVerdict:
@@ -200,9 +192,7 @@ class TestVerdict:
         assert "full-frame" in v.lower()
 
 
-# ---------------------------------------------------------------------------
 # End-to-end segment benchmark
-# ---------------------------------------------------------------------------
 
 
 class TestBenchmarkEnhancement:

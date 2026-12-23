@@ -68,7 +68,7 @@ export interface TokenMatch {
 // prefix already stripped by the caller) against every candidate token's
 // HMAC of `rawBody`, and returns whichever one matched, or null.
 // Deliberately checks EVERY candidate even after a match (mirrors
-// src/gui/device_tokens.py's verify_token, for the identical reason: if
+// src/surveillance/server/security/device_tokens.py's verify_token, for the identical reason: if
 // this returned as soon as it found a match, the handler's response time
 // would leak how far down the token list the right one sat, which for a
 // small number of connected desktop installs is a real distinguishing
@@ -88,7 +88,7 @@ export async function matchTokenAgainstBody(
   return matched;
 }
 
-// ── rate limiting, mirroring src/gui/auth.py's lockout scheme exactly ────
+// ── rate limiting, mirroring src/surveillance/server/security/auth.py's lockout scheme exactly ────
 //
 // _FAIL_WINDOW_S = 300, _FAIL_MAX = 10, _LOCKOUT_S = 300: a sliding window
 // of failure timestamps, and 10 failures inside any 300s window locks the

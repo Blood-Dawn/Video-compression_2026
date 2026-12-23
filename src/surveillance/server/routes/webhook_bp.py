@@ -18,7 +18,7 @@ Author: Bloodawn (KheivenD), Week 3 (3.9).
 
 from flask import Blueprint, Response, jsonify, request
 
-from surveillance.server.security.auth import SCHEME_BEARER, current_auth_scheme
+from surveillance.server.security.auth import refuse_device_token
 from surveillance.events import event_webhook
 
 webhook_bp = Blueprint("webhook", __name__)
@@ -30,12 +30,8 @@ def _require_password_auth():
     Changing where deliveries go, or making the server send a request, must
     not be possible with a stolen phone token. None means proceed.
     """
-    if current_auth_scheme() == SCHEME_BEARER:
-        return Response(
-            '{"error": "Webhook changes require the dashboard password, '
-            'not a device token."}',
-            403, {"Content-Type": "application/json"})
-    return None
+    return refuse_device_token(
+        "Webhook changes require the dashboard password, not a device token.")
 
 
 @webhook_bp.route("/api/webhook/config", methods=["GET", "POST"])

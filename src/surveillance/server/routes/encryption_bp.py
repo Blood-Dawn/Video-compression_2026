@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/encryption_bp.py
-
 AES-256 key generation and per-segment encrypt / decrypt.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """
@@ -166,7 +164,7 @@ def _path_under_any(p: Path, roots: list[Path]) -> bool:
     return any(p_res == r or r in p_res.parents for r in roots)
 
 
-# ── request helpers shared by /api/encrypt and /api/decrypt ──────────────────
+# request helpers shared by /api/encrypt and /api/decrypt
 #
 # Each returns (value, error_response). A handler keeps its early returns:
 #     value, err = helper(...)
@@ -228,9 +226,6 @@ def _read_key_file(key_file, safe_roots, route):
         return kf_path.read_bytes(), None
     except OSError as e:
         return None, (jsonify({"error": f"Cannot read key file: {e}"}), 400)
-
-
-# ── /api/decrypt ─────────────────────────────────────────────────────────────
 
 
 def _check_decrypt_source(enc_path):
@@ -437,9 +432,6 @@ def api_decrypt():
     if err:
         return err
     return _decrypted_response(enc_path, out)
-
-
-# ── /api/encrypt ─────────────────────────────────────────────────────────────
 
 
 def _check_encrypt_source(src_path):

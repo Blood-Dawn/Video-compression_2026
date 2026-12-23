@@ -93,7 +93,7 @@ def _make_pred(class_id: int, score: float, cx, cy, w, h) -> np.ndarray:
     return pred[None, ...]
 
 
-# --------------------------------------------------------------- imgsz auto-align
+# imgsz auto-align
 
 def test_align_imgsz_to_model_uses_the_models_fixed_input_size():
     det = _bare_detector(imgsz=640)
@@ -123,7 +123,7 @@ def test_align_imgsz_to_model_noop_when_already_matching():
     assert det.imgsz == 320
 
 
-# ------------------------------------------------------- infer(): shape mismatch
+# infer(): shape mismatch
 
 def test_infer_returns_empty_list_instead_of_raising_on_shape_mismatch():
     """A leftover mismatch (e.g. _align_imgsz_to_model never ran) must degrade
@@ -142,7 +142,7 @@ def test_infer_returns_empty_list_instead_of_raising_on_shape_mismatch():
     assert det._inference_error_logged is True
 
 
-# --------------------------------------------------- infer(): coordinate scaling
+# infer(): coordinate scaling
 
 def test_infer_scales_normalized_box_coordinates_before_unletterboxing():
     """A box reported as fractions of the canvas (cx=cy=0.5, w=h=0.5 -> the

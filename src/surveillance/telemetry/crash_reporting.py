@@ -26,8 +26,8 @@ a fake key - the SDK still produces a structured event you can see in
 logs, and it'll drop the network call cleanly when the DSN doesn't
 resolve.
 
-This module exposes only ``init_crash_reporting()`` and
-``capture_exception()``; callers should NOT import sentry_sdk directly,
+This module exposes ``init_crash_reporting()``, ``capture_exception()``
+and ``is_enabled()``; callers should NOT import sentry_sdk directly,
 so that the rest of the codebase stays clean when the SDK is absent.
 
 Author: Bloodawn (KheivenD), 2026-05-14 (audit item: crash reporting).

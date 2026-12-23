@@ -1,15 +1,13 @@
 """
-src/surveillance/server/services/pipeline_runner.py
-
 Pipeline background-thread runner and the live frame/segment counters,
-extracted from surveillance/server/app.py (TASK 1.2 - last and most thread-heavy module).
+extracted from surveillance/server/app.py.
 
 `_run_pipeline_thread` is the target of the worker thread spawned by
 /api/start. It seeds surveillance.server.state._status, starts the per-mode CPU sampler,
 monkeypatches FrameSource/ROIEncoder to count frames/segments, runs the core
 run_pipeline(), and restores the patches on exit. The rebindable handles
 (_pipeline_thread / _stop_event / _active_encoder) live here and are forwarded
-from surveillance.server.app so the /api/start and /api/stop routes (in app.py until TASK 1.3)
+from surveillance.server.app so the /api/start and /api/stop routes
 and the test suite (which sets gui_module._pipeline_thread = None and
 monkeypatches gui_module._run_pipeline_thread) share one live value.
 
@@ -43,7 +41,6 @@ _stop_event: threading.Event | None = None
 _active_encoder = None   # set by _patched_re_init so stop can abort a hung FFmpeg pipe
 
 
-# ── Frame-count interceptor ───────────────────────────────────────────────────
 # FrameSource.read() is wrapped at runtime so the GUI can count decoded frames
 # without touching the core pipeline code.
 
@@ -69,7 +66,6 @@ def _patch_frame_source(src_obj):
     return src_obj
 
 
-# ── Segment-count interceptor ─────────────────────────────────────────────────
 # ROIEncoder.finish_segment() is the one call every streamed segment goes
 # through (encode_segment() is legacy and never called), so wrapping it is what
 # makes the dashboard's "segments written" counter honest. The same hook
@@ -100,7 +96,7 @@ def _patch_encoder(enc_obj):
     return enc_obj
 
 
-# ── Opt-in usage stats (TASK 5.2) ─────────────────────────────────────────────
+# Opt-in usage stats (TASK 5.2)
 
 def _ingestion_path(input_source) -> str:
     """Classify the source into a coarse, non-identifying ingestion category."""
@@ -144,8 +140,6 @@ def _record_encode_stat(config: dict, success: bool, error: BaseException = None
     except Exception:  # noqa: BLE001 - telemetry must never affect the pipeline
         pass
 
-
-# ── Pipeline thread runner ────────────────────────────────────────────────────
 
 def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
     """Target function for the pipeline background thread."""

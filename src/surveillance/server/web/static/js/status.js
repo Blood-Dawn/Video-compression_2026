@@ -1,10 +1,8 @@
 /*
  * src/surveillance/server/web/static/js/status.js
  *
- * SVCS dashboard - status module. Carved verbatim from the former single
- * inline <script> in index.html (TASK 1.5). Loaded as a classic script in
- * original execution order, so behavior is identical; all functions stay
- * global (reachable from inline on* handlers and the other modules).
+ * SVCS dashboard - status module. A classic script: its functions stay global so
+ * the other modules and the data-on-* dispatcher can call them.
  * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
  */
 // Hidden tabs skip their poll: no network, and no row rebuild that would
@@ -154,7 +152,7 @@ async function pollStatus() {
       }
     }
 
-    // ── HOME hero strip ────────────────────────────────────────
+    // HOME hero strip
     _updateHeroStrip(data);
     // Global activity drawer (visible on every tab).
     _updateGlobalStatus(data);
@@ -332,7 +330,6 @@ function _updateCompressionRatio() {
 
 // Store segment data for tooltip lookups (keyed by row index)
 let _segmentData = [];
-
 
 
 // Finished clips of the current run. Each button loads its clip into the

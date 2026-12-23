@@ -1,10 +1,8 @@
 /*
  * src/surveillance/server/web/static/js/hls.js
  *
- * SVCS dashboard - hls module. Carved verbatim from the former single
- * inline <script> in index.html (TASK 1.5). Loaded as a classic script in
- * original execution order, so behavior is identical; all functions stay
- * global (reachable from inline on* handlers and the other modules).
+ * SVCS dashboard - hls module. A classic script: its functions stay global so
+ * the other modules and the data-on-* dispatcher can call them.
  * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
  */
 async function hlsStart() {
@@ -186,7 +184,7 @@ async function _hlsPollStatus() {
         const err = data.error.toLowerCase();
         const isConnErr = err.includes('connect') || err.includes('unreachable')
                        || err.includes('could not open');
-        const prefix = isConnErr ? ' Connection failed' : ' Stream stopped';
+        const prefix = isConnErr ? 'Connection failed' : 'Stream stopped';
         msgEl.textContent = prefix + ': ' + data.error.slice(0, 160);
         msgEl.style.color = 'var(--red)';
         sideMsg.textContent = prefix;
@@ -206,6 +204,6 @@ async function _hlsPollStatus() {
   } catch (_) { /* ignore network blips */ }
 }
 
-// ── Local RTSP Server (MediaMTX) ─────────────────────────────
+// Local RTSP Server (MediaMTX)
 let _rtspPollTimer = null;
 

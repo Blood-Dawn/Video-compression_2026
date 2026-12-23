@@ -1,13 +1,11 @@
 /*
  * src/surveillance/server/web/static/js/metrics.js
  *
- * SVCS dashboard - metrics module. Carved verbatim from the former single
- * inline <script> in index.html (TASK 1.5). Loaded as a classic script in
- * original execution order, so behavior is identical; all functions stay
- * global (reachable from inline on* handlers and the other modules).
+ * SVCS dashboard - metrics module. A classic script: its functions stay global so
+ * the other modules and the data-on-* dispatcher can call them.
  * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
  */
-// ---- System-load history chart (uPlot) ----
+// System-load history chart (uPlot)
 // /api/system_metrics reports cpu_pct/ram_pct every 2s; this keeps a capped
 // client-side history of them and plots it (RESEARCH-DESKTOP-DEEPDIVE-2026-09 B1).
 let _mHistT = [];
@@ -95,7 +93,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeHelp();
 });
 
-// ── GPU detection ─────────────────────────────────────────────
 async function checkGpu() {
   const msgEl = document.getElementById('gpu-status-msg');
   msgEl.textContent = 'Checking GPU…';
@@ -115,7 +112,7 @@ async function checkGpu() {
   }
 }
 
-// ── Hardware / power metrics ──────────────────────────────────
+// Hardware / power metrics
 let _hwInterval = null;
 
 async function pollHardware() {
@@ -128,7 +125,7 @@ async function pollHardware() {
 }
 
 function _applyHardwareMetrics(d) {
-  // ── HOME strip ─────────────────────────────────────────────
+  // HOME strip
   const cpuPct = d.cpu_pct ?? 0;
   const ramPct = d.ram_pct ?? 0;
   const batPct = d.battery_pct;
@@ -140,7 +137,6 @@ function _applyHardwareMetrics(d) {
     ? ((d.ram_used_mb / 1024).toFixed(1) + ' GB')
     : ((d.ram_used_mb ?? 0) + ' MB'));
 
-  // Color cpu bar by load
   const cpuFill = document.getElementById('hw-cpu-fill');
   if (cpuFill) cpuFill.style.background = cpuPct > 80 ? 'var(--red)' : cpuPct > 50 ? 'var(--amber)' : 'var(--green)';
 
@@ -168,7 +164,7 @@ function _applyHardwareMetrics(d) {
     _hwSet('hw-eta-val', 'text', hStr + ' left');
   }
 
-  // ── METRICS per-mode bars ──────────────────────────────────
+  // METRICS per-mode bars
   const avgs = d.mode_avgs || {};
   const modeLabels = _MODE_CPU_LABELS;
   const rows = document.getElementById('mode-cpu-rows');
@@ -234,16 +230,13 @@ function _hwSet(id, prop, val) {
   else if (prop === 'width') el.style.width = val;
 }
 
-// ── Tab navigation ───────────────────────────────────────────
 function switchTab(name) {
-  // Update nav buttons
   document.querySelectorAll('.tab-btn').forEach(btn => {
     const current = btn.dataset.tab === name;
     btn.classList.toggle('active', current);
     if (current) btn.setAttribute('aria-current', 'page');
     else btn.removeAttribute('aria-current');
   });
-  // Show/hide pages
   document.querySelectorAll('.tab-page').forEach(page => {
     page.classList.toggle('active', page.id === 'tab-' + name);
   });
@@ -257,7 +250,7 @@ function switchTab(name) {
   if (name !== 'security' && typeof scOnTabHide === 'function') scOnTabHide();
 }
 
-// ── Metrics table filter ──────────────────────────────────────
+// Metrics table filter
 // Lowercased JSON of each segment row, built once per row object instead of on
 // every keystroke. loadSegments replaces the row objects, so a WeakMap entry
 // never outlives the data it was built from.
@@ -288,7 +281,6 @@ function filterMetricsTable() {
   });
 }
 
-// ── Boot ─────────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
   startSSE();
   startPolling();
@@ -304,13 +296,11 @@ window.addEventListener('DOMContentLoaded', () => {
   // Evaluate initial input source so Camera ID field visibility is correct
   const initSrc = document.getElementById('input-source').value;
   _onInputSourceChange(initSrc);
-  // Initialize sensitivity slider display
   _onSensitivityChange(document.getElementById('sensitivity-slider').value);
   // Initialize segment length slider display
   // Segment length is set by SegPlan.refresh() through _onInputSourceChange above.
 });
 
-// ─────────────────────────────────────────────────────────────────────
 // AI Plate Reader - post-process SR + ALPR on a saved segment
 //
 // Wires the inline preview "READ PLATES" button (and any future caller)
@@ -320,5 +310,4 @@ window.addEventListener('DOMContentLoaded', () => {
 // confidence, vote count, and verdict for each read.
 //
 // Author: Bloodawn (KheivenD), 2026-05-02
-// ─────────────────────────────────────────────────────────────────────
 

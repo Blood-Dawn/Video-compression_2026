@@ -405,9 +405,6 @@ class FrameSource:
         frame = np.frombuffer(item, np.uint8).reshape((self.height, self.width, 3))
         return True, frame
 
-    # ------------------------------------------------------------------
-    # Public interface
-    # ------------------------------------------------------------------
 
     def read(self) -> tuple[bool, np.ndarray | None]:
         """
@@ -501,9 +498,6 @@ class FrameSource:
             return max(0, self.temporal_roi[0] - 1)
         return fallback
 
-    # ------------------------------------------------------------------
-    # Context manager support
-    # ------------------------------------------------------------------
 
     def __enter__(self):
         return self

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/upload_sources.py
-
 Which paired phone sent each uploaded video, so the Library can label it
 "From <phone name>".
 
@@ -78,7 +76,10 @@ def device_for(path: str) -> str | None:
 
 
 def attach(items: list) -> list:
-    """Set ``from_device`` on each Library item that came from a phone."""
+    """Set ``from_device`` on each Library item that came from a phone.
+
+    Changes the dicts in ``items`` in place and returns the same list.
+    """
     data = _load()
     if not data:
         return items

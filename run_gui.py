@@ -247,7 +247,7 @@ def main():
                              "(not recommended on an untrusted network).")
     args = parser.parse_args()
 
-    # ── Build edition (R4 Phase 4) ──────────────────────────────────────
+    # Build edition (R4 Phase 4)
     # The "field" (offline, local-compression-only) build force-binds to
     # 127.0.0.1 - it has no server surface (no RTSP/HLS, TOOLS hidden) and must
     # never be exposed on the network - and turns telemetry off (offline).
@@ -265,7 +265,7 @@ def main():
         os.environ["SVCS_DISABLE_USAGE_STATS"] = "1"
         os.environ.setdefault("SVCS_EDITION", "field")
 
-    # ── Crash reporting (opt-in) ────────────────────────────────────────
+    # Crash reporting (opt-in)
     # Wire Sentry BEFORE we import surveillance.server.app so unhandled errors during
     # Flask startup are also captured. The helper is a no-op unless the
     # user has both installed sentry-sdk (via the [crash-reporting] extra)
@@ -327,7 +327,7 @@ def main():
         print( "          Run with PYTHONFAULTHANDLER=1 or python -X dev for more detail.")
         raise
 
-    # ── Dashboard auth policy (TASK 4.4) ────────────────────────────────
+    # Dashboard auth policy (TASK 4.4)
     # A non-localhost bind exposes the dashboard on the network; require auth
     # (or an explicit --no-auth) before we ever call app.run().
     try:

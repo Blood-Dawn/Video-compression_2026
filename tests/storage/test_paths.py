@@ -64,7 +64,7 @@ def _reimport_paths(monkeypatch, tmp_data: Path, tmp_cache: Path,
     return paths
 
 
-# ── Fixtures ──────────────────────────────────────────────────────────────
+# Fixtures
 
 
 @pytest.fixture
@@ -92,7 +92,7 @@ def paths_module(monkeypatch, tmp_dirs):
     )
 
 
-# ── Basic resolution ──────────────────────────────────────────────────────
+# Basic resolution
 
 
 class TestDirectoryResolvers:
@@ -131,7 +131,7 @@ class TestDirectoryResolvers:
         assert c != ca
 
 
-# ── state_file() ──────────────────────────────────────────────────────────
+# state_file()
 
 
 class TestStateFile:
@@ -163,7 +163,7 @@ class TestStateFile:
         assert a.parent == b.parent
 
 
-# ── default_videos_dir() ──────────────────────────────────────────────────
+# default_videos_dir()
 
 
 class TestDefaultVideosDir:
@@ -210,7 +210,7 @@ class TestDefaultVideosDir:
         assert result == fake_home / "SVCS"
 
 
-# ── Migration of legacy repo-root state files ─────────────────────────────
+# Migration of legacy repo-root state files
 
 
 class TestMigration:

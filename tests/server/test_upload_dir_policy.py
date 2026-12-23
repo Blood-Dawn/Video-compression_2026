@@ -47,7 +47,7 @@ def no_persisted_output(monkeypatch):
     yield
 
 
-# ── M0.7: never auto-select a cloud root ──────────────────────────────────────
+# M0.7: never auto-select a cloud root
 
 def test_upload_dir_is_local_when_no_destination_chosen(no_persisted_output, monkeypatch, tmp_path):
     """With no explicit choice, uploads go under the local default output folder."""
@@ -121,7 +121,7 @@ def test_policy_docstring_still_states_the_rule():
     assert "NEVER falls through" in src
 
 
-# ── M0.9: open_folder confinement ─────────────────────────────────────────────
+# M0.9: open_folder confinement
 
 def test_open_folder_rejects_a_path_outside_the_roots(client):
     """It spawns a process on the SERVER host, so it must be confined."""

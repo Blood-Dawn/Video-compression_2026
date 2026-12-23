@@ -51,3 +51,12 @@
 -keep class org.svcs.mobile.upload.UploadWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+
+# Release builds drop informational and warning logs. Their text carries server
+# addresses and error bodies, which should not reach a shared logcat.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+    public static int w(...);
+}

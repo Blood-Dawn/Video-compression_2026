@@ -82,7 +82,6 @@ class H264Writer:
         except (OSError, ValueError):
             return ""
 
-    # ── cv2.VideoWriter-compatible API ────────────────────────────────────────
 
     def isOpened(self) -> bool:
         return self._opened and self._proc is not None and self._proc.poll() is None
@@ -139,7 +138,6 @@ class H264Writer:
         if not out.is_file() or out.stat().st_size == 0:
             raise RuntimeError(f"FFmpeg wrote no output to {out}: {tail}")
 
-    # ── context manager ───────────────────────────────────────────────────────
 
     def __enter__(self):
         return self

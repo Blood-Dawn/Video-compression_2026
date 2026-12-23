@@ -1,6 +1,4 @@
 """
-src/surveillance/server/state.py
-
 Pure in-memory state for the Flask dashboard: the shared locks, the
 status/power/demo/HLS dictionaries, the live-log ring buffers, and the small
 validator tables. It imports nothing from the rest of the ``gui`` package, so
@@ -25,7 +23,7 @@ import queue
 import re
 import threading
 
-# ── Shared pipeline state (protected by _state_lock) ─────────────────────────
+# Shared pipeline state (protected by _state_lock)
 _state_lock = threading.Lock()
 
 _status: dict = {
@@ -47,8 +45,7 @@ _status: dict = {
     "encryption_failures": 0,
 }
 
-# ── Power / hardware metrics ───────────────────────────────────────────────────
-# Sampled by a background thread every 2 s while the pipeline is running.
+# Sampled every 2 s by the always-on hardware sampler (cpu_sampler).
 _power_lock = threading.Lock()
 _power_state: dict = {
     "cpu_pct":        0.0,   # current process+system CPU %
@@ -62,7 +59,7 @@ _power_state: dict = {
     "mode_avgs": {},
 }
 
-# ── Demo (split-screen) state (protected by _demo_lock) ──────────────────────
+# Demo (split-screen) state (protected by _demo_lock)
 _demo_lock = threading.Lock()
 _demo_state: dict = {
     "running": False,
@@ -77,7 +74,9 @@ _demo_state: dict = {
     "last_output_root": "",  # absolute path of most recent demo run output
 }
 
-# ── HLS live-stream state (protected by _hls_lock) ───────────────────────────
+# HLS live-stream state (protected by _hls_lock)
+_HLS_LATENCY_WINDOW = 20
+
 _hls_lock = threading.Lock()
 _hls_state: dict = {
     "running": False,
@@ -99,7 +98,7 @@ _hls_state: dict = {
     "latency_avg_s":   None,     # float: rolling avg over last N segments (None until 1+ samples)
     "latency_last_s":  None,     # float: latency of the most recent segment
     "latency_samples": 0,        # int:   how many segments contributed to the average
-    "latency_window":  20,       # int:   how many segments are kept in the rolling window
+    "latency_window":  _HLS_LATENCY_WINDOW,       # int:   how many segments are kept in the rolling window
 }
 
 # Bounded deques for the latency watcher. `_hls_frame_ts_dq` holds frame-read
@@ -109,9 +108,8 @@ _hls_state: dict = {
 # FFmpeg stalls.
 # Author: Bloodawn (KheivenD)
 _hls_frame_ts_dq: "collections.deque[float]" = collections.deque(maxlen=10000)
-_hls_segment_latencies: "collections.deque[float]" = collections.deque(maxlen=20)
+_hls_segment_latencies: "collections.deque[float]" = collections.deque(maxlen=_HLS_LATENCY_WINDOW)
 
-# ── Log capture ───────────────────────────────────────────────────────────────
 # Live log ring buffers. `_log_id` is the only rebound scalar here (incremented
 # under `_log_lock` by the SSE log handler); surveillance.server.app forwards it.
 _log_queue: queue.Queue = queue.Queue(maxsize=1000)
@@ -119,7 +117,6 @@ _log_history: collections.deque = collections.deque(maxlen=300)  # (event_id, li
 _log_id = 0
 _log_lock = threading.Lock()
 
-# ── Validators / constants ────────────────────────────────────────────────────
 _VALID_MODES   = {"mode0", "mode1", "mode2", "mode3"}
 _VALID_BG      = {"MOG2", "KNN", "GMG"}
 _VALID_DEVICES = {"auto", "cuda", "mps", "cpu"}

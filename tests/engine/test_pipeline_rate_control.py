@@ -32,7 +32,7 @@ def finder(monkeypatch):
     return fake, calls
 
 
-# -- VMAF target -------------------------------------------------------------
+# VMAF target
 
 
 def test_no_target_means_no_search(finder):
@@ -72,7 +72,7 @@ def test_unused_target_keeps_the_fixed_crf(finder):
     assert len(calls) == 1
 
 
-# -- auto bitrate cap --------------------------------------------------------
+# auto bitrate cap
 
 
 @pytest.fixture()

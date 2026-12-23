@@ -127,7 +127,7 @@ def _scanned():
     return {str(p.relative_to(ROOT)).replace("\\", "/") for p in _iter_text_files()}
 
 
-# ── scope guards ─────────────────────────────────────────────────────────────
+# scope guards
 # The original defect was not a missed dash, it was a missed DIRECTORY LEVEL:
 # the walk covered SCAN_DIRS plus root-level *.md, so every root-level script
 # was invisible and 37 em dashes accumulated there while this file reported

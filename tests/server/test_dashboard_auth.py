@@ -34,7 +34,7 @@ from surveillance.server.security.auth import (  # noqa: E402
 )
 
 
-# ── is_localhost ─────────────────────────────────────────────────────────────
+# is_localhost
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1", "127.0.0.5"])
 def test_is_localhost_true(host):
@@ -47,7 +47,7 @@ def test_is_localhost_false(host):
     assert not is_localhost(host)
 
 
-# ── decide_auth policy ───────────────────────────────────────────────────────
+# decide_auth policy
 
 def test_nonlocalhost_without_credentials_is_rejected():
     """THE acceptance: exposing the dashboard with no auth must be refused."""
@@ -96,7 +96,7 @@ def test_password_not_in_repr():
     assert "topsecret" not in repr(d)
 
 
-# ── install_basic_auth guard ─────────────────────────────────────────────────
+# install_basic_auth guard
 
 @pytest.fixture()
 def authed_client():
@@ -138,7 +138,7 @@ def test_install_requires_both_parts():
         install_basic_auth(app, "admin", "")
 
 
-# ── Non-ASCII credentials (SEC: unauthenticated 500 / lockout) ────────────────
+# Non-ASCII credentials (SEC: unauthenticated 500 / lockout)
 # hmac.compare_digest raises TypeError on str operands holding non-ASCII. The
 # client half of each compare is attacker-controlled, so comparing str made any
 # unauthenticated caller able to force a 500 plus a logged traceback, and locked

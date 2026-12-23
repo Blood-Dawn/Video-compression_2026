@@ -4273,6 +4273,20 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <div id="vs-results" class="x-shots"></div>
         </div>
 
+        <details class="x-card source-advanced" id="kv-panel">
+          <summary class="x-sum"><span class="x-h3">Known vehicles</span></summary>
+          <p class="x-hint">List your vehicles by plate, then read recorded clips to see which were yours. This needs a camera close enough to read plates. Recording is not changed.</p>
+          <div class="x-row">
+            <input id="kv-plate" type="text" maxlength="12" placeholder="Plate" aria-label="Plate"/>
+            <input id="kv-name" type="text" maxlength="80" class="x-grow" placeholder="Whose it is" aria-label="Whose it is"/>
+            <button type="button" class="btn btn-ghost" data-on-click="kvAdd">Add</button>
+            <button type="button" class="btn btn-primary" id="kv-scan" data-on-click="kvScan">Read new clips</button>
+          </div>
+          <p class="x-hint" id="kv-status" role="status"></p>
+          <div id="kv-known"></div>
+          <div id="kv-sightings"></div>
+        </details>
+
         <details class="x-card source-advanced" id="arc-filters-panel">
           <summary class="x-sum"><span class="x-h3">Filters</span> <span class="x-n" id="arc-filter-count">none active</span></summary>
           <div class="x-fields x-fields3">
@@ -4945,6 +4959,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/demo.js') }}"></script>
   <script src="{{ url_for('static', filename='js/encryption.js') }}"></script>
   <script src="{{ url_for('static', filename='js/visual_search.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/known_vehicles.js') }}"></script>
   <script src="{{ url_for('static', filename='js/job_filters.js') }}"></script>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
   <script src="{{ url_for('static', filename='js/jobs_panel.js') }}"></script>

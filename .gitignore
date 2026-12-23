@@ -257,3 +257,6 @@ data/samples/varied_footage_test/
 
 # pip download leftovers must never ship inside the package
 *.whl
+
+# Plate reader models that installer/build.ps1 downloads
+models/plates/

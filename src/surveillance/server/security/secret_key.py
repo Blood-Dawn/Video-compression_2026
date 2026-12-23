@@ -31,7 +31,7 @@ def _create_exclusive(path: Path, key: bytes) -> bool:
     return True
 
 
-def _replace_atomically(path: Path, key: bytes) -> None:
+def replace_atomically(path: Path, key: bytes) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.unlink(missing_ok=True)
     _create_exclusive(tmp, key)
@@ -50,7 +50,7 @@ def load_or_create_secret_key(path: Path) -> bytes:
         damaged = False
     new_key = os.urandom(MIN_KEY_BYTES)
     if damaged:
-        _replace_atomically(path, new_key)
+        replace_atomically(path, new_key)
         return new_key
     if _create_exclusive(path, new_key):
         return new_key
@@ -58,5 +58,5 @@ def load_or_create_secret_key(path: Path) -> bytes:
     existing = path.read_bytes()
     if len(existing) >= MIN_KEY_BYTES:
         return existing
-    _replace_atomically(path, new_key)
+    replace_atomically(path, new_key)
     return new_key

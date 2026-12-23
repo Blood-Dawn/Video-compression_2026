@@ -4,13 +4,16 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """
 
 import json
-import queue
+import time
 
 from flask import Blueprint, Response, request
 
-from surveillance.server.state import (_log_queue, _log_history, _log_lock)
+from surveillance.server.state import _log_history, _log_lock
 
 sse_bp = Blueprint("sse", __name__)
+
+_POLL_S = 0.5
+_KEEPALIVE_S = 15.0
 
 
 @sse_bp.route("/api/logs")
@@ -30,23 +33,22 @@ def api_logs():
     def generate():
         last_sent = initial_last_sent
 
-        # Replay history the client has not seen.
-        with _log_lock:
-            backlog = [item for item in _log_history if item[0] > last_sent]
-        for event_id, line in backlog:
-            last_sent = event_id
-            yield f"id: {event_id}\ndata: {json.dumps(line)}\n\n"
-
+        # Every client reads the shared history itself. A single queue would
+        # hand each line to only one of the open streams.
+        idle_since = time.monotonic()
         while True:
-            try:
-                event_id, line = _log_queue.get(timeout=15)
-                if event_id <= last_sent:
-                    continue   # already sent in backlog replay
+            with _log_lock:
+                fresh = [item for item in _log_history if item[0] > last_sent]
+            for event_id, line in fresh:
                 last_sent = event_id
                 yield f"id: {event_id}\ndata: {json.dumps(line)}\n\n"
-            except queue.Empty:
+            if fresh:
+                idle_since = time.monotonic()
+            elif time.monotonic() - idle_since >= _KEEPALIVE_S:
+                idle_since = time.monotonic()
                 # Keepalive so the browser keeps the connection open.
                 yield ": keepalive\n\n"
+            time.sleep(_POLL_S)
 
     return Response(
         generate(),

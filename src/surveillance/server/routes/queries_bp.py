@@ -7,7 +7,6 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 from flask import Blueprint, jsonify, request
 
 from surveillance.server.logging_setup import log
-from surveillance.server.services.gui_state_persist import _load_gui_state
 from surveillance.server.services.db_helpers import (_get_archive_db_path, _is_empty_db_error, _rows_to_segment_list,
                                      hourly_detection_counts)
 from surveillance.storage.db import (query_by_type, query_daily_storage_summary, query_segments_by_target_count)
@@ -156,12 +155,6 @@ def api_busiest():
         return jsonify({"error": _QUERY_FAILED}), 500
 
     return jsonify({"segments": _rows_to_segment_list(rows, db_path.parent)})
-
-
-# Replay the persisted output paths at import so the GUI finds the last
-# pipeline and demo segments after a restart.
-# Author: Bloodawn (KheivenD), 2026-05-04 (output-dir persistence).
-_load_gui_state()
 
 
 @queries_bp.route("/api/detections_by_hour")

@@ -266,12 +266,29 @@ def api_upload_chunk():
         return jsonify({"offset": current + len(blob)})
 
 
+# Answers of finished uploads, so a phone retrying a finish whose reply it lost
+# gets the same success instead of "unknown upload_id".
+_FINISHED: "collections.OrderedDict[str, dict]" = collections.OrderedDict()
+_FINISHED_MAX = 64
+
+
 @ingest_bp.route("/api/upload/finish", methods=["POST"])
 def api_upload_finish():
     data = request.get_json(silent=True) or {}
     upload_id = str(data.get("upload_id", ""))
+    # Hashing a large part takes seconds; a retry must wait for the first
+    # finisher instead of racing it on the same file.
+    with _lock_for(upload_id):
+        done = _FINISHED.get(upload_id)
+        if done is not None:
+            return jsonify(done)
+        return _finish_upload(upload_id, data)
+
+
+def _finish_upload(upload_id: str, data: dict):
     got = _load_meta(upload_id)
     if got is None:
+        _forget_lock(upload_id)  # a made-up id must not leave a lock behind
         return jsonify({"error": "unknown upload_id"}), 404
     meta, part = got
     declared = int(meta.get("size", 0))
@@ -309,8 +326,12 @@ def api_upload_finish():
         _upload_sources.record(str(dest), from_device)
         _note_arrival(dest, from_device)
     log.info("Chunked upload finished: %s (%d bytes)", dest.name, declared)
-    return jsonify({"ok": True, "path": str(dest), "filename": dest.name,
-                    "from_device": from_device})
+    result = {"ok": True, "path": str(dest), "filename": dest.name,
+              "from_device": from_device}
+    _FINISHED[upload_id] = result
+    while len(_FINISHED) > _FINISHED_MAX:
+        _FINISHED.popitem(last=False)
+    return jsonify(result)
 
 
 def _sending_device_name() -> str | None:

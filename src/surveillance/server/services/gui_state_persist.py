@@ -15,11 +15,16 @@ Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - state-persist extraction
 """
 
 import json
+import threading
 import time
 
 from surveillance.server.state import _state_lock, _status, _demo_lock, _demo_state
 
+from surveillance.server.services.atomic_io import write_text_atomic
 from surveillance.storage import paths as _paths
+
+# Held across snapshot and write so a slower, older snapshot cannot land last.
+_save_lock = threading.Lock()
 
 # Author: Bloodawn (KheivenD), 2026-05-14 (installer prep, was 2026-05-04).
 _GUI_STATE_FILE = _paths.state_file("gui_state.json")
@@ -74,30 +79,35 @@ def _load_gui_state() -> None:
 def _save_gui_state() -> None:
     """Snapshot output_dir + encrypted_dir + setup flag + demo root to disk."""
     try:
-        with _state_lock:
-            cfg = _status.get("config", {})
-            out_dir = cfg.get("output_dir", "")
-            enc_dir = cfg.get("encrypted_dir", "")
-            lib_dir = cfg.get("library_folder", "")
-            autoc = cfg.get("autocompress", {})
-            retention = cfg.get("retention", {})
-            setup_done = bool(_status.get("setup_complete", False))
-        with _demo_lock:
-            demo_root = _demo_state.get("last_output_root", "")
-        payload = {
-            "output_dir": str(out_dir or ""),
-            "encrypted_dir": str(enc_dir or ""),
-            "library_folder": str(lib_dir or ""),
-            "autocompress": autoc if isinstance(autoc, dict) else {},
-            "retention": retention if isinstance(retention, dict) else {},
-            "setup_complete": setup_done,
-            "last_demo_output_root": str(demo_root or ""),
-            "saved_at": time.time(),
-        }
-        _GUI_STATE_FILE.write_text(json.dumps(payload, indent=2))
+        with _save_lock:
+            _write_gui_state()
     except Exception:  # noqa: BLE001
         # Persistence is best effort. Never block a route on it.
         pass
+
+
+def _write_gui_state() -> None:
+    with _state_lock:
+        cfg = _status.get("config", {})
+        out_dir = cfg.get("output_dir", "")
+        enc_dir = cfg.get("encrypted_dir", "")
+        lib_dir = cfg.get("library_folder", "")
+        autoc = cfg.get("autocompress", {})
+        retention = cfg.get("retention", {})
+        setup_done = bool(_status.get("setup_complete", False))
+    with _demo_lock:
+        demo_root = _demo_state.get("last_output_root", "")
+    payload = {
+        "output_dir": str(out_dir or ""),
+        "encrypted_dir": str(enc_dir or ""),
+        "library_folder": str(lib_dir or ""),
+        "autocompress": autoc if isinstance(autoc, dict) else {},
+        "retention": retention if isinstance(retention, dict) else {},
+        "setup_complete": setup_done,
+        "last_demo_output_root": str(demo_root or ""),
+        "saved_at": time.time(),
+    }
+    write_text_atomic(_GUI_STATE_FILE, json.dumps(payload, indent=2))
 
 
 def save_setup_choice(output_dir: str, encrypted_dir: str = "") -> None:

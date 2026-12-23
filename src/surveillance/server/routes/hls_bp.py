@@ -165,6 +165,12 @@ def api_hls_stop():
         except subprocess.TimeoutExpired:
             proc.kill()
 
+    # Give the annotator a moment to unwind so an immediate start does not
+    # overlap it; it cannot touch the slot once a new stream owns it anyway.
+    thread = _hls_runner._hls_thread
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=3)
+
     with _hls_lock:
         _hls_runner._hls_process = None
         _hls_state.update(

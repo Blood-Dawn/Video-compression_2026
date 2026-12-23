@@ -46,6 +46,7 @@ Author: Bloodawn (KheivenD), 2026-09-24 (Fall 3.18 - auto-update pipeline).
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -154,7 +155,7 @@ def _fetch_releases() -> list | None:
         )
         with urllib.request.urlopen(req, timeout=5) as resp:
             releases = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ValueError, OSError):
         return None
     return releases if isinstance(releases, list) else None
 
@@ -329,7 +330,7 @@ def _fetch_checksum(checksum_url: str, installer_name: str) -> str | None:
         req = urllib.request.Request(checksum_url, headers={"User-Agent": _USER_AGENT})
         with urllib.request.urlopen(req, timeout=8) as resp:
             text = resp.read().decode("utf-8", errors="replace")
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
         return None
 
     target = installer_name.strip().lower()
@@ -369,6 +370,10 @@ def start_download() -> dict:
     with _lock:
         if _state["phase"] in ("downloading", "verifying", "installing"):
             return dict(_state)
+        # Claim the slot before the network call below, so a second click
+        # cannot start a second download of the same file.
+        _state["phase"] = "downloading"
+        _state["error"] = None
 
     info = check_for_update()
     if not info.get("update_available") or not info.get("download_url"):
@@ -450,7 +455,13 @@ def _download_and_verify(info: dict) -> None:
             pass
         return
 
-    actual = _sha256_file(dest)
+    try:
+        actual = _sha256_file(dest)
+    except OSError as exc:
+        # Antivirus can quarantine or lock a fresh installer.
+        log.warning("Update verification could not read %s: %s", name, exc)
+        _set(phase="error", error="Could not read the downloaded installer to verify it.")
+        return
     if actual != expected:
         log.warning(
             "Update verification FAILED for %s: expected sha256=%s got %s",
@@ -489,9 +500,11 @@ def install_and_restart(app_exe_path: str | None = None) -> dict:
     """
     with _lock:
         state = dict(_state)
-
-    if state.get("phase") != "ready" or not state.get("installer_path"):
-        return {"ok": False, "error": "No verified update is ready to install."}
+        if state.get("phase") != "ready" or not state.get("installer_path"):
+            return {"ok": False, "error": "No verified update is ready to install."}
+        # Claim before the slow steps below so a second request cannot
+        # launch a second installer helper.
+        _state["phase"] = "installing"
 
     installer_path = state["installer_path"]
     if not Path(installer_path).is_file():
@@ -512,6 +525,7 @@ def install_and_restart(app_exe_path: str | None = None) -> dict:
     if sys.platform != "win32":
         # Nothing Windows-specific to spawn on any other platform; surfaced
         # rather than pretending to succeed.
+        _set(phase="ready")
         return {"ok": False, "error": "Auto-install is only supported on Windows."}
 
     exe_path = app_exe_path

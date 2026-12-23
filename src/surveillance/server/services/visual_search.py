@@ -160,6 +160,24 @@ def _best_per_clip(db_path, model_id: str, filters: dict, query: np.ndarray) -> 
     return best
 
 
+def _playable(db_path, ranked: list, limit: int) -> list[dict]:
+    """The first `limit` ranked clips that can still be opened. Recordings on a
+    detached drive stay in the index, so look past them as far as needed."""
+    results = []
+    for start in range(0, len(ranked), limit):
+        chunk = ranked[start:start + limit]
+        rows = vectors.segment_rows(db_path, [segment_id for segment_id, _ in chunk])
+        for segment_id, (score, vector_id, seconds) in chunk:
+            row = rows.get(segment_id)
+            if row is None or resolve_clip(db_path, row["file_path"]) is None:
+                continue
+            results.append({**row, "score": round(score, 4), "moment_id": vector_id,
+                            "seek_seconds": round(seconds, 1)})
+            if len(results) == limit:
+                return results
+    return results
+
+
 def search(q: str, db_path: str | Path, model, limit: int = 24) -> dict:
     """The clips whose pictures best match the phrase, closest first."""
     initialize_database(db_path)
@@ -171,15 +189,6 @@ def search(q: str, db_path: str | Path, model, limit: int = 24) -> dict:
     best = _best_per_clip(db_path, model.model_id, filters, query)
     limit = max(1, min(int(limit), 100))
     ranked = sorted(best.items(), key=lambda item: item[1][0], reverse=True)
-    rows = vectors.segment_rows(db_path, [segment_id for segment_id, _ in ranked[:limit * 2]])
-    results = []
-    for segment_id, (score, vector_id, seconds) in ranked:
-        row = rows.get(segment_id)
-        if row is None or resolve_clip(db_path, row["file_path"]) is None:
-            continue
-        results.append({**row, "score": round(score, 4), "moment_id": vector_id,
-                        "seek_seconds": round(seconds, 1)})
-        if len(results) == limit:
-            break
+    results = _playable(db_path, ranked, limit)
     return {"query": q, "looked_for": phrase, "explain": filters["explain"],
             "count": len(results), "segments": results}

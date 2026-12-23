@@ -143,3 +143,17 @@ def test_setup_and_indexing_need_the_password_not_a_device_token(monkeypatch):
     client = flask_app.test_client()
     assert client.post("/api/visual_search/setup").status_code == 403
     assert client.post("/api/visual_search/index").status_code == 403
+
+
+@needs_ffmpeg
+def test_missing_top_matches_do_not_hide_clips_further_down(archive, tmp_path):
+    for name in ("c", "d"):
+        _video(tmp_path / f"{name}.mp4", "red")
+        insert_segment(timestamp="20261201T120000Z", camera_id="cam1", target_detected=True,
+                       roi_count=1, file_size=1, duration=4.0, file_path=f"{name}.mp4", db_path=archive)
+    model = ColourModel()
+    visual_search.index_pending(archive, model)
+    for name in ("a", "c", "d"):  # the red clips, as if their drive were detached
+        (tmp_path / f"{name}.mp4").unlink()
+    found = visual_search.search("red truck", archive, model, limit=1)
+    assert [s["file_path"] for s in found["segments"]] == ["b.mp4"]

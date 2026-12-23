@@ -25,7 +25,7 @@ import re
 # update check report that release as newer forever.
 # tests/repo/test_version_consistency.py pins this value and trips on the last
 # published tag.
-APP_VERSION = "3.4.0"
+APP_VERSION = "4.0.0"
 
 # Release-stage ordering for comparison purposes. Anything not recognized
 # (including a fully final release, no suffix at all) ranks highest, so

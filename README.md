@@ -129,7 +129,7 @@ The installer is not code signed yet, so first check the download against
 "Run anyway"). Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
 
 **Android.** Download `svcs-mobile-v4.0.0.apk` from the same release
-(`svcs-mobile-v4.0.0-universal.apk` for 32 bit phones and emulators). It is sideloaded, so allow installs from
+(`svcs-mobile-v4.0.0-universal.apk` for 32 bit ARM phones and x86_64 emulators). It is sideloaded, so allow installs from
 your browser or file manager when Android asks.
 
 ## For developers

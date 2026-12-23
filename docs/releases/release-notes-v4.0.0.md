@@ -25,7 +25,7 @@ Search models run on your own computer. They download once, only when you ask fo
 | --- | --- |
 | `SVCS-Setup-4.0.0.exe` | Windows 10 and 11 |
 | `svcs-mobile-v4.0.0.apk` | Android 10 and newer, 64 bit phones |
-| `svcs-mobile-v4.0.0-universal.apk` | Android, any processor |
+| `svcs-mobile-v4.0.0-universal.apk` | Android, 64 bit and 32 bit ARM, and x86_64 |
 | `SVCS-4.0.0-macOS-arm64.zip` | Mac with Apple Silicon |
 | `SHA256SUMS.txt` | Checksums for all of the above |
 

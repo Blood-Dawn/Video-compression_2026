@@ -320,3 +320,16 @@ def test_real_character_probabilities_are_asked_for():
     backend._recognizer, backend._detector = _OneCharProbs(), None
     frame = np.zeros((10, 20, 3), dtype=np.uint8)
     assert backend.ocr(frame)[0][1] == 0.5
+
+
+def test_a_picture_without_a_plate_can_be_left_unread():
+    backend = object.__new__(plate_reader._FastPlateOcrBackend)
+    backend._recognizer, backend._detector = _OneCharProbs(), None
+    frame = np.zeros((10, 20, 3), dtype=np.uint8)
+    assert backend.ocr(frame, whole_if_no_plate=False) == []
+
+
+def test_empty_slots_do_not_raise_the_confidence():
+    backend = object.__new__(plate_reader._FastPlateOcrBackend)
+    pred = SimpleNamespace(plate="AB", char_probs=np.array([0.5, 0.5, 1.0, 1.0]))
+    assert backend._confidence(pred) == 0.5

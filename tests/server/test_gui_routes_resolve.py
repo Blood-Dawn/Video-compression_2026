@@ -149,6 +149,12 @@ SAMPLES = [
     ("POST", "/api/update/install"),
     # 2026-10-01: quiet-period timelapse summary generation.
     ("POST", "/api/timelapse"),
+    # Search by picture (local CLIP model).
+    ("GET", "/api/visual_search"),
+    ("GET", "/api/visual_search/status"),
+    ("POST", "/api/visual_search/setup"),
+    ("POST", "/api/visual_search/index"),
+    ("GET", "/api/visual_search/thumb"),
 ]
 
 
@@ -183,5 +189,6 @@ def test_sample_count_matches_route_count():
     # /api/timelapse route (quiet-period summary generation), +1 for
     # /api/upload/limit (upload size cap, GET+POST on one rule), +1 for
     # /api/library/delete (move videos to the trash folder), +2 for the phone
-    # upload routes (/api/upload/arrivals, /api/upload/folder).
-    assert len(SAMPLES) == len(rules) == 112
+    # upload routes (/api/upload/arrivals, /api/upload/folder), +5 for
+    # /api/visual_search (status, setup, index, thumb).
+    assert len(SAMPLES) == len(rules) == 117

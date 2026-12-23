@@ -57,6 +57,12 @@ The codec is picked per mode: H.264 for Modes 0 and 1, SVT-AV1 for Modes 2
 and 3, with NVENC when a supported GPU is present. Full detail:
 [docs/architecture/SYSTEM-ARCHITECTURE.md](docs/architecture/SYSTEM-ARCHITECTURE.md).
 
+## Search by description
+
+The Search tab can rank clips by what they look like. Type "white pickup truck with a ladder rack" and press "Search by picture". A [CLIP](https://huggingface.co/openai/clip-vit-base-patch32) model (MIT) runs on your own computer. It is a one time download of about 155 MB that only happens when you ask, and footage is never sent anywhere. Times, dates and camera names in the phrase work as exact filters.
+
+It is a ranking, so the last results may not show what you asked for. On a 2 minute traffic camera sample cut into 30 clips, the right clip was in the first five results for 9 of 11 test phrases, and first for 4 of them. Indexing took about 30 seconds per 2 minutes of video on a 4 core machine.
+
 ## The four modes
 
 | Mode | Keeps | Use it when |
@@ -144,7 +150,7 @@ releases). [CONTRIBUTING.md](CONTRIBUTING.md) covers how to send changes, and
 - Security camera mode was tested on an emulator with 1 minute clips. Long runs on real phones are next.
 - The Windows installer is unsigned for now. Code signing is planned.
 - The optional Real-ESRGAN upscaler comes from Tencent ARC Lab. Leave it off where sourcing rules matter.
-- Planned: benchmarks on low power boards (Raspberry Pi 5, Intel N100), a Home Assistant and Frigate add-on, better detection in dark footage, and local search by description.
+- Planned: benchmarks on low power boards (Raspberry Pi 5, Intel N100), a Home Assistant and Frigate add-on, and better detection in dark footage.
 
 ## The team
 

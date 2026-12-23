@@ -671,6 +671,37 @@ def _thumb_path(video: Path) -> Path:
     return _paths.thumbs_dir() / (key + ".jpg")
 
 
+# The grid asks for one thumbnail per visible clip at once; ffmpeg runs a few at a time.
+_THUMB_SLOTS = threading.BoundedSemaphore(3)
+
+
+def _make_thumb(video: Path, thumb: Path) -> bool:
+    """Write ``thumb`` for ``video``. The file only appears once it is complete.
+
+    ffmpeg writes to a temp name that is moved into place on success, so a
+    timeout or a second request for the same clip never leaves or serves a
+    truncated JPEG.
+    """
+    tmp = thumb.with_name(f"{thumb.stem}.{os.getpid()}.{threading.get_ident()}.tmp.jpg")
+    with _THUMB_SLOTS:
+        try:
+            for ss in ("1", "0"):  # try 1s in, then the very first frame
+                try:
+                    r = subprocess.run(
+                        [ffmpeg_path(), "-y", "-ss", ss, *LOCAL_INPUT_PROTOCOLS, "-i", str(video),
+                         "-frames:v", "1", "-vf", "scale=320:-2", str(tmp)],
+                        capture_output=True, timeout=30,
+                    )
+                except (OSError, subprocess.SubprocessError):
+                    break
+                if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
+                    os.replace(tmp, thumb)
+                    return True
+            return False
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
 @library_bp.route("/api/library/thumb", methods=["GET"])
 def api_library_thumb():
     """Return a cached JPEG thumbnail, generating it once with ffmpeg if needed."""
@@ -678,22 +709,8 @@ def api_library_thumb():
     if p is None:
         return jsonify({"error": "not a video file"}), 400
     thumb = _thumb_path(p)
-    if not thumb.exists():
-        ok = False
-        for ss in ("1", "0"):  # try 1s in, then the very first frame
-            try:
-                r = subprocess.run(
-                    [ffmpeg_path(), "-y", "-ss", ss, *LOCAL_INPUT_PROTOCOLS, "-i", str(p),
-                     "-frames:v", "1", "-vf", "scale=320:-2", str(thumb)],
-                    capture_output=True, timeout=30,
-                )
-                if r.returncode == 0 and thumb.exists() and thumb.stat().st_size > 0:
-                    ok = True
-                    break
-            except (OSError, subprocess.SubprocessError):  # pragma: no cover
-                break
-        if not ok:
-            return jsonify({"error": "could not generate thumbnail"}), 404
+    if not thumb.exists() and not _make_thumb(p, thumb):
+        return jsonify({"error": "could not generate thumbnail"}), 404
     return send_file(str(thumb), mimetype="image/jpeg", conditional=True)
 
 

@@ -146,6 +146,8 @@ def _run_demo_thread(config: dict) -> None:
     except Exception as exc:
         log.error(f"Demo run failed: {exc}", exc_info=True)
         _update(running=False, status="error", error=str(exc))
+        # The progress hook may have started a sampler that never got its "done".
+        _stop_cpu_sampler()
         return
 
     _update(progress="Locating manifest…")

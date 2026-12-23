@@ -11,7 +11,8 @@ import threading
 from flask import Blueprint, jsonify, request
 
 from surveillance.server.logging_setup import log
-from surveillance.server.security.path_safety import confine_to_allowed, allowed_media_roots
+from surveillance.server.security.path_safety import (allowed_media_roots, claim_unique_path,
+                                                     confine_to_allowed)
 from surveillance.media.timelapse import make_timelapse, clamp_speed, DEFAULT_SPEED
 from surveillance.server.security.auth import password_only
 
@@ -50,15 +51,17 @@ def api_timelapse():
         return jsonify({"error": f"File not found: {src.name}"}), 400
 
     speed = clamp_speed(data.get("speed", DEFAULT_SPEED))
-    out_path = src.with_name(f"{src.stem}_timelapse_{int(speed)}x.mp4")
 
     if not _TIMELAPSE_SLOT.acquire(blocking=False):
         return jsonify({"error": "A timelapse is already being made; try again when it finishes."}), 409
     try:
+        # A new name each time, so an earlier timelapse is never overwritten.
+        out_path = claim_unique_path(src.parent, f"{src.stem}_timelapse_{speed:g}x", src.suffix)
         ok, result = make_timelapse(src, out_path, speed=speed)
     finally:
         _TIMELAPSE_SLOT.release()
     if not ok:
+        out_path.unlink(missing_ok=True)
         log.warning("Timelapse failed: %s", result)
         return jsonify({"error": "Timelapse failed, see the server log"}), 500
 

@@ -19,6 +19,7 @@ from urllib.parse import quote
 from flask import request
 
 from surveillance.server.security.path_safety import allowed_media_roots, is_path_allowed
+from surveillance.server.services.sqlite_uri import readonly_uri
 from surveillance.server.state import _state_lock, _status
 
 
@@ -111,7 +112,7 @@ def hourly_detection_counts(db_path) -> dict:
     vehicles = [0] * 24
     clips = 0
     try:
-        conn = sqlite3.connect(f"file:{Path(db_path).as_posix()}?mode=ro", uri=True, timeout=2)
+        conn = sqlite3.connect(readonly_uri(db_path), uri=True, timeout=2)
         try:
             rows = conn.execute(
                 "SELECT timestamp, COALESCE(person_count,0), COALESCE(vehicle_count,0)"

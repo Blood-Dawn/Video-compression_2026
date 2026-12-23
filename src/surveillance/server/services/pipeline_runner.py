@@ -152,7 +152,9 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
         _status["error"] = None
         _status["start_time"] = time.time()
         _status["output_note"] = None
-        _status["config"] = config
+        # Merge, never replace: the request config has no encrypted_dir,
+        # library_folder, autocompress or retention, which Setup persisted.
+        _status.setdefault("config", {}).update(config)
         # Cleared here for the same reason as enhancer_backend just below: a
         # stale failure count from a previous encrypted run must never leak
         # into a fresh run, encrypted or not.

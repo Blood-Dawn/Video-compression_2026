@@ -20,6 +20,9 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from surveillance.server.logging_setup import log
+from surveillance.server.services.sqlite_uri import readonly_uri
+
 _MODE_RE = re.compile(r"(?:^|[\\/_ .-])(mode[0-3])(?:$|[\\/_ .-])", re.IGNORECASE)
 
 _lock = threading.Lock()
@@ -42,9 +45,23 @@ def _norm_name(name: str) -> str:
     return n[:-4] if n.endswith(".enc") else n
 
 
+def _cache_stamp(db: Path) -> tuple:
+    """mtime and size of metadata.db and its WAL file.
+
+    The pipeline writes in WAL mode, so new rows land in ``metadata.db-wal``
+    and the main file does not change until a checkpoint.
+    """
+    stamp = [db.stat()]
+    try:
+        stamp.append(Path(str(db) + "-wal").stat())
+    except OSError:
+        pass
+    return tuple((st.st_mtime, st.st_size) for st in stamp)
+
+
 def _load_db(db: Path) -> dict:
     try:
-        mtime = db.stat().st_mtime
+        mtime = _cache_stamp(db)
     except OSError:
         return {}
     key = str(db)
@@ -54,7 +71,7 @@ def _load_db(db: Path) -> dict:
             return hit[1]
     index: dict = {}
     try:
-        conn = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True, timeout=2)
+        conn = sqlite3.connect(readonly_uri(db), uri=True, timeout=2)
         try:
             cols = {r[1] for r in conn.execute("PRAGMA table_info(segments)")}
             if "object_classes" in cols:
@@ -70,7 +87,8 @@ def _load_db(db: Path) -> dict:
                     index[_norm_name(fp)] = (tuple(classes), int(pc or 0), int(vc or 0))
         finally:
             conn.close()
-    except sqlite3.Error:
+    except sqlite3.Error as exc:
+        log.debug("Could not read labels from %s: %s", db, exc)
         index = {}
     with _lock:
         _cache[key] = (mtime, index)

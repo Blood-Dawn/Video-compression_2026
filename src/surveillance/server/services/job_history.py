@@ -21,6 +21,7 @@ import json
 import threading
 import time
 
+from surveillance.server.services.atomic_io import write_text_atomic
 from surveillance.storage import paths as _paths
 from surveillance.telemetry.redact import scrub_url_credentials
 
@@ -123,7 +124,7 @@ def record_job(
             del jobs[_MAX_JOBS:]
             f = _jobs_file()
             f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_text(json.dumps(jobs, indent=2), encoding="utf-8")
+            write_text_atomic(f, json.dumps(jobs, indent=2))
         # R6 TRACK C1: closed-app push for finished runs. Deliberately
         # after the history write, so a push problem can never cost us
         # the record itself. Off by default; the publisher checks.

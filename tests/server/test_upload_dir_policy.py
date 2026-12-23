@@ -50,8 +50,8 @@ def no_persisted_output(monkeypatch):
 # M0.7: never auto-select a cloud root
 
 def test_upload_dir_is_local_when_no_destination_chosen(no_persisted_output, monkeypatch, tmp_path):
-    """With no explicit choice, uploads go to the LOCAL folder."""
-    monkeypatch.setattr(files_mod, "_UPLOAD_DIR_LOCAL", tmp_path / "data" / "uploads")
+    """With no explicit choice, uploads go under the local default output folder."""
+    monkeypatch.setattr(files_mod, "_default_output_dir", lambda: tmp_path / "data")
     d = files_mod._upload_dir()
     assert d == tmp_path / "data" / "uploads"
     assert not files_mod._is_cloud_path(d)
@@ -67,7 +67,7 @@ def test_upload_dir_ignores_a_detected_cloud_root(no_persisted_output, monkeypat
     fake_cloud.mkdir()
     monkeypatch.setattr(files_mod, "_detect_cloud_root",
                         lambda: (fake_cloud, "OneDrive", None))
-    monkeypatch.setattr(files_mod, "_UPLOAD_DIR_LOCAL", tmp_path / "data" / "uploads")
+    monkeypatch.setattr(files_mod, "_default_output_dir", lambda: tmp_path / "data")
     d = files_mod._upload_dir()
     assert not files_mod._is_cloud_path(d), (
         f"uploads were auto-routed into a cloud root: {d}")
@@ -89,14 +89,14 @@ def test_upload_dir_honors_an_explicit_cloud_choice(monkeypatch, tmp_path):
 
 
 def test_upload_dir_is_created(no_persisted_output, monkeypatch, tmp_path):
-    monkeypatch.setattr(files_mod, "_UPLOAD_DIR_LOCAL", tmp_path / "u")
+    monkeypatch.setattr(files_mod, "_default_output_dir", lambda: tmp_path / "u")
     assert files_mod._upload_dir().is_dir()
 
 
 def test_relative_persisted_path_falls_back_to_local(monkeypatch, tmp_path):
     """A non-absolute persisted value must not produce a surprise location."""
     monkeypatch.setitem(gui_module._status, "config", {"output_dir": "some/relative"})
-    monkeypatch.setattr(files_mod, "_UPLOAD_DIR_LOCAL", tmp_path / "data" / "uploads")
+    monkeypatch.setattr(files_mod, "_default_output_dir", lambda: tmp_path / "data")
     assert files_mod._upload_dir() == tmp_path / "data" / "uploads"
 
 

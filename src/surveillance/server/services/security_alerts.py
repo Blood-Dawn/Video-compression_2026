@@ -27,6 +27,9 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
+from surveillance.server.services.atomic_io import write_text_atomic
+from surveillance.server.logging_setup import log
+
 ALERTS_FILE = "security_alerts.json"
 MAX_ALERTS = 50
 _lock = threading.Lock()
@@ -103,9 +106,9 @@ def record_alert(alert: dict, push: bool = True) -> None:
         alerts = _load()
         alerts.insert(0, alert)
         try:
-            _file().write_text(json.dumps(alerts[:MAX_ALERTS]), encoding="utf-8")
-        except OSError:
-            pass
+            write_text_atomic(_file(), json.dumps(alerts[:MAX_ALERTS]))
+        except OSError as exc:
+            log.debug("Could not save security alerts: %s", exc)
     if push:
         try:
             from surveillance.events import push_notify

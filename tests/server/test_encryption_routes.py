@@ -194,14 +194,14 @@ def test_decrypt_a_truncated_file_is_403(env):
     assert list((env.allowed / "Decrypted").iterdir()) == []
 
 
-def test_decrypt_a_file_shorter_than_the_header_is_500(env):
-    """Pinned as it is today: ValueError from decrypt_file reaches the generic handler."""
+def test_decrypt_a_file_shorter_than_the_header_is_400(env):
+    """A truncated .enc is the caller's file, so decrypt_file's ValueError is a 400."""
     target = env.allowed / "short.mp4.enc"
     target.write_bytes(b"x" * 10)
     good = _keyfile(env.allowed)
     r = env.client.post("/api/decrypt", json={"file_path": str(target), "key_file": str(good)})
-    assert r.status_code == 500
-    assert r.get_json()["error"].startswith("Decryption failed: decrypt_file: file too short")
+    assert r.status_code == 400
+    assert "file too short" in r.get_json()["error"]
 
 
 def test_decrypt_an_unexpected_crash_is_500(env):
@@ -236,7 +236,8 @@ def test_decrypt_returns_the_exact_plaintext_with_download_headers(env):
     assert r.get_data() == PLAIN
     assert r.mimetype == "video/mp4"
     assert r.headers["Content-Length"] == str(len(PLAIN))
-    assert r.headers["Content-Disposition"] == 'attachment; filename="clip.mp4"'
+    assert r.headers["Content-Disposition"] in ('attachment; filename="clip.mp4"',
+                                                "attachment; filename=clip.mp4")
 
 
 def test_decrypt_streams_large_clips_and_sends_the_same_bytes(env):

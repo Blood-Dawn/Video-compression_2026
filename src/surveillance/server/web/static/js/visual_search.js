@@ -42,7 +42,9 @@ function _vsWait() {
       } else if (state.job.error) {
         _vsShow(state.job.error, false);
       } else {
-        runVisualSearch(true);
+        // Only a finished index run skips indexing: after a download there is
+        // still nothing to search.
+        runVisualSearch(state.job.kind === 'index');
       }
     } catch (e) {
       _vsShow('Could not check progress: ' + e.message, false);

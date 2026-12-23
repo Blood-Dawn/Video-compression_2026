@@ -259,3 +259,33 @@ test('scripts share one scope without redeclaring a global (A11-005)', () => {
   }
   assert.deepEqual(dups, []);
 });
+
+// visual_search.js
+
+for (const [kind, indexes] of [['download', true], ['index', false]]) {
+  test(`picture search after a ${kind} job ${indexes ? 'indexes first' : 'searches'}`, async () => {
+    const calls = [];
+    const timers = [];
+    const status = {
+      installed: true, clips: 3, indexed: 0, job: { kind, running: false, error: null },
+    };
+    const { ctx, els } = load('visual_search.js', {
+      setTimeout: (fn) => timers.push(fn),
+      clearTimeout() {},
+      fetch: async (url) => {
+        calls.push(url.split('?')[0]);
+        const body = url.endsWith('/status') ? status
+          : url.endsWith('/index') ? { started: true }
+            : { count: 0, segments: [] };
+        return { ok: true, status: 200, json: async () => body };
+      },
+    });
+    els['nl-search-q'] = ctx.document.getElementById('nl-search-q');
+    els['nl-search-q'].value = 'red truck';
+    ctx._vsWait();
+    await timers[0]();
+    await new Promise((done) => setImmediate(done));
+    assert.equal(calls.includes('/api/visual_search/index'), indexes);
+    assert.equal(calls.includes('/api/visual_search'), !indexes);
+  });
+}

@@ -54,7 +54,9 @@ def test_storage_reports_unavailable_not_500(client, empty_db_dir, monkeypatch):
     ("/api/query_segments?object_type=person", "segments"),
 ])
 def test_archive_queries_return_empty_not_500(client, empty_db_dir, route, key, monkeypatch):
-    monkeypatch.setattr("surveillance.server.security.path_safety.allowed_media_roots",
+    # db_helpers imports the name directly, so patch it there. Patching
+    # path_safety left the request reading the real default output folder.
+    monkeypatch.setattr("surveillance.server.services.db_helpers.allowed_media_roots",
                         lambda: [empty_db_dir])
     sep = "&" if "?" in route else "?"
     r = client.get(f"{route}{sep}archive_dir={empty_db_dir}")

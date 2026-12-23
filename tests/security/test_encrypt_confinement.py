@@ -24,8 +24,11 @@ if not eb._CRYPTO_AVAILABLE:
 
 
 @pytest.fixture()
-def client():
+def client(tmp_path, monkeypatch):
     from surveillance.server.app import app
+    # The route records each .enc in the output folder's metadata.db. Without
+    # this the tests write rows into the real default folder.
+    monkeypatch.setitem(eb._status, "config", {"output_dir": str(tmp_path / "output")})
     return app.test_client()
 
 

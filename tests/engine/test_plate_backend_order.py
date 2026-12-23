@@ -22,10 +22,11 @@ from types import SimpleNamespace
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from surveillance.engine.enhancement import plate_reader  # noqa: E402
+from surveillance.engine.enhancement import enhancer, plate_reader  # noqa: E402
 
 
 # Helpers
@@ -333,3 +334,29 @@ def test_empty_slots_do_not_raise_the_confidence():
     backend = object.__new__(plate_reader._FastPlateOcrBackend)
     pred = SimpleNamespace(plate="AB", char_probs=np.array([0.5, 0.5, 1.0, 1.0]))
     assert backend._confidence(pred) == 0.5
+
+
+@pytest.mark.parametrize("bundled", [True, False])
+def test_shipped_model_files_are_used_instead_of_a_download(monkeypatch, tmp_path, bundled):
+    cls = plate_reader._FastPlateOcrBackend
+    if bundled:
+        (tmp_path / "plates").mkdir()
+        for name in (*cls._OCR_FILES, cls._DET_FILE):
+            (tmp_path / "plates" / name).write_bytes(b"x")
+    calls = []
+    monkeypatch.setattr(enhancer, "_DEFAULT_MODELS_DIR", tmp_path)
+    monkeypatch.setitem(sys.modules, "fast_plate_ocr", SimpleNamespace(
+        LicensePlateRecognizer=lambda *a, **kw: calls.append((a, kw))))
+    monkeypatch.setitem(sys.modules, "open_image_models", SimpleNamespace(
+        LicensePlateDetector=lambda *a, **kw: calls.append((a, kw)),
+        create_detector=lambda *a, **kw: calls.append((a, kw))))
+
+    cls()
+
+    (ocr_args, ocr_kw), (det_args, _) = calls
+    if bundled:
+        assert ocr_kw["onnx_model_path"] == tmp_path / "plates" / cls._OCR_FILES[0]
+        assert det_args == (tmp_path / "plates" / cls._DET_FILE,)
+    else:
+        assert ocr_args == (cls._OCR_MODEL,)
+        assert det_args == (cls._DET_MODEL,)

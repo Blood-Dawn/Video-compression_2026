@@ -214,6 +214,54 @@ if (Copy-AssetIfMissing (Join-Path "models" "realesr-general-x4v3.onnx")) {
     Write-Warning "Optional models\realesr-general-x4v3.onnx not found; the Real-ESRGAN General choice falls back to bicubic in this build."
 }
 
+# Step 2.45: license-plate reader (libraries and models)
+# --no-deps because both libraries require opencv-python-headless, which would
+# overwrite the opencv-contrib build SVCS needs (see pyproject.toml [plates]).
+# The models are fetched here with pinned hashes and shipped in the bundle, so
+# the installed app never downloads them.
+Write-Host "[2.45] Adding the license-plate reader..." -ForegroundColor Cyan
+$plateInstalls = @(
+    @("--no-deps", "fast-plate-ocr==1.1.0", "open-image-models==0.6.0"),
+    @("rich", "onnxruntime>=1.19.2")
+)
+foreach ($plateArgs in $plateInstalls) {
+    $installed = $false
+    if (Get-Command uv -ErrorAction SilentlyContinue) {
+        & uv pip install @plateArgs
+        $installed = ($LASTEXITCODE -eq 0)
+    }
+    if (-not $installed) {
+        & python -m pip install @plateArgs
+        if ($LASTEXITCODE -ne 0) { throw "could not install the plate reader: $plateArgs" }
+    }
+}
+$OcrRelease = "https://github.com/ankandrew/cnn-ocr-lp/releases/download/arg-plates"
+$DetRelease = "https://github.com/ankandrew/open-image-models/releases/download/assets"
+$PlateModels = @(
+    @{ Name = "cct_xs_v1_global.onnx"; Url = $OcrRelease
+       Sha256 = "c1ae2ae031b10f8ab7ed6e3cdaf8d9c753477e299dbad3579c8f705a7d882134" },
+    @{ Name = "cct_xs_v1_global_plate_config.yaml"; Url = $OcrRelease
+       Sha256 = "8ade332ef026520a3360a7c154cc10be664bee25482f3997bce34a7007b4786e" },
+    @{ Name = "yolo-v9-t-384-license-plates-end2end.onnx"; Url = $DetRelease
+       Sha256 = "888397b96d761c89db40bc9c305838e8652660f5e282c2cadebbe8d2951a77a8" }
+)
+$PlateDir = Join-Path $RepoRoot "models\plates"
+New-Item -ItemType Directory -Force $PlateDir | Out-Null
+foreach ($m in $PlateModels) {
+    $dest = Join-Path $PlateDir $m.Name
+    if ((Test-Path $dest) -and (Get-FileHash -Algorithm SHA256 -Path $dest).Hash -eq $m.Sha256) { continue }
+    try {
+        Invoke-WebRequest -Uri "$($m.Url)/$($m.Name)" -OutFile $dest -UseBasicParsing
+        if ((Get-FileHash -Algorithm SHA256 -Path $dest).Hash -ne $m.Sha256) {
+            Remove-Item $dest -Force
+            throw "SHA-256 does not match the pinned value"
+        }
+    } catch {
+        $msg = "Could not fetch plate model $($m.Name): $($_.Exception.Message)"
+        if ($AllowMissingAssets) { Write-Warning $msg } else { throw $msg }
+    }
+}
+
 # Step 2.5: vendor FFmpeg (M2 TASK 2.3)
 # Download a pinned FFmpeg once into tools/ffmpeg/bin so the installer is
 # self-contained (the app resolves the bundled binary first; see
@@ -323,7 +371,9 @@ Write-Host "      SVCS-Unlock.exe copied into the bundle" -ForegroundColor Green
 
 # The bundle must really carry the detector and the AI models (see Step 2.4).
 $internal = Join-Path (Split-Path $BundleExe) "_internal"
-foreach ($rel in @("yolov8n.onnx", "models\FSRCNN_x4.pb", "models\ESPCN_x4.pb")) {
+$mustShip = @("yolov8n.onnx", "models\FSRCNN_x4.pb", "models\ESPCN_x4.pb") +
+    ($PlateModels | ForEach-Object { "models\plates\$($_.Name)" })
+foreach ($rel in $mustShip) {
     if (-not (Test-Path (Join-Path $internal $rel))) {
         $msg = "Bundle is missing $rel"
         if ($AllowMissingAssets) { Write-Warning $msg } else { throw $msg }

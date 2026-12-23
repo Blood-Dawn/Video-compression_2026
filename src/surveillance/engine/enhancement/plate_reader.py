@@ -710,12 +710,14 @@ class PlateReader:
         frame_idx = 0
         examined = 0
         while examined < cap_max:
+            if frame_idx % stride != 0:
+                if not source.grab():
+                    break
+                frame_idx += 1
+                continue
             ok, frame = source.read()
             if not ok or frame is None:
                 break
-            if frame_idx % stride != 0:
-                frame_idx += 1
-                continue
 
             for crop in self._crops_for_frame(frame, roi_boxes):
                 upscaled = self._upscale(crop)

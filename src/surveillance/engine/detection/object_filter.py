@@ -247,6 +247,9 @@ DEFAULT_TARGET_CLASSES = frozenset(
 # pass them through unfiltered so tiny but real targets aren't silently lost.
 _MIN_CLASSIFY_PX = 20
 
+# Smallest crop, in pixels, when a box is judged with its surroundings.
+_MIN_CONTEXT_PX = 96
+
 # Minimum confidence for a YOLO detection to count as confirmed.
 _DEFAULT_CONFIDENCE = 0.30
 
@@ -285,8 +288,13 @@ class ObjectFilter:
         use_pose: bool = False,
         pose_confidence: float = _DEFAULT_CONFIDENCE,
         pose_min_keypoints: int = 4,
+        context_pad: float = 0.0,
     ) -> None:
         self.confidence = confidence
+        # 0 classifies the bare box. Above 0, a square with this much margin
+        # on each side is classified, and only objects centred inside the box
+        # count. The model misses many small objects cut tight to their edges.
+        self.context_pad = context_pad
         self.target_classes = target_classes if target_classes is not None else DEFAULT_TARGET_CLASSES
         self.min_box_px = min_box_px
         self.use_suppression = use_suppression
@@ -594,22 +602,11 @@ class ObjectFilter:
             return None, False
 
         crop = frame[y1:y2, x1:x2]
-        found: set[str] = set()
-
         try:
-            if self._backend == "onnx":
-                # ONNX backend returns the set of detected COCO class names.
-                for name in self._onnx.class_names_in(crop, conf=self.confidence):
-                    if name in self.target_classes:
-                        found.add(name)
+            if self.context_pad > 0:
+                found = self._classes_with_context(frame, x1, y1, x2, y2)
             else:
-                results = self._model(crop, verbose=False, conf=self.confidence, device=self._device)
-                for result in results:
-                    for box in result.boxes:
-                        cls_id   = int(box.cls[0])
-                        cls_name = result.names.get(cls_id, "")
-                        if cls_name in self.target_classes:
-                            found.add(cls_name)
+                found = self._classes_in_crop(crop)
         except Exception as exc:  # noqa: BLE001 - any backend error means "unknown"
             # Both backends land here on failure (the ONNX one raises
             # InferenceFailed), and the box is kept unlabelled: losing real
@@ -636,6 +633,35 @@ class ObjectFilter:
 
         return found, pose_confirmed
 
+
+    def _classes_in_crop(self, crop) -> set:
+        """Target classes anywhere in the bare box."""
+        if self._backend == "onnx":
+            # ONNX backend returns the set of detected COCO class names.
+            return {name for name in self._onnx.class_names_in(crop, conf=self.confidence)
+                    if name in self.target_classes}
+        results = self._model(crop, verbose=False, conf=self.confidence, device=self._device)
+        return {result.names.get(int(box.cls[0]), "")
+                for result in results for box in result.boxes} & set(self.target_classes)
+
+    def _classes_with_context(self, frame, x1, y1, x2, y2) -> set:
+        """Target classes centred in the box, seen in a padded square around it."""
+        fh, fw = frame.shape[:2]
+        side = max(int(max(x2 - x1, y2 - y1) * (1 + 2 * self.context_pad)), _MIN_CONTEXT_PX)
+        left = max(0, min((x1 + x2 - side) // 2, fw - side))
+        top = max(0, min((y1 + y2 - side) // 2, fh - side))
+        crop = frame[top:top + side, left:left + side]
+        if self._backend == "onnx":
+            seen = [(d.class_name, d.xyxy) for d in self._onnx.infer(crop)]
+        else:
+            seen = [(r.names.get(int(b.cls[0]), ""), [float(v) for v in b.xyxy[0]])
+                    for r in self._model(crop, verbose=False, conf=self.confidence,
+                                         device=self._device)
+                    for b in r.boxes]
+        return {name for name, (bx1, by1, bx2, by2) in seen
+                if name in self.target_classes
+                and x1 <= left + (bx1 + bx2) / 2 <= x2
+                and y1 <= top + (by1 + by2) / 2 <= y2}
 
     def _init_suppression(self, shape: tuple) -> None:
         h, w = shape[:2]

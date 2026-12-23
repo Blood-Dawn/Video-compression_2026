@@ -26,7 +26,6 @@ import os
 from types import SimpleNamespace
 from datetime import datetime
 from collections import Counter, deque
-from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -121,56 +120,6 @@ def _compensate_camera_motion(frame_vecs: list) -> list:
     med_dx = sorted(v[0] for v in frame_vecs)[len(frame_vecs) // 2]
     med_dy = sorted(v[1] for v in frame_vecs)[len(frame_vecs) // 2]
     return [(dx - med_dx, dy - med_dy) for dx, dy in frame_vecs]
-
-
-def _enhance_patches(frame, regions, enhancer):
-    """Enhance each region and return only the patches: [(x, y, w, h, patch)].
-
-    The caller pastes these onto the CURRENT frame. Returning whole enhanced
-    frames (the old behaviour) meant later frames were replaced by an older
-    one, which froze and ghosted moving content.
-    """
-    fh, fw = frame.shape[:2]
-    patches = []
-    for r in regions:
-        x = max(0, min(int(r.x), fw - 1))
-        y = max(0, min(int(r.y), fh - 1))
-        w = min(int(r.w), fw - x)
-        h = min(int(r.h), fh - y)
-        if w <= 0 or h <= 0:
-            continue
-        out = enhancer.upscale_roi(frame, (x, y, w, h))
-        patches.append((x, y, w, h, out[y:y + h, x:x + w].copy()))
-    return patches
-
-
-def _iou(a, b):
-    """Intersection over union of two (x, y, w, h) boxes."""
-    ax2, ay2, bx2, by2 = a[0] + a[2], a[1] + a[3], b[0] + b[2], b[1] + b[3]
-    iw = max(0, min(ax2, bx2) - max(a[0], b[0]))
-    ih = max(0, min(ay2, by2) - max(a[1], b[1]))
-    inter = iw * ih
-    union = a[2] * a[3] + b[2] * b[3] - inter
-    return inter / union if union > 0 else 0.0
-
-
-def _paste_patches(frame, patches, regions, min_iou=0.3):
-    """Paste enhanced patches onto ``frame`` where a current region still sits.
-
-    Returns a new frame when anything was pasted, else ``frame`` unchanged.
-    A patch whose object has moved on (no current region overlaps it) is
-    skipped, so nothing stale ever lands on the live frame.
-    """
-    if not patches or not regions:
-        return frame
-    out = None
-    for (x, y, w, h, patch) in patches:
-        if not any(_iou((x, y, w, h), (r.x, r.y, r.w, r.h)) >= min_iou for r in regions):
-            continue
-        if out is None:
-            out = frame.copy()
-        out[y:y + h, x:x + w] = patch
-    return out if out is not None else frame
 
 
 def _source_bitrate_kbps(input_source, total_frames: int, fps: float) -> int:
@@ -446,19 +395,6 @@ def _frames_to_seconds(frame_count: int, fps) -> float:
     return (frame_count / fps) if fps and fps > 0 else 0.0
 
 
-def _submit_enhancement(executor, previous, frame, eligible, enhancer):
-    """Queue one enhancement job, never more than one at a time.
-
-    When the enhancer is slower than the frames, queuing a copy of every frame
-    grew memory without bound, so a frame that arrives while the previous job
-    is still running is skipped. Returns the future to track.
-    """
-    if previous is not None and not previous.done():
-        return previous
-    # Copy: the worker thread must not see this frame change.
-    return executor.submit(_enhance_patches, frame.copy(), eligible, enhancer)
-
-
 def _refreshed_background(clean_background, current_bg_frame, enhancer, upscale):
     """The new clean plate for an open segment, at the written frame size.
 
@@ -536,56 +472,38 @@ class _SegmentStats:
         )
 
 
-class _AsyncEnhancer:
-    """Sharpen foreground ROIs in a background thread every N frames.
+class _RoiSharpener:
+    """Sharpen the foreground ROIs of every Nth frame, in place in that frame.
 
-    Each enhance frame submits its eligible ROIs to a one-thread pool and
-    immediately reuses the previous completed result, which hides the
-    super-resolution latency behind decoding the next frames. Only ROIs that
-    are small enough (<= max_roi_px; huge boxes cost area and add little over
-    bicubic) and large enough (>= 16 px; tiny chips gain nothing) are sent.
+    A patch is only ever written onto the frame it was made from. An earlier
+    version sharpened in a background thread and pasted the result onto a
+    later frame, so the recording showed moving objects as they looked
+    several frames before. Only ROIs that are small enough (<= max_roi_px;
+    huge boxes cost area and add little over bicubic) and large enough
+    (>= 16 px; tiny chips gain nothing) are sent to the model.
     """
 
     def __init__(self, enhancer, every_n: int, max_roi_px: int) -> None:
         self.enhancer = enhancer
         self.every_n = max(1, every_n)
         self.max_roi_px = max_roi_px
-        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="enhance")
-        self.future: Future | None = None
         self.frame_counter = 0      # counts post-warmup frames with regions
-        self.patches: list = []     # enhanced ROI patches from the last completed pass
-        self.patches_frame = 0      # frame counter when those patches were produced
 
     def step(self, frame, regions):
-        """Possibly submit this frame, then paste the freshest patches on it."""
+        """``frame`` with this frame's ROIs sharpened, when it is its turn."""
         self.frame_counter += 1
-        # Counter starts at 1, so frames 1, 1+N, 1+2N... are enhanced;
-        # N=1 means every frame.
-        if (self.frame_counter - 1) % self.every_n == 0:
-            self._submit(frame, regions)
-        # Paste only where an object is still present and only while fresh.
-        if self.patches and (self.frame_counter - self.patches_frame) <= 3 * self.every_n:
-            frame = _paste_patches(frame, self.patches, regions)
-        return frame
-
-    def _submit(self, frame, regions) -> None:
-        eligible = [r for r in regions
-                    if 16 <= r.w <= self.max_roi_px and 16 <= r.h <= self.max_roi_px]
-        if not eligible:
-            return
-        # Collect the previous result before submitting the next.
-        if self.future is not None and self.future.done():
+        # Counter starts at 1, so frames 1, 1+N, 1+2N... are sharpened.
+        if (self.frame_counter - 1) % self.every_n:
+            return frame
+        out = frame
+        for r in regions:
+            if not (16 <= r.w <= self.max_roi_px and 16 <= r.h <= self.max_roi_px):
+                continue
             try:
-                self.patches = self.future.result()
-                self.patches_frame = self.frame_counter
+                out = self.enhancer.upscale_roi(out, (int(r.x), int(r.y), int(r.w), int(r.h)))
             except Exception as exc:  # noqa: BLE001 - any SR backend error; enhancement is optional
                 log.debug("Enhancement error (ignored): %s", exc)
-        self.future = _submit_enhancement(
-            self.executor, self.future, frame, eligible, self.enhancer)
-
-    def shutdown(self) -> None:
-        """Cancel pending work."""
-        self.executor.shutdown(wait=False, cancel_futures=True)
+        return out
 
 
 class _Mode2Plate:
@@ -785,7 +703,7 @@ def _build_enhancer(scale, device, model, every_n, max_roi_px, upscale_output):
         )
     log.info(
         "Enhancement enabled (backend=%s, scale=%d, every_n=%d, max_roi=%dpx, upscale_output=%s). "
-        "ROIs will be enhanced in a background thread.",
+        "Sharpening waits for the model, so slower models slow the run.",
         enhancer.backend, scale, every_n, max_roi_px, upscale_output,
     )
     return enhancer
@@ -1009,10 +927,8 @@ class _PipelineRun:
             self.enhancer = _build_enhancer(
                 o.enhance_scale, o.enhance_device, o.enhance_model, o.enhance_every_n,
                 o.enhance_max_roi_px, o.upscale_output)
-            # One worker thread. Enhancement is a serial CPU task so more workers
-            # would fight over cores and slow everything down further.
             if o.enhance:
-                self.enh = _AsyncEnhancer(self.enhancer, o.enhance_every_n,
+                self.enh = _RoiSharpener(self.enhancer, o.enhance_every_n,
                                           o.enhance_max_roi_px)
 
         if o.encrypt:
@@ -1247,20 +1163,7 @@ class _PipelineRun:
         if o.verbose and self.post_warmup_frame_count % 100 == 0:
             _log_progress(self.source_frame_index, self.total_frames, self.segment_index)
 
-        # Optional: enhance foreground ROIs before encoding.
-        #
-        # Strategy: run enhancement in a background thread every N frames.
-        # On non-enhance frames, reuse the last enhanced result so the
-        # encode still sees sharpened output without waiting for SR every frame.
-        #
-        # Within each enhance frame, only process ROIs that are:
-        #  - small enough (w and h both <= enhance_max_roi_px); huge boxes
-        #    cost proportional to area and add little over bicubic at that scale
-        #  - large enough (>= 16px each dimension); tiny chips gain nothing
-        #
-        # The async pattern: submit this frame to the executor, then
-        # immediately use the *previous* completed result for encoding.
-        # This hides the SR latency behind decoding the next frames.
+        # Optional: sharpen foreground ROIs before encoding.
         if self.enh is not None and regions:
             frame = self.enh.step(frame, regions)
 
@@ -1405,9 +1308,6 @@ class _PipelineRun:
             _quietly("reset suppression", self.obj_filter.reset_suppression)
         if self.o.show_preview:
             _quietly("close preview windows", cv2.destroyAllWindows)
-        # Shut down the enhancement thread pool. Cancel any pending work.
-        if self.enh is not None:
-            _quietly("stop the enhancer", self.enh.shutdown)
         if self.demo_writer is not None:
             _quietly("close the demo writer", self.demo_writer.close)
         _quietly("storage report",
@@ -1432,7 +1332,7 @@ def run_pipeline(
     encrypt_key_file: str | None = None,
     mode2_clean_seconds: float = 1.0,
     mode2_background_lag_seconds: float = 1.5,
-    enhance_every_n: int = 5,
+    enhance_every_n: int = 1,
     enhance_max_roi_px: int = 200,
     enhance_device: str = "auto",
     upscale_output: bool = False,

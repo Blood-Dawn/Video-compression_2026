@@ -89,13 +89,22 @@ async function dsRefresh(wasRunning) {
   }
 }
 
-// The library's videos, newest first, so one can be picked without typing.
+// Every library video, newest first. The library answers 200 at a time.
+async function _dsLibraryVideos() {
+  const videos = [];
+  for (let page = 1; ; page += 1) {
+    const data = await _dsJson('/api/library/videos?sort=date&page_size=200&page=' + page);
+    videos.push(...data.videos);
+    if (!data.videos.length || videos.length >= data.total) return videos;
+  }
+}
+
 async function _dsLoadLibrary() {
   const list = _dsEl('ds-library');
   const chosen = list.value;
   try {
-    const data = await _dsJson('/api/library/videos?sort=date&page_size=200');
-    list.innerHTML = '<option value="">Pick a video</option>' + data.videos.map((v) =>
+    const videos = await _dsLibraryVideos();
+    list.innerHTML = '<option value="">Pick a video</option>' + videos.map((v) =>
       '<option value="' + escHtml(v.path) + '">' + escHtml(v.name) + '</option>').join('');
     list.value = chosen;
   } catch (e) {

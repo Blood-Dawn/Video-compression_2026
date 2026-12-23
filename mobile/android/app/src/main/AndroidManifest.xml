@@ -95,7 +95,8 @@
              which is what actually runs each worker's setForeground() call.
              Declaring a type here AND at runtime is what the platform
              requires - the manifest declaration alone is not enough.
-             mediaProcessing: CompressionWorker.buildForegroundInfo.
+             mediaProcessing: CompressionWorker.buildForegroundInfo (Android 15+;
+             it uses dataSync on older versions).
              dataSync (Fall 4.3): UploadWorker.buildForegroundInfo. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

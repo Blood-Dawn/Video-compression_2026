@@ -1,0 +1,73 @@
+"""Deep search engine: detector decoding, colour naming and tracking."""
+import io
+
+import numpy as np
+
+from surveillance.engine.search import colors, deep_scan
+from surveillance.engine.search.object_detector import Found, decode
+from surveillance.engine.search.tracks import Tracker
+
+_FRAME = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+
+def _raw(rows):
+    """Model outputs for [(class index, score logit, cx, cy, w, h)]."""
+    logits = np.full((len(rows), 80), -10.0)
+    boxes = np.array([row[2:] for row in rows], dtype=np.float32)
+    for i, row in enumerate(rows):
+        logits[i, row[0]] = row[1]
+    return logits, boxes
+
+
+def test_decode_keeps_one_box_per_vehicle_and_drops_specks():
+    logits, boxes = _raw([(2, 3.0, 0.5, 0.5, 0.2, 0.2), (7, 2.0, 0.5, 0.5, 0.2, 0.2),
+                          (0, 3.0, 0.1, 0.1, 0.005, 0.005), (56, 3.0, 0.3, 0.3, 0.2, 0.2),
+                          (0, 3.0, 0.5, 0.5, 0.1, 0.2)])
+    found = decode(logits, boxes, 1280, 720, 0.5)
+    assert sorted(f.name for f in found) == ["car", "person"]
+
+
+def test_colours_of_a_car_and_of_a_persons_clothes():
+    red = np.full((100, 200, 3), (30, 30, 200), dtype=np.uint8)
+    assert max(colors.regions("car", red)["body"].items(), key=lambda kv: kv[1])[0] == "red"
+    person = np.zeros((200, 80, 3), dtype=np.uint8)
+    person[:100] = (235, 235, 235)      # white top over black trousers
+    person[100:] = (10, 10, 10)
+    parts = colors.regions("person", person)
+    assert parts["top"]["white"] > 0.9 and parts["legs"]["black"] > 0.9
+    assert colors.average([parts, parts])["top"] == {"white": 1.0}
+
+
+def _car(x, name="car", score=0.9):
+    return Found(name, score, (x, 300, x + 100, 360))
+
+
+def test_a_fast_car_stays_one_appearance():
+    tracker = Tracker()
+    for i in range(6):
+        tracker.update(i * 0.5, [_car(100 + i * 150, "truck" if i == 3 else "car")], _FRAME)
+    [track] = tracker.results()
+    assert (track.name, track.first, track.last, track.moved) == ("car", 0.0, 2.5, True)
+    assert len(track.views) == 3
+
+
+def test_a_parked_car_that_is_briefly_hidden_is_not_counted_twice():
+    tracker = Tracker()
+    for seconds in (0.0, 0.5, 30.0, 30.5):
+        tracker.update(seconds, [_car(400)], _FRAME)
+    [track] = tracker.results()
+    assert not track.moved and track.last == 30.5
+
+
+def test_people_and_cars_are_never_joined_and_one_weak_blip_is_ignored():
+    tracker = Tracker()
+    tracker.update(0.0, [_car(400)], _FRAME)
+    tracker.update(0.5, [_car(400), Found("person", 0.55, (400, 300, 500, 360))], _FRAME)
+    assert [t.name for t in tracker.results()] == ["car"]
+
+
+def test_read_ppm_stops_at_a_short_picture():
+    stream = io.BytesIO(b"P6\n2 1\n255\n" + bytes([255, 0, 0, 0, 0, 255]) + b"P6\n2 1\n255\nxx")
+    first = deep_scan.read_ppm(stream)
+    assert first.tolist() == [[[0, 0, 255], [255, 0, 0]]]       # BGR
+    assert deep_scan.read_ppm(stream) is None

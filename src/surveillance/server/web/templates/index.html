@@ -1087,6 +1087,7 @@
     .tab-btn[data-tab="security"].active { color: var(--teal);   border-bottom-color: var(--teal); }
     .tab-btn[data-tab="metrics"].active { color: var(--green);  border-bottom-color: var(--green); }
     .tab-btn[data-tab="search"].active  { color: var(--teal);   border-bottom-color: var(--teal); }
+    .tab-btn[data-tab="deep"].active    { color: var(--teal);   border-bottom-color: var(--teal); }
     .tab-btn[data-tab="tools"].active   { color: var(--tab-tools);       border-bottom-color: var(--tab-tools); }
     .tab-btn[data-tab="encrypt"].active { color: var(--yellow); border-bottom-color: var(--yellow); }
     .tab-btn[data-tab="demo"].active    { color: var(--amber);  border-bottom-color: var(--amber); }
@@ -2517,6 +2518,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <button class="tab-btn"        data-tab="autocompress" data-on-click="switchTab" data-args-click='["autocompress"]'>AUTO-COMPRESS</button>
         <button class="tab-btn"        data-tab="security" data-on-click="switchTab" data-args-click='["security"]'>SECURITY CAM</button>
         <button class="tab-btn"        data-tab="metrics" data-on-click="switchTab" data-args-click='["metrics"]'>METRICS</button>
+        <button class="tab-btn"        data-tab="deep"    data-on-click="switchTab" data-args-click='["deep"]'>DEEP SEARCH</button>
         <button class="tab-btn"        data-tab="search"  data-on-click="switchTab" data-args-click='["search"]'>SEARCH</button>
         {% if server_features %}
         <button class="tab-btn"        data-tab="tools"   data-on-click="switchTab" data-args-click='["tools"]'>TOOLS</button>
@@ -4242,6 +4244,76 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         </div>
       </div>
 
+      <div id="tab-deep" class="tab-page x-page">
+        <div class="x-wrap">
+        <div class="x-head">
+          <div>
+            <h2 class="x-title">Deep search</h2>
+            <p class="x-sub">Run a saved or compressed video through a closer look, then find a particular car or person in it.</p>
+          </div>
+        </div>
+
+        <div class="x-card">
+          <label class="x-lbl" for="ds-library">Video to scan</label>
+          <div class="x-row">
+            <select id="ds-library" class="x-grow"><option value="">Pick a video</option></select>
+            <button type="button" class="btn btn-primary" id="ds-scan" data-on-click="dsScan">Scan video</button>
+            <label class="btn btn-ghost" for="ds-file">Upload a video</label>
+            <input id="ds-file" type="file" accept="video/*" data-on-change="dsUpload" data-args-change='["$this"]' hidden/>
+            <button type="button" class="btn btn-ghost" id="ds-cancel" data-on-click="dsCancel" hidden>Stop</button>
+          </div>
+          <div class="x-row x-between">
+            <p class="x-hint" id="ds-status" role="status"></p>
+            <button type="button" class="btn btn-primary" id="ds-setup" data-on-click="dsSetup" hidden>Download the models</button>
+          </div>
+          <p class="x-hint">A scan looks twice a second and takes about as long as the video. It can only find what the video still holds, so anything compression left out stays out.</p>
+        </div>
+
+        <div class="x-card" id="ds-search-card" hidden>
+          <div class="x-fields">
+            <div><label class="x-lbl" for="ds-kind">Looking for</label>
+            <select id="ds-kind" data-on-change="dsKindChanged">
+              <option value="">Anything</option>
+              <option value="person">Person</option>
+              <option value="vehicle">Any vehicle</option>
+              <option value="car">Car</option>
+              <option value="truck">Truck</option>
+              <option value="bus">Bus</option>
+              <option value="motorcycle">Motorcycle</option>
+              <option value="bicycle">Bicycle</option>
+              <option value="animal">Dog or cat</option>
+            </select></div>
+            <div id="ds-body-field"><label class="x-lbl" for="ds-body">Vehicle color</label>
+            <select id="ds-body"><option value="">Any color</option><option value="black">Black</option><option value="white">White</option><option value="gray">Gray</option><option value="red">Red</option><option value="orange">Orange</option><option value="yellow">Yellow</option><option value="green">Green</option><option value="blue">Blue</option><option value="purple">Purple</option><option value="brown">Brown</option></select></div>
+            <div id="ds-top-field"><label class="x-lbl" for="ds-top">Top color</label>
+            <select id="ds-top"><option value="">Any color</option><option value="black">Black</option><option value="white">White</option><option value="gray">Gray</option><option value="red">Red</option><option value="orange">Orange</option><option value="yellow">Yellow</option><option value="green">Green</option><option value="blue">Blue</option><option value="purple">Purple</option><option value="brown">Brown</option></select></div>
+            <div id="ds-legs-field"><label class="x-lbl" for="ds-legs">Pants color</label>
+            <select id="ds-legs"><option value="">Any color</option><option value="black">Black</option><option value="white">White</option><option value="gray">Gray</option><option value="red">Red</option><option value="orange">Orange</option><option value="yellow">Yellow</option><option value="green">Green</option><option value="blue">Blue</option><option value="purple">Purple</option><option value="brown">Brown</option></select></div>
+            <div><label class="x-lbl" for="ds-movement">Movement</label>
+            <select id="ds-movement"><option value="">Either</option><option value="moving">Moving</option><option value="still">Stayed still</option></select></div>
+            <div id="ds-plate-field"><label class="x-lbl" for="ds-plate">Plate contains</label>
+            <input id="ds-plate" type="text" maxlength="12"/></div>
+            <div><label class="x-lbl" for="ds-from">From (min:sec)</label>
+            <input id="ds-from" type="text" maxlength="9" placeholder="0:00"/></div>
+            <div><label class="x-lbl" for="ds-to">To (min:sec)</label>
+            <input id="ds-to" type="text" maxlength="9" placeholder="end"/></div>
+            <div><label class="x-lbl" for="ds-video">In video</label>
+            <select id="ds-video"><option value="">All scanned videos</option></select></div>
+          </div>
+          <label class="x-lbl" for="ds-q">Describe it (optional)</label>
+          <div class="x-row">
+            <input id="ds-q" type="text" class="x-grow" maxlength="200" placeholder="pickup with a ladder rack, or man with a backpack"
+                   data-on-keydown="@enter" data-args-keydown='["dsSearch"]'/>
+            <button type="button" class="btn btn-primary" data-on-click="dsSearch">Find</button>
+            <button type="button" class="btn btn-ghost" data-on-click="dsForget" title="Removes the chosen scan. The video is not touched.">Remove scan</button>
+          </div>
+          <p class="x-hint" id="ds-count" role="status"></p>
+          <video id="ds-player" class="ds-player" controls muted preload="metadata" hidden></video>
+          <div id="ds-results" class="x-shots"></div>
+        </div>
+        </div>
+      </div>
+
       <div id="tab-search" class="tab-page x-page">
         <div class="x-wrap">
         <div class="x-head">
@@ -4968,6 +5040,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/encryption.js') }}"></script>
   <script src="{{ url_for('static', filename='js/visual_search.js') }}"></script>
   <script src="{{ url_for('static', filename='js/known_vehicles.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/deep_search.js') }}"></script>
   <script src="{{ url_for('static', filename='js/job_filters.js') }}"></script>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
   <script src="{{ url_for('static', filename='js/jobs_panel.js') }}"></script>

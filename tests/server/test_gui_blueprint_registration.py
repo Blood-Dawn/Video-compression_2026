@@ -53,6 +53,13 @@ EXPECTED = {
     "/api/visual_search/setup": "visual_search",
     "/api/visual_search/index": "visual_search",
     "/api/visual_search/thumb": "visual_search",
+    "/api/deep_search": "deep_search",
+    "/api/deep_search/status": "deep_search",
+    "/api/deep_search/setup": "deep_search",
+    "/api/deep_search/scan": "deep_search",
+    "/api/deep_search/cancel": "deep_search",
+    "/api/deep_search/forget": "deep_search",
+    "/api/deep_search/thumb": "deep_search",
     "/api/vehicles": "known_vehicles",
     "/api/vehicles/known": "known_vehicles",
     "/api/vehicles/known/<plate>": "known_vehicles",
@@ -163,6 +170,7 @@ EXPECTED = {
 
 EXPECTED_BLUEPRINTS = {
     "visual_search",
+    "deep_search",
     "known_vehicles",
     "ui", "sse", "metrics", "presets", "encryption", "plates",
     "queries", "rtsp", "demo", "hls", "files", "pipeline", "cameras", "usage",
@@ -202,7 +210,7 @@ def test_route_count():
     # then +5 for /api/visual_search (status, setup, index, thumb),
     # then +4 for /api/vehicles (list, add, remove, scan).
     rules = _rules()
-    assert len(rules) == 118, f"expected 118 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 125, f"expected 125 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

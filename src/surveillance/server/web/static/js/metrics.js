@@ -241,6 +241,7 @@ function switchTab(name) {
     page.classList.toggle('active', page.id === 'tab-' + name);
   });
   // When switching to metrics, ensure library summary is current
+  if (name === 'deep' && typeof dsOnTabShow === 'function') dsOnTabShow();
   if (name === 'metrics') { _updateLibrarySummary(_segmentData); _resizeHistoryChart(); }
   // Auto-compress tab: start/stop its status poll + log stream on show/hide.
   if (name === 'autocompress' && typeof acOnTabShow === 'function') acOnTabShow();

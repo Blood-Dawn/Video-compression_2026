@@ -363,6 +363,11 @@ def _reencode_av1(src: Path, dest: Path, crf: int, timeout_s: float) -> bool:
     return done.returncode == 0 and dest.exists() and dest.stat().st_size > 0
 
 
+def _crf_step(over: float) -> int:
+    """CRF increase for a file ``over`` times too big (about 10 per doubling)."""
+    return max(4, round(10 * math.log2(over)) + 2)
+
+
 def _fit_under_cap(path: Path, cap_kbps: int, seconds: float, crf: int) -> None:
     """Shrink an AV1 file that came out above ``cap_kbps``.
 
@@ -378,10 +383,12 @@ def _fit_under_cap(path: Path, cap_kbps: int, seconds: float, crf: int) -> None:
     if size <= limit:
         return
     temp = path.with_suffix(".cap_tmp.mp4")
-    # Size roughly halves every 6 CRF steps.
-    next_crf = crf + max(4, round(6 * math.log2(size / limit)) + 2)
+    next_crf = crf + _crf_step(size / limit)
     try:
-        for _attempt in range(3):
+        # The first file was held down by mbr=, so its CRF says little about
+        # its real quality. The first try can miss by a lot; the next step
+        # is sized from what it produced.
+        for _attempt in range(4):
             next_crf = min(next_crf, 63)
             if not _reencode_av1(path, temp, next_crf, timeout_s=max(300.0, seconds * 20)):
                 break
@@ -390,7 +397,7 @@ def _fit_under_cap(path: Path, cap_kbps: int, seconds: float, crf: int) -> None:
                          path.name, cap_kbps, next_crf)
                 temp.replace(path)
                 return
-            next_crf += 8
+            next_crf += _crf_step(temp.stat().st_size / limit)
         log.warning("%s stays above the %d kbps cap.", path.name, cap_kbps)
     except OSError as exc:
         log.warning("Could not apply the size cap to %s: %s", path.name, exc)

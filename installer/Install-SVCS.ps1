@@ -32,15 +32,15 @@
     Preselect components (skips the menu), e.g. -Components core,mediamtx.
 
 .PARAMETER Tag
-    GitHub Release tag that hosts the installer asset. Default v3.4.0,
+    GitHub Release tag that hosts the installer asset. Default v4.0.0,
     the current release. (Not "latest": a mobile-only release can become
     GitHub's latest, and it carries APKs only.)
 
 .PARAMETER Version
     Version in the installer's file name, SVCS-Setup-<Version>.exe. Separate
     from -Tag because the two can differ: tag v2.2.0-beta shipped
-    SVCS-Setup-2.2.0.dev0.exe. Default 3.4.0 (tag v3.4.0 ships
-    SVCS-Setup-3.4.0.exe).
+    SVCS-Setup-2.2.0.dev0.exe. Default 4.0.0 (tag v4.0.0 ships
+    SVCS-Setup-4.0.0.exe).
 
 .EXAMPLE
     pwsh installer/Install-SVCS.ps1
@@ -59,8 +59,8 @@ param(
     [Alias('WhatIf')]
     [switch]$DryRun,
     [string[]]$Components,
-    [string]$Tag = 'v3.4.0',
-    [string]$Version = '3.4.0'
+    [string]$Tag = 'v4.0.0',
+    [string]$Version = '4.0.0'
 )
 
 Set-StrictMode -Version Latest

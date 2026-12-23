@@ -1,7 +1,7 @@
 # SVCS: Selective Video Compression System
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Release: v3.4.0](https://img.shields.io/badge/release-v3.4.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0)
+[![Release: v4.0.0](https://img.shields.io/badge/release-v4.0.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v4.0.0)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%2010%2B-brightgreen)](#download)
 
 **Keep what moves. Drop the rest.**
@@ -112,8 +112,11 @@ Average Mode 0 saving by CDnet category:
 
 ## Download
 
-**Windows desktop.** Download `SVCS-Setup-3.4.0.exe` from the
-[v3.4.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v3.4.0),
+**Mac (Apple Silicon).** Download `SVCS-4.0.0-macOS-arm64.zip` from the same
+release, run `brew install ffmpeg` once, then right click SVCS and choose Open.
+
+**Windows desktop.** Download `SVCS-Setup-4.0.0.exe` from the
+[v4.0.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v4.0.0),
 or install from PowerShell in one line:
 
 ```powershell
@@ -125,8 +128,8 @@ The installer is not code signed yet, so first check the download against
 `SHA256SUMS.txt` itself and stops on a mismatch). Windows SmartScreen will then warn ("More info", then
 "Run anyway"). Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
 
-**Android.** Download `svcs-mobile-v3.4.0-showcase.apk` from the same release.
-It installs next to any older build. It is sideloaded, so allow installs from
+**Android.** Download `svcs-mobile-v4.0.0.apk` from the same release
+(`svcs-mobile-v4.0.0-universal.apk` for 32 bit phones and emulators). It is sideloaded, so allow installs from
 your browser or file manager when Android asks.
 
 ## For developers

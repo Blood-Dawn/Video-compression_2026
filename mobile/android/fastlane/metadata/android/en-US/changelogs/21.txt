@@ -1,0 +1,5 @@
+4.0.0:
+- Fixed a crash when compressing on Android 14
+- In-app update checks the download host, checksum and signing key
+- Safer sharing into the app and tighter pairing token handling
+- Server Mode tabs only poll while on screen, with zone, library and upload fixes

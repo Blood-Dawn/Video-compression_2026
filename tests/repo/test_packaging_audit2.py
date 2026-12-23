@@ -253,3 +253,11 @@ def test_dockerignore_has_no_trailing_comments():
     for line in _text(".dockerignore").splitlines():
         if line.strip() and not line.lstrip().startswith("#"):
             assert " #" not in line, line
+
+
+def test_plate_models_are_installed_with_the_required_component():
+    """A Compact install has no enhance_models component, and must still read plates."""
+    entries = _text("installer/svcs.iss").replace("\\\n", " ").splitlines()
+    plates = [e for e in entries if e.startswith('Source:') and "models\\plates" in e]
+    assert len(plates) == 1
+    assert "Components: main" in plates[0]

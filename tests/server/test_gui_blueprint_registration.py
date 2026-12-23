@@ -48,6 +48,11 @@ EXPECTED = {
     "/api/logs": "sse",
     "/api/query_segments": "queries",
     "/api/nl_search": "queries",
+    "/api/visual_search": "visual_search",
+    "/api/visual_search/status": "visual_search",
+    "/api/visual_search/setup": "visual_search",
+    "/api/visual_search/index": "visual_search",
+    "/api/visual_search/thumb": "visual_search",
     "/api/daily_summary": "queries",
     "/api/busiest": "queries",
     "/api/detections_by_hour": "queries",
@@ -153,6 +158,7 @@ EXPECTED = {
 }
 
 EXPECTED_BLUEPRINTS = {
+    "visual_search",
     "ui", "sse", "metrics", "presets", "encryption", "plates",
     "queries", "rtsp", "demo", "hls", "files", "pipeline", "cameras", "usage",
     "setup", "library", "autocompress",
@@ -187,9 +193,10 @@ def test_route_count():
     # /api/update/download, /api/update/install), then +1 for the 2026-10-01
     # competitive-gap pass's /api/timelapse (quiet-period summary generation),
     # then +1 for /api/upload/limit (GET+POST on one rule, upload size cap),
-    # then +2 for /api/upload/arrivals and /api/upload/folder (phone uploads).
+    # then +2 for /api/upload/arrivals and /api/upload/folder (phone uploads),
+    # then +5 for /api/visual_search (status, setup, index, thumb).
     rules = _rules()
-    assert len(rules) == 109, f"expected 109 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 114, f"expected 114 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

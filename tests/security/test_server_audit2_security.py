@@ -45,6 +45,7 @@ PASSWORD_ONLY = {
     ("POST", "/api/update/install"), ("POST", "/api/upload/limit"),
     ("POST", "/api/usage_stats/consent"), ("POST", "/api/webhook/config"),
     ("POST", "/api/webhook/test"),
+    ("POST", "/api/visual_search/index"), ("POST", "/api/visual_search/setup"),
 }
 # Routes the phone app or its own device identity needs, or that only act on
 # data the caller names inside the media roots. Each one is a deliberate choice.

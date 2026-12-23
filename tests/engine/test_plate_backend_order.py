@@ -18,7 +18,10 @@ Author: Bloodawn (KheivenD), 2026-05-14.
 from __future__ import annotations
 
 import sys
+from types import SimpleNamespace
 from pathlib import Path
+
+import numpy as np
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
@@ -208,7 +211,7 @@ class TestOnnxAlprAdapter:
     class _FakeRec:
         def __init__(self, preds):
             self._preds = preds
-        def run(self, crop):
+        def run(self, crop, return_confidence=False):
             return list(self._preds)
 
     class _BBox:
@@ -304,3 +307,16 @@ def test_status_surfaces_plate_detector(monkeypatch):
     st = reader.status()
     assert st["ocr_available"] is True
     assert st["plate_detector"] is False   # detector down is visible
+
+
+class _OneCharProbs:
+    def run(self, crop, return_confidence=False):
+        probs = np.array([0.25, 0.75]) if return_confidence else None
+        return [SimpleNamespace(plate="ABC1234", char_probs=probs)]
+
+
+def test_real_character_probabilities_are_asked_for():
+    backend = object.__new__(plate_reader._FastPlateOcrBackend)
+    backend._recognizer, backend._detector = _OneCharProbs(), None
+    frame = np.zeros((10, 20, 3), dtype=np.uint8)
+    assert backend.ocr(frame)[0][1] == 0.5

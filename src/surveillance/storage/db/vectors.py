@@ -1,7 +1,7 @@
 """
 Tables for visual search, kept in the same metadata.db as the segments.
 
-``visual_vectors`` holds one CLIP vector per picture taken from a clip;
+``visual_vectors`` holds one vector per picture taken from a clip;
 ``visual_indexed`` records which clips are done, with which model.
 """
 from __future__ import annotations

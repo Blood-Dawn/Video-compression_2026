@@ -60,12 +60,10 @@ def insert_segment(
         time_of_day: One of day / night / dusk_dawn.
         vehicle_count: Tally of vehicle-class detections in this segment.
         person_count: Tally of person-class detections in this segment.
-        pose_verified_person_count: Tally of person detections in this
-            segment whose bounding box was additionally confirmed by
-            YOLO pose/keypoint estimation (planner 6.11), not just the
-            bbox classifier. Counts pose-confirmed person regions summed
-            across frames, so use it as a yes/no filter (> 0), not as a
-            comparison against person_count.
+        pose_verified_person_count: Most person regions in one frame whose
+            bounding box was also confirmed by YOLO pose/keypoint estimation
+            (planner 6.11), not just the bbox classifier. Segments saved by
+            earlier versions hold a sum across frames.
         detection_times: JSON object mapping each stored class to the second,
             counted from the start of this clip, where it first appears.
         db_path: Path to the SQLite database file.

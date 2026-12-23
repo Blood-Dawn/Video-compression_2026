@@ -426,7 +426,24 @@ class _SegmentStats:
         self.prev_centroids: list = []     # previous frame's centroids
         self.brightness_sum = 0.0
         self.brightness_n = 0
-        self.pose_confirmed = 0            # pose-verified person detections
+        self.pose_confirmed = 0            # most pose-verified people in one frame
+        self.peak_people = 0               # most person regions in one frame
+        self.peak_vehicles = 0             # most vehicle regions in one frame
+
+    def note_counts(self, region_labels) -> None:
+        """Keep the largest number of separate people and vehicles seen at once.
+
+        ``region_labels`` holds one set of class names per region of a frame.
+        People close enough to share a region count once, so these are lower
+        bounds.
+        """
+        names = list(region_labels)
+        self.peak_people = max(self.peak_people, sum(1 for n in names if _PERSON_CLASSES & set(n)))
+        self.peak_vehicles = max(self.peak_vehicles, sum(1 for n in names if _VEHICLE_CLASSES & set(n)))
+
+    def note_pose(self, confirmed: int) -> None:
+        """Keep the most pose-verified people seen in one frame."""
+        self.pose_confirmed = max(self.pose_confirmed, confirmed)
 
     def note_classes(self, labels, t_seconds: float) -> None:
         """Remember stored classes seen in this segment and when each first showed up."""
@@ -466,8 +483,10 @@ class _SegmentStats:
             dominant_color=self.colors.most_common(1)[0][0] if self.colors else None,
             scene_type=detect_scene_type(self.motion_vecs, target_frames, frame_w, frame_h),
             time_of_day=tod,
-            vehicle_count=sum(1 for c in classes if c in _VEHICLE_CLASSES),
-            person_count=sum(1 for c in classes if c in _PERSON_CLASSES),
+            # At least 1 when the class was seen at all, even if no single
+            # frame was counted.
+            vehicle_count=max(self.peak_vehicles, int(bool(_VEHICLE_CLASSES & classes))),
+            person_count=max(self.peak_people, int(bool(_PERSON_CLASSES & classes))),
             pose_verified_person_count=self.pose_confirmed,
         )
 
@@ -593,9 +612,10 @@ def _classify_regions(obj_filter, frame, raw_regions, stats, t_seconds):
     if stats is not None and hasattr(obj_filter, "last_detected_classes"):
         for names in obj_filter.last_detected_classes.values():
             stats.note_classes(names, t_seconds)
+        stats.note_counts(obj_filter.last_detected_classes.values())
         # Pose-verified subset of person detections (planner 6.11).
         if hasattr(obj_filter, "pose_confirmed_count"):
-            stats.pose_confirmed += obj_filter.pose_confirmed_count()
+            stats.note_pose(obj_filter.pose_confirmed_count())
     return regions, labels
 
 
@@ -1227,8 +1247,10 @@ class _PipelineRun:
             # The opening frame was classified before a segment existed to
             # collect its stats, so count it now.
             self.stats.observe_frame(frame, regions)
+            if self.obj_filter is not None and hasattr(self.obj_filter, "last_detected_classes"):
+                self.stats.note_counts(self.obj_filter.last_detected_classes.values())
             if self.obj_filter is not None and hasattr(self.obj_filter, "pose_confirmed_count"):
-                self.stats.pose_confirmed += self.obj_filter.pose_confirmed_count()
+                self.stats.note_pose(self.obj_filter.pose_confirmed_count())
         return keep_going
 
     def _write_frame(self, frame, regions, region_labels) -> bool:

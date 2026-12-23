@@ -289,13 +289,16 @@ PyInstaller hidden imports for modules loaded dynamically.
 - **Version** lives in three places that must match: `pyproject.toml`,
   `installer/svcs.iss` and `src/surveillance/telemetry/version.py`.
 
-### Search by picture (local CLIP)
+### Search by picture (local model)
 
 Code: `engine/search/` (model files, tokenizer, frame and object crops), `storage/db/vectors.py`, `server/services/visual_search.py`, `server/routes/visual_search_bp.py`.
 
-- Get the model with the button on the Search tab, or `uv run python -m surveillance.engine.search.model_files`. `SVCS_CLIP_DIR` overrides the folder. The field edition refuses the download, so copy the files in.
-- Vectors live in `metadata.db`. Hidden and encrypted clips lose theirs at the next index run. If you change which pictures are taken, change `MODEL_ID` so clips are indexed again.
-- What helped most in testing was one crop per detected object. A bigger patch size model (ViT-B/16) was 4 times slower and no clear gain.
+- The model is SigLIP 2 base 224: a 4-bit vision file, an int8 text file and the tokenizer. Get it with the button on the Search tab, or `uv run python -m surveillance.engine.search.model_files`. `SVCS_SEARCH_MODEL_DIR` overrides the folder. The field edition refuses the download, so copy the files in.
+- Vectors live in `metadata.db`. Hidden and encrypted clips lose theirs at the next index run. If you change the model or which pictures are taken, change `MODEL_ID` so clips are indexed again.
+- Installs that used the earlier CLIP model can delete `models/clip-vit-base-patch32` from the data folder.
+- Measured on 68 clips from fixed cameras with 38 phrases (right clip first): CLIP ViT-B/32 16, CLIP ViT-B/16 21, SigLIP 2 base 34. The int8 SigLIP 2 vision file scores 20, so keep the 4-bit one.
+- Every kind of crop helped. Leaving out tiles, moving regions, full frames or objects each lost accuracy. Saving object type or colour as an extra ranking signal did not help.
+- Embed one picture per run: a quantized model can give a different vector depending on its batch.
 
 ## Android app (Kotlin)
 

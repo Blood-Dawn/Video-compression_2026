@@ -1,4 +1,4 @@
-// Search by picture: ranks clips by what they look like with a CLIP model on
+// Search by picture: ranks clips by what they look like with a local model on
 // this computer. Server side: surveillance/server/services/visual_search.py.
 // The first use downloads the model (only when asked), then builds an index
 // of the clips that have none; both show progress here and then search.

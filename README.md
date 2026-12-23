@@ -59,7 +59,7 @@ and 3, with NVENC when a supported GPU is present. Full detail:
 
 ## Search by description
 
-The Search tab can rank clips by what they look like. Type "white pickup truck with a ladder rack" and press "Search by picture". A [CLIP](https://huggingface.co/openai/clip-vit-base-patch32) model (MIT) runs on your own computer. It is a one time download of about 155 MB that only happens when you ask, and footage is never sent anywhere. Times, dates and camera names in the phrase work as exact filters.
+The Search tab can rank clips by what they look like. Type "white pickup truck with a ladder rack" and press "Search by picture". A [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) model (Apache 2.0) runs on your own computer. It is a one time download of about 380 MB that only happens when you ask, and footage is never sent anywhere. Times, dates and camera names in the phrase work as exact filters.
 
 It is a ranking, so the last results may not show what you asked for. On a 2 minute traffic camera sample cut into 30 clips, the right clip was in the first five results for 9 of 11 test phrases, and first for 4 of them. Indexing took about 30 seconds per 2 minutes of video on a 4 core machine.
 

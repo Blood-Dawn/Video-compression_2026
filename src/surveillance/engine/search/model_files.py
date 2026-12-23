@@ -16,27 +16,28 @@ from typing import Callable
 
 from surveillance.storage import paths
 
-MODEL_ID = "clip-vit-base-patch32-int8"
-_REPO = "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve"
-REVISION = "6b7c523703ae26e39be4b03774966f8571c7f523"
+MODEL_ID = "siglip2-base-patch16-224-q4"
+_REPO = "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve"
+REVISION = "dedd1e35000301332db9d8d769b3c0f9d5af72ad"
+VISION_FILE = "siglip2_vision.onnx"
+TEXT_FILE = "siglip2_text.onnx"
+TOKENIZER_FILE = "siglip2_tokenizer.json"
 
 # local name -> (path in the repository, size in bytes, SHA-256)
 FILES: dict[str, tuple[str, int, str]] = {
-    "vision_model.onnx": ("onnx/vision_model_quantized.onnx", 89117001,
-                          "583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299"),
-    "text_model.onnx": ("onnx/text_model_quantized.onnx", 64504507,
-                        "73baab855d406190da9faa498cfedf65f15cf309f4cc7385b7b032e6d08e5c3a"),
-    "vocab.json": ("vocab.json", 862328,
-                   "5047b556ce86ccaf6aa22b3ffccfc52d391ea4accdab9c2f2407da5b742d4363"),
-    "merges.txt": ("merges.txt", 524619,
-                   "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a"),
+    VISION_FILE: ("onnx/vision_model_q4.onnx", 63267466,
+                  "03e61be280fb24114facd87a1e1e6b2b654aad49845686da2f930c72740914aa"),
+    TEXT_FILE: ("onnx/text_model_int8.onnx", 283438275,
+                "3a0603d3a00c05a80a6ded4743c16aaac7b1e62cdcc7e362e7ce418659b96400"),
+    TOKENIZER_FILE: ("tokenizer.json", 34363039,
+                     "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322"),
 }
 TOTAL_BYTES = sum(size for _, size, _ in FILES.values())
 
 
 def model_dir() -> Path:
-    override = os.environ.get("SVCS_CLIP_DIR", "").strip()
-    return Path(override) if override else paths.data_dir() / "models" / "clip-vit-base-patch32"
+    override = os.environ.get("SVCS_SEARCH_MODEL_DIR", "").strip()
+    return Path(override) if override else paths.data_dir() / "models" / "siglip2-base-patch16-224"
 
 
 def installed(folder: Path | None = None) -> bool:

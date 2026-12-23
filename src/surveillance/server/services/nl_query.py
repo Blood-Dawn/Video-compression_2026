@@ -249,6 +249,26 @@ def parse(q: str) -> dict[str, Any]:
     return {"clauses": clauses, "params": params, "explain": explain}
 
 
+def split_filters(q: str) -> dict[str, Any]:
+    """The exact filters in a phrase (times, dates, camera, counts) and the rest.
+
+    Visual search applies the filters in SQL and lets CLIP judge the words
+    that describe what things look like ("red truck at night"), which stay in
+    ``rest``.
+    """
+    text = (q or "").strip().lower()[:MAX_PHRASE_CHARS]
+    clauses: list[str] = []
+    params: list[Any] = []
+    explain: dict[str, Any] = {}
+    for stage in (_parse_time_windows, _parse_dates, _parse_camera, _parse_counts):
+        text = stage(text, clauses, params, explain)
+    words = text.split()
+    # "person on cam2" leaves a dangling "on" once the camera is taken out.
+    while words and words[-1] in _STOPWORDS:
+        words.pop()
+    return {"clauses": clauses, "params": params, "explain": explain, "rest": " ".join(words)}
+
+
 def _with_seek(row: dict, wanted: list) -> dict:
     """Add ``seek_seconds``: where in the clip the searched thing first appears.
 

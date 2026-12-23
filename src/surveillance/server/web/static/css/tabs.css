@@ -354,3 +354,10 @@ body.svcs-advanced #simple-home { display: none; }
 .x-dirrow { display: block; width: 100%; text-align: left; padding: 4px 6px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .x-dirrow:hover, .x-dirrow:focus-visible { background: var(--surface3); }
 .x-dirrow:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+
+/* Search by picture: one tile per clip, closest match first. */
+.x-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.8rem; margin-top: 0.8rem; }
+.x-shot { display: block; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; color: var(--text); text-decoration: none; }
+a.x-shot:hover, a.x-shot:focus-visible { border-color: var(--amber); }
+.x-shot img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: var(--bg); }
+.x-shot span { display: block; padding: 0.4rem 0.6rem; font: 0.75rem/1.5 var(--mono); color: var(--text-dim); overflow-wrap: anywhere; }

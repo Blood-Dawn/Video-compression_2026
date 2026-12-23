@@ -41,13 +41,14 @@ class Crop:
     image: np.ndarray
 
 
-def sample_frames(path: Path, duration: float = 0.0) -> list[tuple[float, np.ndarray]]:
+def sample_frames(path: Path, duration: float = 0.0, every: float = SAMPLE_SECONDS,
+                  limit: int = MAX_SAMPLES, width: int = 1280) -> list[tuple[float, np.ndarray]]:
     """(seconds, BGR frame) every few seconds, decoded by FFmpeg (AV1 included)."""
-    interval = max(SAMPLE_SECONDS, (duration or 0.0) / MAX_SAMPLES)
+    interval = max(every, (duration or 0.0) / limit)
     with tempfile.TemporaryDirectory(prefix="svcs-search-") as folder:
         cmd = [ffmpeg_path(), "-v", "error", "-nostdin", *LOCAL_INPUT_PROTOCOLS, "-i", str(path),
-               "-vf", f"fps=1/{interval:.3f}:round=up,scale='min(1280,iw)':-2",
-               "-frames:v", str(MAX_SAMPLES), str(Path(folder) / "%05d.jpg")]
+               "-vf", f"fps=1/{interval:.3f}:round=up,scale='min({width},iw)':-2",
+               "-frames:v", str(limit), str(Path(folder) / "%05d.jpg")]
         subprocess.run(cmd, check=True, capture_output=True, timeout=_DECODE_TIMEOUT)
         files = sorted(Path(folder).glob("*.jpg"))
         # The last sample can fall on the very end of the clip, where there is

@@ -259,8 +259,12 @@ class _FastPlateOcrBackend(_OcrBackend):
         """Derive a [0,1] confidence from a PlatePrediction's char_probs."""
         probs = getattr(pred, "char_probs", None)
         try:
-            # A NumPy array has no truth value, so test for None by name.
-            vals = [float(p) for p in ([] if probs is None else probs) if p is not None]
+            # A NumPy array has no truth value, so test for None by name. There
+            # is one value per slot, and the empty slots after the last
+            # character score near 1, so only the characters are averaged.
+            text = getattr(pred, "plate", None) or ""
+            vals = [float(p) for p in ([] if probs is None else probs[:len(text) or None])
+                    if p is not None]
             if vals:
                 return max(0.0, min(1.0, sum(vals) / len(vals)))
         except (TypeError, ValueError):
@@ -323,7 +327,8 @@ class _FastPlateOcrBackend(_OcrBackend):
             log.debug("fast-plate-ocr run raised %s; skipping crop", exc)
             return []
 
-    def ocr(self, frame: np.ndarray) -> list[tuple[str, float, tuple[int, int, int, int]]]:
+    def ocr(self, frame: np.ndarray, whole_if_no_plate: bool = True
+            ) -> list[tuple[str, float, tuple[int, int, int, int]]]:
         if self._recognizer is None:
             return []
         results: list[tuple[str, float, tuple[int, int, int, int]]] = []
@@ -337,7 +342,7 @@ class _FastPlateOcrBackend(_OcrBackend):
                     text = getattr(pred, "plate", None)
                     if text:
                         results.append((str(text), self._confidence(pred), (x, y, bw, bh)))
-        else:
+        elif whole_if_no_plate:
             # No detector (or nothing detected): OCR the whole input as a crop.
             h, w = frame.shape[:2]
             for pred in self._read_crop(frame):
@@ -727,6 +732,24 @@ class PlateReader:
             examined += 1
             frame_idx += 1
         return per_text_frames, per_text_confs, per_text_bboxes, examined
+
+    def read_images(self, images: Sequence[np.ndarray]) -> list[list[tuple[str, float]]]:
+        """(plate text, OCR confidence) for each picture.
+
+        Only where the plate detector finds a plate: OCR of a whole car
+        returns plate shaped nonsense. Needs the ONNX backend. Small pictures are enlarged by plain interpolation only. Super
+        resolution can invent characters, and these reads decide which
+        vehicle is which.
+        """
+        out = []
+        for image in images:
+            if image.shape[0] < 240:
+                image = cv2.resize(image, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+            found = self._ocr.ocr(image, whole_if_no_plate=False)
+            reads = ((_normalise_plate_text(text), conf) for text, conf, _ in found)
+            out.append([(text, conf) for text, conf in reads
+                        if text is not None and conf >= self._min_ocr_conf])
+        return out
 
     def read_plates_from_video(
         self,

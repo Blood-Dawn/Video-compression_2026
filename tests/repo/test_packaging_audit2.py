@@ -181,6 +181,10 @@ def test_spec_data_sources_exist():
         rel = Path(*[p for p in m.groups() if p])
         if rel.parts[0] in ("build", "tools", "models"):
             continue
+        # Optional and gitignored: built by scripts/release/export_onnx_models.py
+        # and bundled only when present.
+        if rel == Path("yolov8n-pose.onnx"):
+            continue
         assert (ROOT / rel).exists(), rel
 
 

@@ -241,6 +241,7 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
             encrypt_password=config.get("encrypt_password") or None,
             encrypt_key_file=config.get("encrypt_key_file") or None,
             object_filter=config.get("object_filter", True),
+            use_pose_classification=bool(config.get("use_pose_classification", False)),
             overlays=bool(config.get("overlays", True)),
             filter_confidence=float(config.get("filter_confidence", 0.30)),
             stop_event=stop_event,

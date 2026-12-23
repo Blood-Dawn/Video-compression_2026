@@ -198,6 +198,16 @@ uv run python scripts/release/download_enhance_models.py          # all 6
 uv run python scripts/release/download_enhance_models.py espcn edsr   # just these
 ```
 
+Two models are only published as PyTorch weights, so they are converted to
+ONNX on your machine. This also checks a pinned SHA-256 first. It writes
+`models/realesr-general-x4v3.onnx` (the "Real-ESRGAN General" choice) and
+`yolov8n-pose.onnx` (the pose check). The installer bundles both if they exist.
+
+```bash
+uv sync --extra torch --extra onnx-export
+uv run python scripts/release/export_onnx_models.py
+```
+
 Or by hand, into `models/`:
 
 | Model | File(s) | Source | License |

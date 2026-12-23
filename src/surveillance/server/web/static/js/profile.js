@@ -31,6 +31,7 @@
       warmup_frames: num("warmup-frames"),
       detector_size: num("detector-size"),
       object_filter: chk("object-filter-toggle"),
+      use_pose_classification: chk("pose-toggle"),
       filter_confidence: num("filter-confidence"),
       enhance: chk("enhance-toggle"),
       enhance_model: val("enhance-model"),
@@ -91,6 +92,7 @@
     set("object-filter-toggle", cfg.object_filter);
     if (typeof _onObjectFilterChange === "function") _onObjectFilterChange(chk("object-filter-toggle"));
     set("filter-confidence", cfg.filter_confidence);
+    set("pose-toggle", cfg.use_pose_classification);
     set("enhance-toggle", cfg.enhance);
     if (typeof updateEnhanceFields === "function") updateEnhanceFields();
     set("enhance-model", cfg.enhance_model);
@@ -135,7 +137,7 @@
       ["Segment length", seg],
       ["Advanced settings", c.advanced_open ? "open" : "closed"],
       ["Codec", c.codec + (c.crf !== null ? ", CRF " + c.crf : "")],
-      ["Detection", c.bg_method + ", warmup " + c.warmup_frames + (c.object_filter ? ", smart filter on" : ", smart filter off")],
+      ["Detection", c.bg_method + ", warmup " + c.warmup_frames + (c.object_filter ? ", smart filter on" : ", smart filter off") + (c.use_pose_classification ? ", pose check on" : "")],
       ["AI sharpen", c.enhance ? c.enhance_model + " x" + c.enhance_scale + ", every " + c.enhance_every_n + " frames" : "off"],
       ["Encrypt output", c.encrypt ? "on (enter the password or key file below)" : "off"]
     ];

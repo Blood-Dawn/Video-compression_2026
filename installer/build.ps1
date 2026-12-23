@@ -214,6 +214,13 @@ if (Copy-AssetIfMissing (Join-Path "models" "realesr-general-x4v3.onnx")) {
     Write-Warning "Optional models\realesr-general-x4v3.onnx not found; the Real-ESRGAN General choice falls back to bicubic in this build."
 }
 
+# Optional: pose check model. Not required; the pose switch tags nothing without it.
+if (Copy-AssetIfMissing "yolov8n-pose.onnx") {
+    Write-Host "      optional pose model present" -ForegroundColor Green
+} else {
+    Write-Warning "Optional yolov8n-pose.onnx not found; the pose check will not work in this build."
+}
+
 # Step 2.45: license-plate reader (libraries and models)
 # --no-deps because both libraries require opencv-python-headless, which would
 # overwrite the opencv-contrib build SVCS needs (see pyproject.toml [plates]).

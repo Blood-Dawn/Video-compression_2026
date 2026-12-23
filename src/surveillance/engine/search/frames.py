@@ -1,9 +1,10 @@
 """
-Picks what to show CLIP from one recorded clip.
+Picks what to show the search model from one recorded clip.
 
 A fixed camera repeats the same scene for minutes (and Mode 2 literally
 stores a clean background with patches pasted on), so only frames that
-differ from the last kept one are used. CLIP sees 224 pixels, where a car
+differ from the last kept one are used. The model sees
+224 pixels, where a car
 across a yard is a few dots, so the parts that differ from the clip's
 background are also cropped out and embedded on their own. Things that never
 move are part of that background, so the first frame is also cut into tiles.

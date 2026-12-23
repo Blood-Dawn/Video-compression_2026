@@ -2,7 +2,7 @@
 Search footage by what it looks like ("red truck at night").
 
 Exact words in the phrase (times, dates, camera, counts) become the same SQL
-filters smart search uses; CLIP ranks the clips that pass by how closely
+filters smart search uses; the model ranks the clips that pass by how closely
 their pictures match the rest. Indexing and the model download run one at a
 time on a background thread.
 """
@@ -18,7 +18,7 @@ import cv2
 import numpy as np
 
 from surveillance.engine.search import model_files
-from surveillance.engine.search.clip_model import ClipModel
+from surveillance.engine.search.embed_model import EmbeddingModel
 from surveillance.engine.search.frames import crops_for, sample_frames
 from surveillance.server.security.path_safety import allowed_media_roots, is_path_allowed
 from surveillance.server.services.nl_query import split_filters
@@ -32,13 +32,13 @@ _BATCH = 16
 _TEMPLATES = ("a photo of {}", "a security camera photo of {}", "{}")
 _lock = threading.Lock()
 _job: dict = {"running": False, "kind": "", "done": 0, "total": 0, "failed": 0, "error": ""}
-_model: ClipModel | None = None
+_model: EmbeddingModel | None = None
 
 
-def get_model() -> ClipModel:
+def get_model() -> EmbeddingModel:
     global _model
     if _model is None:
-        _model = ClipModel()
+        _model = EmbeddingModel()
     return _model
 
 

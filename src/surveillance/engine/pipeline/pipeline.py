@@ -674,7 +674,20 @@ def _log_progress(frame_index, total_frames, segment_index) -> None:
                  frame_index, segment_index + 1)
 
 
-def _build_object_filter(object_filter, confidence, use_pose, pose_confidence):
+def _min_motion_area(mode: str, frame_w: int, frame_h: int) -> int:
+    """Smallest moving blob, in pixels, that gets a box.
+
+    Modes 2 and 3 blank everything outside the boxes, so there a blob that is
+    too small is an object lost from the recording: the minimum follows the
+    frame size, from 100 px up to the 500 px the other modes use.
+    """
+    if mode not in ("mode2", "mode3"):
+        return 500
+    return min(500, max(100, int(frame_w * frame_h * 0.0003)))
+
+
+def _build_object_filter(object_filter, confidence, use_pose, pose_confidence,
+                         context_pad=0.0):
     """Create the YOLO object filter, or None when it is switched off."""
     if object_filter is None:
         # Auto: classify with YOLO whenever the model shipped, so every run
@@ -685,6 +698,7 @@ def _build_object_filter(object_filter, confidence, use_pose, pose_confidence):
     obj_filter = ObjectFilter(
         confidence=confidence, device="auto",
         use_pose=use_pose, pose_confidence=pose_confidence,
+        context_pad=context_pad,
     )
     if obj_filter.active:
         log.info(
@@ -775,7 +789,9 @@ class _PipelineRun:
         try:
             self._open_source()
             self._setup_events()
-            self.subtractor = BackgroundSubtractor(method=o.bg_method)
+            self.subtractor = BackgroundSubtractor(
+                method=o.bg_method,
+                min_area=_min_motion_area(self.mode, self.frame_w, self.frame_h))
             self._build_encoder()
             self._setup_enhancement()
             self._init_state()
@@ -941,7 +957,8 @@ class _PipelineRun:
         o = self.o
         self.obj_filter = _build_object_filter(
             o.object_filter, o.filter_confidence, o.use_pose_classification,
-            o.pose_confidence)
+            o.pose_confidence,
+            context_pad=1.0 if self.mode in ("mode2", "mode3") else 0.0)
 
         self.enhancer: Enhancer | None = None
         self.enh = None

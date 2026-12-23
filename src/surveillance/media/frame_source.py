@@ -431,6 +431,12 @@ class FrameSource:
             return True, frame
         return self._cap.read()
 
+    def grab(self) -> bool:
+        """Advance one frame without using it, cheaply where OpenCV can."""
+        if self._cap is not None and self._pending_frame is None and not self.is_sequence:
+            return self._cap.grab()
+        return self.read()[0]
+
     def release(self):
         """Release the underlying video capture / FFmpeg decode process."""
         if self._cap is not None:

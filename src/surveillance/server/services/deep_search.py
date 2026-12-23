@@ -1,0 +1,272 @@
+"""
+Deep search: go through a chosen video again and find a particular car or person.
+
+Recording and compression are not involved. A scan reads one finished video,
+stores every car, person and pet it saw, and searches run over those rows.
+Scans and the model download run one at a time on a background thread.
+"""
+from __future__ import annotations
+
+import logging
+import subprocess
+import threading
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from surveillance.engine.search import colors, deep_scan, model_files
+from surveillance.engine.search.object_detector import DFineDetector
+from surveillance.engine.search.tracks import VEHICLES
+from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS, ffprobe_path
+from surveillance.media.video_formats import ALL_INGEST_EXTS
+from surveillance.server.security.path_safety import allowed_media_roots, is_path_allowed
+from surveillance.server.services import known_vehicles, visual_search
+from surveillance.storage.db import deep_objects, plates
+from surveillance.storage.db.schema import initialize_database
+
+log = logging.getLogger("svcs.deep_search")
+
+KINDS = {"person": ("person",), "vehicle": (*VEHICLES, "motorcycle"), "car": ("car",),
+         "truck": ("truck",), "bus": ("bus",), "motorcycle": ("motorcycle",),
+         "bicycle": ("bicycle",), "animal": ("dog", "cat")}
+COLOR_PARTS = ("body", "top", "legs")
+_COLOR_SHARE = 0.3      # how much of the car, shirt or legs must be that colour
+_EMBEDDED_VIEWS = 2
+_THUMB_HEIGHT = 240
+_lock = threading.Lock()
+_stop = threading.Event()
+_job: dict = {"running": False, "kind": "", "name": "", "done": 0.0, "total": 0.0,
+              "error": "", "video_id": None}
+
+
+class Cancelled(Exception):
+    """The user stopped the scan."""
+
+
+def installed() -> bool:
+    return model_files.installed() and model_files.detector_path().is_file()
+
+
+def missing_mb() -> int:
+    missing = 0 if model_files.installed() else model_files.TOTAL_BYTES
+    if not model_files.detector_path().is_file():
+        missing += model_files.DETECTOR_BYTES
+    return missing // 1_000_000
+
+
+@lru_cache(maxsize=1)
+def _detector() -> DFineDetector:
+    return DFineDetector(model_files.detector_path())
+
+
+def resolve_video(raw: str) -> Path | None:
+    """The video on disk, or None when it is not a video in the media folders."""
+    path = Path(raw)
+    if not raw or path.suffix.lower() not in ALL_INGEST_EXTS:
+        return None
+    if not path.is_file() or not is_path_allowed(path, allowed_media_roots()):
+        return None
+    return path.resolve()
+
+
+def video_seconds(path: Path) -> float:
+    """The video's length, or 0 when FFmpeg does not say."""
+    cmd = [ffprobe_path(), "-v", "error", *LOCAL_INPUT_PROTOCOLS, "-show_entries",
+           "format=duration", "-of", "csv=p=0", str(path)]
+    try:
+        return float(subprocess.run(cmd, capture_output=True, timeout=30, text=True).stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0.0
+
+
+def _jpeg(image: np.ndarray) -> bytes:
+    height, width = image.shape[:2]
+    if height > _THUMB_HEIGHT:
+        image = cv2.resize(image, (max(width * _THUMB_HEIGHT // height, 1), _THUMB_HEIGHT),
+                           interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+
+
+def _plate_of(track, reader) -> str | None:
+    if reader is None or track.name not in VEHICLES:
+        return None
+    found = known_vehicles.agreed_plates(reader, [(v.seconds, v.image) for v in track.views])
+    return found[0][0] if found else None
+
+
+def _row(track, model, reader) -> dict:
+    vectors = model.embed_images([v.image for v in track.views[:_EMBEDDED_VIEWS]])
+    return {"name": track.name, "first_s": round(track.first, 1), "last_s": round(track.last, 1),
+            "moved": track.moved, "box": [round(v, 4) for v in track.views[0].box],
+            "colors": colors.average([colors.regions(track.name, v.image) for v in track.views]),
+            "plate": _plate_of(track, reader), "vec": vectors.astype(np.float16).tobytes(),
+            "thumb": _jpeg(track.views[0].image)}
+
+
+def scan_video(db_path, path: Path, model, detector, reader=None,
+               progress=lambda seconds: None) -> int:
+    """Scan one video and store what was seen. Returns its id."""
+    initialize_database(db_path)
+    deep_objects.ensure_tables(db_path)
+    duration = video_seconds(path)
+    tracks = deep_scan.scan(path, detector, progress)
+    rows = []
+    for track in tracks:
+        progress(duration)      # lets a cancel land between objects
+        rows.append(_row(track, model, reader))
+    now = datetime.now().isoformat(timespec="seconds")
+    return deep_objects.save(db_path, str(path), duration, now, rows)
+
+
+def _progress(seconds: float) -> None:
+    if _stop.is_set():
+        raise Cancelled
+    with _lock:
+        _job["done"] = seconds
+
+
+def _count_bytes(count: int) -> None:
+    with _lock:
+        _job["done"] += count
+
+
+def _run(work) -> None:
+    try:
+        work()
+    except Cancelled:
+        pass
+    except ValueError as exc:
+        log.warning("Deep search could not read the video: %s", exc)
+        with _lock:
+            _job["error"] = "That video could not be read"
+    except Exception:  # noqa: BLE001
+        log.exception("Deep search job failed")
+        with _lock:
+            _job["error"] = "The job stopped early, see the server log"
+    finally:
+        with _lock:
+            _job["running"] = False
+
+
+def _start(kind: str, name: str, total: float, work) -> bool:
+    """Run ``work`` on a thread unless a job is already running."""
+    with _lock:
+        if _job["running"]:
+            return False
+        _job.update(running=True, kind=kind, name=name, done=0.0, total=total, error="",
+                    video_id=None)
+        _stop.clear()
+    threading.Thread(target=_run, args=(work,), name=f"deep-{kind}", daemon=True).start()
+    return True
+
+
+def start_scan(db_path: Path, path: Path) -> bool:
+    def work():
+        video_id = scan_video(db_path, path, visual_search.get_model(), _detector(),
+                              known_vehicles.plate_reader(), _progress)
+        with _lock:
+            _job["video_id"] = video_id
+
+    return _start("scan", path.name, video_seconds(path), work)
+
+
+def start_download() -> bool:
+    def work():
+        model_files.download(progress=_count_bytes)
+        model_files.download_detector(progress=_count_bytes)
+
+    return _start("download", "", model_files.TOTAL_BYTES + model_files.DETECTOR_BYTES, work)
+
+
+def cancel() -> None:
+    _stop.set()
+
+
+def _visible_videos(db_path) -> dict[int, dict]:
+    """Scanned videos that can be opened now. A scan whose file was deleted or
+    encrypted is dropped, pictures and all. One on a detached drive is kept."""
+    shown = {}
+    for video in deep_objects.videos(db_path):
+        path = Path(video["path"])
+        if resolve_video(video["path"]) is not None:
+            shown[video["id"]] = {**video, "file": path.name}
+        elif path.parent.is_dir() and not path.is_file():
+            deep_objects.forget(db_path, video["id"])
+    return shown
+
+
+def status(db_path: Path | None) -> dict:
+    with _lock:
+        job = dict(_job)
+    videos = []
+    if db_path and db_path.exists():
+        deep_objects.ensure_tables(db_path)
+        videos = list(_visible_videos(db_path).values())
+    return {"installed": installed(), "download_mb": missing_mb(), "job": job, "videos": videos}
+
+
+def _colour_share(item: dict, wanted: dict[str, str]) -> float | None:
+    """How strongly the asked colours show, or None when one is missing."""
+    total = 0.0
+    for part, color in wanted.items():
+        share = item["colors"].get(part, {}).get(color, 0.0)
+        if share < _COLOR_SHARE:
+            return None
+        total += share
+    return total / max(len(wanted), 1)
+
+
+def _passes(item: dict, asked: dict) -> bool:
+    if asked.get("kind") and item["name"] not in KINDS[asked["kind"]]:
+        return False
+    if asked.get("movement") and bool(item["moved"]) != (asked["movement"] == "moving"):
+        return False
+    if asked.get("plate"):
+        key = plates.plate_key(asked["plate"])
+        if not key or key not in plates.plate_key(item["plate"] or ""):
+            return False
+    # An appearance counts when any part of it falls inside the asked seconds.
+    if asked.get("from_s") is not None and item["last_s"] < asked["from_s"]:
+        return False
+    return asked.get("to_s") is None or item["first_s"] <= asked["to_s"]
+
+
+def _vectors(item: dict) -> np.ndarray:
+    return np.frombuffer(item["vec"], dtype=np.float16).astype(np.float32).reshape(-1, 768)
+
+
+def _query_vector(db_path, model, asked: dict) -> np.ndarray | None:
+    """The vector to rank by: a picked object ("find similar") or a description."""
+    if asked.get("like"):
+        for item in deep_objects.objects(db_path):
+            if item["id"] == asked["like"]:
+                return _vectors(item)[0]
+    if asked.get("q"):
+        return visual_search.phrase_vector(model(), asked["q"].lower())
+    return None
+
+
+def search(db_path: Path, asked: dict, model=visual_search.get_model, limit: int = 60) -> dict:
+    """Appearances that pass the chosen filters. With a description or a picked
+    object they are ordered closest first, otherwise in the order seen."""
+    deep_objects.ensure_tables(db_path)
+    videos = _visible_videos(db_path)
+    wanted = asked.get("colors") or {}
+    found = []
+    for item in deep_objects.objects(db_path, asked.get("video_id")):
+        share = _colour_share(item, wanted)
+        if item["video_id"] in videos and share is not None and _passes(item, asked):
+            found.append((share, item))
+    query = _query_vector(db_path, model, asked)
+    if query is not None:
+        found = [(float((_vectors(item) @ query).max()), item) for _, item in found
+                 if item["id"] != asked.get("like")]
+    if query is not None or wanted:
+        found.sort(key=lambda pair: pair[0], reverse=True)
+    results = [{**{k: v for k, v in item.items() if k != "vec"},
+                "file": videos[item["video_id"]]["file"],
+                "path": videos[item["video_id"]]["path"]} for _, item in found[:limit]]
+    return {"total": len(found), "ranked": query is not None, "results": results}

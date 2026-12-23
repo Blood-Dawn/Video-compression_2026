@@ -1,5 +1,5 @@
 """
-Where the CLIP model lives and how it gets there.
+Where the search models live and how it gets there.
 
 Nothing is downloaded unless the user asks (the Set up button, or
 ``python -m surveillance.engine.search.model_files``). Every file comes from
@@ -34,6 +34,13 @@ FILES: dict[str, tuple[str, int, str]] = {
 }
 TOTAL_BYTES = sum(size for _, size, _ in FILES.values())
 
+# Deep search also needs a stronger object detector: D-FINE-M, Apache 2.0.
+DETECTOR_FILE = "dfine_m_obj2coco.onnx"
+_DETECTOR_URL = ("https://huggingface.co/onnx-community/dfine_m_obj2coco-ONNX/resolve/"
+                 "a2e1133c83887da7d5a000a025594b9d69fef5c2/onnx/model.onnx")
+DETECTOR_BYTES = 78624257
+_DETECTOR_SHA256 = "347f2faba93248c2e7500c9e604317fb391706c58a04802dd908573376dc1323"
+
 
 def model_dir() -> Path:
     override = os.environ.get("SVCS_SEARCH_MODEL_DIR", "").strip()
@@ -43,6 +50,22 @@ def model_dir() -> Path:
 def installed(folder: Path | None = None) -> bool:
     folder = folder or model_dir()
     return all((folder / name).is_file() for name in FILES)
+
+
+def detector_path(folder: Path | None = None) -> Path:
+    return (folder or model_dir()) / DETECTOR_FILE
+
+
+def download_detector(folder: Path | None = None,
+                      progress: Callable[[int], None] = lambda n: None) -> Path:
+    """Fetch the Deep search detector if it is not there yet."""
+    dest = detector_path(folder)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_file():
+        progress(DETECTOR_BYTES)
+    else:
+        _fetch(_DETECTOR_URL, dest, _DETECTOR_SHA256, progress)
+    return dest
 
 
 def _fetch(url: str, dest: Path, sha256: str, progress: Callable[[int], None]) -> None:

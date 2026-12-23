@@ -37,7 +37,7 @@ def test_no_upload_tab_or_sidebar(html):
 def test_full_nav_order(html):
     assert _nav_order(html) == [
         "home", "library", "autocompress", "security",
-        "metrics", "search", "tools", "encrypt"]
+        "metrics", "deep", "search", "tools", "encrypt"]
 
 
 def test_dropzone_inside_home_once(html):

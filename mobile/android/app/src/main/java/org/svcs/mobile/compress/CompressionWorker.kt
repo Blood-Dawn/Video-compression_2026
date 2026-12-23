@@ -53,7 +53,8 @@ import org.svcs.mobile.detect.SmartCompressAnalyzer
  * encoder with a concrete bitrate (+ optional resolution cap), never a
  * quality dial.
  *
- * Promoted to a `mediaProcessing` foreground service (Android 15+) so the OS
+ * Promoted to a foreground service (`mediaProcessing` on Android 15+,
+ * `dataSync` before that) so the OS
  * doesn't kill a multi-minute encode the moment the app backgrounds - the
  * same shape UPLOAD-WORKER-DESIGN.md (Fall 3.3) designed for the chunked
  * upload, generalized to a different payload. Deliberately never requests
@@ -69,8 +70,17 @@ class CompressionWorker(
 ) : CoroutineWorker(appContext, params) {
 
     companion object {
-        /** The mediaProcessing foreground service type was added in API 35. */
-        internal fun usesMediaProcessingType(sdk: Int): Boolean = sdk >= 35
+        /**
+         * Android 14 rejects a foreground start with no type, so every version
+         * needs one. mediaProcessing was added in API 35; older versions use
+         * dataSync, which the manifest already declares for UploadWorker.
+         */
+        internal fun foregroundServiceType(sdk: Int): Int =
+            if (sdk >= 35) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            }
 
         private const val TAG = "CompressionWorker"
         const val KEY_INPUT_URI = "input_uri"
@@ -184,14 +194,10 @@ class CompressionWorker(
             .setProgress(100, progressPercent.coerceIn(0, 100), progressPercent < 0)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
             .build()
-        return if (usesMediaProcessingType(Build.VERSION.SDK_INT)) {
-            ForegroundInfo(
-                NOTIFICATION_ID, notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING,
-            )
-        } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
-        }
+        return ForegroundInfo(
+            NOTIFICATION_ID, notification,
+            foregroundServiceType(Build.VERSION.SDK_INT),
+        )
     }
 
     /** Android 12+ throws when the app is in the background; the encode then runs without the notification. */

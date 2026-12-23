@@ -12,6 +12,7 @@ All encoding uses libx264 (open source, royalty-free, runs on CPU).
 import cv2
 import ffmpeg
 import logging
+import math
 import numpy as np
 import subprocess
 from pathlib import Path
@@ -345,6 +346,56 @@ def _require_encoded_output(output_path, return_code: int, timestamp: str) -> No
             f"FFmpeg produced no output for segment {timestamp}. "
             "Check that ffmpeg is installed and on PATH."
         )
+
+
+def _reencode_av1(src: Path, dest: Path, crf: int, timeout_s: float) -> bool:
+    """Encode ``src`` again as AV1 at ``crf``. False on failure."""
+    args = [
+        ffmpeg_path(), "-y", *LOCAL_INPUT_PROTOCOLS, "-i", str(src),
+        "-c:v", "libsvtav1", "-preset", "10", "-crf", str(crf),
+        "-pix_fmt", "yuv420p", "-an", str(dest),
+    ]
+    try:
+        done = subprocess.run(args, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=timeout_s)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0 and dest.exists() and dest.stat().st_size > 0
+
+
+def _fit_under_cap(path: Path, cap_kbps: int, seconds: float, crf: int) -> None:
+    """Shrink an AV1 file that came out above ``cap_kbps``.
+
+    SVT-AV1's ``mbr=`` is a soft limit, and busy footage can overshoot it by
+    enough to make the output bigger than the source. Encode it again at a
+    higher CRF until it fits. Each try starts from the first output, so
+    quality only pays for one extra generation. Any failure keeps that output.
+    """
+    if not cap_kbps or seconds <= 0:
+        return
+    limit = cap_kbps * 1000 / 8 * seconds * 1.05
+    size = path.stat().st_size
+    if size <= limit:
+        return
+    temp = path.with_suffix(".cap_tmp.mp4")
+    # Size roughly halves every 6 CRF steps.
+    next_crf = crf + max(4, round(6 * math.log2(size / limit)) + 2)
+    try:
+        for _attempt in range(3):
+            next_crf = min(next_crf, 63)
+            if not _reencode_av1(path, temp, next_crf, timeout_s=max(300.0, seconds * 20)):
+                break
+            if temp.stat().st_size <= limit:
+                log.info("%s was above the %d kbps cap. Encoded it again at CRF %d to fit.",
+                         path.name, cap_kbps, next_crf)
+                temp.replace(path)
+                return
+            next_crf += 8
+        log.warning("%s stays above the %d kbps cap.", path.name, cap_kbps)
+    except OSError as exc:
+        log.warning("Could not apply the size cap to %s: %s", path.name, exc)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 class ROIEncoder:
@@ -997,6 +1048,7 @@ class ROIEncoder:
         # in "vf"; the ROI rectangles were learned from the PREVIOUS segments'
         # boxes, so the first segment always encodes at full quality.
         out_kwargs = self._build_output_kwargs(crf, fps)
+        self._stream_crf = crf
         vf = self._build_vf(w, h)
         if vf:
             out_kwargs["vf"] = vf
@@ -1214,6 +1266,10 @@ class ROIEncoder:
 
         if not output_path.exists() or output_path.stat().st_size == 0:
             raise RuntimeError(f"FFmpeg produced no output for segment {self._stream_timestamp}")
+
+        if self.codec == "libsvtav1":
+            _fit_under_cap(output_path, self.max_bitrate_kbps,
+                           self._stream_frame_count / self._stream_fps, self._stream_crf)
 
         # The pipe carries video only; re-attach the source's audio.
         if self._stream_source_path and getattr(self, "_stream_mux_audio", True):

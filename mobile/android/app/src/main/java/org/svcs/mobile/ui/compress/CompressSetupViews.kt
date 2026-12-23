@@ -97,17 +97,7 @@ internal fun EmptyView(lifetime: CompressViewModel.Lifetime, onPick: () -> Unit)
                 Spacer(Modifier.height(18.dp))
                 Text("PICK A VIDEO", fontFamily = SvcsDisplay, fontSize = 34.sp, letterSpacing = 1.5.sp, color = SvcsTextBright)
                 Spacer(Modifier.height(20.dp))
-                androidx.compose.material3.Button(
-                    onClick = onPick,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    shape = RoundedCornerShape(3.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = SvcsAmber,
-                        contentColor = org.svcs.mobile.ui.theme.SvcsBg,
-                    ),
-                ) {
-                    Text("Pick a video", style = MaterialTheme.typography.titleMedium)
-                }
+                SvcsPrimaryButton("Pick a video", onClick = onPick)
             }
         }
         if (lifetime.videos > 0) {

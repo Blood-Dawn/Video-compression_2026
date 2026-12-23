@@ -195,17 +195,13 @@ def test_plate_reader_releases_the_capture_when_the_enhancer_fails(monkeypatch, 
     class Cap:
         released = 0
 
-        def isOpened(self):
-            return True
-
-        def get(self, prop):
-            return 0
+        total_frames = 0
 
         def release(self):
             type(self).released += 1
 
     monkeypatch.setattr(plate_reader, "_select_backend", lambda *a, **k: Backend())
-    monkeypatch.setattr(plate_reader.cv2, "VideoCapture", lambda p: Cap())
+    monkeypatch.setattr(plate_reader, "FrameSource", lambda p: Cap())
     clip = tmp_path / "c.mp4"
     clip.write_bytes(b"x")
     reader = plate_reader.PlateReader()

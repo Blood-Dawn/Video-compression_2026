@@ -259,7 +259,8 @@ class _FastPlateOcrBackend(_OcrBackend):
         """Derive a [0,1] confidence from a PlatePrediction's char_probs."""
         probs = getattr(pred, "char_probs", None)
         try:
-            vals = [float(p) for p in (probs or []) if p is not None]
+            # A NumPy array has no truth value, so test for None by name.
+            vals = [float(p) for p in ([] if probs is None else probs) if p is not None]
             if vals:
                 return max(0.0, min(1.0, sum(vals) / len(vals)))
         except (TypeError, ValueError):
@@ -315,7 +316,9 @@ class _FastPlateOcrBackend(_OcrBackend):
 
     def _read_crop(self, crop: np.ndarray):
         try:
-            return self._recognizer.run(crop) or []
+            # Without return_confidence the library leaves char_probs empty and
+            # every read would score the same stand-in value.
+            return self._recognizer.run(crop, return_confidence=True) or []
         except Exception as exc:  # noqa: BLE001
             log.debug("fast-plate-ocr run raised %s; skipping crop", exc)
             return []

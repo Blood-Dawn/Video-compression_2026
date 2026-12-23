@@ -268,6 +268,7 @@ def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: 
         "encrypt_password": data.get("encrypt_password", ""),
         "encrypt_key_file": encrypt_key_file,
         "object_filter": bool(data.get("object_filter", True)),
+        "use_pose_classification": bool(data.get("use_pose_classification", False)),
         # One switch for boxes, mode name and time on the saved video.
         "overlays": bool(data.get("overlays", True)),
         "filter_confidence": _number(data, "filter_confidence", float, 0.30),

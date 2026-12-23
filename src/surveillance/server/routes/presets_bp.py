@@ -155,6 +155,7 @@ def api_config_import():
         "enhance_device":   _choice("enhance_device", _VALID_DEVICES, "auto"),
         "upscale_output":   _bool("upscale_output"),
         "object_filter":    _bool("object_filter"),
+        "use_pose_classification": _bool("use_pose_classification"),
         "filter_confidence":_float("filter_confidence", 0.30, lo=0.05, hi=0.95),
         "encrypt":          _bool("encrypt"),
         # preset is the named preset key (None for a hand-tuned config); crf
@@ -214,6 +215,7 @@ def api_config_export():
         "enhance_device": cfg.get("enhance_device", "auto"),
         "upscale_output": cfg.get("upscale_output", False),
         "object_filter": cfg.get("object_filter", False),
+        "use_pose_classification": cfg.get("use_pose_classification", False),
         "filter_confidence": cfg.get("filter_confidence", 0.30),
         "encrypt": cfg.get("encrypt", False),
         "preset": cfg.get("preset"),

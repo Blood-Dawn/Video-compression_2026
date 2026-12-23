@@ -104,6 +104,12 @@ _yolo_onnx = REPO_ROOT / "yolov8n.onnx"
 if _yolo_onnx.exists():
     datas.append((str(_yolo_onnx), "."))
 
+# Optional pose check model (scripts/release/export_onnx_models.py pose).
+# Without it the pose switch logs a warning and tags nothing.
+_pose_onnx = REPO_ROOT / "yolov8n-pose.onnx"
+if _pose_onnx.exists():
+    datas.append((str(_pose_onnx), "."))
+
 # Vendored FFmpeg (M2 TASK 2.3). build.ps1 fetches a pinned GPL win64 FFmpeg
 # into tools/ffmpeg/; bundle it to <app>/ffmpeg/ so src/surveillance/media/ffmpeg.py finds
 # <_MEIPASS>/ffmpeg/bin/ffmpeg.exe at runtime and the installed app never needs

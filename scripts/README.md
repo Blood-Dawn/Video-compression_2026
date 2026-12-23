@@ -29,6 +29,7 @@ own tooling under `mobile/android/` (Gradle, `verify-toolchain.ps1`).
 | `data/update_planner.py` | Keep the Fall 2026 planner CSV and Markdown in `docs/project-records/` in sync. |
 | `release/stamp_release_version.py` | Stamp one release version into pyproject.toml, uv.lock, the Inno Setup file, Install-SVCS.ps1 and `APP_VERSION` (`--check` to verify). |
 | `release/download_enhance_models.py` | Fetch the super-resolution weight files from their upstream sources. |
+| `release/export_onnx_models.py` | Convert the pinned Real-ESRGAN General and pose weights to ONNX (needs the `torch` and `onnx-export` extras). |
 | `dev/pentest_probe.py` | In-process pentest probes against the dashboard with LAN-style requests; the exit code is the number of findings. |
 | `release/winget_validate.ps1` | Validate the winget manifests; `-Recompute` rehashes a built installer. |
 

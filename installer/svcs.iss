@@ -89,7 +89,12 @@ Source: "..\dist\SVCS\_internal\ffmpeg\*"; DestDir: "{app}\_internal\ffmpeg"; \
 ; own optional component too, same reasoning as ffmpeg: skip it and the app
 ; still runs, just with plain bicubic upscaling instead of AI enhancement.
 Source: "..\dist\SVCS\_internal\models\*"; DestDir: "{app}\_internal\models"; \
+    Excludes: "\plates\*"; \
     Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist; Components: enhance_models
+; The plate reader models ship with every install type: without them the
+; reader has to download them.
+Source: "..\dist\SVCS\_internal\models\plates\*"; DestDir: "{app}\_internal\models\plates"; \
+    Flags: ignoreversion skipifsourcedoesntexist; Components: main
 
 [Registry]
 ; Double-clicking a .enc file opens the SVCS Unlock viewer (asks for the password or key file).

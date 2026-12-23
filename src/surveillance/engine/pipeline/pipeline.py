@@ -708,12 +708,14 @@ def _build_enhancer(scale, device, model, every_n, max_roi_px, upscale_output):
         model=model,
     )
     if model != "bicubic" and enhancer.backend == "bicubic":
+        script = ("export_onnx_models.py realesr-general"
+                  if model == "realesrgan_onnx" else "download_enhance_models.py")
         log.warning(
             "%s was requested but is not active (its package/model "
             "weights are missing). This run is using plain bicubic "
-            "upscaling instead - run scripts/release/download_enhance_models.py "
+            "upscaling instead - run scripts/release/%s "
             "to install the real thing.",
-            model,
+            model, script,
         )
     log.info(
         "Enhancement enabled (backend=%s, scale=%d, every_n=%d, max_roi=%dpx, upscale_output=%s). "

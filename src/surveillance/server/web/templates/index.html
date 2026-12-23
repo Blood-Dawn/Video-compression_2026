@@ -3586,6 +3586,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                     Missing weights silently fall back to bicubic - the SR ENHANCE chip on the Home tab always
                     shows the backend that actually ran, not just what was requested. Run
                     <code>scripts/release/download_enhance_models.py</code> or see DEV.md to fetch every model's weights.
+                    Real-ESRGAN General is built with <code>scripts/release/export_onnx_models.py realesr-general</code>.
                   </div>
                 </div>
                 <div class="config-field">
@@ -3682,6 +3683,13 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                   Smart filter &amp; object detection (recommended)
                 </label>
                 <p class="config-hint" id="object-filter-hint">Uses YOLOv8-nano to confirm each moving region is a real target (person, vehicle, animal) before recording, eliminating false triggers from trees, flags, and lighting changes. This is also the only source of the Object Type, Color, and Person/Vehicle Count data shown in Metrics and used by Search - leave it off and every segment will be recorded as type "unknown" regardless of what is actually in the video.</p>
+              </div>
+              <div class="config-field" style="margin-top:0.75rem;">
+                <label class="config-label" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
+                  <input type="checkbox" id="pose-toggle" aria-describedby="pose-hint"/>
+                  Pose check for people
+                </label>
+                <p class="config-hint" id="pose-hint">Looks for a body skeleton inside each person box and marks those clips with [P] in the library. It only adds a label, so the video itself is the same. Needs the Smart filter and the pose model (run <code>scripts/release/export_onnx_models.py pose</code>). Costs extra processing time.</p>
               </div>
               <div class="config-field" style="margin-top:0.75rem;">
                 <label class="config-label" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">

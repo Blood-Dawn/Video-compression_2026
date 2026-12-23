@@ -19,9 +19,8 @@ Things to know:
   imports). When you see a "ModuleNotFoundError" inside the frozen .exe
   but it works in source mode, add the offending name here.
 - The excludes list strips ~500 MB of stuff we *never* use (tkinter,
-  matplotlib's Qt backends, the Tcl/Tk runtime, paddleocr because we
-  ship EasyOCR instead for the optional plate reader, the entire test
-  suite). Without
+  matplotlib's Qt backends, the Tcl/Tk runtime, paddleocr because the
+  plate reader uses the ONNX stack instead, the entire test suite). Without
   these, dist/SVCS/ ends up around 3.5 GB. With them, ~1.5 GB.
 - ffmpeg is bundled from tools/ffmpeg/ when present (see the datas block
   below); Inno Setup then wraps it as its own optional component so a
@@ -39,6 +38,7 @@ Things to know:
 Author: Bloodawn (KheivenD), 2026-05-14 (installer prep).
 """
 
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -104,6 +104,12 @@ _yolo_onnx = REPO_ROOT / "yolov8n.onnx"
 if _yolo_onnx.exists():
     datas.append((str(_yolo_onnx), "."))
 
+# Optional pose check model (scripts/release/export_onnx_models.py pose).
+# Without it the pose switch logs a warning and tags nothing.
+_pose_onnx = REPO_ROOT / "yolov8n-pose.onnx"
+if _pose_onnx.exists():
+    datas.append((str(_pose_onnx), "."))
+
 # Vendored FFmpeg (M2 TASK 2.3). build.ps1 fetches a pinned GPL win64 FFmpeg
 # into tools/ffmpeg/; bundle it to <app>/ffmpeg/ so src/surveillance/media/ffmpeg.py finds
 # <_MEIPASS>/ffmpeg/bin/ffmpeg.exe at runtime and the installed app never needs
@@ -141,6 +147,12 @@ for _name in _DNN_SUPERRES_FILES + _ONNX_SUPERRES_FILES:
     _f = _models_dir / _name
     if _f.exists():
         datas.append((str(_f), "models"))
+
+# License-plate reader models. build.ps1 fetches them into models/plates/ with
+# pinned hashes; plate_reader.py loads them from there instead of downloading.
+_plate_models = _models_dir / "plates"
+if _plate_models.is_dir():
+    datas += [(str(_f), "models/plates") for _f in sorted(_plate_models.iterdir())]
 
 # Make sure the LICENSE text travels with the binary - required by AGPL.
 _license = REPO_ROOT / "LICENSE"
@@ -231,8 +243,8 @@ excludes = [
     "_pytest",
     "pytest_cov",
 
-    # PaddleOCR / PaddlePaddle - the optional plate reader uses EasyOCR
-    # exclusively. Excluding these saves ~600 MB.
+    # PaddleOCR / PaddlePaddle - the plate reader ships the ONNX stack instead.
+    # Excluding these saves ~600 MB.
     "paddle",
     "paddleocr",
     "paddlepaddle",
@@ -302,6 +314,15 @@ excludes = [
 _cv2_datas, _cv2_binaries, _cv2_hidden = collect_all("cv2")
 datas += _cv2_datas
 hiddenimports += _cv2_hidden
+
+
+# ── License-plate reader ──────────────────────────────────────────────────
+# Imported lazily, and only installed in builds that want it (build.ps1 does).
+# rich, which they use, loads some of its own modules by name at runtime.
+if importlib.util.find_spec("fast_plate_ocr"):
+    for _pkg in ("fast_plate_ocr", "open_image_models", "rich"):
+        hiddenimports += collect_submodules(
+            _pkg, filter=lambda _name: ".train" not in _name and ".cli" not in _name)
 
 
 # ── Analysis / PYZ / EXE / COLLECT ────────────────────────────────────────

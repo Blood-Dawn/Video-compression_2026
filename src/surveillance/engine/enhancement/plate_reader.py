@@ -215,11 +215,16 @@ class _FastPlateOcrBackend(_OcrBackend):
 
     name = "onnx-alpr"
 
-    # A small, global CPU OCR model. char_probs is None for the xs model, so we
-    # fall back to a moderate confidence when per-char probabilities are absent.
+    # Small global CPU models. The stand-in confidence is only for a model that
+    # gives no per-character probabilities.
     _OCR_MODEL = "cct-xs-v1-global-model"
     _DET_MODEL = "yolo-v9-t-384-license-plate-end2end"
     _NO_PROB_CONFIDENCE = 0.80
+    # The files the Windows build puts in models/plates (installer/build.ps1),
+    # so the installed app reads plates with no download. Without them the
+    # libraries fetch their own copy on first use.
+    _OCR_FILES = ("cct_xs_v1_global.onnx", "cct_xs_v1_global_plate_config.yaml")
+    _DET_FILE = "yolo-v9-t-384-license-plates-end2end.onnx"
 
     def __init__(self, use_gpu: bool = False) -> None:
         self._recognizer = None
@@ -228,16 +233,30 @@ class _FastPlateOcrBackend(_OcrBackend):
             from fast_plate_ocr import LicensePlateRecognizer  # type: ignore
         except ImportError:
             return  # backend simply unavailable; pipeline degrades gracefully
+        from surveillance.engine.enhancement.enhancer import _DEFAULT_MODELS_DIR
+        models = _DEFAULT_MODELS_DIR / "plates"
         try:
-            self._recognizer = LicensePlateRecognizer(self._OCR_MODEL)
+            model, config = (models / name for name in self._OCR_FILES)
+            if model.is_file() and config.is_file():
+                self._recognizer = LicensePlateRecognizer(
+                    onnx_model_path=model, plate_config_path=config)
+            else:
+                self._recognizer = LicensePlateRecognizer(self._OCR_MODEL)
         except Exception as exc:  # noqa: BLE001 - model download / init can throw
             log.warning("fast-plate-ocr init failed: %s.", exc)
             self._recognizer = None
             return
         # Detection is optional: without it we OCR the ROI/frame we are given.
         try:
-            from open_image_models import LicensePlateDetector  # type: ignore
-            self._detector = LicensePlateDetector(self._DET_MODEL)
+            detector_file = models / self._DET_FILE
+            if detector_file.is_file():
+                from open_image_models import create_detector  # type: ignore
+                self._detector = create_detector(
+                    detector_file, backend="yolo_v9",
+                    class_labels=("License Plate",), conf_thresh=0.25)
+            else:
+                from open_image_models import LicensePlateDetector  # type: ignore
+                self._detector = LicensePlateDetector(self._DET_MODEL)
         except Exception as exc:  # noqa: BLE001
             log.info("open-image-models detector unavailable (%s); OCR-only mode.", exc)
             self._detector = None

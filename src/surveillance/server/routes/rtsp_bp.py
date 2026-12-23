@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/rtsp_bp.py
-
 RTSP server (MediaMTX) control, download, and pushing a stream to it.
 
 Lets developers and demo operators run a local RTSP server with no external
@@ -14,6 +12,7 @@ import re
 from flask import Blueprint, jsonify, request
 
 from surveillance.server.logging_setup import log
+from surveillance.media.rtsp_server import RTSP_PORT
 from surveillance.server.services.rtsp import _rtsp_mgr
 from surveillance.server.security.auth import password_only
 from surveillance.server.security.path_safety import allowed_media_roots, confine_to_allowed
@@ -59,7 +58,7 @@ def api_rtsp_start():
         return jsonify({"error": str(exc)}), 409
 
     state = _rtsp_mgr.get_state()
-    log.info("Local RTSP server started. Listening on rtsp://localhost:8554/")
+    log.info("Local RTSP server started. Listening on rtsp://localhost:%d/", RTSP_PORT)
     return jsonify({"ok": True, "rtsp_url": state["rtsp_url"]})
 
 
@@ -110,7 +109,7 @@ def api_rtsp_push():
         log.error("RTSP push failed: %s", exc, exc_info=True)
         return jsonify({"error": "Could not start the push, see the server log"}), 500
 
-    rtsp_url = f"rtsp://localhost:8554/{stream_name}"
+    rtsp_url = f"rtsp://localhost:{RTSP_PORT}/{stream_name}"
     log.info("RTSP push started: %s -> %s", vp.name, rtsp_url)
     return jsonify({"ok": True, "rtsp_url": rtsp_url})
 

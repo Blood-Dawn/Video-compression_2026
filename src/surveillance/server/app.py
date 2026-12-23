@@ -1,6 +1,4 @@
 """
-src/surveillance/server/app.py
-
 Flask web dashboard for the surveillance video compression pipeline.
 
 Serves a browser-based UI at http://localhost:5000 that lets you:

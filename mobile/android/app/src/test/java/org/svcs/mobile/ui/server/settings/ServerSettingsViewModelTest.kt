@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.svcs.mobile.data.InMemoryCipher
 import org.svcs.mobile.data.TokenCipher
 import org.svcs.mobile.data.TokenStore
 import org.svcs.mobile.net.Capabilities
@@ -29,12 +30,9 @@ import org.svcs.mobile.net.ProbeResult
  * `apiFactory` constructor hook added for this task substitutes a
  * FakeSvcsApi for the real one.
  *
- * Until 2026-09-24 one to three of these 8 cases failed per run, varying
- * with timing: TokenStore reached for AndroidKeyStore (Robolectric has none),
- * init's settings load could land after a test typed a URL, and DataStore
- * state leaked between cases. The test now injects an in-memory TokenCipher,
- * waits for init and saves to finish, and resets the store before each case.
- * All 8 pass consistently (checked over 8 consecutive reruns).
+ * The test injects an in-memory TokenCipher (Robolectric has no
+ * AndroidKeyStore), waits for init and saves to finish, and resets the
+ * DataStore before each case so no state leaks between them.
  *
  * Author: Bloodawn (KheivenD), 2026-09-14 (Fall 3.1); deflaked 2026-09-24.
  */
@@ -62,20 +60,6 @@ class ServerSettingsViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-    }
-
-    /**
-     * Stand-in for the Keystore cipher, which Robolectric cannot provide
-     * (every token write threw KeyStoreException, and 1 or 2 of these cases
-     * failed per run depending on timing). It only has to round-trip; the
-     * real AES-GCM path is covered on a device by TokenStorePersistenceTest.
-     */
-    private object InMemoryCipher : TokenCipher {
-        override fun encrypt(plain: String) = "test:" + plain
-        override fun decrypt(blob: String): String {
-            require(blob.startsWith("test:")) { "not written by this cipher" }
-            return blob.removePrefix("test:")
-        }
     }
 
     /** Builds the ViewModel and waits for init's TokenStore read, which runs
@@ -258,7 +242,7 @@ class ServerSettingsViewModelTest {
         assertEquals(0, fake.savePushConfigCalls.size)
     }
 
-    // ── 7.4: how a cancelled or unsaved re-pair behaves ──────────────────
+    // 7.4: how a cancelled or unsaved re-pair behaves
 
     @Test
     fun `push actions use the saved pairing, never an unsaved draft`() = runTest {
@@ -362,7 +346,7 @@ class ServerSettingsViewModelTest {
         assertEquals("secret-token", vm.state.value.savedToken)
     }
 
-    // ── Certificate pinning: the pairing's trust anchor (S24-002, S25-024) ──
+    // Certificate pinning: the pairing's trust anchor (S24-002, S25-024)
 
     private val goodFp = "ab".repeat(32)
 

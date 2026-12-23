@@ -30,7 +30,7 @@ from surveillance.crypto import svcs_unlock  # noqa: E402
 from surveillance.media.onvif_discovery import parse_probe_matches  # noqa: E402
 
 
-# -- a small local HTTP server ------------------------------------------------
+# a small local HTTP server
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -81,7 +81,7 @@ def server():
         srv.server_close()
 
 
-# -- MediaMTX download --------------------------------------------------------
+# MediaMTX download
 
 
 def test_every_platform_asset_has_a_pinned_hash(monkeypatch):
@@ -149,7 +149,7 @@ def test_download_source_has_no_urlretrieve():
     assert "urlretrieve" not in text
 
 
-# -- saved push token and webhook secret --------------------------------------
+# saved push token and webhook secret
 
 
 def test_push_test_does_not_send_saved_token_to_an_unsaved_url(server):
@@ -190,7 +190,7 @@ def test_webhook_test_does_not_sign_with_saved_secret_for_an_unsaved_url(server)
     assert "x-svcs-signature" in _Handler.received[-1]
 
 
-# -- ONVIF discovery -----------------------------------------------------------
+# ONVIF discovery
 
 
 def _probe(xaddr: str) -> str:
@@ -220,7 +220,7 @@ def test_onvif_keeps_a_private_address_from_a_multi_homed_camera():
     assert devs[0].address == "10.0.0.9"
 
 
-# -- torch fallback weights ----------------------------------------------------
+# torch fallback weights
 
 
 def test_torch_fallback_never_loads_weights_from_the_working_directory(tmp_path, monkeypatch):
@@ -253,7 +253,7 @@ def test_torch_fallback_never_loads_weights_from_the_working_directory(tmp_path,
     assert calls == [str(tmp_path / "app" / "yolov8n.pt")]
 
 
-# -- encryption durability ----------------------------------------------------
+# encryption durability
 
 
 def test_ciphertext_is_fsynced_before_the_plaintext_is_deleted(tmp_path, monkeypatch):
@@ -279,7 +279,7 @@ def test_ciphertext_is_fsynced_before_the_plaintext_is_deleted(tmp_path, monkeyp
     assert "fsync" in events[: events.index("unlink-plaintext")]
 
 
-# -- SVCS Unlock copies --------------------------------------------------------
+# SVCS Unlock copies
 
 
 def test_cleanup_all_removes_every_unlocked_copy(tmp_path):
@@ -310,7 +310,7 @@ def test_remove_stale_only_touches_old_unlock_folders(tmp_path):
     assert not old.exists() and new.exists() and other.exists()
 
 
-# -- traffic footage scraper ---------------------------------------------------
+# traffic footage scraper
 
 
 class _FakeTag(dict):

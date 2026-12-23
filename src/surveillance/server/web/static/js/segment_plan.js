@@ -41,7 +41,7 @@
     return fmt(seconds);
   }
 
-  function button(label, seconds, pressed, onClick) {
+  function button(label, pressed, onClick) {
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn btn-ghost seg-pbtn' + (pressed ? ' on' : '');
@@ -56,7 +56,7 @@
     if (!box) return;
     box.innerHTML = '';
     if (!live) {
-      box.appendChild(button('Whole video', null, state.kind === 'default',
+      box.appendChild(button('Whole video', state.kind === 'default',
         function () { state = { kind: 'default', seconds: null }; render(); }));
     }
     var list = plan && plan.presets ? plan.presets : [];
@@ -64,7 +64,7 @@
       var pressed = live
         ? (state.kind === 'default' ? p.seconds === plan.default_seconds : state.seconds === p.seconds)
         : (state.kind === 'fixed' && state.seconds === p.seconds);
-      box.appendChild(button(p.label, p.seconds, pressed, function () { setFixed(p.seconds); }));
+      box.appendChild(button(p.label, pressed, function () { setFixed(p.seconds); }));
     });
   }
 
@@ -115,7 +115,6 @@
     var v = parseInt(seconds, 10);
     if (!(v > 0)) return;
     state = { kind: 'fixed', seconds: v };
-    if (typeof _segLenUserTouched !== 'undefined') _segLenUserTouched = true;
     render();
   }
 

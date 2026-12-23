@@ -227,8 +227,9 @@ def _find_tables(lines: list[str]) -> list[tuple[int, int]]:
 
 def _split_row(line: str) -> list[str]:
     inner = line.strip()
-    assert inner.startswith("|") and inner.endswith("|")
-    return [c.strip() for c in inner[1:-1].split("|")]
+    if not (inner.startswith("|") and inner.endswith("|")):
+        raise ValueError(f"malformed table row: {line!r}")
+    return [c.strip() for c in re.split(r"(?<!\\)\|", inner[1:-1])]
 
 
 def _join_row(cells: list[str]) -> str:
@@ -287,7 +288,8 @@ def cmd_check(args: argparse.Namespace) -> int:
     if current == regenerated:
         print("OK: planner Markdown matches planner CSV.")
         return 0
-    print("MISMATCH: docs/project-records/PLANNER-FALL-2026.md is out of sync with docs/project-records/PLANNER-FALL-2026.csv.")
+    print(f"MISMATCH: {MD_PATH.relative_to(REPO_ROOT).as_posix()} is out of sync with "
+          f"{CSV_PATH.relative_to(REPO_ROOT).as_posix()}.")
     print("Run: python scripts/data/update_planner.py sync-md")
     return 1
 
@@ -352,6 +354,10 @@ def cmd_export_flow(args: argparse.Namespace) -> int:
         })
 
     text = json.dumps(tasks, indent=2) + "\n"
+    if args.output and any(t.get("assignedTo") for t in tasks) and not str(args.output).endswith(".local.json"):
+        print("refusing to write e-mail addresses to {}: name the file *.local.json, which "
+              ".gitignore covers".format(args.output), file=sys.stderr)
+        return 2
     if args.output:
         Path(args.output).write_text(text, encoding="utf-8")
         print("wrote {} task object(s) to {}".format(len(tasks), args.output), file=sys.stderr)

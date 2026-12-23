@@ -1,6 +1,4 @@
 """
-src/surveillance/storage/paths.py
-
 Platform-aware file paths for SVCS.
 
 Why this exists:
@@ -24,7 +22,7 @@ Why this exists:
 
 Platform map (APP_NAME = "SVCS"):
 
-    Windows:  C:\\Users\\<user>\\AppData\\Local\\SVCS\\<file>
+    Windows:  C:\\Users\\<user>\\AppData\\Local\\SVCS\\SVCS\\<file>
     macOS:    ~/Library/Application Support/SVCS/<file>
     Linux:    ~/.local/share/SVCS/<file>  (XDG_DATA_HOME)
 
@@ -48,10 +46,10 @@ import platformdirs
 
 log = logging.getLogger(__name__)
 
-# ── App identity used by platformdirs ─────────────────────────────────────
+# App identity used by platformdirs
 # The author string lets platformdirs build vendor-prefixed paths on
-# Windows where that's the convention. Set both args to "SVCS" so we
-# land in C:\Users\<user>\AppData\Local\SVCS\ instead of nesting.
+# Windows where that's the convention. With both set to "SVCS"
+# the Windows data dir is C:\Users\<user>\AppData\Local\SVCS\SVCS\.
 APP_NAME = "SVCS"
 APP_AUTHOR = "SVCS"
 
@@ -60,9 +58,6 @@ _PDIRS = platformdirs.PlatformDirs(APP_NAME, APP_AUTHOR, roaming=False)
 # Repo root, used only for the one-shot dev-machine migration below.
 # The file lives in src/surveillance/storage/, so parents[3] is the repo root.
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-
-
-# ── Public helpers ────────────────────────────────────────────────────────
 
 
 def data_dir() -> Path:
@@ -143,7 +138,7 @@ def state_file(name: str) -> Path:
 
     Example:
         state_file("flask_secret")
-        # -> C:\\Users\\kheiven\\AppData\\Local\\SVCS\\flask_secret  (Windows)
+        # -> C:\\Users\\kheiven\\AppData\\Local\\SVCS\\SVCS\\flask_secret  (Windows)
         # -> ~/Library/Application Support/SVCS/flask_secret         (macOS)
 
     The parent dir is created on first call. The file itself is not
@@ -241,7 +236,7 @@ def default_videos_dir() -> Path:
     return home / "SVCS"
 
 
-# ── One-shot migration from repo-root state files ─────────────────────────
+# One-shot migration from repo-root state files
 # Runs once at module import. If a state file exists in the repo root
 # (from a pre-2026-05-14 install) but NOT in the new platform location,
 # copy it across so the user's saved Flask secret, CPU benchmarks, and

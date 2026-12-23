@@ -32,7 +32,7 @@ if str(SRC) not in sys.path:
 from surveillance.events import push_notify  # noqa: E402
 
 
-# ── a local ntfy stand-in ────────────────────────────────────────────────────
+# a local ntfy stand-in
 
 
 class _Recorder(BaseHTTPRequestHandler):
@@ -86,7 +86,7 @@ def enabled(listener):
     return listener
 
 
-# ── the URL guard ────────────────────────────────────────────────────────────
+# the URL guard
 
 
 @pytest.mark.parametrize("url", [
@@ -151,7 +151,7 @@ def test_guard_refuses_a_host_that_does_not_resolve(monkeypatch):
     assert not ok and "resolve" in why
 
 
-# ── the off-by-default contract ──────────────────────────────────────────────
+# the off-by-default contract
 
 
 def test_off_by_default():
@@ -184,7 +184,7 @@ def test_saving_a_refused_url_does_not_persist_it():
     assert push_notify.load_config()["topic_url"] == ""
 
 
-# ── the token ────────────────────────────────────────────────────────────────
+# the token
 
 
 def test_token_is_never_echoed_and_survives_an_omitted_key(listener):
@@ -210,7 +210,7 @@ def test_token_becomes_a_bearer_header(enabled):
     assert _Recorder.received[-1]["headers"]["authorization"] == "Bearer tk_abc"
 
 
-# ── delivery ─────────────────────────────────────────────────────────────────
+# delivery
 
 
 def test_behavior_event_reaches_the_topic(enabled):
@@ -278,7 +278,7 @@ def test_per_kind_switches_are_honoured(enabled):
     assert _Recorder.received == []
 
 
-# ── hardening ────────────────────────────────────────────────────────────────
+# hardening
 
 
 def test_header_sanitiser_strips_injection_and_folds_non_ascii():

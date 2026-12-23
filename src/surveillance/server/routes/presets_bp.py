@@ -1,6 +1,4 @@
 """
-src/surveillance/server/routes/presets_bp.py
-
 Encoding presets, content detection, config import/export and Google
 Drive detection.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
@@ -14,7 +12,8 @@ from flask import Blueprint, current_app, jsonify, request
 from surveillance.server.state import (_state_lock, _status, _VALID_MODES, _VALID_BG, _VALID_DEVICES, _VALID_MODELS, _CLOUD_SUBFOLDER)
 from surveillance.server.logging_setup import log
 from surveillance.server.services.cloud_detection import _detect_cloud_root
-from surveillance.engine.pipeline.presets import list_presets, resolve_preset, PRESETS, DEFAULT_PRESET, VALID_CODECS
+from surveillance.engine.compression.vmaf_target import TARGET_VMAF_MAX, TARGET_VMAF_MIN
+from surveillance.engine.pipeline.presets import list_presets, resolve_preset, PRESETS, DEFAULT_PRESET, VALID_CODECS, CRF_MIN, CRF_MAX
 from surveillance.engine.pipeline.content_detect import detect_content
 from surveillance.server.security.path_safety import (allowed_media_roots, is_path_allowed,
                                       redact_input_source)
@@ -162,11 +161,11 @@ def api_config_import():
         # None means the mode default.
         "preset":           (str(data.get("preset")) if str(data.get("preset", "")) in PRESETS else None),
         "codec":            _choice("codec", set(VALID_CODECS) | {"libx265", "h264_nvenc", "hevc_nvenc", "av1_nvenc"}, "auto"),
-        "crf":              _int("crf", None, lo=0, hi=63),
-        "background_crf":   _int("background_crf", 45, lo=0, hi=63),
+        "crf":              _int("crf", None, lo=CRF_MIN, hi=CRF_MAX),
+        "background_crf":   _int("background_crf", 45, lo=CRF_MIN, hi=CRF_MAX),
         # Profile fields (v1.1). Absent in older files, so they default off.
         "verbose":          _bool("verbose"),
-        "target_vmaf":      _int("target_vmaf", None, lo=85, hi=97),
+        "target_vmaf":      _int("target_vmaf", None, lo=int(TARGET_VMAF_MIN), hi=int(TARGET_VMAF_MAX)),
         "max_bitrate_kbps": _int("max_bitrate_kbps", None, lo=0, hi=200000),
         "gop_seconds":      _int("gop_seconds", None, lo=0, hi=600),
         "denoise":          _choice("denoise", {"", "auto", "hqdn3d", "atadenoise"}, ""),

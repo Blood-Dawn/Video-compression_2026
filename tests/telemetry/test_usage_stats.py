@@ -47,7 +47,7 @@ def test_unregistered_presets_are_reported_as_other(monkeypatch):
     assert us.sanitize_event("encode", {"preset": "doorbell"})["preset"] == "other"
 
 
-# ── consent + enablement ─────────────────────────────────────────────────────
+# consent + enablement
 
 def test_default_is_off(consent_file):
     assert us.read_consent(consent_file) is None      # unknown on first run
@@ -69,7 +69,7 @@ def test_env_kill_switch_forces_off(consent_file, monkeypatch):
     assert us.is_enabled(consent_file) is False
 
 
-# ── nothing is sent when off (THE acceptance) ────────────────────────────────
+# nothing is sent when off (THE acceptance)
 
 def test_record_event_is_noop_when_off(consent_file, _reset_sink):
     result = us.record_event("encode", path=consent_file,
@@ -92,7 +92,7 @@ def test_record_event_emits_when_on(consent_file, _reset_sink):
     assert result["success"] is True
 
 
-# ── payloads carry no PII / paths (THE other half of acceptance) ─────────────
+# payloads carry no PII / paths (THE other half of acceptance)
 
 def test_sanitize_drops_path_and_pii_shaped_values():
     # Even if a path/email/IP is shoved into an allowed free field, it's dropped.
@@ -148,7 +148,7 @@ def test_no_persistent_identifier_in_payload():
                      "success", "error_category", "ingestion_path"}
 
 
-# ── consent routes ───────────────────────────────────────────────────────────
+# consent routes
 
 @pytest.fixture()
 def client():

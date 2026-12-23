@@ -1,6 +1,4 @@
 """
-src/surveillance/server/security/device_tokens.py
-
 Per-device access tokens for the dashboard API (M0.10, mobile port).
 
 The dashboard's single Basic username+password cannot be revoked per phone, and

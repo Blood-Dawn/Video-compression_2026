@@ -123,12 +123,6 @@ def _compensate_camera_motion(frame_vecs: list) -> list:
     return [(dx - med_dx, dy - med_dy) for dx, dy in frame_vecs]
 
 
-def _enhance_rois(frame, regions, enhancer):
-    for r in regions:
-        frame = enhancer.upscale_roi(frame, (r.x, r.y, r.w, r.h))
-    return frame
-
-
 def _enhance_patches(frame, regions, enhancer):
     """Enhance each region and return only the patches: [(x, y, w, h, patch)].
 
@@ -389,7 +383,6 @@ def _update_background_plate(accum, frame, mask, dilate_kernel, alpha=0.03):
     return accum
 
 
-
 NIGHT_LUMA_THRESHOLD = 60.0
 
 
@@ -591,11 +584,8 @@ class _AsyncEnhancer:
             self.executor, self.future, frame, eligible, self.enhancer)
 
     def shutdown(self) -> None:
-        """Cancel pending work. cancel_futures needs Python 3.9."""
-        try:
-            self.executor.shutdown(wait=False, cancel_futures=True)
-        except TypeError:
-            self.executor.shutdown(wait=False)
+        """Cancel pending work."""
+        self.executor.shutdown(wait=False, cancel_futures=True)
 
 
 class _Mode2Plate:
@@ -789,9 +779,8 @@ def _build_enhancer(scale, device, model, every_n, max_roi_px, upscale_output):
         log.warning(
             "%s was requested but is not active (its package/model "
             "weights are missing). This run is using plain bicubic "
-            "upscaling instead - see DEV.md -> 'Enhancement Module "
-            "Setup', or run scripts/release/download_enhance_models.py, to "
-            "install the real thing.",
+            "upscaling instead - run scripts/release/download_enhance_models.py "
+            "to install the real thing.",
             model,
         )
     log.info(
@@ -861,7 +850,6 @@ class _PipelineRun:
             if res is not None:
                 _quietly(f"close {name}", getattr(res, close))
 
-    # -- setup ---------------------------------------------------------------
 
     def _open_source(self) -> None:
         o = self.o
@@ -937,16 +925,8 @@ class _PipelineRun:
         # overall CPU load manageable. Mode 0/1 can afford slightly better compression.
         encode_preset = "ultrafast" if mode in ("mode2", "mode3") else "veryfast"
 
-        # CRF resolution. Modes get progressively more aggressive foreground CRF
-        # from mode 0 -> mode 3, so each mode compresses harder than the last:
-        #   mode 0 / mode 1: CRF 18 (highest quality baseline / dual-CRF foreground)
-        #   mode 2:          CRF 23 (compression-oriented event recording)
-        #   mode 3:          CRF 38 (object-only; blacked-out background takes
-        #                            near-zero bits, so the ROI pixels get
-        #                            compressed hardest)
-        # User-supplied `crf` overrides the mode default.
-        # Author: Bloodawn (KheivenD), 2026-05-31 (M0 TASK 0.3 - mode2 was wrongly
-        # left at CRF 18; restored progressive mode0<mode1<mode2<mode3 compression).
+        # Per-mode foreground CRF, documented on _resolve_foreground_crf.
+        # Author: Bloodawn (KheivenD), 2026-05-31 (M0 TASK 0.3).
         resolved_crf = _resolve_foreground_crf(mode, o.crf)
 
         # Codec resolution (TASK 1.6, codec gate RESOLVED 2026-06-01). When the
@@ -1063,7 +1043,6 @@ class _PipelineRun:
         self.object_only = (self.mode == "mode3")
         self.stats = _SegmentStats()
 
-    # -- segments ------------------------------------------------------------
 
     def _open_new_segment(self, first_frame, first_regions, start_frame_index: int = 0):
         """Open FFmpeg pipe for a new segment.  Returns the background frame used."""
@@ -1166,7 +1145,6 @@ class _PipelineRun:
         self.target_frames_this_segment = 0
         self.segment_index += 1
 
-    # -- the frame loop ------------------------------------------------------
 
     def run(self) -> None:
         log.info("Pipeline running (streaming encoder, no frame buffer). Press Ctrl+C to stop.")
@@ -1394,7 +1372,6 @@ class _PipelineRun:
             self.current_bg_frame = None
         return True
 
-    # -- teardown ------------------------------------------------------------
 
     def _teardown(self) -> None:
         try:
@@ -1616,7 +1593,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("--password", default=None, help="Passphrase for AES-256-GCM encryption (PBKDF2).")
     parser.add_argument("--key-file", default=None, help="Path to raw 32-byte AES-256 key file.")
-    # ── R4 Phase 2 encoder knobs (docs/RESEARCH-COMPRESSION.md) ──
+    # R4 Phase 2 encoder knobs (docs/RESEARCH-COMPRESSION.md)
     parser.add_argument("--codec", default=None,
                         help="Encoder: libx264/libx265/libsvtav1/libaom-av1 or "
                              "h264_nvenc/hevc_nvenc/av1_nvenc (GPU). Unknown/missing -> libx264.")

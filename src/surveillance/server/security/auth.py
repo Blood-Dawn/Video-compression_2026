@@ -1,10 +1,8 @@
 """
-src/surveillance/server/security/auth.py
-
 Dashboard authentication for non-localhost binds (M4 TASK 4.4).
 
-The dashboard ships bound to 0.0.0.0 (reachable on the LAN for the NAS/server
-scenario), so it needs a login. This module enforces a simple policy:
+Source and Docker runs bind 0.0.0.0 by default (reachable on the LAN), so they
+need a login; the installed app binds 127.0.0.1 and runs without one. This module enforces a simple policy:
 
   * Bound to localhost (127.0.0.1/::1) -> no auth required (single-user, the
     default desktop case). Auth is still enabled if credentials are supplied.

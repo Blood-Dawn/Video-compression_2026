@@ -44,7 +44,7 @@ def client(tmp_path, cfg_file, monkeypatch):
         yield c
 
 
-# -- settings module ---------------------------------------------------------
+# settings module
 
 
 def test_default_is_8_gb_when_nothing_is_stored(cfg_file):
@@ -74,7 +74,7 @@ def test_damaged_file_falls_back_to_default(cfg_file):
     assert limits.max_upload_gb() == 8.0
 
 
-# -- route -------------------------------------------------------------------
+# route
 
 
 def test_route_get_and_post(client):
@@ -114,7 +114,7 @@ def test_device_token_cannot_change_the_limit(tmp_path, cfg_file, monkeypatch):
     assert allowed.status_code == 200 and limits.max_upload_gb() == 500.0
 
 
-# -- enforcement -------------------------------------------------------------
+# enforcement
 
 
 def test_one_shot_upload_over_the_cap_is_refused_with_413(client, monkeypatch, tmp_path):

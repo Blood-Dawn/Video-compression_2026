@@ -54,9 +54,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)s  %(me
 log = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
 # Rendering helpers
-# ---------------------------------------------------------------------------
 
 def add_label(image: np.ndarray, text: str, color=(255, 255, 255)) -> np.ndarray:
     """
@@ -131,9 +129,7 @@ def build_comparison_grid(
     return np.hstack([panel_orig, panel_mask, panel_anno])
 
 
-# ---------------------------------------------------------------------------
 # Per-video analysis
-# ---------------------------------------------------------------------------
 
 def analyze_video(
     input_path: str,
@@ -260,9 +256,7 @@ def analyze_video(
     }
 
 
-# ---------------------------------------------------------------------------
 # Multi-method comparison
-# ---------------------------------------------------------------------------
 
 def compare_all_methods(
     video_path: str,
@@ -297,9 +291,7 @@ def compare_all_methods(
     return results
 
 
-# ---------------------------------------------------------------------------
 # Report printing
-# ---------------------------------------------------------------------------
 
 def print_coverage_report(results: list):
     """
@@ -318,7 +310,7 @@ def print_coverage_report(results: list):
     print("=" * 70)
 
     for r in results:
-        print(f"\n  Scene   : {r.get('scene', Path(r.get('input', r.get('video', '?'))).name)}")
+        print(f"\n  Scene   : {r['scene']}")
         print(f"  Method  : {r['method']}")
         print(f"  Frames  : {r['analyzed_frames']} analyzed (of {r['total_frames']} total)")
         print(f"  Avg FG coverage : {r['avg_coverage_pct']:5.2f}%  -- only this % needs high-quality encoding")
@@ -339,9 +331,7 @@ def print_coverage_report(results: list):
     print("=" * 70 + "\n")
 
 
-# ---------------------------------------------------------------------------
 # Entry point
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(

@@ -1,6 +1,4 @@
 """
-src/surveillance/engine/detection/onnx_backend.py
-
 ONNX Runtime backend for YOLOv8-nano object detection (M2 TASK 2.1).
 
 This is the slim-install inference path: it runs the exact same YOLOv8n model
@@ -15,7 +13,7 @@ extracts from ultralytics result objects. A future swap to RT-DETR/another
 permissive detector only has to produce the same Detection list.
 
 The .onnx weights are produced once with
-    yolo export model=yolov8n.pt format=onnx imgsz=640
+    yolo export model=yolov8n.pt format=onnx imgsz=320
 and ship as an optional component (not committed). When onnxruntime or the
 .onnx file is missing, ``available`` is False and the caller falls back to the
 torch backend (or pass-through).
@@ -157,7 +155,7 @@ class YoloOnnxDetector:
         self.last_infer_failed = False
         self._load(device)
 
-    # ------------------------------------------------------------------ load
+    # load
     def _load(self, device: str) -> None:
         try:
             import onnxruntime as ort  # type: ignore
@@ -225,7 +223,7 @@ class YoloOnnxDetector:
     def available(self) -> bool:
         return self._available
 
-    # ------------------------------------------------------- pre/post-process
+    # pre/post-process
     def _letterbox(self, img: np.ndarray) -> tuple[np.ndarray, float, tuple[int, int]]:
         """Resize keeping aspect ratio, pad to a square self.imgsz.
 
@@ -275,7 +273,7 @@ class YoloOnnxDetector:
 
         # YOLOv8 output: (1, 84, N) -> (N, 84): 4 box (cx,cy,w,h) + 80 scores.
         pred = np.squeeze(out, axis=0)
-        if pred.shape[0] in (84, len(COCO_NAMES) + 4):
+        if pred.shape[0] == len(COCO_NAMES) + 4:
             pred = pred.transpose(1, 0)
         if pred.shape[1] < 4 + len(COCO_NAMES):
             return []

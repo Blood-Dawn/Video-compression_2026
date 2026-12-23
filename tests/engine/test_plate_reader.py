@@ -39,9 +39,7 @@ from surveillance.engine.enhancement.plate_reader import (  # noqa: E402
 )
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 
 def _write_synthetic_video(path: Path, n_frames: int = 30, w: int = 320, h: int = 180) -> None:
@@ -89,9 +87,7 @@ class _NoopEnhancer:
         return frame
 
 
-# ---------------------------------------------------------------------------
 # _normalise_plate_text
-# ---------------------------------------------------------------------------
 
 
 class TestNormalise:
@@ -113,9 +109,7 @@ class TestNormalise:
         assert _normalise_plate_text(None) is None
 
 
-# ---------------------------------------------------------------------------
 # _score_candidate
-# ---------------------------------------------------------------------------
 
 
 class TestScoreCandidate:
@@ -142,9 +136,7 @@ class TestScoreCandidate:
         assert score == 0.0
 
 
-# ---------------------------------------------------------------------------
 # PlateReader.read_plates_from_video - uses synthetic video + fake OCR
-# ---------------------------------------------------------------------------
 
 
 class TestPlateReaderPipeline:

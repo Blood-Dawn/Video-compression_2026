@@ -75,11 +75,6 @@ from surveillance.demo.video_writer import H264Writer
 _BOX_COLOR = (0, 255, 0)
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
 def format_time_hhmmss(seconds: float) -> str:
     """Format seconds as HH:MM:SS.mmm"""
     total_ms = int(round(seconds * 1000))
@@ -253,23 +248,6 @@ def build_roi_focus_frame(
         out[y1:y2, x1:x2] = frame[y1:y2, x1:x2]
         if draw_boxes:
             cv2.rectangle(out, (x1, y1), (x2, y2), _BOX_COLOR, 2)
-
-    return out
-
-
-def draw_regions(frame: np.ndarray, regions: list[list[int]]) -> np.ndarray:
-    """
-    Draw ROI boxes from JSONL metadata, with a light green tint inside each.
-    Each region is [x, y, w, h].
-    """
-    out = frame.copy()
-    h, w = out.shape[:2]
-
-    for x1, y1, x2, y2 in _clipped_regions(regions, w, h):
-        cv2.rectangle(out, (x1, y1), (x2, y2), _BOX_COLOR, 2)
-        roi = out[y1:y2, x1:x2]
-        tint = np.full_like(roi, (0, 60, 0))
-        out[y1:y2, x1:x2] = cv2.addWeighted(roi, 0.8, tint, 0.2, 0)
 
     return out
 
@@ -575,11 +553,6 @@ def _write_repeated(writer, frame: np.ndarray, count: int) -> None:
         writer.write(frame)
 
 
-# ---------------------------------------------------------------------------
-# Core render
-# ---------------------------------------------------------------------------
-
-
 def _group_records_by_segment(records: list[dict]) -> dict[int, list[dict]]:
     """Records grouped by segment index, each group in frame order."""
     records_by_segment: dict[int, list[dict]] = defaultdict(list)
@@ -780,11 +753,6 @@ def render_demo(
         writer.release()
 
     return output_path
-
-
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 
 
 if __name__ == "__main__":

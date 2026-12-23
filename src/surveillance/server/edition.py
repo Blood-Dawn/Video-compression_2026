@@ -1,6 +1,4 @@
 """
-src/surveillance/server/edition.py
-
 Build editions (R4 Phase 4): one codebase, two downloadable builds.
 
   * "server"  - the FULL dashboard: makes a server. LAN bind (with auth), the

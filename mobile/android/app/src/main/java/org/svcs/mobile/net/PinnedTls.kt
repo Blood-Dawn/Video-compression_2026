@@ -1,7 +1,6 @@
 package org.svcs.mobile.net
 
 import okhttp3.OkHttpClient
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -9,6 +8,7 @@ import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
+import org.svcs.mobile.data.sha256Hex
 
 /**
  * HTTPS to a server that has a self-signed certificate, safely.
@@ -35,8 +35,7 @@ object PinnedTls {
     }
 
     fun fingerprintOf(cert: X509Certificate): String =
-        MessageDigest.getInstance("SHA-256").digest(cert.encoded)
-            .joinToString("") { "%02x".format(it) }
+        sha256Hex(cert.encoded)
 
     const val PIN_MISMATCH_DETAIL = "server certificate does not match the pinned fingerprint"
 
@@ -88,6 +87,10 @@ object PinnedTls {
 /** What the dashboard's Pair QR code carries: svcs://pair?u=<url>&t=<token>[&fp=<hex>]. */
 data class PairingCode(val url: String, val token: String, val fingerprint: String?) {
     companion object {
+        private const val MAX_URL_CHARS = 2048
+        private const val MAX_TOKEN_CHARS = 512
+        private val HTTP_URL = Regex("^https?://", RegexOption.IGNORE_CASE)
+
         /** Null when [code] is not an SVCS pairing link, or its fingerprint is malformed. */
         fun parse(code: String): PairingCode? {
             val raw = code.trim()
@@ -102,6 +105,10 @@ data class PairingCode(val url: String, val token: String, val fingerprint: Stri
             }.toMap()
             val u = q["u"]?.takeIf { it.isNotBlank() } ?: return null
             val t = q["t"]?.takeIf { it.isNotBlank() } ?: return null
+            // A scanned code is untrusted input: an http(s) address of sane length and a
+            // printable token, nothing else.
+            if (u.length > MAX_URL_CHARS || !HTTP_URL.containsMatchIn(u)) return null
+            if (t.length > MAX_TOKEN_CHARS || t.any { it.isISOControl() }) return null
             val fp = PinnedTls.normalize(q["fp"])
             if (q["fp"] != null && fp == null) return null
             return PairingCode(u, t, fp)

@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/hls_runner.py
-
 Annotated HLS live-streaming worker, extracted from surveillance/server/app.py (TASK 1.2).
 
 Pipeline: cv2.VideoCapture -> BackgroundSubtractor -> green ROI rectangles +
@@ -10,8 +8,7 @@ encoding so the live stream shows the same boxes as the demo output.
 
 This module owns the rebindable process/thread handles (_hls_process /
 _hls_thread / _hls_stop_event). surveillance.server.app re-exports them through the
-_ForwardingModule seam so the /api/hls/* routes (still in app.py until TASK
-1.3) and the test suite (which sets gui_module._hls_process = None) read and
+_ForwardingModule seam so the /api/hls/* routes and the test suite (which sets gui_module._hls_process = None) read and
 write the live values here.
 
 Imports surveillance.server.state (the shared HLS dict, lock, and latency deques),
@@ -484,7 +481,6 @@ def _hls_annotator_body(
 
     log.info(f"HLS: connected to {redact_input_source(input_source)}")
 
-    # ── resolve frame dimensions ──────────────────────────────────────────────
     # VideoCapture.get() returns 0x0 for RTSP streams until the first frame
     # arrives (the codec info isn't decoded yet). Read one frame to get real
     # dimensions, then seek back for files or just continue for live sources.
@@ -502,7 +498,7 @@ def _hls_annotator_body(
         cap.release()
         raise
 
-    # ── start FFmpeg receiving rawvideo from stdin ────────────────────────────
+    # start FFmpeg receiving rawvideo from stdin
     # Keyframe cadence must match the segment length: HLS can only cut a segment
     # at an IDR. Without an explicit -g, x264's default keyint of 250 governs,
     # so -hls_time was silently ignored and real segments ran ~10s at 25fps,
@@ -532,7 +528,7 @@ def _hls_annotator_body(
         name="hls-latency-watcher",
     ).start()
 
-    # ── Rolling end-to-end latency watcher (ROADMAP 5.1) ─────────────────────
+    # Rolling end-to-end latency watcher (ROADMAP 5.1)
     # Author: Bloodawn (KheivenD)
     #
     # Steady-state latency: from a frame coming off the camera to that frame
@@ -548,7 +544,7 @@ def _hls_annotator_body(
         name="hls-segment-latency-watcher",
     ).start()
 
-    # ── idle watchdog (M0.5) ──────────────────────────────────────────────────
+    # idle watchdog (M0.5)
     # There is ONE process-wide stream slot and a healthy camera never reaches
     # EOF, so a stream nobody watches (closed tab, phone off Wi-Fi) would pin
     # running=True and make every later /api/hls/start return 409. Setting
@@ -560,7 +556,6 @@ def _hls_annotator_body(
         name="hls-idle-watchdog",
     ).start()
 
-    # ── frame loop ────────────────────────────────────────────────────────────
     start_time = time.time()
     pipe_broke = False
     WARMUP_FRAMES = 30

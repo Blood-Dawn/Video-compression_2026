@@ -70,7 +70,6 @@ function Test-Item {
 Write-Output "SVCS Android toolchain check"
 Write-Output ("=" * 60)
 
-# ---- JDK ----------------------------------------------------------------
 Write-Output "`nJDK (AGP 8.7.3 requires 17 or newer)"
 Test-Item "java on PATH" {
     $c = Get-Command java -ErrorAction SilentlyContinue
@@ -93,7 +92,6 @@ Test-Item "JDK major version >= 17" {
     } else { $null }
 } "The build pins JavaVersion.VERSION_17. Install JDK 17."
 
-# ---- Android SDK --------------------------------------------------------
 Write-Output "`nAndroid SDK"
 $sdk = $env:ANDROID_HOME
 if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
@@ -135,7 +133,6 @@ Test-Item "licenses accepted" {
     } else { $null }
 } "Run: sdkmanager --licenses   (Gradle refuses to build without these)"
 
-# ---- Gradle wrapper -----------------------------------------------------
 Write-Output "`nGradle"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Test-Item "wrapper properties" {
@@ -172,7 +169,6 @@ Test-Item "local.properties" {
     } else { $null }
 } "Gradle needs sdk.dir. Re-run this script with -WriteLocalProperties." -Warn
 
-# ---- Device -------------------------------------------------------------
 Write-Output "`nDevice"
 Test-Item "adb device attached" {
     $adb = Join-Path $sdk "platform-tools\adb.exe"
@@ -182,7 +178,6 @@ Test-Item "adb device attached" {
     } else { $null }
 } "Enable USB debugging on the phone and reconnect. Needed only to RUN, not to build." -Warn
 
-# ---- Summary ------------------------------------------------------------
 Write-Output ("`n" + ("=" * 60))
 if ($script:Failures -eq 0) {
     Write-Output "READY: $($script:Warnings) warning(s), 0 blocking failure(s)."

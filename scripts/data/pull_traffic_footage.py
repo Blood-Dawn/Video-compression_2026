@@ -42,9 +42,7 @@ def is_web_url(url: str) -> bool:
     return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
-# ---------------------------------------------------------------------------
 # Known fallback public HLS streams (no login required)
-# ---------------------------------------------------------------------------
 
 FALLBACK_STREAMS = [
     # video.js test streams (Cody mentioned these as public test sources)
@@ -62,9 +60,7 @@ FALLBACK_STREAMS = [
 ]
 
 
-# ---------------------------------------------------------------------------
 # gookami.org scraper
-# ---------------------------------------------------------------------------
 
 def scrape_gookami_streams(n: int = 3) -> list[dict]:
     """
@@ -117,9 +113,7 @@ def scrape_gookami_streams(n: int = 3) -> list[dict]:
     return results
 
 
-# ---------------------------------------------------------------------------
 # Recorder
-# ---------------------------------------------------------------------------
 
 def record_stream(stream: dict, output_dir: Path, duration_s: int) -> Path | None:
     """
@@ -161,9 +155,7 @@ def record_stream(stream: dict, output_dir: Path, duration_s: int) -> Path | Non
         return None
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

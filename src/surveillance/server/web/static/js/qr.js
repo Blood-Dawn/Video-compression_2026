@@ -36,7 +36,7 @@
     return Math.floor(rawDataModules(ver) / 8) - ECC_PER_BLOCK[ver] * NUM_BLOCKS[ver];
   }
 
-  // ---- Reed-Solomon over GF(256) ----------------------------------------
+  // Reed-Solomon over GF(256)
   function gfMul(x, y) {
     var z = 0;
     for (var i = 7; i >= 0; i--) {
@@ -71,12 +71,9 @@
     return result;
   }
 
-  // ---- Bits ---------------------------------------------------------------
+  // Bits
   function utf8Bytes(text) {
-    var s = unescape(encodeURIComponent(text));
-    var out = [];
-    for (var i = 0; i < s.length; i++) out.push(s.charCodeAt(i));
-    return out;
+    return Array.from(new TextEncoder().encode(String(text)));
   }
 
   function appendBits(bits, val, len) {
@@ -123,7 +120,7 @@
     return result;
   }
 
-  // ---- Matrix -------------------------------------------------------------
+  // Matrix
   function make(size, v) {
     var m = [];
     for (var i = 0; i < size; i++) { var r = []; for (var j = 0; j < size; j++) r.push(v); m.push(r); }

@@ -10,7 +10,7 @@ import org.junit.Test
  * Pure-math coverage for the standalone compressor's presets (Fall roadmap
  * Phase 1). The numbers here are anchored to the first real-device run:
  * a 107.27 s clip through the Discord (10 MB) preset came out at ~594 kbps
- * video, which is what bitrateForTargetSize predicts to within ~1%.
+ * video measured, against about 587 kbps from bitrateForTargetSize.
  */
 class CompressionPresetsTest {
 
@@ -73,7 +73,7 @@ class CompressionPresetsTest {
         assertTrue(SizePresets.custom(-5.0).maxBytes > 0)
     }
 
-    // ── scaledFrameSize: the portrait fix ────────────────────────────────
+    // scaledFrameSize: the portrait fix
 
     @Test
     fun portrait_capsTheWidthNotTheHeight() {
@@ -117,7 +117,7 @@ class CompressionPresetsTest {
         assertEquals(720, h)
     }
 
-    // ── estimateOutputBytes: the COMPRESS screen's "up to" figure ────────
+    // estimateOutputBytes: the COMPRESS screen's "up to" figure
 
     @Test
     fun estimate_isBitrateTimesDuration() {
@@ -137,7 +137,7 @@ class CompressionPresetsTest {
         assertEquals(0L, estimateOutputBytes(6_000_000, 128_000, -5))
     }
 
-    // ── capToSourceBitrate: the "3.5 MB became 32 MB" bug ────────────────
+    // capToSourceBitrate: the "3.5 MB became 32 MB" bug
 
     @Test
     fun capToSource_shrinksAFlatPresetDownToTheSourcesOwnRate() {

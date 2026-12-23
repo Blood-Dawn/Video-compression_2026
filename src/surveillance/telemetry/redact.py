@@ -1,6 +1,4 @@
 """
-src/surveillance/telemetry/redact.py
-
 One place that strips camera passwords out of URLs in any text: log lines,
 exception messages, job history and API responses.
 

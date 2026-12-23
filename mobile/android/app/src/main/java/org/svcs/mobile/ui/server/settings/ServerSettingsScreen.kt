@@ -1,5 +1,8 @@
 package org.svcs.mobile.ui.server.settings
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.produceState
+import org.svcs.mobile.BuildConfig
 import org.svcs.mobile.compress.EncoderCapabilities
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,20 +32,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import org.svcs.mobile.net.Capabilities
+import org.svcs.mobile.ui.components.SvcsPanel
 import org.svcs.mobile.ui.theme.SvcsGreen
 import org.svcs.mobile.ui.theme.SvcsRed
+import org.svcs.mobile.ui.theme.SvcsTeal
 import org.svcs.mobile.ui.theme.SvcsTextDim
 import org.svcs.mobile.ui.theme.SvcsYellow
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import kotlinx.coroutines.launch
-import org.svcs.mobile.update.UpdateChecker
-import org.svcs.mobile.update.UpdateManager
-import org.svcs.mobile.update.UpdatePhase
 
 /**
  * The pairing screen: server address, device token, Test, Save.
@@ -104,12 +99,12 @@ fun ServerSettingsScreen(
             // Since 1.0.0-beta most people never pair a server, and this tab
             // used to open straight onto SERVER ADDRESS / ACCESS TOKEN with no
             // word on why. Say what it's for, and that it's optional.
-            org.svcs.mobile.ui.components.SvcsPanel(
+            SvcsPanel(
                 modifier = Modifier.fillMaxWidth(),
-                accent = org.svcs.mobile.ui.theme.SvcsTeal,
+                accent = SvcsTeal,
                 contentPadding = 12.dp,
             ) {
-                Text("SERVER MODE - OPTIONAL", style = MaterialTheme.typography.labelSmall, color = org.svcs.mobile.ui.theme.SvcsTeal)
+                Text("SERVER MODE - OPTIONAL", style = MaterialTheme.typography.labelSmall, color = SvcsTeal)
                 Text(
                     "Compressing needs none of this. Pair with an SVCS desktop server only " +
                         "if you have one, to also browse its library, watch live cameras and " +
@@ -372,7 +367,7 @@ fun ServerSettingsScreen(
                             checked = state.pushOnEvents,
                             onToggle = vm::togglePushOnEvents,
                         )
-                        androidx.compose.foundation.layout.Row(
+                        Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -413,10 +408,10 @@ fun ServerSettingsScreen(
             // About panel that also carries the licenses the app ships under
             // and bundles (fonts, detection model), which F-Droid reviewers
             // and the OFL/AGPL terms both expect to be findable in the app.
-            org.svcs.mobile.ui.components.SvcsPanel(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SvcsPanel(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
                 Text("ABOUT", style = MaterialTheme.typography.labelSmall, color = SvcsTextDim)
                 Text(
-                    "SVCS Mobile app " + org.svcs.mobile.BuildConfig.VERSION_NAME,
+                    "SVCS Mobile app " + BuildConfig.VERSION_NAME,
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
@@ -442,203 +437,19 @@ fun ServerSettingsScreen(
             // Phase 2: whether this phone's encoders can do region-of-interest
             // encoding (Android 15 FEATURE_Roi). It decides which Smart
             // Compress strategy a job gets, so it is worth being able to see.
-            val encoderLines by androidx.compose.runtime.produceState(initialValue = emptyList<String>()) {
+            val encoderLines by produceState(initialValue = emptyList<String>()) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     EncoderCapabilities.summary(EncoderCapabilities.all())
                 }
             }
             if (encoderLines.isNotEmpty()) {
-                org.svcs.mobile.ui.components.SvcsPanel(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                SvcsPanel(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
                     Text("THIS PHONE'S ENCODERS", style = MaterialTheme.typography.labelSmall, color = SvcsTextDim)
                     encoderLines.forEach { line ->
                         Text(line, style = MaterialTheme.typography.bodySmall, color = SvcsTextDim)
                     }
                 }
             }
-        }
-    }
-}
-
-/**
- * One labelled switch, used by the auto-compress toggle and by every push
- * switch. Extracted when the third hand-rolled Row of the same shape appeared.
- */
-@Composable
-private fun SettingSwitchRow(
-    title: String,
-    subtitle: String?,
-    checked: Boolean,
-    onToggle: () -> Unit,
-) {
-    // The whole row is the switch, so TalkBack reads the title with the state
-    // and the touch target is the full row, not just the thumb.
-    androidx.compose.foundation.layout.Row(
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = { onToggle() }),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            subtitle?.let {
-                Text(it, style = MaterialTheme.typography.labelSmall,
-                    color = SvcsTextDim)
-            }
-        }
-        androidx.compose.material3.Switch(checked = checked, onCheckedChange = null)
-    }
-}
-
-@Composable
-private fun CapabilitiesCard(caps: Capabilities) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("CONNECTED TO SERVER", style = MaterialTheme.typography.labelSmall,
-                color = SvcsGreen)
-            // This is the SERVER's version (the desktop install), not this
-            // app's. The app's own version is printed at the foot of the
-            // screen; showing a bare "SVCS 2.2.0" here read as the app version.
-            Text("Server ${caps.app} ${caps.version}",
-                style = MaterialTheme.typography.titleMedium)
-            Text(caps.editionLabel, style = MaterialTheme.typography.bodyMedium,
-                color = SvcsTextDim)
-            val enabled = caps.features.filterValues { it }.keys.sorted()
-            Text(
-                "FEATURES: " + (enabled.joinToString(", ").ifEmpty { "none" }),
-                style = MaterialTheme.typography.labelSmall,
-                color = SvcsTextDim,
-            )
-            if (!caps.hasLive) {
-                // The field edition registers no HLS blueprint at all, so the
-                // LIVE tab must be hidden rather than 404 on every request.
-                Text(
-                    "This server has no live streaming, so the LIVE tab will " +
-                        "be hidden.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = SvcsTextDim,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Fall 3.18: the "check for updates" UI, living inside the ABOUT panel.
- * Mirrors the desktop Help panel's update flow: check (auto, on open),
- * then an explicit Download step, then an explicit Install step - never
- * skipping straight from "checked" to "installed". An F-Droid install
- * (see [UpdateManager.installedViaFDroid]) only ever reaches the first
- * branch below: a plain text notice pointing at F-Droid's own updater,
- * never a Download or Install button, per F-Droid's self-update policy.
- */
-@Composable
-private fun AppUpdateSection() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val manager = remember { UpdateManager(context) }
-    val state by manager.state.collectAsState()
-    var checkResult by remember { mutableStateOf<UpdateChecker.UpdateCheckResult?>(null) }
-
-    LaunchedEffect(Unit) {
-        checkResult = manager.checkForUpdate()
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val result = checkResult
-        when {
-            !state.selfUpdateAllowed && result?.updateAvailable == true -> {
-                Text(
-                    "Version " + (result.latestVersion ?: "?") + " is available. This copy " +
-                        "was installed via F-Droid, so update it from there instead of in-app.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SvcsYellow,
-                )
-            }
-            state.phase == UpdatePhase.CHECKING -> {
-                Text(
-                    "Checking for updates…",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SvcsTextDim,
-                )
-            }
-            state.phase == UpdatePhase.ERROR -> {
-                Text(
-                    state.error ?: "Update failed.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SvcsRed,
-                )
-                TextButton(onClick = { scope.launch { checkResult = manager.checkForUpdate() } }) {
-                    Text("RETRY")
-                }
-            }
-            state.phase == UpdatePhase.DOWNLOADING -> {
-                val pct = if (state.totalBytes > 0) {
-                    (state.downloadedBytes * 100 / state.totalBytes).toInt()
-                } else null
-                Text(
-                    if (pct != null) "Downloading update… $pct%" else "Downloading update…",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SvcsTextDim,
-                )
-            }
-            state.phase == UpdatePhase.VERIFYING -> {
-                Text(
-                    "Verifying download…",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SvcsTextDim,
-                )
-            }
-            state.phase == UpdatePhase.READY -> {
-                Text(
-                    "Update " + (state.latestVersion ?: "") + " downloaded and verified.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SvcsGreen,
-                )
-                Button(onClick = {
-                    if (manager.canRequestInstalls()) {
-                        manager.installReadyUpdate()
-                    } else {
-                        context.startActivity(manager.unknownSourcesSettingsIntent())
-                    }
-                }) {
-                    Text(if (manager.canRequestInstalls()) "INSTALL" else "ALLOW INSTALLS TO CONTINUE")
-                }
-            }
-            result?.updateAvailable == true -> {
-                Text(
-                    "Version " + (result.latestVersion ?: "?") + " is available (you have " +
-                        result.currentVersion + ").",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SvcsTextDim,
-                )
-                Button(onClick = { scope.launch { manager.downloadUpdate(result) } }) {
-                    Text("DOWNLOAD UPDATE")
-                }
-            }
-            result?.checked == true -> {
-                Text(
-                    "You're up to date.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SvcsTextDim,
-                )
-            }
-            else -> {
-                Text(
-                    "Tap to check for an update.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SvcsTextDim,
-                )
-            }
-        }
-        TextButton(onClick = { scope.launch { checkResult = manager.checkForUpdate() } }) {
-            Text("CHECK FOR UPDATES")
         }
     }
 }

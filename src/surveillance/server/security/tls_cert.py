@@ -1,6 +1,4 @@
 """
-src/surveillance/server/security/tls_cert.py
-
 HTTPS for the phone link.
 
 The dashboard stays on plain HTTP so the browser and desktop app keep working

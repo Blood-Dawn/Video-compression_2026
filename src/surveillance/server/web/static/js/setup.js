@@ -285,9 +285,9 @@ function _renderUpdateNotes(data) {
 window.checkForUpdate = () => _checkForUpdate(true);
 window.addEventListener("DOMContentLoaded", () => _checkForUpdate(false));
 
-// -- Fall 3.18: download + verify + install, tracked in a toast notification
+// Fall 3.18: download + verify + install, tracked in a toast notification
 // (the Help panel's buttons work too, but the toast stays visible on every
-// tab) -----------------------------------------------------------------------
+// tab)
 
 let _updatePollTimer = null;
 let _updateNotifCard = null;

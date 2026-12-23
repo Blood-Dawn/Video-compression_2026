@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/db_helpers.py
-
 metadata.db path resolution and row->dict shaping for the archive/query
 routes, extracted from surveillance/server/app.py (TASK 1.2).
 

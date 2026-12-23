@@ -70,7 +70,8 @@ def get_connection(db_path: str | Path = DB_NAME) -> Iterator[sqlite3.Connection
             conn.execute(...)
 
     Args:
-        db_path: Path to the SQLite database file, or ':memory:' for tests.
+        db_path: Path to the SQLite database file. Each ':memory:' call opens a
+                 new empty database, so tests use a temporary file.
 
     Yields:
         An open sqlite3.Connection in WAL mode, closed on block exit.
@@ -130,4 +131,3 @@ def initialize_database(db_path: str | Path = DB_NAME) -> None:
             CREATE INDEX IF NOT EXISTS idx_cam_time
             ON segments(camera_id, timestamp)
         """)
-        conn.commit()

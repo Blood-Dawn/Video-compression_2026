@@ -43,7 +43,10 @@ from dataclasses import dataclass
 
 @dataclass
 class ForegroundRegion:
-    """Bounding box of a detected foreground object."""
+    """Bounding box of a detected foreground object.
+
+    ``area`` is the contour area, except after expand(), where it is the padded box area.
+    """
     x: int
     y: int
     w: int
@@ -75,8 +78,8 @@ class BackgroundSubtractor:
     SUPPORTED_METHODS = ("MOG2", "KNN", "GMG")
 
     # Default var_threshold values tuned per lighting condition.
-    # MOG2's internal varThreshold controls how many standard deviations a pixel
-    # must deviate from the background model to be classified as foreground.
+    # MOG2's varThreshold is a threshold on the squared Mahalanobis distance from
+    # the background model (16 is about 4 sigma, 50 about 7).
     # At night, ambient noise raises this baseline, so we need a higher threshold
     # to avoid flagging sensor grain and light flicker as foreground objects.
     VAR_THRESHOLD_DAY = 50    # OpenCV's own default is 16

@@ -31,9 +31,7 @@ import pytest
 import surveillance.server.app as gui_module
 from surveillance.server.app import app
 
-# ──────────────────────────────────────────────
 # CDnet clip resolution
-# ──────────────────────────────────────────────
 
 _CDNET = Path("data/samples/cdnet_mp4")
 _HIGHWAY_CLIP = _CDNET / "baseline" / "baseline_highway.mp4"
@@ -47,9 +45,7 @@ def _require_clip(p: Path) -> str:
     return str(p)
 
 
-# ──────────────────────────────────────────────
 # Fixtures
-# ──────────────────────────────────────────────
 
 @pytest.fixture(autouse=True)
 def reset_hls_state(tmp_path, monkeypatch):
@@ -112,7 +108,7 @@ def fake_ffmpeg(tmp_path):
     the stop event, keeping the annotator thread alive (running=True) so
     state-check assertions always see a consistent picture.
     """
-    # ── fake FFmpeg process ───────────────────────────────────────────────────
+    # fake FFmpeg process
     mock_proc = MagicMock(spec=subprocess.Popen)
     mock_proc.poll.return_value = None     # process stays alive
     mock_proc.stdin = MagicMock()
@@ -120,7 +116,7 @@ def fake_ffmpeg(tmp_path):
     mock_proc.stdin.close.return_value = None
     mock_proc.wait.return_value = 0
 
-    # ── fake VideoCapture ─────────────────────────────────────────────────────
+    # fake VideoCapture
     # read() blocks on _read_block so the annotator thread stays in the loop
     # until the test ends and reset_hls_state sets the stop event.
     _read_block = threading.Event()
@@ -149,9 +145,7 @@ def fake_ffmpeg(tmp_path):
         _read_block.set()
 
 
-# ──────────────────────────────────────────────
 # Unit tests - Flask routes, no real FFmpeg
-# ──────────────────────────────────────────────
 
 class TestHlsRouteUnit:
     """Fast route-level tests using a monkeypatched FFmpeg process."""
@@ -283,9 +277,7 @@ class TestHlsRouteUnit:
         assert "cam_00" in r.get_json()["playlist_url"]
 
 
-# ──────────────────────────────────────────────
 # Integration tests - real FFmpeg against CDnet clips
-# ──────────────────────────────────────────────
 
 @pytest.mark.integration
 class TestHlsIntegration:
@@ -423,9 +415,7 @@ class TestHlsIntegration:
         client.post("/api/hls/stop")
 
 
-# ──────────────────────────────────────────────
 # Pipeline mode comparison on CDnet clips
-# ──────────────────────────────────────────────
 
 class TestPipelineModeComparison:
     """Compare Mode 0 (encode everything) vs Mode 1 (motion-gated) on CDnet

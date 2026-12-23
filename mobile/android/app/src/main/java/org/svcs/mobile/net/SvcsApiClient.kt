@@ -10,7 +10,8 @@ import okhttp3.OkHttpClient
  * implementation, talking to a real server over OkHttp; [FakeSvcsApi]
  * (test sources) is a scripted double for JVM unit tests.
  *
- * Default parameter values live here only. Kotlin does not allow an
+ * Default parameter values live here only (some newer methods also have
+ * default bodies, so a test double can leave them out). Kotlin does not allow an
  * overriding method to redeclare a default, so [SvcsApi] supplies every
  * argument explicitly; every real call site in the app already does the
  * same, so this changed no call-site behavior.
@@ -25,7 +26,7 @@ interface SvcsApiClient {
     /** Probe the server: reachable, token accepted, what it can do. */
     fun probe(): ProbeResult
 
-    // ── library ──────────────────────────────────────────────────────────
+    // library
 
     /** One page of the library listing. kind: "all" | "original" | "compressed". */
     fun libraryPage(
@@ -61,7 +62,7 @@ interface SvcsApiClient {
     /** URL for one thumbnail, folder-pinned. */
     fun thumbUrl(path: String, folder: String? = null): String
 
-    // ── uploads (resumable chunked upload) ──────────────────────────────
+    // uploads (resumable chunked upload)
 
     fun uploadBegin(name: String, size: Long): Fetched<UploadBegin>
 
@@ -71,7 +72,7 @@ interface SvcsApiClient {
 
     fun uploadFinish(uploadId: String, sha256: String): Fetched<UploadFinish>
 
-    // ── events / zones ───────────────────────────────────────────────────
+    // events / zones
 
     /** Newest behavior events. */
     fun eventsRecent(limit: Int = 100): Fetched<EventsRecent>
@@ -82,7 +83,7 @@ interface SvcsApiClient {
     /** Replace one camera's zones/lines config. */
     fun saveZones(cameraId: String, config: ZonesConfig): Fetched<ZonesConfigResponse>
 
-    // ── closed-app push settings (server-side) ──────────────────────────
+    // closed-app push settings (server-side)
 
     fun getPushConfig(): Fetched<PushConfigResponse>
 
@@ -96,7 +97,7 @@ interface SvcsApiClient {
 
     fun testPush(topicUrl: String, token: String? = null): Fetched<PushTestResult>
 
-    // ── metrics / status ─────────────────────────────────────────────────
+    // metrics / status
 
     fun systemMetrics(): Fetched<SystemMetrics>
 
@@ -109,7 +110,7 @@ interface SvcsApiClient {
     /** The desktop's Security cam settings and recent clips (read only here). */
     fun securityCam(): Fetched<SecurityCamInfo>
 
-    // ── live (HLS) ───────────────────────────────────────────────────────
+    // live (HLS)
 
     fun hlsStatus(): Fetched<HlsStatus>
 

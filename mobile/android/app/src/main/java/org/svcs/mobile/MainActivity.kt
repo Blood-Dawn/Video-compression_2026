@@ -30,7 +30,7 @@ import org.svcs.mobile.ui.theme.SvcsTheme
  */
 class MainActivity : ComponentActivity() {
 
-    // M5 slice: ask once for notification permission (Android 13+). Declining
+    // M5 slice: ask for notification permission at launch (Android 13+). Declining
     // is fine; job-completion notifications just stay off.
     private val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }

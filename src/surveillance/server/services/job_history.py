@@ -1,6 +1,4 @@
 """
-src/surveillance/server/services/job_history.py
-
 Persistent job history (R4 Phase 1 - UX research adoption).
 
 NN/g's long-running-work guidance (docs/RESEARCH-UIUX.md findings 2 and 3):
@@ -97,7 +95,7 @@ def record_job(
 ) -> dict | None:
     """Append one finished job to the history. Returns the entry, or None.
 
-    kind: "pipeline" (a manual run) or "autocompress" (one batch pass).
+    kind: "pipeline" (a manual run), "autocompress" (one batch pass) or "cap".
     status: "completed" | "stopped" | "error".
     counts: small dict of what happened (frames/segments or files/skipped).
     bytes_in / bytes_out: source vs output sizes when known (0 = unknown).

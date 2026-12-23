@@ -51,11 +51,13 @@ function load(file, extra = {}) {
   }, extra);
   ctx.window = Object.assign(ctx.window, ctx);
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(JS, file), 'utf8'), ctx, { filename: file });
+  for (const name of [].concat(file)) {
+    vm.runInContext(fs.readFileSync(path.join(JS, name), 'utf8'), ctx, { filename: name });
+  }
   return { ctx, els };
 }
 
-// ── files.js ─────────────────────────────────────────────────────────────────
+// files.js
 
 test('loadSegments shows an error row instead of failing silently (S12-092)', async () => {
   const { ctx, els } = load('files.js', {
@@ -84,7 +86,7 @@ test('metrics rows open details from the keyboard (S12-094)', () => {
   assert.equal(prevented, true);
 });
 
-// ── autocompress.js ──────────────────────────────────────────────────────────
+// autocompress.js
 
 test('a failed retention save reverts the form to the stored policy (S12-001)', async () => {
   const calls = [];
@@ -105,12 +107,12 @@ test('a failed retention save reverts the form to the stored policy (S12-001)', 
   assert.match(els['ret-save-status'].textContent, /Not saved \(login required\)/);
 });
 
-// ── library.js ───────────────────────────────────────────────────────────────
+// folder_browser.js
 
 test('browse falls back to the in-app browser when no dialog was shown (S13-038)', async () => {
   const shown = [];
   const fetch = async () => ({ ok: true, json: async () => ({ path: '', error: 'no_dialog' }) });
-  const { ctx } = load('library.js', { fetch });
+  const { ctx } = load(['library.js', 'folder_browser.js'], { fetch });
   ctx._showBrowseModal = (v) => shown.push(v);
   ctx._lbNavigate = async () => {};
   await ctx.browseFolderInto('library-folder');
@@ -120,7 +122,7 @@ test('browse falls back to the in-app browser when no dialog was shown (S13-038)
 test('a cancelled native dialog does nothing (S13-038)', async () => {
   const shown = [];
   const fetch = async () => ({ ok: true, json: async () => ({ path: '' }) });
-  const { ctx } = load('library.js', { fetch });
+  const { ctx } = load(['library.js', 'folder_browser.js'], { fetch });
   ctx._showBrowseModal = (v) => shown.push(v);
   await ctx.browseFolderInto('library-folder');
   assert.deepEqual(shown, []);
@@ -129,7 +131,7 @@ test('a cancelled native dialog does nothing (S13-038)', async () => {
 test('folder rows are buttons (S13-040)', async () => {
   const fetch = async () => ({ ok: true, json: async () => ({
     path: '/videos', is_root: false, dirs: [{ name: 'cam1', path: '/videos/cam1' }] }) });
-  const { ctx, els } = load('library.js', { fetch });
+  const { ctx, els } = load(['library.js', 'folder_browser.js'], { fetch });
   await ctx._lbNavigate('/videos');
   const list = Object.values(els).find((e) => e.children.length);
   assert.ok(list, 'a folder list was filled');
@@ -137,7 +139,7 @@ test('folder rows are buttons (S13-040)', async () => {
   assert.equal(list.children[0].type, 'button');
 });
 
-// ── profile.js ───────────────────────────────────────────────────────────────
+// profile.js
 
 test('a profile without background_crf does not pin it (S14-004)', () => {
   const { ctx } = load('profile.js');
@@ -155,7 +157,7 @@ test('a profile that sets background_crf still applies it (S14-004)', () => {
   assert.equal(ctx.window._svcsPreset.background_crf, 40);
 });
 
-// ── Audit 2 (A11) ────────────────────────────────────────────────────────────
+// Audit 2 (A11)
 
 const _SEG = {
   timestamp: '20261219T100000Z', camera_id: 'cam1', file_path: '/v/a.mp4', playable_url: '/play/a',

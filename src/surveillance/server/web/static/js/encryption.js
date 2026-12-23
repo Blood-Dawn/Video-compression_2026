@@ -1,16 +1,10 @@
 /*
  * src/surveillance/server/web/static/js/encryption.js
  *
- * SVCS dashboard - encryption module. Carved verbatim from the former single
- * inline <script> in index.html (TASK 1.5). Loaded as a classic script in
- * original execution order, so behavior is identical; all functions stay
- * global (reachable from inline on* handlers and the other modules).
+ * SVCS dashboard - encryption module. A classic script: its functions stay global so
+ * the other modules and the data-on-* dispatcher can call them.
  * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
  */
-function toggleEncPanel() {
-  switchTab('encrypt');
-}
-
 function encMethodChanged() {
   const pw = document.querySelector('input[name="enc-method"]:checked').value === 'password';
   document.getElementById('enc-password-group').style.display = pw ? '' : 'none';
@@ -201,14 +195,12 @@ function _renderArchiveSegments(segments, showToast) {
         ? `<button class="btn-play-sm" ${svcsOn('click', 'playSegment', [s.playable_url, s.file_path], { stop: true })}>▶</button>`
         : ' - ';
 
-    // Type badge
     const typeLower = (s.object_type || 'unknown').toLowerCase();
     const typeCls = typeLower.includes('vehicle') && typeLower.includes('person') ? 'arc-badge-mixed'
       : typeLower.includes('vehicle') ? 'arc-badge-vehicle'
       : typeLower.includes('person')  ? 'arc-badge-person'
       : 'arc-badge-unknown';
 
-    // Color dot
     const colorVal = s.dominant_color || '';
     const dotHex = Object.hasOwn(_COLOR_HEX, colorVal) ? _COLOR_HEX[colorVal] : '';
     const colorCell = colorVal
@@ -372,14 +364,9 @@ async function loadArchiveDaily() {
   }
 }
 
-// Keep old names alive so any inline onclick references still work
-function runQuery()         { toggleArchivePanel(); setTimeout(runArchiveSearch, 100); }
-function loadBusiest()      { toggleArchivePanel(); setTimeout(loadArchiveBusiest, 100); }
-function loadDailySummary() { toggleArchivePanel(); setTimeout(loadArchiveDaily, 100); }
+// UI state helpers
 
-// ── UI state helpers ──────────────────────────────────────────
-
-// ── R5 TASK 5.4: natural-language search over the segments metadata ─────────
+// R5 TASK 5.4: natural-language search over the segments metadata
 // One phrase -> GET /api/nl_search -> parsed-filter echo + results table.
 // The parser is deterministic and server-side (surveillance/server/services/nl_query.py);
 // this renderer only escapes and displays. Author: Bloodawn (KheivenD),

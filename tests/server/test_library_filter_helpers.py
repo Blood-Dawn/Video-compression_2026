@@ -86,8 +86,7 @@ def test_sorting_in_place(sort, order, expected):
     assert [i["name"] for i in items] == expected
 
 
-
-# ── natural name sort and multi-word search ──────────────────────────────────
+# natural name sort and multi-word search
 
 def test_name_sort_is_natural():
     from surveillance.server.routes import library_bp as lb

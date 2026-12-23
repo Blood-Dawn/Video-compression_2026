@@ -15,9 +15,7 @@ import pytest
 from surveillance.engine.enhancement.enhancer import Enhancer
 
 
-# ---------------------------------------------------------------------------
 # Fixtures
-# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def enhancer():
@@ -34,9 +32,7 @@ def small_frame():
     return frame
 
 
-# ---------------------------------------------------------------------------
 # Backend detection
-# ---------------------------------------------------------------------------
 
 def test_backend_is_bicubic_without_weights(enhancer):
     assert enhancer.backend == "bicubic"
@@ -60,9 +56,7 @@ def test_backend_is_realesrgan_or_bicubic_with_default_path():
     assert e.backend == "bicubic" or e.backend.startswith("realesrgan-")
 
 
-# ---------------------------------------------------------------------------
 # upscale_frame - output shape
-# ---------------------------------------------------------------------------
 
 def test_upscale_frame_output_shape_x4(enhancer, small_frame):
     out = enhancer.upscale_frame(small_frame, scale=4)
@@ -92,18 +86,14 @@ def test_upscale_frame_is_not_all_zeros(enhancer, small_frame):
     assert out.sum() > 0
 
 
-# ---------------------------------------------------------------------------
 # upscale_frame - error handling
-# ---------------------------------------------------------------------------
 
 def test_upscale_frame_raises_on_empty_array(enhancer):
     with pytest.raises(ValueError, match="empty frame"):
         enhancer.upscale_frame(np.array([]))
 
 
-# ---------------------------------------------------------------------------
 # upscale_roi - output shape equals input shape
-# ---------------------------------------------------------------------------
 
 def test_upscale_roi_output_shape_matches_input(enhancer, small_frame):
     bbox = (4, 4, 16, 16)
@@ -139,20 +129,16 @@ def test_upscale_roi_clamped_negative_coords(enhancer, small_frame):
     assert out.shape == small_frame.shape
 
 
-# ---------------------------------------------------------------------------
 # upscale_roi - error handling
-# ---------------------------------------------------------------------------
 
 def test_upscale_roi_raises_on_empty_frame(enhancer):
     with pytest.raises(ValueError, match="empty frame"):
         enhancer.upscale_roi(np.array([]), (0, 0, 10, 10))
 
 
-# ---------------------------------------------------------------------------
 # 6-model registry (ESPCN/FSRCNN/EDSR/LapSRN via cv2.dnn_superres,
 # RealESRGAN/RealESRNet via basicsr RRDBNet) - added 2026-09-24 when these
 # were given real code after being briefly offered with none at all.
-# ---------------------------------------------------------------------------
 
 from surveillance.engine.enhancement.enhancer import ALL_MODEL_IDS, _nearest_supported_scale  # noqa: E402
 
@@ -222,19 +208,15 @@ def test_realesrnet_loads_and_upscales_when_weights_present(small_frame):
     assert out.shape == (small_frame.shape[0] * 4, small_frame.shape[1] * 4, 3)
 
 
-# ---------------------------------------------------------------------------
 # scale attribute
-# ---------------------------------------------------------------------------
 
 def test_custom_scale_stored(small_frame):
     e = Enhancer(model_path="nonexistent.pth", scale=2)
     assert e.scale == 2
 
-# ---------------------------------------------------------------------------
 # Small-crop RRDBNet padding guard (regression: RuntimeError('Padding size
 # should be less than the corresponding input dimension...') on a 10x19px
 # tracked-object ROI, see src/surveillance/engine/enhancement/enhancer.py::_enhance_rrdbnet)
-# ---------------------------------------------------------------------------
 
 class _FakeRRDBUpsampler:
     """ Stands in for realesrgan.RealESRGANer without needing weights or

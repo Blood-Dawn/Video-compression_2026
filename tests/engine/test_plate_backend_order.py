@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from surveillance.engine.enhancement import plate_reader  # noqa: E402
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────
+# Helpers
 
 
 def _stub_backend(name: str, available: bool):
@@ -54,7 +54,7 @@ def _patch_three(monkeypatch, *, easy: bool, paddle: bool, tess: bool):
     _patch_all(monkeypatch, onnx=False, easy=easy, paddle=paddle, tess=tess)
 
 
-# ── auto mode (the production default) ────────────────────────────────────
+# auto mode (the production default)
 
 
 class TestAutoMode:
@@ -97,7 +97,7 @@ class TestAutoMode:
         assert not getattr(b, "available", False)
 
 
-# ── Explicit prefer overrides auto order ──────────────────────────────────
+# Explicit prefer overrides auto order
 
 
 class TestExplicitPrefer:
@@ -143,7 +143,7 @@ class TestExplicitPrefer:
         assert not b.available
 
 
-# ── Case insensitivity & None handling ────────────────────────────────────
+# Case insensitivity & None handling
 
 
 class TestArgHandling:
@@ -165,7 +165,7 @@ class TestArgHandling:
         assert b.name == "easyocr"
 
 
-# ── use_gpu pass-through ──────────────────────────────────────────────────
+# use_gpu pass-through
 
 
 class TestGpuFlag:
@@ -193,7 +193,7 @@ class TestGpuFlag:
         assert captured.get("use_gpu") is True
 
 
-# ── ONNX ALPR adapter (R4 Phase 5) - parses the real API shape via fakes ──────
+# ONNX ALPR adapter (R4 Phase 5) - parses the real API shape via fakes
 
 
 class TestOnnxAlprAdapter:

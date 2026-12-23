@@ -1,10 +1,8 @@
 /*
  * src/surveillance/server/web/static/js/rtsp.js
  *
- * SVCS dashboard - rtsp module. Carved verbatim from the former single
- * inline <script> in index.html (TASK 1.5). Loaded as a classic script in
- * original execution order, so behavior is identical; all functions stay
- * global (reachable from inline on* handlers and the other modules).
+ * SVCS dashboard - rtsp module. A classic script: its functions stay global so
+ * the other modules and the data-on-* dispatcher can call them.
  * Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - JS split).
  */
 function _rtspApplyState(d) {
@@ -23,7 +21,6 @@ function _rtspApplyState(d) {
   const urlBox      = document.getElementById('rtsp-url-box');
   const urlText     = document.getElementById('rtsp-url-text');
 
-  // ── download section ──────────────────────────────────────
   if (d.binary_present) {
     dlSection.style.display = 'none';
     btnStart.disabled = false;
@@ -48,7 +45,6 @@ function _rtspApplyState(d) {
     btnDl.disabled = false;
   }
 
-  // ── server badge ──────────────────────────────────────────
   if (d.server_running) {
     badge.textContent = '● RUNNING';
     badge.style.color = 'var(--green)';
@@ -60,7 +56,6 @@ function _rtspApplyState(d) {
     badge.style.color = 'var(--text-dim)';
   }
 
-  // ── start/stop buttons ────────────────────────────────────
   btnStart.disabled = !d.binary_present || d.server_running;
   btnStart.style.opacity = btnStart.disabled ? '0.4' : '1';
   btnStop.disabled  = !d.server_running;
@@ -76,7 +71,6 @@ function _rtspApplyState(d) {
     serverMsg.textContent = '';
   }
 
-  // ── push buttons ──────────────────────────────────────────
   btnPush.disabled     = !d.server_running || d.pushing;
   btnPush.style.opacity     = btnPush.disabled ? '0.4' : '1';
   btnStopPush.disabled = !d.pushing;
@@ -90,7 +84,6 @@ function _rtspApplyState(d) {
     pushMsg.textContent = '';
   }
 
-  // ── RTSP URL box ──────────────────────────────────────────
   if (d.rtsp_url) {
     urlBox.style.display = 'block';
     urlText.textContent = d.rtsp_url;
@@ -237,82 +230,7 @@ window.addEventListener('DOMContentLoaded', () => {
 // Reset the cloud-folder status line on load (see _initGDriveOutput).
 window.addEventListener('DOMContentLoaded', () => { _initGDriveOutput(); });
 
-// ── Home tab resizable vertical divider ──────────────────────
-// Drag handle between the video / controls area and Recent
-// Recordings. Writes inline height onto #home-recordings; the
-// flex parent (#tab-home) stretches the upper area to fill the
-// rest. Persisted to localStorage so the user's chosen split
-// survives reloads.
-// Author: Bloodawn (KheivenD), 2026-05-04 (home divider).
-(function _initHomeVSplit() {
-  document.addEventListener('DOMContentLoaded', () => {
-    const split = document.getElementById('home-vsplit');
-    const recs  = document.getElementById('home-recordings');
-    const tab   = document.getElementById('tab-home');
-    if (!split || !recs || !tab) return;
-
-    const apply = (h) => {
-      // Clamp: at least one row fits, at most ~70% of the tab height
-      const tabH = tab.getBoundingClientRect().height;
-      const min = 80;
-      const max = Math.max(min + 1, Math.round(tabH * 0.7));
-      const clamped = Math.max(min, Math.min(max, h));
-      recs.style.flex = '0 0 ' + clamped + 'px';
-      recs.style.maxHeight = '';  // override the default 340px so JS can grow it
-      // Inner scroll wrapper should match the new height (less header)
-      const scroll = document.getElementById('home-rec-scroll');
-      if (scroll) scroll.style.maxHeight = (clamped - 36) + 'px';
-    };
-
-    // Restore saved height on load (clamp narrow values away)
-    try {
-      const saved = parseInt(localStorage.getItem('svcs.home.recHeight') || '0', 10);
-      if (saved && saved >= 80) apply(saved);
-    } catch (_) { /* ignore */ }
-
-    let dragging = false;
-    let startY   = 0;
-    let startH   = 0;
-
-    split.addEventListener('mousedown', (e) => {
-      dragging = true;
-      startY   = e.clientY;
-      startH   = recs.getBoundingClientRect().height;
-      split.classList.add('dragging');
-      document.body.classList.add('home-resizing');
-      e.preventDefault();
-    });
-
-    document.addEventListener('mousemove', (e) => {
-      if (!dragging) return;
-      // Mouse moving DOWN shrinks the recordings panel, so subtract
-      const dy = e.clientY - startY;
-      apply(startH - dy);
-    });
-
-    document.addEventListener('mouseup', () => {
-      if (!dragging) return;
-      dragging = false;
-      split.classList.remove('dragging');
-      document.body.classList.remove('home-resizing');
-      try {
-        const h = Math.round(recs.getBoundingClientRect().height);
-        localStorage.setItem('svcs.home.recHeight', String(h));
-      } catch (_) { /* ignore */ }
-    });
-
-    // Double-click resets
-    split.addEventListener('dblclick', () => {
-      recs.style.flex = '';
-      recs.style.maxHeight = '';
-      const scroll = document.getElementById('home-rec-scroll');
-      if (scroll) scroll.style.maxHeight = '340px';
-      try { localStorage.removeItem('svcs.home.recHeight'); } catch(_) {}
-    });
-  });
-})();
-
-// ── Metrics resizable divider ─────────────────────────────────
+// Metrics resizable divider
 // Manual JS drag handle between #metrics-left (table) and
 // #metrics-right (detail card). Writes inline style.width on
 // mousemove, persists the user's choice to localStorage so the
@@ -380,7 +298,6 @@ window.addEventListener('DOMContentLoaded', () => { _initGDriveOutput(); });
       } catch (_) { /* ignore */ }
     });
 
-    // Double-click to reset to 60% default
     divider.addEventListener('dblclick', () => {
       left.style.width = '60%';
       try { localStorage.removeItem('svcs.metrics.leftWidth'); } catch(_) {}
@@ -388,4 +305,4 @@ window.addEventListener('DOMContentLoaded', () => { _initGDriveOutput(); });
   });
 })();
 
-// ── Help modal ────────────────────────────────────────────────
+// Help modal

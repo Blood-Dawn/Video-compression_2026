@@ -162,7 +162,7 @@ class SvcsApi(
         }
     }
 
-    // ── M2 read-only surfaces ────────────────────────────────────────────
+    // M2 read-only surfaces
 
     /** One page of the library listing. kind: "all" | "original" | "compressed". */
     override fun libraryPage(
@@ -261,7 +261,6 @@ class SvcsApi(
     override fun setupState(): Fetched<SetupState> =
         getJson("${baseUrl.trimEnd('/')}/api/setup/state")
 
-    /** Newest finished jobs (the M5 notifier polls this with limit=1). */
     override fun encryptedClips(folder: String?): Fetched<EncryptedClips> =
         getJson("${baseUrl.trimEnd('/')}/api/library/encrypted" +
             if (folder.isNullOrBlank()) "" else "?folder=" + java.net.URLEncoder.encode(folder, "UTF-8"))
@@ -270,10 +269,11 @@ class SvcsApi(
         "${baseUrl.trimEnd('/')}/api/library/enc_file?path=" +
             java.net.URLEncoder.encode(path, "UTF-8") + folderSuffix(folder)
 
+    /** Newest finished jobs (the M5 notifier polls this with limit=1). */
     override fun jobsRecent(limit: Int): Fetched<JobsRecent> =
         getJson("${baseUrl.trimEnd('/')}/api/jobs/recent?limit=$limit")
 
-    // ── R6 Track B: chunked resumable upload ─────────────────────────────
+    // R6 Track B: chunked resumable upload
 
     override fun uploadBegin(name: String, size: Long): Fetched<UploadBegin> {
         return try {
@@ -403,7 +403,7 @@ class SvcsApi(
         }
     }
 
-    // ── R6 Track C: closed-app push settings ─────────────────────────────
+    // R6 Track C: closed-app push settings
 
     /** The server's push settings. ``has_token`` stands in for the secret. */
     override fun getPushConfig(): Fetched<PushConfigResponse> =
@@ -507,7 +507,7 @@ class SvcsApi(
             java.net.URLEncoder.encode(path, "UTF-8") +
             folderSuffix(folder)
 
-    // ── M3: live stream ──────────────────────────────────────────────────
+    // M3: live stream
 
     override fun hlsStatus(): Fetched<HlsStatus> =
         getJson("${baseUrl.trimEnd('/')}/api/hls/status")

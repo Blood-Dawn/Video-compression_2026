@@ -1,0 +1,24 @@
+# Hosts that both is_private_bind() (server) and HostClassifier (Android) must classify the same way.
+# host expected
+127.0.0.1 private
+localhost private
+::1 private
+192.168.1.42 private
+10.0.0.5 private
+172.16.3.9 private
+172.32.0.1 public
+169.254.1.1 private
+fe80::1 private
+fd00::1 private
+100.64.0.1 private
+100.115.92.4 private
+100.127.255.254 private
+100.63.255.255 public
+100.128.0.1 public
+8.8.8.8 public
+1.1.1.1 public
+2001:4860:4860::8888 public
+0.0.0.0 public
+:: public
+my-nas.example.com public
+svcs.local public

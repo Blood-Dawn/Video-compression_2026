@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from surveillance.telemetry.version import is_newer
+from surveillance.telemetry.version import is_newer, parse_version
 
 ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location(
@@ -73,3 +73,10 @@ def test_stamped_build_does_not_offer_its_own_tag():
     """The bug in #20: a build stamped with its tag must not see that tag as newer."""
     assert not is_newer("v2.2.4-beta", current="2.2.4-beta")
     assert is_newer("v2.2.4-beta", current="2.2.4.dev0")
+
+
+@pytest.mark.parametrize("raw", ["v3.0.0", "v2.2.4-beta", "2.2.5.dev0", "4.0.0rc2", "1.2.3-alpha1"])
+def test_every_stamped_spelling_is_readable_by_the_app(raw):
+    """The script has its own version pattern, so tie it to the app's parser."""
+    spelled = stamp_mod.spellings(raw)
+    assert parse_version(spelled["tag"]) == parse_version(spelled["pep440"]) == parse_version(raw)

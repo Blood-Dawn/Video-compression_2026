@@ -1,0 +1,522 @@
+{
+ "plans": [
+  {
+   "duration_s": null,
+   "plan": {
+    "default_seconds": 600,
+    "kind": "live",
+    "presets": [
+     {
+      "label": "1 min",
+      "seconds": 60
+     },
+     {
+      "label": "5 min",
+      "seconds": 300
+     },
+     {
+      "label": "10 min",
+      "seconds": 600
+     },
+     {
+      "label": "15 min",
+      "seconds": 900
+     },
+     {
+      "label": "30 min",
+      "seconds": 1800
+     }
+    ],
+    "recommended_seconds": 600,
+    "whole_seconds": null
+   }
+  },
+  {
+   "duration_s": 0,
+   "plan": {
+    "default_seconds": 600,
+    "kind": "live",
+    "presets": [
+     {
+      "label": "1 min",
+      "seconds": 60
+     },
+     {
+      "label": "5 min",
+      "seconds": 300
+     },
+     {
+      "label": "10 min",
+      "seconds": 600
+     },
+     {
+      "label": "15 min",
+      "seconds": 900
+     },
+     {
+      "label": "30 min",
+      "seconds": 1800
+     }
+    ],
+    "recommended_seconds": 600,
+    "whole_seconds": null
+   }
+  },
+  {
+   "duration_s": 5,
+   "plan": {
+    "clips_at_recommended": 1,
+    "default_seconds": 6,
+    "fits_slider": false,
+    "kind": "file",
+    "presets": [],
+    "recommended_seconds": 6,
+    "whole_seconds": 6
+   }
+  },
+  {
+   "duration_s": 19,
+   "plan": {
+    "clips_at_recommended": 1,
+    "default_seconds": 20,
+    "fits_slider": true,
+    "kind": "file",
+    "presets": [],
+    "recommended_seconds": 20,
+    "whole_seconds": 20
+   }
+  },
+  {
+   "duration_s": 20,
+   "plan": {
+    "clips_at_recommended": 2,
+    "default_seconds": 21,
+    "fits_slider": true,
+    "kind": "file",
+    "presets": [],
+    "recommended_seconds": 10,
+    "whole_seconds": 21
+   }
+  },
+  {
+   "duration_s": 45,
+   "plan": {
+    "clips_at_recommended": 2,
+    "default_seconds": 46,
+    "fits_slider": true,
+    "kind": "file",
+    "presets": [
+     {
+      "label": "30 s",
+      "seconds": 30
+     }
+    ],
+    "recommended_seconds": 30,
+    "whole_seconds": 46
+   }
+  },
+  {
+   "duration_s": 61,
+   "plan": {
+    "clips_at_recommended": 2,
+    "default_seconds": 62,
+    "fits_slider": true,
+    "kind": "file",
+    "presets": [
+     {
+      "label": "30 s",
+      "seconds": 30
+     },
+     {
+      "label": "1 min",
+      "seconds": 60
+     }
+    ],
+    "recommended_seconds": 40,
+    "whole_seconds": 62
+   }
+  },
+  {
+   "duration_s": 600,
+   "plan": {
+    "clips_at_recommended": 2,
+    "default_seconds": 601,
+    "fits_slider": true,
+    "kind": "file",
+    "presets": [
+     {
+      "label": "30 s",
+      "seconds": 30
+     },
+     {
+      "label": "1 min",
+      "seconds": 60
+     },
+     {
+      "label": "2 min",
+      "seconds": 120
+     },
+     {
+      "label": "5 min",
+      "seconds": 300
+     }
+    ],
+    "recommended_seconds": 300,
+    "whole_seconds": 601
+   }
+  },
+  {
+   "duration_s": 3599,
+   "plan": {
+    "clips_at_recommended": 2,
+    "default_seconds": 3600,
+    "fits_slider": true,
+    "kind": "file",
+    "presets": [
+     {
+      "label": "30 s",
+      "seconds": 30
+     },
+     {
+      "label": "1 min",
+      "seconds": 60
+     },
+     {
+      "label": "2 min",
+      "seconds": 120
+     },
+     {
+      "label": "5 min",
+      "seconds": 300
+     },
+     {
+      "label": "10 min",
+      "seconds": 600
+     },
+     {
+      "label": "15 min",
+      "seconds": 900
+     },
+     {
+      "label": "30 min",
+      "seconds": 1800
+     }
+    ],
+    "recommended_seconds": 1800,
+    "whole_seconds": 3600
+   }
+  },
+  {
+   "duration_s": 3601,
+   "plan": {
+    "clips_at_recommended": 2,
+    "default_seconds": 3602,
+    "fits_slider": false,
+    "kind": "file",
+    "presets": [
+     {
+      "label": "30 s",
+      "seconds": 30
+     },
+     {
+      "label": "1 min",
+      "seconds": 60
+     },
+     {
+      "label": "2 min",
+      "seconds": 120
+     },
+     {
+      "label": "5 min",
+      "seconds": 300
+     },
+     {
+      "label": "10 min",
+      "seconds": 600
+     },
+     {
+      "label": "15 min",
+      "seconds": 900
+     },
+     {
+      "label": "30 min",
+      "seconds": 1800
+     }
+    ],
+    "recommended_seconds": 1810,
+    "whole_seconds": 3602
+   }
+  },
+  {
+   "duration_s": 86400,
+   "plan": {
+    "clips_at_recommended": 2,
+    "default_seconds": 86401,
+    "fits_slider": false,
+    "kind": "file",
+    "presets": [
+     {
+      "label": "30 s",
+      "seconds": 30
+     },
+     {
+      "label": "1 min",
+      "seconds": 60
+     },
+     {
+      "label": "2 min",
+      "seconds": 120
+     },
+     {
+      "label": "5 min",
+      "seconds": 300
+     },
+     {
+      "label": "10 min",
+      "seconds": 600
+     },
+     {
+      "label": "15 min",
+      "seconds": 900
+     },
+     {
+      "label": "30 min",
+      "seconds": 1800
+     }
+    ],
+    "recommended_seconds": 43200,
+    "whole_seconds": 86401
+   }
+  }
+ ],
+ "results": [
+  {
+   "pairs": [
+    [
+     192937984,
+     73400320
+    ]
+   ],
+   "summary": {
+    "after_mb": 70.0,
+    "before_mb": 184.0,
+    "output_bytes": 73400320,
+    "ratio": 2.6,
+    "saved_bytes": 119537664,
+    "saved_mb": 114.0,
+    "saved_pct": 62,
+    "source_bytes": 192937984,
+    "verdict": "saved"
+   },
+   "text": {
+    "detail": "184.0 MB to 70.0 MB, 114.0 MB freed, 2.6 times smaller",
+    "headline": "Saved 62%"
+   }
+  },
+  {
+   "pairs": [
+    [
+     104857600,
+     10485760
+    ],
+    [
+     10485760,
+     9437184
+    ]
+   ],
+   "summary": {
+    "after_mb": 19.0,
+    "before_mb": 110.0,
+    "output_bytes": 19922944,
+    "ratio": 5.8,
+    "saved_bytes": 95420416,
+    "saved_mb": 91.0,
+    "saved_pct": 83,
+    "source_bytes": 115343360,
+    "verdict": "saved"
+   },
+   "text": {
+    "detail": "110.0 MB to 19.0 MB, 91.0 MB freed, 5.8 times smaller",
+    "headline": "Saved 83%"
+   }
+  },
+  {
+   "pairs": [
+    [
+     1000003,
+     333333
+    ]
+   ],
+   "summary": {
+    "after_mb": 0.3,
+    "before_mb": 1.0,
+    "output_bytes": 333333,
+    "ratio": 3.0,
+    "saved_bytes": 666670,
+    "saved_mb": 0.7,
+    "saved_pct": 67,
+    "source_bytes": 1000003,
+    "verdict": "saved"
+   },
+   "text": {
+    "detail": "1.0 MB to 0.3 MB, 0.7 MB freed, 3.0 times smaller",
+    "headline": "Saved 67%"
+   }
+  },
+  {
+   "pairs": [
+    [
+     7463488,
+     3800049
+    ]
+   ],
+   "summary": {
+    "after_mb": 3.6,
+    "before_mb": 7.1,
+    "output_bytes": 3800049,
+    "ratio": 2.0,
+    "saved_bytes": 3663439,
+    "saved_mb": 3.5,
+    "saved_pct": 49,
+    "source_bytes": 7463488,
+    "verdict": "saved"
+   },
+   "text": {
+    "detail": "7.1 MB to 3.6 MB, 3.5 MB freed, 2.0 times smaller",
+    "headline": "Saved 49%"
+   }
+  },
+  {
+   "pairs": [
+    [
+     5555555,
+     12345
+    ]
+   ],
+   "summary": {
+    "after_mb": 0.0,
+    "before_mb": 5.3,
+    "output_bytes": 12345,
+    "ratio": 450.0,
+    "saved_bytes": 5543210,
+    "saved_mb": 5.3,
+    "saved_pct": 99,
+    "source_bytes": 5555555,
+    "verdict": "saved"
+   },
+   "text": {
+    "detail": "5.3 MB to 0.0 MB, 5.3 MB freed, 450.0 times smaller",
+    "headline": "Saved 99%"
+   }
+  },
+  {
+   "pairs": [
+    [
+     1000000000,
+     1000
+    ]
+   ],
+   "summary": {
+    "after_mb": 0.0,
+    "before_mb": 953.7,
+    "output_bytes": 1000,
+    "ratio": 1000000.0,
+    "saved_bytes": 999999000,
+    "saved_mb": 953.7,
+    "saved_pct": 99,
+    "source_bytes": 1000000000,
+    "verdict": "saved"
+   },
+   "text": {
+    "detail": "953.7 MB to 0.0 MB, 953.7 MB freed, 1000000.0 times smaller",
+    "headline": "Saved 99%"
+   }
+  },
+  {
+   "pairs": [
+    [
+     10485760,
+     12582912
+    ]
+   ],
+   "summary": {
+    "after_mb": 12.0,
+    "before_mb": 10.0,
+    "output_bytes": 12582912,
+    "ratio": 0.8,
+    "saved_bytes": 0,
+    "saved_mb": 0.0,
+    "saved_pct": 0,
+    "source_bytes": 10485760,
+    "verdict": "no_saving"
+   },
+   "text": {
+    "detail": "10.0 MB became 12.0 MB. The original was kept.",
+    "headline": "No space saved"
+   }
+  },
+  {
+   "pairs": [
+    [
+     1048576,
+     1048576
+    ]
+   ],
+   "summary": {
+    "after_mb": 1.0,
+    "before_mb": 1.0,
+    "output_bytes": 1048576,
+    "ratio": 1.0,
+    "saved_bytes": 0,
+    "saved_mb": 0.0,
+    "saved_pct": 0,
+    "source_bytes": 1048576,
+    "verdict": "no_saving"
+   },
+   "text": {
+    "detail": "1.0 MB became 1.0 MB. The original was kept.",
+    "headline": "No space saved"
+   }
+  },
+  {
+   "pairs": [
+    [
+     0,
+     5
+    ]
+   ],
+   "summary": {
+    "output_bytes": 5,
+    "source_bytes": 0,
+    "verdict": "unknown"
+   },
+   "text": {
+    "detail": "The source file size could not be read.",
+    "headline": "Size not available"
+   }
+  },
+  {
+   "pairs": [
+    [
+     1048576,
+     0
+    ]
+   ],
+   "summary": {
+    "after_mb": 0.0,
+    "before_mb": 1.0,
+    "output_bytes": 0,
+    "ratio": null,
+    "saved_bytes": 1048576,
+    "saved_mb": 1.0,
+    "saved_pct": 100,
+    "source_bytes": 1048576,
+    "verdict": "saved"
+   },
+   "text": {
+    "detail": "1.0 MB to 0.0 MB, 1.0 MB freed",
+    "headline": "Saved 100%"
+   }
+  }
+ ]
+}

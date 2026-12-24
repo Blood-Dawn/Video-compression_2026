@@ -181,12 +181,9 @@ def build_split_screen_from_manifest(manifest_path: Path) -> Path | None:
         cell_w = max(info["width"] for info in infos)
         cell_h = max(info["height"] for info in infos)
 
-        current_frames: list[tuple[str, np.ndarray]] | None = []
-        for mode, cap in caps:
-            ok, frame = cap.read()
-            if not ok:
-                raise RuntimeError(f"Could not read first frame for mode '{mode}'")
-            current_frames.append((mode, frame))
+        current_frames = _read_next(caps)
+        if current_frames is None:
+            raise RuntimeError("Could not read the first frame of every mode video")
 
         output_path = stitched_dir / "demo_splitscreen.mp4"
         output_path.parent.mkdir(parents=True, exist_ok=True)

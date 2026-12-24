@@ -146,3 +146,15 @@ def test_run_gui_prints_the_warning():
     src = (ROOT / "run_gui.py").read_text(encoding="utf-8")
     assert "bind_exposure_warning" in src, (
         "run_gui does not surface the exposure warning at startup")
+
+
+def _shared_host_cases():
+    """The cases the Android HostClassifier test reads too."""
+    path = Path(__file__).resolve().parents[1] / "data" / "private_host_cases.txt"
+    lines = [line.split() for line in path.read_text().splitlines() if line and not line.startswith("#")]
+    return [(host, verdict == "private") for host, verdict in lines]
+
+
+@pytest.mark.parametrize("host,expected", _shared_host_cases())
+def test_shared_host_cases(host, expected):
+    assert is_private_bind(host) is expected

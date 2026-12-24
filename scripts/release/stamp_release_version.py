@@ -66,7 +66,7 @@ def spellings(raw: str) -> dict[str, str]:
     base, stage, num = m.groups()
     if not stage:
         return {"tag": base, "pep440": base}
-    tag = f"{base}-{stage}" if stage not in ("dev",) else f"{base}.dev{num or 0}"
+    tag = f"{base}-{stage}{num}" if stage != "dev" else f"{base}.dev{num or 0}"
     pep = f"{base}{PEP440_STAGE[stage]}{num or 0}"
     return {"tag": tag, "pep440": pep}
 

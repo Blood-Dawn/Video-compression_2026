@@ -1,3 +1,6 @@
+import json
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -8,6 +11,29 @@ if str(SRC) not in sys.path:
 
 from surveillance.telemetry.result_numbers import (MIB, clip_count, fmt_length, format_result, plan_segments,
                           summarize_result)
+
+
+CASES = json.loads((Path(__file__).resolve().parents[1] / "data" / "result_number_cases.json").read_text())
+
+
+class SharedCaseTests(unittest.TestCase):
+    """The same cases run against the browser port in tests/js/result_numbers.test.js."""
+
+    def test_results(self):
+        for case in CASES["results"]:
+            summary = summarize_result([tuple(p) for p in case["pairs"]])
+            self.assertEqual(summary, case["summary"])
+            self.assertEqual(format_result(summary), case["text"])
+
+    def test_plans(self):
+        for case in CASES["plans"]:
+            self.assertEqual(plan_segments(case["duration_s"]), case["plan"])
+
+    @unittest.skipIf(shutil.which("node") is None, "node is not installed")
+    def test_browser_port_matches(self):
+        test_file = Path(__file__).resolve().parents[1] / "js" / "result_numbers.test.js"
+        run = subprocess.run(["node", "--test", str(test_file)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
 
 class ResultTests(unittest.TestCase):

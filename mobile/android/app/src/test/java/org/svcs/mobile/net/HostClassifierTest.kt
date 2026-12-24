@@ -1,8 +1,10 @@
 package org.svcs.mobile.net
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Mirrors tests/server/test_network_guidance.py on the Python side.
@@ -85,5 +87,18 @@ class HostClassifierTest {
     fun `consent is required exactly when not private`() {
         assertFalse(HostClassifier.requiresExplicitConsent("192.168.1.1"))
         assertTrue(HostClassifier.requiresExplicitConsent("8.8.8.8"))
+    }
+
+    /** The same file drives `test_shared_host_cases` on the server side. */
+    @Test
+    fun matchesTheServerOnSharedCases() {
+        // Gradle runs unit tests from the app module directory.
+        val cases = File("../../../tests/data/private_host_cases.txt").readLines()
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+        assertTrue(cases.isNotEmpty())
+        for (line in cases) {
+            val (host, verdict) = line.split(" ")
+            assertEquals(host, verdict == "private", HostClassifier.isPrivate(host))
+        }
     }
 }

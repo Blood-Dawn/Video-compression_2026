@@ -106,3 +106,8 @@ def test_storage_events_and_telemetry_do_not_depend_on_the_engine_or_each_other_
     assert ("telemetry", "engine") not in edges
     assert ("storage", "telemetry") not in edges
     assert ("events", "telemetry") not in edges
+
+
+def test_media_does_not_depend_on_the_engine():
+    """The engine reads frames and writes video through media, never the reverse."""
+    assert ("media", "engine") not in _package_edges()

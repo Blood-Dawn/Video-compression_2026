@@ -9,7 +9,7 @@ missing features. HAVE / PARTIAL / NONE with the implementing file.
 - Webcam/index HAVE (surveillance/media/frame_source.py)
 - RTSP ingest HAVE (frame_source + rtsp_bp)
 - ONVIF discovery HAVE (surveillance/media/onvif_discovery.py, cameras_bp)
-- Watch-folder HAVE (surveillance/media/watchfolder.py, profiles)
+- Watch-folder HAVE (surveillance/engine/watchfolder.py, profiles)
 - HLS ingest/preview HAVE (hls_bp)
 
 ## Compression

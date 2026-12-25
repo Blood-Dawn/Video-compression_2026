@@ -32,7 +32,7 @@ from surveillance.server.security import path_safety as _ps
 from surveillance.server.services import job_history as _jh
 
 from surveillance.storage import compressed_index as cidx
-from surveillance.media import watchfolder as wf
+from surveillance.engine import watchfolder as wf
 from surveillance.storage import active_outputs as _active_outputs
 
 # Backstop behind the active-output registry: a file modified within this window

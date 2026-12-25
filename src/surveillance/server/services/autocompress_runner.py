@@ -7,7 +7,7 @@ pass over a folder of existing clips. It is the live-save engine for the
 AUTO-COMPRESS tab and NEVER starts on app launch - the user toggles it on.
 
 It deliberately REUSES the hardened watch-folder engine in
-``surveillance.media.watchfolder`` for the hard parts (candidate discovery, partial-write
+``surveillance.engine.watchfolder`` for the hard parts (candidate discovery, partial-write
 stability, the ``.ingested`` / ``.processing`` sentinels and crash-resume,
 the export-layout profiles, camera-id derivation, preset resolution). It does
 NOT reimplement file watching. On top of that it adds the auto-compress
@@ -40,7 +40,7 @@ from pathlib import Path
 
 from surveillance.server.logging_setup import log
 
-from surveillance.media import watchfolder as wf
+from surveillance.engine import watchfolder as wf
 from surveillance.storage import compressed_index as cidx
 from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 

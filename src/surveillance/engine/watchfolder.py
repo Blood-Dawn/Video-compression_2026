@@ -14,14 +14,14 @@ Author: Jorge Sanchez (JS)
 
 Usage:
     # Watch a folder and compress any new videos into outputs/
-    python -m surveillance.media.watchfolder --watch-dir drop/ --output outputs/
+    python -m surveillance.engine.watchfolder --watch-dir drop/ --output outputs/
 
     # Custom poll interval and camera prefix
-    python -m surveillance.media.watchfolder --watch-dir drop/ --output outputs/ \
+    python -m surveillance.engine.watchfolder --watch-dir drop/ --output outputs/ \
         --interval 5 --camera-prefix bodycam
 
     # Dry run (detect files but do not encode)
-    python -m surveillance.media.watchfolder --watch-dir drop/ --dry-run
+    python -m surveillance.engine.watchfolder --watch-dir drop/ --dry-run
 """
 
 import argparse

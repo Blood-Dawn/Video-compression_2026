@@ -80,7 +80,7 @@ let you *export* or *download* clips.
 CLI:
 
 ```bash
-python -m surveillance.media.watchfolder --watch-dir <folder> --output <out> --profile <profile>
+python -m surveillance.engine.watchfolder --watch-dir <folder> --output <out> --profile <profile>
 ```
 
 ### Profiles
@@ -88,7 +88,7 @@ python -m surveillance.media.watchfolder --watch-dir <folder> --output <out> --p
 A **profile** sets sensible defaults for a camera's export layout - whether to
 scan subfolders, how patient to be about half-written files (a NAS sync is slow
 and bursty; an SD-card copy is fast), and how to pick the encode preset. Profiles
-are data-driven (`WATCHFOLDER_PROFILES` in `src/surveillance/media/watchfolder.py`), not
+are data-driven (`WATCHFOLDER_PROFILES` in `src/surveillance/engine/watchfolder.py`), not
 hard-coded per vendor, so adding a layout is one entry.
 
 | Profile | For this layout | Recursive | Preset |

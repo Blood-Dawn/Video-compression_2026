@@ -20,7 +20,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from surveillance.storage import paths as paths_mod  # noqa: E402
-from surveillance.media import watchfolder as wf  # noqa: E402
+from surveillance.engine import watchfolder as wf  # noqa: E402
 from surveillance.events import zones_config  # noqa: E402
 from surveillance.events.track_events import EventEngine  # noqa: E402
 

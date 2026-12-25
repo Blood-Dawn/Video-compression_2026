@@ -77,7 +77,7 @@ def test_upload_gate_accepts_vendor_exts():
 
 
 def test_watchfolder_gate_accepts_vendor_exts():
-    from surveillance.media.watchfolder import SUPPORTED_EXTENSIONS
+    from surveillance.engine.watchfolder import SUPPORTED_EXTENSIONS
     assert vf.PROPRIETARY_VIDEO_EXTS <= SUPPORTED_EXTENSIONS
     assert ".mp4" in SUPPORTED_EXTENSIONS
 

@@ -1,7 +1,7 @@
 """
 test_watchfolder.py
 
-Unit tests for the watchfolder daemon (src/surveillance/media/watchfolder.py).
+Unit tests for the watchfolder daemon (src/surveillance/engine/watchfolder.py).
 
 Tests use temporary directories and dummy video files so no real
 FFmpeg encoding or pipeline execution is required.
@@ -17,8 +17,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import surveillance.media.watchfolder as wf
-from surveillance.media.watchfolder import (
+import surveillance.engine.watchfolder as wf
+from surveillance.engine.watchfolder import (
     DEFAULT_PROFILE,
     INGESTED_SUFFIX,
     PROCESSING_SUFFIX,
@@ -343,7 +343,7 @@ class TestScanRetriesAndDryRun:
 def test_importing_watchfolder_leaves_the_root_logger_alone():
     import subprocess
     code = ("import logging, sys; sys.path.insert(0, %r); "
-            "import surveillance.media.watchfolder; "
+            "import surveillance.engine.watchfolder; "
             "print(len(logging.getLogger().handlers))" % str(Path(__file__).resolve().parents[2] / "src"))
     out = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
     assert out.stdout.strip() == "0", out.stderr

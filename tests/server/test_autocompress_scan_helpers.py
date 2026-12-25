@@ -10,7 +10,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from surveillance.server.services import autocompress_runner as acr  # noqa: E402
-from surveillance.media import watchfolder as wf  # noqa: E402
+from surveillance.engine import watchfolder as wf  # noqa: E402
 
 
 def test_no_profile_uses_the_plain_defaults():

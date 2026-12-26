@@ -72,3 +72,8 @@ alter default privileges in schema public
   grant select on tables to anon;
 alter default privileges in schema public
   grant all privileges on tables to service_role;
+
+-- A real project also grants EXECUTE on new functions to anon by default, so
+-- revoking from PUBLIC alone would not close a function to signed-out callers.
+alter default privileges in schema public
+  grant execute on functions to anon, authenticated, service_role;

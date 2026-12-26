@@ -102,7 +102,9 @@ security definer
 set search_path = public
 as $$
 begin
-  if public.current_role() <> 'admin' then
+  -- IS DISTINCT FROM, not <>: a signed-out caller has a NULL role, and
+  -- NULL <> 'admin' is NULL, which an IF treats as false (SVCS-WEB-008).
+  if public.current_role() is distinct from 'admin' then
     raise exception 'only an admin may change a user''s role';
   end if;
   if new_role not in ('admin', 'operator', 'guest') then
@@ -116,6 +118,9 @@ $$;
 -- enforces the admin check, and enforces it against the caller, not the
 -- target): this is the standard Postgres pattern for "privileged action
 -- gated by an in-function check" rather than a table grant.
+-- Postgres lets PUBLIC execute a new function, and Supabase's default
+-- privileges also grant anon, so both are revoked before the grant.
+revoke execute on function public.admin_set_role(uuid, text) from public, anon;
 grant execute on function public.admin_set_role(uuid, text) to authenticated;
 
 -- A new auth.users row automatically gets a matching profiles row, default

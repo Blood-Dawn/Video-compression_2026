@@ -65,6 +65,10 @@ real project.
   SVCS-WEB-008), both because `anon` has no `EXECUTE` and because the
   function refuses a caller with no role.
 
+- A replayed intake request is not stored twice (SVCS-WEB-009).
+- The intake rate limit allows 10 attempts per address, also when 40 arrive
+  at once, and only the service role can call it (SVCS-WEB-010).
+
 ## What this does NOT prove
 
 - It does not exercise Supabase Auth itself (email/password sign-up, JWT

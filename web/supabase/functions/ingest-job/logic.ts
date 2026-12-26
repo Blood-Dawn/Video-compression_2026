@@ -88,88 +88,23 @@ export async function matchTokenAgainstBody(
   return matched;
 }
 
-// ── rate limiting, mirroring src/surveillance/server/security/auth.py's lockout scheme exactly ────
-//
-// _FAIL_WINDOW_S = 300, _FAIL_MAX = 10, _LOCKOUT_S = 300: a sliding window
-// of failure timestamps, and 10 failures inside any 300s window locks the
-// key out for 300s. auth.py tracks this in an in-process dict keyed by
-// source IP; an Edge Function has no such shared memory between
-// invocations (and may run as several concurrent instances), so index.ts
-// persists the same shape (a list of failure timestamps, a lockout
-// deadline) in a Postgres table instead - see the ingest_rate_limits
-// table in web/supabase/schema.sql. The DECISION logic itself is copied
-// here unchanged so it can be tested without a database.
+// ── rate limiting ────────────────────────────────────────────────────────
+// The counting happens in Postgres (ingest_begin_attempt() in
+// web/supabase/schema.sql), where a row lock holds under parallel requests.
 
-export const FAIL_WINDOW_S = 300;
-export const FAIL_MAX = 10;
 export const LOCKOUT_S = 300;
 
-export interface RateLimitRow {
-  fail_times: number[]; // epoch seconds of failures still inside the window
-  locked_until: number | null; // epoch seconds, or null if not locked out
+export type Attempt = "allowed" | "locked" | "unavailable";
+
+// Anything but a clear yes or no is "unavailable": a missing function, a
+// revoked grant or a database blip must not switch the limit off. The caller
+// answers 503 (fail closed).
+export function interpretAttempt(data: unknown, error: { message?: string } | null): Attempt {
+  if (error || typeof data !== "boolean") return "unavailable";
+  return data ? "allowed" : "locked";
 }
 
-export function emptyRateLimitRow(): RateLimitRow {
-  return { fail_times: [], locked_until: null };
-}
-
-// Mirrors _is_locked_out: true while still inside a lockout. Once the
-// lockout has expired, the caller gets a clean slate to persist (mirrors
-// _is_locked_out's own housekeeping of popping both dicts once served).
-export function checkLockout(
-  row: RateLimitRow | null,
-  now: number,
-): { locked: boolean; resetRow: RateLimitRow | null } {
-  if (!row || row.locked_until == null) {
-    return { locked: false, resetRow: null };
-  }
-  if (now >= row.locked_until) {
-    return { locked: false, resetRow: emptyRateLimitRow() };
-  }
-  return { locked: true, resetRow: null };
-}
-
-// Mirrors _record_failure: filters the sliding window, appends `now`, and
-// trips a new lockout (clearing the timestamp list, same as the Python)
-// once FAIL_MAX is reached inside the window.
-export function recordFailure(
-  row: RateLimitRow | null,
-  now: number,
-): { row: RateLimitRow; lockedOut: boolean } {
-  const times = (row?.fail_times ?? []).filter((t) => now - t < FAIL_WINDOW_S);
-  times.push(now);
-  if (times.length >= FAIL_MAX) {
-    return { row: { fail_times: [], locked_until: now + LOCKOUT_S }, lockedOut: true };
-  }
-  return { row: { fail_times: times, locked_until: null }, lockedOut: false };
-}
-
-// Mirrors _record_success: a clean slate for an address that just
-// authenticated. (auth.py only pops fail_times on success, never
-// locked_until - but that path is only reachable when not locked out in
-// the first place, so there is nothing to distinguish here.)
-export function recordSuccess(): RateLimitRow {
-  return emptyRateLimitRow();
-}
-
-// Turns the result of reading this IP's ingest_rate_limits row into a
-// decision. "No row" is a normal first visit. A read ERROR is not: if it
-// were treated as "no row", a missing table, a revoked grant or a database
-// blip would switch the lockout off without anyone noticing. The caller
-// answers 503 instead (fail closed).
-export type RateLimitRead = { ok: true; row: RateLimitRow | null } | { ok: false; reason: string };
-
-export function interpretRateLimitRead(
-  data: { fail_times?: unknown; locked_until?: string | null } | null,
-  error: { message?: string } | null,
-): RateLimitRead {
-  if (error) return { ok: false, reason: error.message || "unknown database error" };
-  if (!data) return { ok: true, row: null };
-  return {
-    ok: true,
-    row: {
-      fail_times: Array.isArray(data.fail_times) ? (data.fail_times as number[]) : [],
-      locked_until: data.locked_until ? Date.parse(data.locked_until) / 1000 : null,
-    },
-  };
+// Postgres unique_violation: this exact request is already stored.
+export function isDuplicate(error: { code?: string } | null): boolean {
+  return error?.code === "23505";
 }

@@ -385,3 +385,16 @@ def test_live_save_daemon_compresses_and_dedups(real_iso, tmp_path):
     third = ac.scan_once(str(out), str(out), mode="mode0",
                          settle_seconds=0.0, stable_checks=1)
     assert third == [], "outputs under compressed/ must never be recompressed"
+
+
+def test_is_watching_covers_only_what_the_daemon_scans(tmp_path, monkeypatch):
+    from surveillance.server.services import autocompress_runner as runner
+
+    monkeypatch.setattr(runner, "is_running", lambda: True)
+    monkeypatch.setitem(runner._ac_status, "folder", str(tmp_path))
+    monkeypatch.setitem(runner._ac_status, "profile", None)
+    assert runner.is_watching(tmp_path / "clip.mp4")
+    assert not runner.is_watching(tmp_path / "sub" / "clip.mp4")
+    assert not runner.is_watching(tmp_path.parent / "clip.mp4")
+    monkeypatch.setattr(runner, "is_running", lambda: False)
+    assert not runner.is_watching(tmp_path / "clip.mp4")

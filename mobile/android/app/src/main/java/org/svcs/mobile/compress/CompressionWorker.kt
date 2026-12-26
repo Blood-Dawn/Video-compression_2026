@@ -342,6 +342,16 @@ class CompressionWorker(
                 report.result.averageVideoBitrate, tempOutputFile.length(), durationMs, audioBps,
             )
 
+            // A copy that is no smaller is not worth keeping.
+            if (inputBytes > 0 && tempOutputFile.length() >= inputBytes) {
+                return Result.success(
+                    workDataOf(
+                        KEY_OUTPUT_BYTES to tempOutputFile.length(),
+                        KEY_INPUT_BYTES to inputBytes,
+                    ),
+                )
+            }
+
             val outputUri = writeToMediaStore(tempOutputFile, outputDisplayName)
             val outputBytes = tempOutputFile.length()
             tempOutputFile.delete()

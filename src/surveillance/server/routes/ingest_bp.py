@@ -40,6 +40,7 @@ from surveillance.server.security.auth import current_device_id, refuse_device_t
 from surveillance.server.logging_setup import log
 from surveillance.server.security import path_safety as _ps
 from surveillance.server.services import upload_sources as _upload_sources
+from surveillance.server.services import autocompress_runner as _ac
 from surveillance.server.routes.files_bp import _ALLOWED_EXTENSIONS, _upload_dir
 from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 from surveillance.storage.paths import data_dir
@@ -327,7 +328,9 @@ def _finish_upload(upload_id: str, data: dict):
         _note_arrival(dest, from_device)
     log.info("Chunked upload finished: %s (%d bytes)", dest.name, declared)
     result = {"ok": True, "path": str(dest), "filename": dest.name,
-              "from_device": from_device}
+              "from_device": from_device,
+              # The phone then starts no job of its own for this file.
+              "server_compresses": _ac.is_watching(dest)}
     _FINISHED[upload_id] = result
     while len(_FINISHED) > _FINISHED_MAX:
         _FINISHED.popitem(last=False)

@@ -32,7 +32,6 @@ media3 = "1.5.1"
 coil = "2.7.0"
 junit = "4.13.2"
 androidxJunit = "1.2.1"
-espresso = "3.6.1"
 robolectric = "4.14.1"
 kotlinxCoroutines = "1.9.0"
 work = "2.10.0"
@@ -110,7 +109,6 @@ coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coi
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxJunit" }
-androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 # JVM unit tests for ViewModels that poll on a coroutine loop (ROADMAP 3.1):
 # lets a test control virtual time instead of sleeping real seconds.

@@ -4117,17 +4117,12 @@ name = "video-compression"
 version = "4.0.0"
 source = { editable = "." }
 dependencies = [
-    { name = "click" },
     { name = "cryptography" },
     { name = "ffmpeg-python" },
     { name = "flask" },
-    { name = "jupyter" },
-    { name = "matplotlib" },
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "opencv-contrib-python" },
-    { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
-    { name = "pandas", version = "3.0.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
     { name = "pillow" },
     { name = "platformdirs" },
     { name = "psutil" },
@@ -4147,6 +4142,12 @@ enhance = [
     { name = "basicsr" },
     { name = "realesrgan" },
 ]
+notebooks = [
+    { name = "jupyter" },
+    { name = "matplotlib" },
+    { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
+    { name = "pandas", version = "3.0.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
+]
 onnx-export = [
     { name = "onnx" },
     { name = "onnxslim" },
@@ -4163,19 +4164,18 @@ torch = [
 [package.metadata]
 requires-dist = [
     { name = "basicsr", marker = "extra == 'enhance'", specifier = ">=1.4.2" },
-    { name = "click", specifier = ">=8.1.0" },
     { name = "cryptography", specifier = ">=48.0.1" },
     { name = "easyocr", marker = "extra == 'plates'", specifier = ">=1.7.0" },
     { name = "ffmpeg-python", specifier = ">=0.2.0" },
     { name = "flask", specifier = ">=3.0.0" },
-    { name = "jupyter", specifier = ">=1.0.0" },
-    { name = "matplotlib", specifier = ">=3.7.0" },
+    { name = "jupyter", marker = "extra == 'notebooks'", specifier = ">=1.0.0" },
+    { name = "matplotlib", marker = "extra == 'notebooks'", specifier = ">=3.7.0" },
     { name = "numpy", specifier = ">=1.24.0,<2.0.0" },
     { name = "onnx", marker = "extra == 'onnx-export'", specifier = ">=1.16.0,<1.18.0" },
     { name = "onnxruntime", specifier = ">=1.16.0" },
     { name = "onnxslim", marker = "extra == 'onnx-export'", specifier = ">=0.1.0" },
     { name = "opencv-contrib-python", specifier = ">=4.8.0,<4.11.0" },
-    { name = "pandas", specifier = ">=2.0.0" },
+    { name = "pandas", marker = "extra == 'notebooks'", specifier = ">=2.0.0" },
     { name = "pillow", specifier = ">=10.0.0" },
     { name = "platformdirs", specifier = ">=4.0.0" },
     { name = "psutil", specifier = ">=5.9.0" },
@@ -4191,7 +4191,7 @@ requires-dist = [
     { name = "tqdm", specifier = ">=4.65.0" },
     { name = "ultralytics", marker = "extra == 'torch'", specifier = ">=8.0.0" },
 ]
-provides-extras = ["onnx-export", "torch", "enhance", "plates", "crash-reporting"]
+provides-extras = ["onnx-export", "torch", "enhance", "plates", "notebooks", "crash-reporting"]
 
 [[package]]
 name = "wcwidth"

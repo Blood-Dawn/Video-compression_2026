@@ -4,7 +4,7 @@ import io
 import numpy as np
 
 from surveillance.engine.search import colors, deep_scan
-from surveillance.engine.search.object_detector import Found, decode
+from surveillance.engine.search.object_detector import DFineDetector, Found, _merge, decode, tiles
 from surveillance.engine.search.tracks import Tracker
 
 _FRAME = np.zeros((720, 1280, 3), dtype=np.uint8)
@@ -71,3 +71,45 @@ def test_read_ppm_stops_at_a_short_picture():
     first = deep_scan.read_ppm(stream)
     assert first.tolist() == [[[0, 0, 255], [255, 0, 0]]]       # BGR
     assert deep_scan.read_ppm(stream) is None
+
+
+class _Model:
+    """Stands in for ONNX Runtime: one car in the middle of every picture given."""
+
+    def run(self, _outputs, feed):
+        count = len(feed["pixel_values"])
+        logits, boxes = _raw([(2, 3.0, 0.5, 0.5, 0.2, 0.2)])
+        return np.repeat(logits[None], count, 0), np.repeat(boxes[None], count, 0)
+
+
+def _detector(model):
+    detector = DFineDetector.__new__(DFineDetector)
+    detector._session, detector.confidence = model, 0.5
+    return detector
+
+
+def test_a_large_picture_is_also_read_in_overlapping_pieces():
+    pieces = tiles(1920, 1080)
+    assert len(pieces) == 6
+    covered = np.zeros((1080, 1920), dtype=bool)
+    for x1, y1, x2, y2 in pieces:
+        covered[y1:y2, x1:x2] = True
+    assert covered.all()
+    found = _detector(_Model()).infer(np.zeros((1080, 1920, 3), dtype=np.uint8))
+    assert len(found) == 7      # the whole picture's car and one in each piece
+
+
+def test_a_small_picture_is_read_once():
+    assert tiles(640, 360) == []
+    assert len(_detector(_Model()).infer(np.zeros((360, 640, 3), dtype=np.uint8))) == 1
+
+
+def test_the_same_car_seen_by_two_pieces_is_counted_once():
+    twice = [(0, _car(100)), (1, _car(104, score=0.6))]
+    assert _merge(twice) == [_car(100)]
+
+
+def test_two_people_overlapping_in_one_piece_stay_two():
+    adult = Found("person", 0.9, (100, 100, 180, 320))
+    child = Found("person", 0.8, (110, 220, 150, 318))
+    assert len(_merge([(2, adult), (2, child)])) == 2

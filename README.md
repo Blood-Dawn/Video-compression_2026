@@ -71,6 +71,8 @@ This covers detection, the pose check, Search by picture, Deep search and Real-E
 
 Set `SVCS_DEVICE=cpu` to keep the models on the CPU, or `SVCS_GPU_ID=1` to use a second card.
 
+Measured speed-ups by video size are in [docs/GPU.md](docs/GPU.md).
+
 ## The four modes
 
 | Mode | Keeps | Use it when |

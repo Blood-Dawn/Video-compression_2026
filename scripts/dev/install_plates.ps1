@@ -43,13 +43,12 @@ Write-Host "==> Installing ONNX ALPR plate reader (no opencv-python-headless)...
 & $Python -m pip install --no-deps fast-plate-ocr open-image-models
 if ($LASTEXITCODE -ne 0) { throw "pip install --no-deps failed (exit $LASTEXITCODE)" }
 
-# 2) rich (only missing runtime dep beyond SVCS core) AND onnxruntime >= 1.19.2.
-#    The PLATE DETECTOR (open-image-models) pins onnxruntime>=1.19.2, which is
-#    HIGHER than SVCS core's >=1.16.0. Because step 1 is --no-deps, that floor is
-#    not enforced - so ensure it here, or the detector would silently fail to
-#    load and the reader would run OCR-only with no plate detection (review fix).
-& $Python -m pip install rich "onnxruntime>=1.19.2"
-if ($LASTEXITCODE -ne 0) { throw "pip install rich / onnxruntime>=1.19.2 failed (exit $LASTEXITCODE)" }
+# 2) rich, the only missing runtime dependency beyond SVCS core. The detector
+#    needs ONNX Runtime >= 1.19.2, which core already installs: the DirectML
+#    build on 64-bit Windows. Installing plain onnxruntime on top of it would
+#    overwrite that build and leave every model on the CPU.
+& $Python -m pip install rich
+if ($LASTEXITCODE -ne 0) { throw "pip install rich failed (exit $LASTEXITCODE)" }
 
 # 3) Confirm the core contrib cv2 is still intact (not clobbered).
 $check = @'

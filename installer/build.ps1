@@ -229,7 +229,9 @@ if (Copy-AssetIfMissing "yolov8n-pose.onnx") {
 Write-Host "[2.45] Adding the license-plate reader..." -ForegroundColor Cyan
 $plateInstalls = @(
     @("--no-deps", "fast-plate-ocr==1.1.0", "open-image-models==0.6.0"),
-    @("rich", "onnxruntime>=1.19.2")
+    # onnxruntime is already installed by the project itself. Naming it here
+    # would put the CPU build on top of onnxruntime-directml.
+    @("rich")
 )
 foreach ($plateArgs in $plateInstalls) {
     $installed = $false

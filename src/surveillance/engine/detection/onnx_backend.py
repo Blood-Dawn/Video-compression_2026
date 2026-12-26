@@ -27,10 +27,12 @@ import functools
 import logging
 import sys
 from pathlib import Path
-from typing import NamedTuple, Sequence
+from typing import NamedTuple
 
 import cv2
 import numpy as np
+
+from surveillance.engine.onnx_runtime import create_session
 
 log = logging.getLogger(__name__)
 
@@ -158,7 +160,7 @@ class YoloOnnxDetector:
     # load
     def _load(self, device: str) -> None:
         try:
-            import onnxruntime as ort  # type: ignore
+            import onnxruntime  # noqa: F401
         except ImportError:
             log.info("onnxruntime not installed; ONNX detector unavailable.")
             return
@@ -168,8 +170,7 @@ class YoloOnnxDetector:
                      self.model_path)
             return
         try:
-            providers = self._providers_for(ort, device)
-            self._session = ort.InferenceSession(str(self.model_path), providers=providers)
+            self._session = create_session(self.model_path, device=device)
             self._input_name = self._session.get_inputs()[0].name
             self._align_imgsz_to_model()
             self._available = True
@@ -211,13 +212,6 @@ class YoloOnnxDetector:
                             "imgsz=%d; using %d to match the model.",
                             self.model_path.name, w, h, self.imgsz, h)
             self.imgsz = h
-
-    @staticmethod
-    def _providers_for(ort, device: str) -> Sequence[str]:
-        avail = set(ort.get_available_providers())
-        if device in ("auto", "cuda") and "CUDAExecutionProvider" in avail:
-            return ["CUDAExecutionProvider", "CPUExecutionProvider"]
-        return ["CPUExecutionProvider"]
 
     @property
     def available(self) -> bool:

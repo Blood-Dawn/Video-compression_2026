@@ -43,7 +43,7 @@ import os
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all, collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_dynamic_libs, collect_submodules
 
 # PyInstaller exposes SPECPATH; resolve repo root relative to it.
 REPO_ROOT = Path(SPECPATH).parent  # noqa: F821  (SPECPATH injected by PyInstaller)
@@ -314,6 +314,9 @@ excludes = [
 _cv2_datas, _cv2_binaries, _cv2_hidden = collect_all("cv2")
 datas += _cv2_datas
 hiddenimports += _cv2_hidden
+# DirectML.dll is loaded by name at runtime, so import analysis can miss it and
+# the installed app would quietly run its models on the CPU.
+_ort_binaries = collect_dynamic_libs("onnxruntime")
 
 
 # ── License-plate reader ──────────────────────────────────────────────────
@@ -329,7 +332,7 @@ if importlib.util.find_spec("fast_plate_ocr"):
 a = Analysis(
     [str(REPO_ROOT / "installer" / "launcher.py")],
     pathex=[str(REPO_ROOT), str(SRC)],
-    binaries=_cv2_binaries,
+    binaries=_cv2_binaries + _ort_binaries,
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],

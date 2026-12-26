@@ -100,7 +100,7 @@ async function checkGpu() {
   try {
     const res  = await fetch('/api/gpu_info');
     const data = await res.json();
-    const color = data.will_work ? 'var(--green)' : data.available ? 'var(--amber)' : 'var(--text-dim)';
+    const color = data.will_work || data.model_gpu ? 'var(--green)' : data.available ? 'var(--amber)' : 'var(--text-dim)';
     msgEl.style.color = color;
     let msg = data.note || '';
     if (data.mobile_note) msg += ' ' + data.mobile_note;

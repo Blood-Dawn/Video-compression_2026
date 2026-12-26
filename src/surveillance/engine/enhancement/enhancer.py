@@ -40,6 +40,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from surveillance.engine.onnx_runtime import create_session
+
 log = logging.getLogger(__name__)
 
 # Default models directory.
@@ -86,6 +88,9 @@ _RRDBNET_MODELS: dict[str, str] = {
 # ONNX models run on ONNX Runtime, which the app already ships for YOLO, so
 # they need no torch. realesr-general-x4v3 is a small (~5 MB) Real-ESRGAN
 # variant trained for real-world video; it beats FSRCNN/ESPCN by a wide margin.
+# What Enhancer.device reports for an ONNX model on each provider.
+_ONNX_DEVICES = {"CUDAExecutionProvider": "cuda", "DmlExecutionProvider": "directml"}
+
 _ONNX_SR_MODELS: dict[str, dict] = {
     "realesrgan_onnx": {"filename": "realesr-general-x4v3.onnx", "scale": 4},
 }
@@ -360,13 +365,13 @@ class Enhancer:
             import onnxruntime as ort  # type: ignore
             opts = ort.SessionOptions()
             opts.log_severity_level = 3
-            self._onnx_session = ort.InferenceSession(
-                str(weights_path), opts, providers=["CPUExecutionProvider"],
-            )
+            self._onnx_session = create_session(weights_path, self._device or "auto", opts)
             self._using_nn = True
             self._active_scale = spec["scale"]
-            self._device = "cpu"
-            log.info("%s loaded: %s (x%d) on CPU", self.model_id, weights_path.name, spec["scale"])
+            provider = self._onnx_session.get_providers()[0]
+            self._device = _ONNX_DEVICES.get(provider, "cpu")
+            log.info("%s loaded: %s (x%d) on %s", self.model_id, weights_path.name,
+                     spec["scale"], self._device)
         except Exception as exc:  # noqa: BLE001 - missing runtime or bad file; degrade to bicubic
             log.warning(
                 "%s failed to initialise (%s: %s). Using bicubic fallback.",

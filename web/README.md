@@ -40,17 +40,20 @@ Neither can run a long-lived compression pipeline. So the architecture is:
 3. Deploy the ingest function: install the
    [Supabase CLI](https://supabase.com/docs/guides/cli), then from this
    `web/` directory:
+
    ```
    supabase login
    supabase link --project-ref YOUR-PROJECT-REF
    supabase functions deploy ingest-job --no-verify-jwt
    ```
+
    On a project that already exists, first run any new file in
    `web/supabase/migrations/` in the SQL Editor, then deploy.
 
    `--no-verify-jwt` is required: the desktop app authenticates to this
    function with its own webhook secret (HMAC-signed), not a Supabase user
    session, since it's a background process with nobody logged in.
+
 4. In Supabase's Settings → API page, copy the Project URL and the
    `anon` `public` key into `web/.env` (copy `.env.example` first). Never
    put the `service_role` key here: the Edge Function already has it

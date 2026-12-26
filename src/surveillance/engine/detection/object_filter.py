@@ -325,6 +325,9 @@ class ObjectFilter:
         # permissive detector slots in here without touching the pipeline.
         self.backend = str(backend or "torch").lower()
 
+        # ONNX Runtime picks its own provider and the installed app has no torch,
+        # so "auto" reaches it unchanged.
+        self._onnx_device = device
         if device == "auto":
             try:
                 import torch
@@ -380,14 +383,14 @@ class ObjectFilter:
         except ImportError:
             return False
         from surveillance.engine.detection.onnx_backend import get_detector_size
-        det = YoloOnnxDetector(confidence=self.confidence, device=self._device,
+        det = YoloOnnxDetector(confidence=self.confidence, device=self._onnx_device,
                                imgsz=get_detector_size() or 640)
         if not det.available:
             return False
         self._onnx = det
         self._backend = "onnx"
         self._available = True
-        log.info("ObjectFilter: YOLOv8-nano (ONNX Runtime) loaded on %s", self._device.upper())
+        log.info("ObjectFilter: YOLOv8-nano (ONNX Runtime) loaded")
         return True
 
     def _load_torch(self) -> None:
@@ -435,7 +438,7 @@ class ObjectFilter:
             log.warning("ObjectFilter: pose_onnx_backend unavailable; "
                         "pose confirmation disabled.")
             return
-        det = YoloPoseOnnxDetector(confidence=self.pose_confidence, device=self._device)
+        det = YoloPoseOnnxDetector(confidence=self.pose_confidence, device=self._onnx_device)
         if not det.available:
             log.warning("ObjectFilter: pose confirmation requested but the pose "
                         "ONNX model/runtime is unavailable (person boxes are still "
@@ -443,7 +446,7 @@ class ObjectFilter:
             return
         self._pose = det
         self._pose_available = True
-        log.info("ObjectFilter: YOLOv8-nano-pose confirmation loaded on %s", self._device.upper())
+        log.info("ObjectFilter: YOLOv8-nano-pose confirmation loaded")
 
 
     @property

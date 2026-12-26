@@ -185,6 +185,18 @@ def cancel() -> None:
     _stop.set()
 
 
+def busy() -> bool:
+    with _lock:
+        return _job["running"]
+
+
+def forget_deleted(db_path: Path) -> None:
+    """Drop the scans of videos that have been deleted."""
+    if db_path.exists():
+        deep_objects.ensure_tables(db_path)
+        _visible_videos(db_path)
+
+
 def _visible_videos(db_path) -> dict[int, dict]:
     """Scanned videos that can be opened now. A scan whose file was deleted or
     encrypted is dropped, pictures and all. One on a detached drive is kept."""

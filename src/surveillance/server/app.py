@@ -239,6 +239,9 @@ def create_app() -> Flask:
     # demo segments after a restart. Here, not at import, so importing the app
     # never reads the user's saved state.
     _load_gui_state()
+    # After the saved folders are loaded, so it watches the right ones.
+    from surveillance.server.services import auto_index
+    auto_index.start()
     return app
 
 

@@ -63,6 +63,14 @@ The Search tab can rank clips by what they look like. Type "white pickup truck w
 
 It is a ranking, so the last results may not show what you asked for. On a 2 minute traffic camera sample cut into 30 clips, the right clip was in the first five results for 9 of 11 test phrases, and first for 4 of them. Indexing took about 30 seconds per 2 minutes of video on a 4 core machine.
 
+## Automatic indexing
+
+Once the search models are downloaded, new recordings are indexed by themselves: new clips are added to Search by picture, and finished videos get a Deep search scan, newest first. Older videos are left for you to scan by hand. The switch is on the Deep search tab. A scan you start yourself goes first.
+
+With a graphics card this keeps up easily. On the CPU, a Deep search scan took 3 to 6 times the length of the video on a 4 core machine, so a camera that records all day will build up a queue. The newest recording is always taken next.
+
+For headless and Docker installs, `SVCS_AUTO_INDEX=1` or `0` forces the switch, and `SVCS_INDEX_FOLDERS` names extra folders to watch (separated like `PATH`). Download the models with `python -m surveillance.engine.search.model_files`.
+
 ## Graphics card
 
 On 64-bit Windows the AI models run on the graphics card through DirectML, which works with NVIDIA, AMD and Intel cards that support DirectX 12. There is nothing extra to install. Without such a card, or if the card fails during a job, they run on the CPU.

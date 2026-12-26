@@ -127,6 +127,11 @@ def _start(kind: str, total: int, work) -> bool:
     return True
 
 
+def busy() -> bool:
+    with _lock:
+        return _job["running"]
+
+
 def start_index(db_path: str | Path) -> bool:
     return _start("index", 0, lambda: index_pending(db_path, get_model(), _count_clip))
 

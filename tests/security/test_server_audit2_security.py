@@ -32,6 +32,7 @@ BASIC = {"Authorization": "Basic " + base64.b64encode(b"admin:secret").decode()}
 PASSWORD_ONLY = {
     ("POST", "/api/deep_search/setup"), ("POST", "/api/deep_search/scan"),
     ("POST", "/api/deep_search/cancel"), ("POST", "/api/deep_search/forget"),
+    ("POST", "/api/deep_search/auto"),
     ("POST", "/api/auth/tokens"), ("DELETE", "/api/auth/tokens/<token_id>"),
     ("PATCH", "/api/auth/tokens/<token_id>"), ("POST", "/api/auth/tokens/revoke_all"),
     ("POST", "/api/autocompress/scan_now"), ("POST", "/api/autocompress/start"),

@@ -13,6 +13,10 @@ SVCS 4.1 runs the AI models on your graphics card, reads more license plates and
 - A webhook alert the network dropped is sent again.
 - Phone: live view rejoins after falling behind, uploads are not compressed twice, and on-phone compression no longer saves a bigger copy.
 
+## Known limits
+- Modes 1 and 2 leave out the first 120 frames of a file, or up to a tenth of a short one, while they learn the background. Some preset descriptions say every frame is kept.
+- On the phone, live view stops with a network error after an outage of about a minute.
+
 ## Downloads
 | File | For |
 | --- | --- |

@@ -44,6 +44,8 @@ data class LibraryItem(
     val source: String? = null,
     /** Set on originals: whether a verified compressed copy exists on disk. */
     val compressed: Boolean = false,
+    /** Placeholder colours for the thumbnail (https://blurha.sh), if the server has one. */
+    val blurhash: String? = null,
 ) {
     val isCompressed: Boolean get() = kind == "compressed"
 

@@ -53,6 +53,10 @@ async function eventsRefresh() {
   const rows = document.getElementById("events-rows");
   const empty = document.getElementById("events-empty");
   const updated = document.getElementById("events-updated");
+  if (window.SvcsUx && rows && !rows.children.length) {
+    if (empty) empty.style.display = "none";
+    window.SvcsUx.skeletonRows(rows, 4, 5);
+  }
   try {
     const data = await (await fetch("/api/events/recent?limit=100")).json();
     const events = Array.isArray(data && data.events) ? data.events : [];
@@ -61,6 +65,7 @@ async function eventsRefresh() {
     if (updated) updated.textContent = "updated " + new Date().toLocaleTimeString();
   } catch (e) {
     if (updated) updated.textContent = "could not refresh";
+    if (rows) rows.querySelectorAll(".ux-skel").forEach((el) => el.remove());
   } finally {
     _eventsInFlight = false;
   }

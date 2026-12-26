@@ -1,6 +1,9 @@
 package org.svcs.mobile.ui.server.library
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.coroutines.cancellation.CancellationException
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,7 +69,18 @@ fun PlayerScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var buffering by remember { mutableStateOf(true) }
 
-    BackHandler(onBack = onClose)
+    // Predictive back: the player shrinks with the finger, springs back if the
+    // gesture is let go, and closes if it is completed.
+    var backProgress by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler { events ->
+        try {
+            events.collect { backProgress = it.progress }
+            onClose()
+        } catch (e: CancellationException) {
+            backProgress = 0f
+            throw e
+        }
+    }
 
     val player = remember(url) {
         val callFactory = httpClient ?: return@remember null
@@ -113,7 +127,16 @@ fun PlayerScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val scale = 1f - 0.1f * backProgress
+                scaleX = scale
+                scaleY = scale
+            }
+            .background(Color.Black),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -129,43 +129,71 @@ function libSelAction(kind) {
 window.libSelAction = libSelAction;
 
 // Delete moves the files into a .svcs_trash folder beside each video. Nothing is
-// erased, so the confirm text says how to get a file back.
+// erased, so instead of asking first the cards leave at once (optimistic update)
+// and the toast that follows offers Undo. If the server says no, they come back.
 async function libDeleteSelected() {
   const paths = Array.from(window._svcsLibrary.sel);
   if (!paths.length) return;
-  const n = paths.length;
-  const what = n === 1 ? "this video" : n + " videos";
-  const msg = "Move " + what + " to the trash?\n\n" +
-    "Each file goes into a .svcs_trash folder next to it. Nothing is erased; " +
-    "move a file back out of that folder to restore it.";
-  if (!window.confirm(msg)) return;
-  const btn = document.getElementById("library-sel-delete");
-  if (btn) btn.disabled = true;
-  _libStatus("Moving to trash...");
+  const folder = window._svcsLibrary.folder || "";
+  const before = window._svcsLibrary.all;
+  const gone = new Set(paths);
+  window._svcsLibrary.all = before.filter((v) => !gone.has(v.path));
+  window._svcsLibrary.sel.clear();
+  _libCache.clear();
+  filterLibrary();
+  const rollBack = (message) => {
+    window._svcsLibrary.all = before;
+    paths.forEach((p) => window._svcsLibrary.sel.add(p));
+    filterLibrary();
+    _libStatus(message);
+  };
   try {
     const resp = await fetch("/api/library/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paths: paths, folder: window._svcsLibrary.folder || "" }),
+      body: JSON.stringify({ paths: paths, folder: folder }),
     });
     if (resp.status === 404) {
-      _libStatus("This version of the app cannot delete videos yet.");
+      rollBack("This version of the app cannot delete videos yet.");
       return;
     }
     let data = {};
     try { data = await resp.json(); } catch (_) { /* non JSON error body */ }
-    const moved = (data.moved || []).length;
+    const moved = data.moved || [];
     const failed = (data.failed || []).length;
-    window._svcsLibrary.sel.clear();
-    await loadLibrary();
-    if (moved && !failed) _libStatus(moved + (moved === 1 ? " video" : " videos") + " moved to the trash.");
-    else if (moved) _libStatus(moved + " moved to the trash, " + failed + " could not be moved.");
-    else _libStatus(data.error || "Could not move the selected videos.");
+    if (!moved.length) {
+      rollBack(data.error || "Could not move the selected videos.");
+      return;
+    }
+    const what = moved.length + (moved.length === 1 ? " video" : " videos");
+    if (failed) await loadLibrary();
+    _libStatus(failed ? moved.length + " moved to the trash, " + failed + " could not be moved."
+      : what + " moved to the trash.");
+    if (window.SvcsUx) {
+      window.SvcsUx.undoToast(what + " moved to the trash",
+        () => _libUndoDelete(moved.map((m) => m.trash), folder));
+    }
   } catch (e) {
-    _libStatus("Could not reach the app to delete.");
+    rollBack("Could not reach the app to delete.");
   } finally {
     _libUpdateSelection();
   }
+}
+
+async function _libUndoDelete(trashPaths, folder) {
+  let restored = 0;
+  try {
+    const resp = await fetch("/api/library/trash/restore", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: trashPaths, folder: folder }),
+    });
+    restored = ((await resp.json()).restored || []).length;
+  } catch (e) { restored = 0; }
+  _libCache.clear();
+  await loadLibrary();
+  _libStatus(restored ? restored + (restored === 1 ? " video" : " videos") + " put back in the library."
+    : "Could not undo. Open the Trash to restore.");
 }
 window.libDeleteSelected = libDeleteSelected;
 
@@ -299,6 +327,7 @@ function _renderLibrary(list) {
     img.src = "/api/library/thumb?path=" + _enc(v.path);
     img.alt = "";
     img.onerror = () => _placeholderThumb(img, ext);
+    if (window.SvcsUx) window.SvcsUx.blurPlaceholder(thumb, img, v.blurhash);
     thumb.appendChild(img);
     thumb.onclick = () => openLibraryDetail(v.path, v.name);
 
@@ -500,11 +529,26 @@ async function _libRememberFolder(folder) {
   } catch (e) { /* remembering is best effort */ }
 }
 
+const _libCache = new Map();
+
 async function loadLibrary() {
   const folderEl = document.getElementById("library-folder");
   const folder = folderEl ? folderEl.value.trim() : "";
+  window._svcsLibrary.loading = true;
   _libStatus("Loading...");
   closeLibraryDetail();
+  // Stale-while-revalidate: paint the last listing of this folder at once (or
+  // grey cards the first time), then replace it with the fresh one.
+  const cached = _libCache.get(folder);
+  if (cached) {
+    window._svcsLibrary.all = cached;
+    filterLibrary();
+    _libStatus("Refreshing...");
+  } else if (window.SvcsUx) {
+    window.SvcsUx.skeletonCards(document.getElementById("library-grid"), 8);
+    const emptyBox = document.getElementById("library-empty");
+    if (emptyBox) emptyBox.style.display = "none";
+  }
   try {
     // refresh=1 bypasses the server-side listing cache (M2.1a), which exists
     // for the phone client's pagination. loadLibrary only runs on a user
@@ -520,6 +564,8 @@ async function loadLibrary() {
     // request so the Library reopens here next time.
     if (folder && data.exists !== false) _libRememberFolder(data.folder || folder);
     window._svcsLibrary.all = data.videos || [];
+    _libCache.set(folder, window._svcsLibrary.all);
+    _libCache.set(window._svcsLibrary.folder, window._svcsLibrary.all);
     _populateExtFilter(data.extensions);
     _populateLabelFilter(data.videos);
     if (data.exists === false) {
@@ -533,6 +579,9 @@ async function loadLibrary() {
     }
     filterLibrary();
   } catch (e) {
+    if (cached) { _libStatus("Could not refresh. Showing the last list."); return; }
+    const skel = document.getElementById("library-grid");
+    if (skel) skel.innerHTML = "";
     _libStatus("Could not load the library.");
     _libShowEmpty("none");
     const tt = document.getElementById("library-empty-title");
@@ -541,6 +590,8 @@ async function loadLibrary() {
     if (tt) tt.textContent = "Could not load the library";
     if (tx) tx.textContent = "The app could not read this folder just now. Check the path, then try again.";
     if (rt) rt.hidden = false;
+  } finally {
+    window._svcsLibrary.loading = false;
   }
 }
 window.loadLibrary = loadLibrary;
@@ -625,7 +676,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   const btn = document.querySelector('.tab-btn[data-tab="library"]');
   if (btn) {
     btn.addEventListener("click", () => {
-      if (!window._svcsLibrary.loaded) loadLibrary();
+      if (!window._svcsLibrary.loaded && !window._svcsLibrary.loading) loadLibrary();
     });
   }
 });

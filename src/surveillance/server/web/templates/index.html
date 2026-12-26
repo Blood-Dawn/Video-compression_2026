@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="svcs-edition" content="{{ edition }}" />
   <meta name="svcs-server-features" content="{{ 'true' if server_features else 'false' }}" />
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
@@ -2452,6 +2452,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 .theme-toggle:hover{border-color:var(--amber);color:var(--amber)}
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/tabs.css') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ux.css') }}" />
 </head>
 
 <body>
@@ -2488,6 +2489,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                      margin-right:6px;"
               data-on-mouseover="@style" data-args-mouseover='[{"borderColor":"var(--amber)","color":"var(--amber)"}]'
               data-on-mouseout="@style" data-args-mouseout='[{"borderColor":"var(--border)","color":"var(--text-dim)"}]'>&#9993;</button>
+      <button type="button" id="cmdk-open" class="ux-cmdk-open" data-on-click="SvcsUx.openPalette"
+              aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Commands <kbd id="cmdk-hint">Ctrl K</kbd></button>
       <button type="button" id="adv-toggle" class="adv-toggle" aria-pressed="false"
               data-on-click="SvcsSimple.toggle" title="Show every setting">Advanced</button>
       <button data-on-click="openHelp" title="Help" aria-label="Help"
@@ -5074,6 +5077,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/simple.js') }}"></script>
   <script src="{{ url_for('static', filename='js/box_overlay.js') }}"></script>
   <script src="{{ url_for('static', filename='js/phone_uploads.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ux.js') }}"></script>
 
 <!-- Global server-activity drawer: visible on every tab (not just Home),
      fed by the same /api/status poll and /api/logs SSE stream that already

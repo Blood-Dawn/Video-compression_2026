@@ -247,12 +247,12 @@ foreach ($plateArgs in $plateInstalls) {
 $OcrRelease = "https://github.com/ankandrew/cnn-ocr-lp/releases/download/arg-plates"
 $DetRelease = "https://github.com/ankandrew/open-image-models/releases/download/assets"
 $PlateModels = @(
-    @{ Name = "cct_xs_v1_global.onnx"; Url = $OcrRelease
-       Sha256 = "c1ae2ae031b10f8ab7ed6e3cdaf8d9c753477e299dbad3579c8f705a7d882134" },
-    @{ Name = "cct_xs_v1_global_plate_config.yaml"; Url = $OcrRelease
-       Sha256 = "8ade332ef026520a3360a7c154cc10be664bee25482f3997bce34a7007b4786e" },
-    @{ Name = "yolo-v9-t-384-license-plates-end2end.onnx"; Url = $DetRelease
-       Sha256 = "888397b96d761c89db40bc9c305838e8652660f5e282c2cadebbe8d2951a77a8" }
+    @{ Name = "cct_s_v2_global.onnx"; Url = $OcrRelease
+       Sha256 = "384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b" },
+    @{ Name = "cct_s_v2_global_plate_config.yaml"; Url = $OcrRelease
+       Sha256 = "0335c74a305173bb6f393efed0fde03cadeaa0b649ed8e19f431016d8232d0a6" },
+    @{ Name = "yolo-v9-s-608-license-plates-end2end.onnx"; Url = $DetRelease
+       Sha256 = "2b878b38d9aa07b6ddc3ea75c4ffcb39869bc5c218e0a14002f60ab2f7b0be9a" }
 )
 $PlateDir = Join-Path $RepoRoot "models\plates"
 New-Item -ItemType Directory -Force $PlateDir | Out-Null

@@ -132,11 +132,19 @@ internal fun DoneView(s: CompressState, vm: CompressViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenHeader("COMPRESS", "Saved to Movies/SVCS")
+        // No file and a size means the worker threw a bigger copy away.
+        val notSaved = s.outputUri == null && known && after >= before
+        ScreenHeader("COMPRESS", if (notSaved) "Kept your original" else "Saved to Movies/SVCS")
         SvcsPanel(modifier = Modifier.fillMaxWidth(), accent = SvcsGreen) {
             SvcsStatusPill("Done", SvcsGreen)
             Spacer(Modifier.height(12.dp))
-            if (known) {
+            if (notSaved) {
+                Text(
+                    "The compressed copy came out no smaller (${humanBytes(after)} against ${humanBytes(before)}), so it was not saved.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SvcsText,
+                )
+            } else if (known) {
                 Row(
                     verticalAlignment = Alignment.Bottom,
                     modifier = Modifier.clearAndSetSemantics {

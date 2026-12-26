@@ -39,7 +39,7 @@ def stream_frames(path: Path, every: float = SAMPLE_SECONDS) -> Iterator[tuple[f
     Raises ValueError when FFmpeg cannot read the file at all.
     """
     cmd = [ffmpeg_path(), "-v", "error", "-nostdin", *LOCAL_INPUT_PROTOCOLS, "-i", str(path),
-           "-vf", f"fps=1/{every}:round=up,scale='min({_WIDTH},iw)':-2",
+           "-vf", f"fps=1/{every}:round=up,scale='min({_WIDTH},iw)':-2,format=rgb24",
            "-f", "image2pipe", "-c:v", "ppm", "-"]
     with tempfile.TemporaryFile() as errors:
         with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errors) as process:

@@ -78,6 +78,7 @@ internal fun LivePlayerSurface(url: String, vm: LiveViewModel) {
                         .build(),
                 )
                 playWhenReady = true
+                val rejoin = LiveRejoin()
                 addListener(object : Player.Listener {
                     override fun onPlayerError(e: PlaybackException) {
                         // Route it into the state machine. A local
@@ -89,6 +90,11 @@ internal fun LivePlayerSurface(url: String, vm: LiveViewModel) {
                         // network drop.
                         val http = (e.cause as? HttpDataSource
                             .InvalidResponseCodeException)?.responseCode
+                        if (rejoin.allow(e.errorCode, http)) {
+                            seekToDefaultPosition()
+                            prepare()
+                            return
+                        }
                         vm.onPlaybackError(e.errorCodeName, isAuth = http == 401)
                     }
                 })

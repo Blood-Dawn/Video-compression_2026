@@ -44,6 +44,7 @@ Created: 2026-05-02 for ROADMAP "Enhanced AI plate reader" follow-up to 5.4.
 from __future__ import annotations
 
 import logging
+import os
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field, asdict
@@ -215,16 +216,23 @@ class _FastPlateOcrBackend(_OcrBackend):
 
     name = "onnx-alpr"
 
-    # Small global CPU models. The stand-in confidence is only for a model that
-    # gives no per-character probabilities.
-    _OCR_MODEL = "cct-xs-v1-global-model"
-    _DET_MODEL = "yolo-v9-t-384-license-plate-end2end"
+    # Global models, small enough for a CPU. On 800 RodoSol-ALPR pictures the
+    # v2 reader and the 608 pixel detector read 79% of plates, against 61% for
+    # the tiny v1 pair before them (scripts/dev/eval_plates.py). Most of that is
+    # small two line plates the tiny detector missed. The stand-in confidence is
+    # only for a model that gives no per-character probabilities.
+    _OCR_MODEL = "cct-s-v2-global-model"
+    _DET_MODEL = "yolo-v9-s-608-license-plate-end2end"
     _NO_PROB_CONFIDENCE = 0.80
     # The files the Windows build puts in models/plates (installer/build.ps1),
     # so the installed app reads plates with no download. Without them the
     # libraries fetch their own copy on first use.
-    _OCR_FILES = ("cct_xs_v1_global.onnx", "cct_xs_v1_global_plate_config.yaml")
-    _DET_FILE = "yolo-v9-t-384-license-plates-end2end.onnx"
+    _OCR_FILES = ("cct_s_v2_global.onnx", "cct_s_v2_global_plate_config.yaml")
+    _DET_FILE = "yolo-v9-s-608-license-plates-end2end.onnx"
+    # A model trained on this computer (its .onnx file and plate config), used
+    # instead of the ones above. Weights trained on data that may not be
+    # redistributed stay outside the repository and the installer this way.
+    _LOCAL_OCR_ENV = ("SVCS_PLATE_OCR_MODEL", "SVCS_PLATE_OCR_CONFIG")
 
     def __init__(self, use_gpu: bool = False) -> None:
         self._recognizer = None
@@ -241,6 +249,14 @@ class _FastPlateOcrBackend(_OcrBackend):
         cpu = ["CPUExecutionProvider"]
         try:
             model, config = (models / name for name in self._OCR_FILES)
+            local = [Path(os.environ[name]) for name in self._LOCAL_OCR_ENV
+                     if os.environ.get(name)]
+            if local:
+                if len(local) == 2 and all(path.is_file() for path in local):
+                    model, config = local
+                else:
+                    log.warning("Ignoring the local plate model: set both %s and %s "
+                                "to existing files.", *self._LOCAL_OCR_ENV)
             if model.is_file() and config.is_file():
                 self._recognizer = LicensePlateRecognizer(
                     onnx_model_path=model, plate_config_path=config, providers=cpu)
@@ -345,6 +361,12 @@ class _FastPlateOcrBackend(_OcrBackend):
 
     def _read_crop(self, crop: np.ndarray):
         try:
+            # The library takes arrays as they are, and OpenCV pictures are BGR.
+            mode = getattr(getattr(self._recognizer, "config", None),
+                           "image_color_mode", None)
+            if mode and crop.ndim == 3:
+                crop = cv2.cvtColor(
+                    crop, cv2.COLOR_BGR2GRAY if mode == "grayscale" else cv2.COLOR_BGR2RGB)
             # Without return_confidence the library leaves char_probs empty and
             # every read would score the same stand-in value.
             return self._recognizer.run(crop, return_confidence=True) or []

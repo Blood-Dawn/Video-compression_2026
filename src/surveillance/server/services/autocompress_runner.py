@@ -712,6 +712,19 @@ def is_running() -> bool:
 _overlays = False
 
 
+def is_watching(path: Path) -> bool:
+    """True when the running daemon will pick up the video at ``path``."""
+    if not is_running():
+        return False
+    with _ac_lock:
+        folder, profile = _ac_status["folder"], _ac_status["profile"]
+    if not folder:
+        return False
+    recursive = _scan_settings(profile, None, None)[0]
+    watched, parent = Path(folder).resolve(), Path(path).resolve().parent
+    return _is_within(parent, watched, parent_resolved=True) if recursive else parent == watched
+
+
 def start_autocompress(config: dict) -> bool:
     """Start the daemon with ``config``. Returns False if already running.
 

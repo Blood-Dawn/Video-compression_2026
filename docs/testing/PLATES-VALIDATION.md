@@ -63,3 +63,32 @@ auto-selected when present and degrades gracefully when absent.
 by the resolver - re-audit on every fast-plate-ocr / open-image-models upgrade.
 Model weights download from the HF hub on first use (or bundle them in the
 installer - verify the individual model's license before bundling).
+
+## Accuracy on RodoSol-ALPR (2026-12-26)
+`scripts/dev/eval_plates.py` scores the detector and reader on a local copy of
+RodoSol-ALPR (Laroca et al., VISAPP 2022: toll cameras in Brazil, academic and
+non commercial use, so no image or weight derived from it is in this
+repository). "Read" means every character right, over 800 validation pictures,
+a quarter each of cars and motorcycles with Brazilian and Mercosur plates.
+
+| Detector and reader | Plates found | Plates read |
+|---|---|---|
+| tiny 384 detector, xs v1 reader (before) | 80% | 61% |
+| tiny 384 detector, s v2 reader | 80% | 68% |
+| small 608 detector, s v2 reader (now) | 97% | 79% |
+
+On the 8,000 picture testing split, whose plates do not appear in the
+training or validation splits, the reader before read 63% and the reader now
+reads 83% (plates found: 81% before, 97% now).
+
+The bigger detector mostly helps the small two line motorcycle plates (found
+47% and 75% before, 91% and 97% now). It takes longer per frame. These are
+Brazilian plates from fixed close cameras, so the numbers do not tell how well
+US street footage reads.
+
+The reader also now hands the model RGB pictures. It passed OpenCV's BGR
+before, which cost about a point and a half.
+
+A model trained on your own data can be tried without adding it to the
+repository or the installer: set `SVCS_PLATE_OCR_MODEL` to its `.onnx` file and
+`SVCS_PLATE_OCR_CONFIG` to its plate config.

@@ -80,6 +80,14 @@ class UploadEngineTest {
     }
 
     @Test
+    fun noSecondJobWhenTheDesktopAlreadyAutoCompresses() = runTest {
+        val server = FakeUploadServer(chunkHint = chunk).apply { serverCompresses = true }
+        val out = engine(server, MemoryCheckpoints()).run()
+        assertTrue(out is UploadOutcome.Succeeded)
+        assertTrue(server.compressStarted.isEmpty())
+    }
+
+    @Test
     fun autoCompressOffUploadsWithoutStartingACompress() = runTest {
         val server = FakeUploadServer(chunkHint = chunk)
         val out = engine(server, MemoryCheckpoints(), autoCompress = false).run()
@@ -398,6 +406,8 @@ private class FakeUploadServer(
 
     var finishDetail: String? = null
 
+    var serverCompresses = false
+
     override fun uploadFinish(uploadId: String, sha256: String): Fetched<UploadFinish> {
         if (unauthorized) return Fetched.Unauthorized
         val p = parts[uploadId] ?: return Fetched.Failed("unknown upload_id")
@@ -411,7 +421,9 @@ private class FakeUploadServer(
         }
         parts.remove(uploadId)
         finishedBytes = data
-        return Fetched.Ok(UploadFinish(ok = true, path = "/uploads/clip.mp4", filename = "clip.mp4"))
+        return Fetched.Ok(
+            UploadFinish(ok = true, path = "/uploads/clip.mp4", filename = "clip.mp4", serverCompresses = serverCompresses),
+        )
     }
 
     override fun startCompress(path: String, mode: String): StartCompressResult {

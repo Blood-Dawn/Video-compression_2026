@@ -146,6 +146,12 @@ class UploadEngine(
         checkpoints.clear()
 
         // 4. Hand off to the server compressor, same as before 4.3.
+        if (fin.serverCompresses) {
+            return UploadOutcome.Succeeded(
+                fin.filename, fin.path,
+                "Uploaded ${fin.filename}. The desktop's auto compress will handle it.",
+            )
+        }
         if (!autoCompress()) {
             return UploadOutcome.Succeeded(
                 fin.filename, fin.path,

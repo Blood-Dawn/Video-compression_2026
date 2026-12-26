@@ -2,10 +2,14 @@
 upscaler that does not hurt the reading."""
 import shutil
 import subprocess
+import sys
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from surveillance.engine.enhancement import enhancer as enh
+from surveillance.engine.enhancement import plate_reader
 from surveillance.engine.enhancement.plate_reader import PlateReader
 
 
@@ -49,3 +53,38 @@ def test_default_upscaler_is_never_real_esrgan(tmp_path, monkeypatch):
     monkeypatch.setattr(enh, "Enhancer", spy)
     assert PlateReader()._make_enhancer().backend == "bicubic"
     assert not {"realesrgan", "realesrgan_onnx"} & set(asked)
+
+
+@pytest.mark.parametrize("mode, expected", [("rgb", [30, 20, 10]), ("grayscale", 22)])
+def test_crops_reach_the_model_in_its_colour_order(mode, expected):
+    """OpenCV pictures are BGR, and fast-plate-ocr takes arrays as they are."""
+    seen = []
+
+    class _Recorder:
+        config = SimpleNamespace(image_color_mode=mode)
+
+        def run(self, crop, return_confidence=False):
+            seen.append(crop)
+            return []
+
+    backend = object.__new__(plate_reader._FastPlateOcrBackend)
+    backend._recognizer, backend._detector = _Recorder(), None
+    backend.ocr(np.full((4, 4, 3), (10, 20, 30), dtype=np.uint8))
+    assert seen[0][0, 0].tolist() == expected
+
+
+def test_a_locally_trained_model_can_be_named(monkeypatch, tmp_path):
+    model, config = tmp_path / "mine.onnx", tmp_path / "mine.yaml"
+    model.write_bytes(b"x")
+    config.write_bytes(b"x")
+    calls = []
+    monkeypatch.setenv("SVCS_PLATE_OCR_MODEL", str(model))
+    monkeypatch.setenv("SVCS_PLATE_OCR_CONFIG", str(config))
+    monkeypatch.setitem(sys.modules, "fast_plate_ocr", SimpleNamespace(
+        LicensePlateRecognizer=lambda *a, **kw: calls.append(kw) or object()))
+    monkeypatch.setitem(sys.modules, "open_image_models", SimpleNamespace(
+        LicensePlateDetector=lambda *a, **kw: None, create_detector=lambda *a, **kw: None))
+
+    plate_reader._FastPlateOcrBackend()
+
+    assert calls == [{"onnx_model_path": model, "plate_config_path": config}]

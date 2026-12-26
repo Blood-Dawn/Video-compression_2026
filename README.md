@@ -74,6 +74,8 @@ For headless and Docker installs, `SVCS_AUTO_INDEX=1` or `0` forces the switch, 
 
 If you already record with [Frigate](https://frigate.video), SVCS can copy the footage Frigate flags and let you search it, and can shrink its own copies. In Home Assistant, add `https://github.com/Blood-Dawn/Video-compression_2026` as an app repository. Setup and limits are in [homeassistant/svcs/DOCS.md](homeassistant/svcs/DOCS.md).
 
+A second app, [SVCS compressor for Frigate](homeassistant/svcs_compressor/DOCS.md), keeps a much smaller archive of Frigate's footage. It has no dashboard, reads Frigate's files without changing them, does nothing until you turn it on, and also runs under plain Docker.
+
 ## Graphics card
 
 On 64-bit Windows the AI models run on the graphics card through DirectML, which works with NVIDIA, AMD and Intel cards that support DirectX 12. There is nothing extra to install. Without such a card, or if the card fails during a job, they run on the CPU.
@@ -174,7 +176,7 @@ releases). [CONTRIBUTING.md](CONTRIBUTING.md) covers how to send changes, and
 - Security camera mode was tested on an emulator with 1 minute clips. Long runs on real phones are next.
 - The Windows installer is unsigned for now. Code signing is planned.
 - The optional Real-ESRGAN upscaler comes from Tencent ARC Lab. Leave it off where sourcing rules matter.
-- Planned: benchmarks on low power boards (Raspberry Pi 5, Intel N100), a Home Assistant and Frigate add-on, and better detection in dark footage.
+- Planned: benchmarks on low power boards (Raspberry Pi 5, Intel N100), and better detection in dark footage.
 
 ## The team
 

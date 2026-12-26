@@ -1,0 +1,19 @@
+configuration:
+  archive_recordings:
+    name: Archive recordings
+    description: Keep a smaller copy of each finished hour. Frigate's files are only read.
+  archive_exports:
+    name: Archive exports
+  preset:
+    name: Preset
+    description: continuous_cctv keeps every moment. motion_event keeps only frames with motion.
+  cameras:
+    name: Cameras
+    description: Frigate camera names. Leave empty for all.
+  delay_minutes:
+    name: Wait after an hour ends (minutes)
+  interval_minutes:
+    name: Check every (minutes)
+  min_free_gb:
+    name: Keep free (GB)
+    description: Work pauses while less than this is free.

@@ -36,6 +36,9 @@ Copies go to `media/svcs/frigate/`, one folder per camera, and are deleted after
 
 ## Compression
 
+To keep a smaller archive of Frigate's own recordings as well, see the separate
+[SVCS compressor for Frigate](../svcs_compressor/DOCS.md) app.
+
 Off by default. When on, SVCS re-encodes its own copy after it has been scanned
 for search and keeps the result only if it is smaller. Cameras that already
 record H.265, or at a low bitrate, may save nothing: in testing a 3 Mbps H.264

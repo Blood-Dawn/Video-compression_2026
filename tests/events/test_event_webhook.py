@@ -485,3 +485,23 @@ def test_job_payload_keeps_paths_on_this_machine(enabled):
     assert body["label"] == "front_door.mp4"
     assert body["error"] == "cannot open clip.mp4"
     assert "kheiven" not in raw
+
+
+@pytest.mark.parametrize("answers, tries", [
+    (["could not reach the webhook: down", "HTTP 503", "HTTP 200"], 3),
+    (["HTTP 401"], 1),
+    (["could not reach the webhook: down"] * 4, 4),
+])
+def test_delivery_retries_only_what_can_recover(monkeypatch, answers, tries):
+    sent = []
+
+    def fake_post(cfg, event_type, payload, sent_at):
+        sent.append(sent_at)
+        detail = answers[len(sent) - 1]
+        return detail == "HTTP 200", detail
+
+    monkeypatch.setattr(event_webhook, "_post", fake_post)
+    monkeypatch.setattr(event_webhook.time, "sleep", lambda _s: None)
+    event_webhook._deliver({}, "job", {})
+    assert len(sent) == tries
+    assert len(set(sent)) == 1, "a retry must send the same message"

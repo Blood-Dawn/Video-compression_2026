@@ -10,6 +10,7 @@ from pathlib import Path
 from flask import Blueprint, current_app, jsonify, request
 
 from surveillance.server.state import (_state_lock, _status, _VALID_MODES, _VALID_BG, _VALID_DEVICES, _VALID_MODELS, _CLOUD_SUBFOLDER)
+from surveillance.server.security.auth import password_only
 from surveillance.server.logging_setup import log
 from surveillance.server.services.cloud_detection import _detect_cloud_root
 from surveillance.engine.compression.vmaf_target import TARGET_VMAF_MAX, TARGET_VMAF_MIN
@@ -89,6 +90,7 @@ def api_detect_content():
 
 
 @presets_bp.route("/api/config/import", methods=["POST"])
+@password_only
 def api_config_import():
     """Accept a previously exported SVCS config JSON and keep it for export.
 

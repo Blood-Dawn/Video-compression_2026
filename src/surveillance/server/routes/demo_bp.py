@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import quote
 from flask import Blueprint, jsonify, request
 
+from surveillance.server.security.auth import password_only
 from surveillance.server.state import _state_lock, _status, _demo_lock, _demo_state, _CLOUD_SUBFOLDER
 from surveillance.server.logging_setup import log
 from surveillance.server.services.cloud_detection import _default_output_dir, _detect_onedrive_root
@@ -21,6 +22,7 @@ _ROOT = Path(__file__).resolve().parents[4]
 demo_bp = Blueprint("demo", __name__)
 
 @demo_bp.route("/api/demo", methods=["POST"])
+@password_only
 def api_demo():
     """Start a multi-mode demo run in the background.
 

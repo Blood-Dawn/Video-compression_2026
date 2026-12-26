@@ -63,6 +63,10 @@ The Search tab can rank clips by what they look like. Type "white pickup truck w
 
 It is a ranking, so the last results may not show what you asked for. On a 2 minute traffic camera sample cut into 30 clips, the right clip was in the first five results for 9 of 11 test phrases, and first for 4 of them. Indexing took about 30 seconds per 2 minutes of video on a 4 core machine.
 
+## Home Assistant and Frigate
+
+If you already record with [Frigate](https://frigate.video), SVCS can copy the footage Frigate flags and let you search it, and can shrink its own copies. In Home Assistant, add `https://github.com/Blood-Dawn/Video-compression_2026` as an app repository. Setup and limits are in [homeassistant/svcs/DOCS.md](homeassistant/svcs/DOCS.md).
+
 ## Graphics card
 
 On 64-bit Windows the AI models run on the graphics card through DirectML, which works with NVIDIA, AMD and Intel cards that support DirectX 12. There is nothing extra to install. Without such a card, or if the card fails during a job, they run on the CPU.

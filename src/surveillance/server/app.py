@@ -239,6 +239,9 @@ def create_app() -> Flask:
     # demo segments after a restart. Here, not at import, so importing the app
     # never reads the user's saved state.
     _load_gui_state()
+    # Does nothing unless SVCS_FRIGATE_URL is set.
+    from surveillance.server.services import frigate_bridge
+    frigate_bridge.start_if_configured()
     return app
 
 

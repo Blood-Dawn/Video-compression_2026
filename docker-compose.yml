@@ -23,6 +23,15 @@ services:
       # Host names (besides IP addresses and localhost) the dashboard answers
       # to, comma separated. Add the name you browse to, such as nas.local.
       SVCS_ALLOWED_HOSTS: "${SVCS_ALLOWED_HOSTS:-}"
+      # Optional: bring footage from Frigate into Deep search, for example
+      # http://frigate:5000. Empty means off. More settings (all SVCS_FRIGATE_*)
+      # are listed in surveillance/server/services/frigate_bridge.py.
+      SVCS_FRIGATE_URL: "${SVCS_FRIGATE_URL:-}"
+      SVCS_FRIGATE_USER: "${SVCS_FRIGATE_USER:-}"
+      SVCS_FRIGATE_PASSWORD: "${SVCS_FRIGATE_PASSWORD:-}"
+      SVCS_FRIGATE_DOWNLOAD_MODELS: "${SVCS_FRIGATE_DOWNLOAD_MODELS:-1}"
+      SVCS_FRIGATE_COMPRESS: "${SVCS_FRIGATE_COMPRESS:-0}"
+      SVCS_OUTPUT_DIR: /app/outputs
     volumes:
       # Compressed output (mount your own storage / NAS path here).
       - ./outputs:/app/outputs

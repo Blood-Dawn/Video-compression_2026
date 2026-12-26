@@ -1,0 +1,45 @@
+configuration:
+  username:
+    name: Dashboard username
+  password:
+    name: Dashboard password
+    description: Required. You sign in to SVCS with it.
+  allowed_hosts:
+    name: Host names
+    description: Names you type in the browser to reach Home Assistant. IP addresses always work.
+  frigate_url:
+    name: Frigate address
+    description: The default is the Frigate app on this Home Assistant. Change the name for the Beta or Full Access variant.
+  frigate_user:
+    name: Frigate username
+    description: Only needed with port 8971.
+  frigate_password:
+    name: Frigate password
+  frigate_verify_tls:
+    name: Check Frigate's certificate
+    description: Turn off only for Frigate's self-signed certificate on your own network.
+  cameras:
+    name: Cameras
+    description: Frigate camera names. Leave empty for all.
+  labels:
+    name: Objects
+    description: Only bring over footage with these objects. Leave empty for everything.
+  include_exports:
+    name: Include exports
+  backfill_hours:
+    name: Look back (hours)
+    description: How much older footage to bring over on first start.
+  keep_days:
+    name: Keep copies (days)
+    description: SVCS deletes its own copies after this. 0 keeps them until you remove them.
+  download_search_models:
+    name: Download search models
+    description: One download on first start. Search does nothing without them.
+  compress:
+    name: Compress saved clips
+    description: Makes SVCS's copies smaller. Frigate's recordings are never touched. Heavy on small hardware.
+  compress_hours:
+    name: Compression hours
+    description: Such as 01:00-06:00. Empty means any time.
+network:
+  5000/tcp: SVCS dashboard

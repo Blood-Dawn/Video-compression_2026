@@ -57,6 +57,14 @@ def forget(db_path: str | Path, video_id: int) -> None:
         _remove(conn, "id = ?", video_id)
 
 
+def repoint(db_path: str | Path, old: str, new: str) -> None:
+    """A scanned file was replaced by a copy with the same timeline."""
+    ensure_tables(db_path)
+    with get_connection(db_path) as conn:
+        _remove(conn, "path = ?", new)
+        conn.execute("UPDATE deep_videos SET path = ? WHERE path = ?", (new, old))
+
+
 def videos(db_path: str | Path) -> list[dict]:
     with get_connection(db_path) as conn:
         rows = conn.execute(

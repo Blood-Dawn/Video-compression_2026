@@ -5,10 +5,22 @@ import { defineConfig } from "vitest/config";
 // components in jsdom). It does not need the Vite dev/build settings, so
 // `npm run build` never picks up test-only settings by accident.
 export default defineConfig({
-  esbuild: { jsx: "automatic" },
   test: {
-    environment: "node",
-    environmentMatchGlobs: [["src/**", "jsdom"]],
-    include: ["src/**/*.test.{js,jsx,ts,tsx}", "supabase/**/*.test.ts"],
+    projects: [
+      {
+        test: {
+          name: "app",
+          environment: "jsdom",
+          include: ["src/**/*.test.{js,jsx,ts,tsx}"],
+        },
+      },
+      {
+        test: {
+          name: "functions",
+          environment: "node",
+          include: ["supabase/**/*.test.ts"],
+        },
+      },
+    ],
   },
 });

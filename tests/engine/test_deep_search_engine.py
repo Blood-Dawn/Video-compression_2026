@@ -66,6 +66,33 @@ def test_people_and_cars_are_never_joined_and_one_weak_blip_is_ignored():
     assert [t.name for t in tracker.results()] == ["car"]
 
 
+def test_two_people_who_cross_keep_their_own_appearance():
+    def scene(red_x, blue_x):
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        frame[300:460, red_x:red_x + 60] = (30, 30, 200)
+        frame[300:460, blue_x:blue_x + 60] = (200, 30, 30)
+        return frame
+
+    tracker = Tracker()
+    # They swap places between two samples, so position alone would swap them.
+    for i, (red_x, blue_x) in enumerate([(400, 480), (400, 480), (480, 400), (480, 400)]):
+        boxes = [Found("person", 0.9, (x, 300, x + 60, 460)) for x in (red_x, blue_x)]
+        tracker.update(i * 0.5, boxes, scene(red_x, blue_x))
+    assert len(tracker.results()) == 2
+    for track in tracker.results():
+        first, last = track.views[0].image, track.views[-1].image
+        assert track.box[0] == (480 if first[80, 30, 2] > 100 else 400)
+        assert abs(int(first[80, 30, 2]) - int(last[80, 30, 2])) < 10
+
+
+def test_an_unsure_box_carries_an_appearance_on_but_never_starts_one():
+    tracker = Tracker()
+    tracker.update(0.0, [_car(400)], _FRAME)
+    tracker.update(0.5, [_car(400, score=0.55), Found("person", 0.55, (0, 0, 50, 90))], _FRAME)
+    [track] = tracker.tracks
+    assert track.name == "car" and track.hits == 2
+
+
 def test_read_ppm_stops_at_a_short_picture():
     stream = io.BytesIO(b"P6\n2 1\n255\n" + bytes([255, 0, 0, 0, 0, 255]) + b"P6\n2 1\n255\nxx")
     first = deep_scan.read_ppm(stream)

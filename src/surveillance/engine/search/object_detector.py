@@ -23,6 +23,7 @@ _MIN_LONG, _MIN_SHORT = 16, 6    # smaller than this is an unrecognisable blob
 _TILE_FROM_WIDTH = 960
 _COLUMNS, _ROWS = 3, 2
 _TILE_W, _TILE_H = 0.375, 0.556   # share of the picture one piece covers
+_PIECE_LARGEST = 0.3  # taller than this share of a piece: the whole picture sees it better
 _CUT = 2            # pixels: a box this close to an inner piece edge was cut by it
 _COVERED = 0.85     # share of the smaller box inside another of the same kind
 _SAME_SEEN = 0.55   # overlap above which two sightings of one kind are one object
@@ -56,6 +57,10 @@ class DFineDetector:
             for item in decode(scores, centres, x2 - x1, y2 - y1, self.confidence):
                 if not _cut_off(item.box, (x1, y1, x2, y2), width, height):
                     bx1, by1, bx2, by2 = item.box
+                    # Pieces are for small things. Their view of a big one is often
+                    # a part of it, which would show up as a second object.
+                    if piece and by2 - by1 > _PIECE_LARGEST * (y2 - y1):
+                        continue
                     seen.append((piece, Found(item.name, item.score,
                                               (bx1 + x1, by1 + y1, bx2 + x1, by2 + y1))))
         return _merge(seen)

@@ -9,12 +9,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import cv2
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 
 VEHICLES = ("car", "truck", "bus")
 _MAX_GAP = 3.0          # seconds an object may go unseen and stay the same one
 _PARKED_IOU = 0.7       # a still object that comes back in the same place is the same one
 _VIEWS = 3              # pictures kept per object, biggest and surest first
+_SURE = 0.6             # only a box this sure may start a new appearance
+_FIT = 0.1              # weakest match in position that still counts
+_LOOK = 4.0             # how much matching colors count against matching position
 
 
 @dataclass
@@ -36,6 +41,7 @@ class Track:
     best_score: float = 0.0
     names: dict[str, float] = field(default_factory=dict)
     views: list[View] = field(default_factory=list)
+    look: np.ndarray | None = None
 
     @property
     def name(self) -> str:
@@ -72,6 +78,21 @@ def iou(a, b) -> float:
     return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
 
 
+def _colors(frame: np.ndarray, box) -> np.ndarray:
+    """Color make-up of the middle of a box, where there is least background."""
+    x1, y1, x2, y2 = box
+    dx, dy = (x2 - x1) // 5, (y2 - y1) // 10
+    crop = frame[y1 + dy:max(y2 - dy, y1 + dy + 1), x1 + dx:max(x2 - dx, x1 + dx + 1)]
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    hist = cv2.calcHist([hsv], [0, 1, 2], None, [12, 4, 4], [0, 180, 0, 256, 0, 256]).ravel()
+    return hist / max(hist.sum(), 1)
+
+
+def _alike(a: np.ndarray, b: np.ndarray) -> float:
+    """1 for the same colors, 0 for none in common."""
+    return float(np.sqrt(a * b).sum())
+
+
 def _fit(track: Track, found, seconds: float) -> float:
     """How well a new box continues a track; 0 means it does not."""
     if _group(found.name) != _group(track.name):
@@ -97,6 +118,8 @@ def _add(track: Track, found, seconds: float, frame: np.ndarray) -> None:
     if track.hits and gap > 0:
         (ax, ay), (bx, by) = _centre(track.box), _centre(found.box)
         track.speed = ((bx - ax) / gap, (by - ay) / gap)
+    look = _colors(frame, found.box)
+    track.look = look if track.look is None else 0.5 * track.look + 0.5 * look
     track.box, track.last = found.box, seconds
     track.hits += 1
     track.best_score = max(track.best_score, found.score)
@@ -124,24 +147,41 @@ class Tracker:
         self._open: list[Track] = []
 
     def update(self, seconds: float, found: list, frame: np.ndarray) -> None:
-        pairs = sorted(((_fit(t, f, seconds), i, j) for i, t in enumerate(self._open)
-                        for j, f in enumerate(found)), reverse=True)
-        used_tracks: set[int] = set()
-        used_boxes: set[int] = set()
-        for score, i, j in pairs:
-            if score <= 0.1 or i in used_tracks or j in used_boxes:
-                continue
-            used_tracks.add(i)
-            used_boxes.add(j)
+        looks = [_colors(frame, f.box) for f in found]
+        sure = [j for j, f in enumerate(found) if f.score >= _SURE]
+        weak = [j for j, f in enumerate(found) if f.score < _SURE]
+        matched = self._pair(list(range(len(self._open))), sure, found, looks, seconds)
+        # A half hidden object scores low for a moment. Let it carry on an
+        # appearance that nothing surer claimed, but never start one.
+        left = [i for i in range(len(self._open)) if i not in matched]
+        matched |= self._pair(left, weak, found, looks, seconds)
+        for i, j in matched.items():
             _add(self._open[i], found[j], seconds, frame)
-        for j, box in enumerate(found):
-            if j not in used_boxes:
+        taken = set(matched.values())
+        for j in sure:
+            if j not in taken:
+                box = found[j]
                 track = Track(box.box, seconds, seconds, box.box)
                 _add(track, box, seconds, frame)
                 self._open.append(track)
                 self.tracks.append(track)
         # Moving things that are long gone cannot come back; parked ones can.
         self._open = [t for t in self._open if seconds - t.last <= _MAX_GAP or not t.moved]
+
+    def _pair(self, tracks: list[int], boxes: list[int], found: list, looks: list,
+              seconds: float) -> dict[int, int]:
+        """Match open appearances to boxes so the total fit is highest."""
+        if not tracks or not boxes:
+            return {}
+        score = np.zeros((len(tracks), len(boxes)))
+        for a, i in enumerate(tracks):
+            track = self._open[i]
+            for b, j in enumerate(boxes):
+                fit = _fit(track, found[j], seconds)
+                if fit > _FIT:
+                    score[a, b] = max(fit + _LOOK * (_alike(track.look, looks[j]) - 0.5), 1e-6)
+        rows, cols = linear_sum_assignment(score, maximize=True)
+        return {tracks[a]: boxes[b] for a, b in zip(rows, cols) if score[a, b] > 0}
 
     def results(self) -> list[Track]:
         """Appearances worth showing: seen twice, or once and very clearly."""

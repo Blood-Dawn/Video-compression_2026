@@ -13,6 +13,7 @@ from pathlib import Path
 from flask import has_request_context, Blueprint, jsonify, request
 
 from surveillance.server.state import (_state_lock, _status)
+from surveillance.server.services.idempotency import idempotent
 from surveillance.server.logging_setup import log
 from surveillance.server.security.auth import SCHEME_BEARER, current_auth_scheme
 from surveillance.server.security.path_safety import (_safe_output_dir, allowed_media_roots,
@@ -338,6 +339,7 @@ def _start_worker(worker) -> bool:
 
 
 @pipeline_bp.route("/api/start", methods=["POST"])
+@idempotent
 def api_start():
     # _pipeline_thread / _stop_event live in pipeline_runner; assign through
     # that module so the forwarder and /api/stop see them.

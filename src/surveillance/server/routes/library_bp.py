@@ -33,6 +33,8 @@ from pathlib import Path
 from flask import Blueprint, jsonify, request, send_file
 
 from surveillance.server.logging_setup import log
+from surveillance.server.services import blurhash as _bh
+from surveillance.server.services.idempotency import idempotent
 from surveillance.server.services.cloud_detection import _default_output_dir
 from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS
 from surveillance.storage import paths as _paths
@@ -473,6 +475,18 @@ def _filter_by_label_and_mode(items: list, label: str, mode: str) -> list:
     return items
 
 
+def _attach_blurhash(items: list) -> list:
+    """Add the placeholder hash for clips that already have a thumbnail."""
+    out = []
+    for item in items:
+        try:
+            h = _bh.read_for(_thumb_path(Path(item["path"])))
+        except OSError:
+            h = None
+        out.append({**item, "blurhash": h} if h else item)
+    return out
+
+
 @library_bp.route("/api/library/videos", methods=["GET"])
 def api_library_videos():
     """List videos in a folder, with search / filters / sort, paginated.
@@ -543,6 +557,7 @@ def api_library_videos():
     # "From <phone>" for clips a paired phone uploaded (and their compressed copies).
     from surveillance.server.services import upload_sources as _us
     page_items = _us.attach(page_items)
+    page_items = _attach_blurhash(page_items)
     return jsonify({
         "folder": str(folder), "exists": True, "total": total,
         "page": page, "page_size": page_size,
@@ -697,6 +712,7 @@ def _make_thumb(video: Path, thumb: Path) -> bool:
                     break
                 if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
                     os.replace(tmp, thumb)
+                    _bh.write_for(thumb)
                     return True
             return False
         finally:
@@ -712,6 +728,8 @@ def api_library_thumb():
     thumb = _thumb_path(p)
     if not thumb.exists() and not _make_thumb(p, thumb):
         return jsonify({"error": "could not generate thumbnail"}), 404
+    if not _bh.sidecar(thumb).exists():
+        _bh.write_for(thumb)  # thumbnails cached before placeholders existed
     return send_file(str(thumb), mimetype="image/jpeg", conditional=True)
 
 
@@ -878,6 +896,7 @@ def _move_one_to_trash(raw, folder: str, moved: list, failed: list) -> None:
 
 @library_bp.route("/api/library/delete", methods=["POST"])
 @_password_only
+@idempotent
 def api_library_delete():
     """Move library videos into a ``.svcs_trash`` folder beside each file.
 
@@ -1008,6 +1027,7 @@ def _trash_batch(data):
 
 @library_bp.route("/api/library/trash/restore", methods=["POST"])
 @_password_only
+@idempotent
 def api_library_trash_restore():
     """Move trashed videos back next to where they were. Never overwrites."""
     paths, folder, err = _trash_batch(request.get_json(silent=True))

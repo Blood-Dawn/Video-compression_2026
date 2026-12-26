@@ -1,5 +1,6 @@
 package org.svcs.mobile.ui.theme
 
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -143,7 +144,7 @@ private fun svcsColorScheme(p: SvcsPalette, dark: Boolean): ColorScheme =
  * roles Outfit. labelLarge is what Material buttons and chips render with,
  * so it's the mono chip/button label rather than a heading.
  */
-private val SvcsTypography = Typography(
+private val SvcsBaseTypography = Typography(
     displayLarge = TextStyle(fontFamily = SvcsDisplay, fontSize = 72.sp, lineHeight = 72.sp, letterSpacing = 0.02.em),
     // --text-3xl hero display.
     displayMedium = TextStyle(fontFamily = SvcsDisplay, fontSize = 57.6.sp, lineHeight = 58.sp, letterSpacing = 0.02.em),
@@ -171,6 +172,30 @@ private val SvcsTypography = Typography(
     // UPPERCASE micro labels, wide tracking (--track-label).
     labelSmall = TextStyle(fontFamily = SvcsMono, fontSize = 10.4.sp, lineHeight = 14.sp, letterSpacing = 0.18.em),
 )
+
+/** Digits all take the same width, so counts and sizes do not jiggle. */
+private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
+
+/** Tabular digits, plus lines of even length in headings and titles. */
+private fun TextStyle.heading() = tabular().copy(lineBreak = LineBreak.Heading)
+
+// The label styles are Space Mono, which is tabular already.
+private val SvcsTypography = SvcsBaseTypography.run {
+    copy(
+        displayLarge = displayLarge.heading(),
+        displayMedium = displayMedium.heading(),
+        displaySmall = displaySmall.heading(),
+        headlineLarge = headlineLarge.heading(),
+        headlineMedium = headlineMedium.heading(),
+        headlineSmall = headlineSmall.heading(),
+        titleLarge = titleLarge.heading(),
+        titleMedium = titleMedium.heading(),
+        titleSmall = titleSmall.heading(),
+        bodyLarge = bodyLarge.tabular(),
+        bodyMedium = bodyMedium.tabular(),
+        bodySmall = bodySmall.tabular(),
+    )
+}
 
 /** Corner radius is 2px everywhere. Sharp, never pill, except chips. (--radius) */
 val SvcsRadius = 2.dp

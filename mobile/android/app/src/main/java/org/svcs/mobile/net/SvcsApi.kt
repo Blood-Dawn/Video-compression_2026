@@ -236,6 +236,9 @@ class SvcsApi(
             client.newCall(
                 Request.Builder()
                     .url("${baseUrl.trimEnd('/')}/api/start")
+                    // OkHttp may resend after a dropped connection; the key
+                    // makes the server start one job, not two.
+                    .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
                     .post(body).build(),
             ).execute().use { resp ->
                 when {

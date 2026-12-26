@@ -534,6 +534,7 @@ const _libCache = new Map();
 async function loadLibrary() {
   const folderEl = document.getElementById("library-folder");
   const folder = folderEl ? folderEl.value.trim() : "";
+  window._svcsLibrary.loading = true;
   _libStatus("Loading...");
   closeLibraryDetail();
   // Stale-while-revalidate: paint the last listing of this folder at once (or
@@ -589,6 +590,8 @@ async function loadLibrary() {
     if (tt) tt.textContent = "Could not load the library";
     if (tx) tx.textContent = "The app could not read this folder just now. Check the path, then try again.";
     if (rt) rt.hidden = false;
+  } finally {
+    window._svcsLibrary.loading = false;
   }
 }
 window.loadLibrary = loadLibrary;
@@ -673,7 +676,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   const btn = document.querySelector('.tab-btn[data-tab="library"]');
   if (btn) {
     btn.addEventListener("click", () => {
-      if (!window._svcsLibrary.loaded) loadLibrary();
+      if (!window._svcsLibrary.loaded && !window._svcsLibrary.loading) loadLibrary();
     });
   }
 });

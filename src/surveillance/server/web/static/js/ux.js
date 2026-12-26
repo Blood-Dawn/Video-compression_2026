@@ -318,7 +318,7 @@
         btn.setAttribute("aria-keyshortcuts", "Alt+" + (i + 1));
       }
     });
-    window.addEventListener("popstate", (e) => showFromHistory((e.state && e.state.tab) || "home"));
+    window.addEventListener("popstate", (e) => { if (e.state && e.state.tab) showFromHistory(e.state.tab); });
     const wanted = location.hash.slice(1);
     if (tabButton(wanted)) {
       history.replaceState({ tab: wanted }, "", "#" + wanted);

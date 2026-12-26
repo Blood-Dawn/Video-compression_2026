@@ -1,5 +1,7 @@
 package org.svcs.mobile.ui.server.library
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,10 +11,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -30,6 +32,7 @@ import org.svcs.mobile.ui.theme.SvcsTextDim
  * mode2/3 encode AV1, smallest files, and need an AV1-capable device to
  * preview in-app. Author: Bloodawn (KheivenD), 2026-08-16 (mode picker).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CompressModeDialog(
     clipName: String,
@@ -46,35 +49,36 @@ internal fun CompressModeDialog(
         Triple("mode3", "MODE 3 - OBJECT ONLY",
             "Records only the detected objects. AV1, smallest file size."),
     )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("CANCEL") }
-        },
-        title = { Text("Compress on server", style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(clipName, style = MaterialTheme.typography.labelSmall,
-                    color = SvcsTextDim, maxLines = 1)
-                modes.forEach { (mode, title, blurb) ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, if (mode == "mode1") SvcsAmber else SvcsBorder,
-                                RoundedCornerShape(2.dp))
-                            .clickable { onPick(mode) }
-                            .padding(10.dp),
-                    ) {
-                        Text(title, style = MaterialTheme.typography.labelSmall,
-                            color = if (mode == "mode1") SvcsAmber else SvcsGreen)
-                        Text(blurb, style = MaterialTheme.typography.bodyMedium,
-                            color = SvcsTextDim)
-                    }
+    // A bottom sheet: swipe it down, tap outside or press back to dismiss, and
+    // a drag can catch it while it is still moving.
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Compress on server", style = MaterialTheme.typography.titleMedium)
+            Text(clipName, style = MaterialTheme.typography.labelSmall,
+                color = SvcsTextDim, maxLines = 1)
+            modes.forEach { (mode, title, blurb) ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, if (mode == "mode1") SvcsAmber else SvcsBorder,
+                            RoundedCornerShape(2.dp))
+                        .clickable { onPick(mode) }
+                        .padding(10.dp),
+                ) {
+                    Text(title, style = MaterialTheme.typography.labelSmall,
+                        color = if (mode == "mode1") SvcsAmber else SvcsGreen)
+                    Text(blurb, style = MaterialTheme.typography.bodyMedium,
+                        color = SvcsTextDim)
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable

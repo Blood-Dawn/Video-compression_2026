@@ -36,6 +36,8 @@ data/samples/*.yuv
 data/samples/cdnet_mp4/
 !data/samples/cdnet_mp4/README.md
 data/samples/virat_overlay_previews/
+# Traffic camera recordings: most agencies do not allow republishing them
+data/samples/traffic/
 data/raw/
 data/processed/
 *.bin

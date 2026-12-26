@@ -590,6 +590,7 @@ def _record_encrypted_segment(src_path, enc_path):
 
 
 @encryption_bp.route("/api/encrypt", methods=["POST"])
+@password_only
 def api_encrypt():
     """Encrypt a plaintext segment to a SIBLING ``Encrypted/`` folder.
 

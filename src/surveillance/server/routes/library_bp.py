@@ -33,10 +33,13 @@ from pathlib import Path
 from flask import Blueprint, jsonify, request, send_file
 
 from surveillance.server.logging_setup import log
+from surveillance.server.services import blurhash as _bh
+from surveillance.server.services.idempotency import idempotent
 from surveillance.server.services.cloud_detection import _default_output_dir
 from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS
 from surveillance.storage import paths as _paths
 from surveillance.storage import compressed_index as _cidx
+from surveillance.storage import box_track
 from surveillance.server.security import path_safety as _ps
 from surveillance.server.security.auth import is_loopback_addr, password_only, refuse_device_token
 
@@ -472,6 +475,18 @@ def _filter_by_label_and_mode(items: list, label: str, mode: str) -> list:
     return items
 
 
+def _attach_blurhash(items: list) -> list:
+    """Add the placeholder hash for clips that already have a thumbnail."""
+    out = []
+    for item in items:
+        try:
+            h = _bh.read_for(_thumb_path(Path(item["path"])))
+        except OSError:
+            h = None
+        out.append({**item, "blurhash": h} if h else item)
+    return out
+
+
 @library_bp.route("/api/library/videos", methods=["GET"])
 def api_library_videos():
     """List videos in a folder, with search / filters / sort, paginated.
@@ -542,6 +557,7 @@ def api_library_videos():
     # "From <phone>" for clips a paired phone uploaded (and their compressed copies).
     from surveillance.server.services import upload_sources as _us
     page_items = _us.attach(page_items)
+    page_items = _attach_blurhash(page_items)
     return jsonify({
         "folder": str(folder), "exists": True, "total": total,
         "page": page, "page_size": page_size,
@@ -696,6 +712,7 @@ def _make_thumb(video: Path, thumb: Path) -> bool:
                     break
                 if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
                     os.replace(tmp, thumb)
+                    _bh.write_for(thumb)
                     return True
             return False
         finally:
@@ -711,7 +728,23 @@ def api_library_thumb():
     thumb = _thumb_path(p)
     if not thumb.exists() and not _make_thumb(p, thumb):
         return jsonify({"error": "could not generate thumbnail"}), 404
+    if not _bh.sidecar(thumb).exists():
+        _bh.write_for(thumb)  # thumbnails cached before placeholders existed
     return send_file(str(thumb), mimetype="image/jpeg", conditional=True)
+
+
+@library_bp.route("/api/library/boxes", methods=["GET"])
+def api_library_boxes():
+    """The boxes kept beside a clip, for the player to draw. 204 when none."""
+    p = _safe_video(request.args.get("path", ""), request.args.get("folder", ""))
+    if p is None:
+        return jsonify({"error": "not a video file"}), 400
+    track = box_track.sidecar_path(p)
+    if not track.is_file() or track.is_symlink():
+        return "", 204
+    resp = send_file(str(track), mimetype="text/plain", conditional=False, max_age=0)
+    resp.headers["Content-Encoding"] = "gzip"
+    return resp
 
 
 @library_bp.route("/api/library/file", methods=["GET"])
@@ -863,6 +896,7 @@ def _move_one_to_trash(raw, folder: str, moved: list, failed: list) -> None:
 
 @library_bp.route("/api/library/delete", methods=["POST"])
 @_password_only
+@idempotent
 def api_library_delete():
     """Move library videos into a ``.svcs_trash`` folder beside each file.
 
@@ -993,6 +1027,7 @@ def _trash_batch(data):
 
 @library_bp.route("/api/library/trash/restore", methods=["POST"])
 @_password_only
+@idempotent
 def api_library_trash_restore():
     """Move trashed videos back next to where they were. Never overwrites."""
     paths, folder, err = _trash_batch(request.get_json(silent=True))
@@ -1047,6 +1082,9 @@ def api_library_trash_purge():
             log.warning("Library: could not purge %s: %s", p.name, exc)
             failed.append({"path": str(p), "error": "could not delete the file"})
             continue
+        # Only when no newer clip has taken the name outside the trash.
+        if not (p.parent.parent / p.name).exists():
+            box_track.remove(p.parent.parent / p.name)
         _drop_if_empty(p.parent)
         freed += size
         log.info("Library: purged %s from the trash", p.name)

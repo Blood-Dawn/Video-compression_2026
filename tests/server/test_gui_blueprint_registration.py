@@ -113,6 +113,7 @@ EXPECTED = {
     "/api/library/meta": "library",
     "/api/library/thumb": "library",
     "/api/library/file": "library",
+    "/api/library/boxes": "library",
     "/api/library/compress": "library",
     "/api/library/delete": "library",
     "/api/library/trash": "library",
@@ -210,7 +211,7 @@ def test_route_count():
     # then +5 for /api/visual_search (status, setup, index, thumb),
     # then +4 for /api/vehicles (list, add, remove, scan).
     rules = _rules()
-    assert len(rules) == 125, f"expected 125 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 126, f"expected 126 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

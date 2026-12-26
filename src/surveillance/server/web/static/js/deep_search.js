@@ -220,6 +220,8 @@ async function _dsRun() {
     if (value) params.set(name, value);
   });
   if (_dsLike) { params.set('like', _dsLike); params.delete('q'); }
+  // Old results stay on screen while the new ones load; grey cards the first time.
+  if (window.SvcsUx && !_dsEl('ds-results').children.length) window.SvcsUx.skeletonCards(_dsEl('ds-results'), 4);
   try {
     const data = await _dsJson('/api/deep_search?' + params.toString());
     const shown = data.results.length;
@@ -231,6 +233,7 @@ async function _dsRun() {
     _dsEl('ds-results').innerHTML = data.results.map(_dsTile).join('');
   } catch (e) {
     _dsEl('ds-count').textContent = 'Search failed: ' + e.message;
+    _dsEl('ds-results').querySelectorAll('.ux-skel').forEach((el) => el.remove());
   }
 }
 

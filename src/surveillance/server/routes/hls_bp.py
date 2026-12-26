@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from flask import Blueprint, jsonify, request, send_from_directory, abort
 
+from surveillance.server.routes.pipeline_bp import _confine_source_for_device_token
 from surveillance.server.state import (_hls_lock, _hls_state, _hls_frame_ts_dq, _hls_segment_latencies)
 from surveillance.server.logging_setup import log
 from surveillance.server.services.cloud_detection import _default_output_dir
@@ -51,6 +52,10 @@ def api_hls_start():
     _ok, _why = is_safe_input_source(input_source)
     if not _ok:
         return jsonify({"error": f"input_source not allowed: {_why}"}), 400
+    try:
+        input_source = _confine_source_for_device_token(input_source)
+    except (ValueError, OSError):
+        return jsonify({"error": "input_source must be inside one of your media folders"}), 400
     camera_id = str(data.get("camera_id", "cam_00")).strip()
     if not _CAMERA_ID_RE.match(camera_id):
         return jsonify({"error": "camera_id may use only letters, digits, _ and - "

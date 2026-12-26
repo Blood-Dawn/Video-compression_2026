@@ -170,7 +170,10 @@ class LibraryViewModel(
     }
 
     fun refresh() {
-        resetListing(LibraryState(kind = _state.value.kind))
+        // Stale-while-revalidate: the clips on screen stay until page 1 of the
+        // fresh listing replaces them.
+        resetListing(LibraryState(kind = _state.value.kind,
+            items = _state.value.items, total = _state.value.total))
         fetch(1)
     }
 
@@ -230,7 +233,11 @@ class LibraryViewModel(
     fun compress(item: LibraryItem, mode: String = "mode1") {
         val client = api ?: return
         if (_state.value.compressing) return
-        _state.update { it.copy(compressing = true, actionMessage = null) }
+        // Optimistic: say it at once; a refusal below replaces the message.
+        _state.update {
+            it.copy(compressing = true,
+                actionMessage = "Starting to compress ${item.displayName()}...")
+        }
         viewModelScope.launch {
             val result = withContext(ioDispatcher) {
                 client.startCompress(item.path, mode = mode)
@@ -315,8 +322,9 @@ class LibraryViewModel(
                         // under us between pages (the server keeps recording),
                         // so the same clip can arrive twice; a duplicate key in
                         // a LazyGrid crashes rather than merely looking wrong.
-                        val seen = s.items.mapTo(HashSet()) { it.path }
-                        val merged = s.items + p.videos.filter { seen.add(it.path) }
+                        val kept = if (page == 1) emptyList() else s.items
+                        val seen = kept.mapTo(HashSet()) { it.path }
+                        val merged = kept + p.videos.filter { seen.add(it.path) }
                         s.copy(
                             items = merged,
                             total = p.total,

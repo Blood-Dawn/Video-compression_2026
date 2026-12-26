@@ -1,0 +1,59 @@
+/* Interaction patterns added with js/ux.js. Author: Bloodawn (KheivenD), 2026-12-26. */
+
+/* Tabular numbers: counters, sizes and timers stop jiggling as digits change. */
+body { font-variant-numeric: tabular-nums; }
+
+/* Balanced headlines, for the titles that are not h1 to h4. */
+.x-title, .x-h3, .notif-title, .empty-title, #library-empty-title { text-wrap: balance; }
+
+/* Continuous corners where the browser can draw them; round corners elsewhere. */
+@supports (corner-shape: squircle) {
+  .x-card, .x-vcard, .notif-card, .ux-cmdk, .x-colpanel, .x-chip { corner-shape: squircle; }
+  .x-card, .x-vcard, .notif-card, .ux-cmdk, .x-colpanel { border-radius: 14px; }
+}
+
+/* Safe area insets: notches and gesture bars on a phone viewing the dashboard. */
+header { padding: max(0.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) 0.5rem max(1.5rem, env(safe-area-inset-left)); }
+@media (max-width: 720px) { header { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); } }
+.tab-area { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+#notif-dock { bottom: calc(1.1rem + env(safe-area-inset-bottom)); right: calc(1.1rem + env(safe-area-inset-right)); }
+#global-drawer { padding-bottom: env(safe-area-inset-bottom); }
+.x-slide { padding-top: calc(1rem + env(safe-area-inset-top)); padding-right: calc(1.2rem + env(safe-area-inset-right)); padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
+@media (max-width: 720px) { .tab-nav { padding-bottom: env(safe-area-inset-bottom); } }
+
+/* Hit slop: on touch screens, small controls take taps a little outside their edges. */
+@media (pointer: coarse) {
+  .notif-close, .notif-btn, .x-chip, .x-link, kbd + button { position: relative; }
+  .notif-close::after, .notif-btn::after, .x-chip::after, .x-link::after { content: ""; position: absolute; inset: -10px; }
+  .x-slide { touch-action: pan-y; }
+  .global-drawer-head { touch-action: none; }
+}
+
+/* Skeleton loaders */
+.ux-bone { background: linear-gradient(90deg, var(--surface2) 30%, var(--surface3) 50%, var(--surface2) 70%); background-size: 300% 100%; animation: ux-sweep 1.4s linear infinite; border-radius: 4px; }
+.ux-line { height: 0.8rem; margin: 0.45rem 0; }
+.ux-line.short { width: 55%; }
+.ux-skel .x-thumb { aspect-ratio: 16 / 9; }
+@keyframes ux-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* BlurHash placeholder under a thumbnail that has not arrived yet */
+#library-grid .x-thumb { position: relative; }
+.ux-blur { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+#library-grid .x-thumb img { position: relative; z-index: 1; }
+#library-grid .x-thumb .x-check { z-index: 2; }
+
+/* View transitions: a short cross-fade between tabs */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
+
+/* Command menu and shortcut hints */
+kbd { font-family: var(--mono); font-size: 0.75rem; border: 1px solid var(--border-ctl); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.35rem; color: var(--text-dim); white-space: nowrap; }
+.ux-cmdk-open { min-height: 44px; padding: 0 0.7rem; display: inline-flex; align-items: center; gap: 0.5rem; background: transparent; color: var(--text); border: 1px solid var(--border-ctl); border-radius: 6px; cursor: pointer; font: 500 0.85rem var(--body); }
+@media (max-width: 720px) { .ux-cmdk-open kbd { display: none; } }
+.ux-cmdk { width: min(560px, calc(100vw - 2rem)); margin: 12vh auto auto; padding: 0; background: var(--surface); color: var(--text); border: 1px solid var(--border-ctl); border-radius: 10px; box-shadow: 0 16px 48px rgba(0,0,0,.45); }
+.ux-cmdk::backdrop { background: rgba(0,0,0,.5); }
+.ux-cmdk input { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font: 1rem var(--body); padding: 0.9rem 1rem; }
+.ux-cmdk ul { list-style: none; margin: 0; padding: 0.3rem; max-height: 50vh; overflow-y: auto; }
+.ux-cmdk li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; padding: 0 0.75rem; border-radius: 6px; cursor: pointer; }
+.ux-cmdk li[aria-selected="true"], .ux-cmdk li[role="option"]:hover { background: var(--surface3); color: var(--text-bright); }
+.ux-cmdk-none { color: var(--text-dim); cursor: default; }
+.ux-cmdk-foot { margin: 0; padding: 0.5rem 1rem; border-top: 1px solid var(--border); color: var(--text-dim); font-size: 0.75rem; display: flex; gap: 0.4rem; align-items: center; }

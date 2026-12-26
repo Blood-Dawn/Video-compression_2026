@@ -80,6 +80,7 @@ def _ffmpeg_pipe_process(args: list) -> subprocess.Popen:
 
 from surveillance.engine.motion.background_subtraction import ForegroundRegion
 from surveillance.storage.db import initialize_database, insert_segment, get_connection
+from surveillance.storage import box_track
 from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
 
 
@@ -1029,6 +1030,10 @@ class ROIEncoder:
         self._stream_frame_count = 0
         self._stream_roi_count   = 0
         self._stream_has_targets = has_targets
+        # Boxes that are not burned in are kept beside the clip. Never for a
+        # locked clip: the sidecar would be readable without the password.
+        self._stream_box_track = (None if encrypt
+                                  else box_track.BoxTrackWriter(output_path, w, h, self._stream_fps))
         self._stream_sharpness_scores: list = []
         self._stream_source_path = source_path  # for audio mux after finish
         # Where this segment's first frame sits in the source, so the muxed
@@ -1068,12 +1073,13 @@ class ROIEncoder:
             boxes = []
 
         h, w = frame.shape[:2]
+        burn = self.draw_roi_boxes if draw_roi_boxes is None else draw_roi_boxes
         frame_out = self._render_frame(
             frame, boxes,
             object_only=object_only,
             background_frame=background_frame,
             compress_background=compress_background,
-            draw_boxes=self.draw_roi_boxes if draw_roi_boxes is None else draw_roi_boxes,
+            draw_boxes=burn,
             mode_label=mode_label,
             elapsed_s=int(self._stream_frame_count / self._stream_fps),
             labels=labels,
@@ -1098,6 +1104,9 @@ class ROIEncoder:
 
         # Writing the array's buffer skips the full-frame copy tobytes() makes.
         self._stream_process.stdin.write(np.ascontiguousarray(frame_out))
+        track = getattr(self, "_stream_box_track", None)
+        if not burn and track is not None:
+            track.add(self._stream_frame_count, boxes, labels)
         self._stream_frame_count += 1
         self._stream_roi_count   += len(boxes)
         if boxes:
@@ -1126,6 +1135,8 @@ class ROIEncoder:
         # for a finish_segment that is still unwinding on another thread.
         self._stream_process = None
         partial = self._stream_path
+        if getattr(self, "_stream_box_track", None) is not None:
+            self._stream_box_track.discard()
         if _active_outputs is not None:
             _active_outputs.mark_done(partial)
         if partial is not None:
@@ -1162,11 +1173,19 @@ class ROIEncoder:
         # touches it (encode, audio mux, encryption) is done, on every exit
         # path (R4 Phase 3 review). Cleared in the finally at the end.
         _guarded_output = self._stream_path
+        _boxes = getattr(self, "_stream_box_track", None)
         try:
-            return self._finish_segment_inner(
+            result = self._finish_segment_inner(
                 timeout, object_classes, dominant_color, scene_type,
                 time_of_day, vehicle_count, person_count,
                 pose_verified_person_count, detection_times)
+            if _boxes is not None:
+                _boxes.close()
+            return result
+        except BaseException:
+            if _boxes is not None:
+                _boxes.discard()
+            raise
         finally:
             if _active_outputs is not None:
                 _active_outputs.mark_done(_guarded_output)

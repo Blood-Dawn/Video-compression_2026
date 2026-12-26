@@ -1,5 +1,23 @@
 package org.svcs.mobile.ui.server.library
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import org.svcs.mobile.ui.components.BlurHash
+import org.svcs.mobile.ui.theme.SvcsSurface3
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,7 +101,11 @@ internal fun ClipTile(
             contentAlignment = Alignment.Center,
         ) {
             if (thumbUrl != null) {
+                val blur = remember(item.blurhash) {
+                    item.blurhash?.let { BlurHash.bitmap(it) }?.let { BitmapPainter(it.asImageBitmap()) }
+                }
                 AsyncImage(
+                    placeholder = blur,
                     imageLoader = imageLoader,
                     model = ImageRequest.Builder(LocalContext.current)
                         .data(thumbUrl)
@@ -147,6 +169,33 @@ internal fun ClipTile(
                     modifier = Modifier.clickable(role = Role.Button, onClick = onInfo)
                         .minimumInteractiveComponentSize()
                         .padding(top = 6.dp))
+            }
+        }
+    }
+}
+
+/** Grey tiles in the shape of the grid, shown while the first page loads. */
+@Composable
+internal fun SkeletonGrid() {
+    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        label = "skeleton alpha",
+    )
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 150.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        userScrollEnabled = false,
+        modifier = Modifier.fillMaxSize().padding(top = 10.dp)
+            .clearAndSetSemantics { contentDescription = "Loading clips" },
+    ) {
+        items(8) {
+            Column(Modifier.graphicsLayer { alpha = pulse }.background(SvcsSurface2)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(SvcsSurface3))
+                Box(Modifier.padding(8.dp).fillMaxWidth().height(12.dp).background(SvcsSurface3))
+                Box(Modifier.padding(start = 8.dp, bottom = 8.dp).width(70.dp).height(10.dp).background(SvcsSurface3))
             }
         }
     }

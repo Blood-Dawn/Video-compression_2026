@@ -301,4 +301,39 @@ $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 
+-- ══════════════════════════════════════════════════════════════════════
+-- 11. admin_set_role while signed out (SVCS-WEB-008). Both layers are
+--     checked: anon has no EXECUTE, and the function itself refuses a
+--     caller with no role even if EXECUTE is ever granted back.
+-- ══════════════════════════════════════════════════════════════════════
+call become('anon', null);
+do $$
+begin
+  perform public.admin_set_role('00000000-0000-0000-0000-00000000000a', 'admin');
+  raise exception 'FAIL: anon was able to call admin_set_role';
+exception
+  when insufficient_privilege then
+    raise notice 'ok: anon may not execute admin_set_role';
+end
+$$;
+reset role;
+
+call become('authenticated', null); -- a role with EXECUTE, but no user
+do $$
+begin
+  perform public.admin_set_role('00000000-0000-0000-0000-00000000000a', 'admin');
+  raise exception 'FAIL: a caller with no profile changed a role';
+exception
+  when others then
+    if sqlerrm like 'only an admin may change a user''s role%' then
+      raise notice 'ok: a caller with no profile is refused';
+    else
+      raise;
+    end if;
+end
+$$;
+reset role;
+call expect_count('alice is still not an admin',
+  'select count(*) from public.profiles where id = ''00000000-0000-0000-0000-00000000000a'' and role = ''admin''', 0);
+
 \echo '=== ALL ADVERSARIAL RLS CHECKS PASSED ==='

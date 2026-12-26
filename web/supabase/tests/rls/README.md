@@ -61,6 +61,10 @@ access was simply broken. See `web/SECURITY.md` SVCS-WEB-001. That is
 exactly the kind of thing this suite exists to catch before it reaches a
 real project.
 
+- A signed-out caller cannot run `admin_set_role()` (`web/SECURITY.md`
+  SVCS-WEB-008), both because `anon` has no `EXECUTE` and because the
+  function refuses a caller with no role.
+
 ## What this does NOT prove
 
 - It does not exercise Supabase Auth itself (email/password sign-up, JWT

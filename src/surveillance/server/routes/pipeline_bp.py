@@ -9,10 +9,12 @@ import threading
 import time
 import uuid as _uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 from flask import has_request_context, Blueprint, jsonify, request
 
 from surveillance.server.state import (_state_lock, _status)
+from surveillance.server.services.idempotency import idempotent
 from surveillance.server.logging_setup import log
 from surveillance.server.security.auth import SCHEME_BEARER, current_auth_scheme
 from surveillance.server.security.path_safety import (_safe_output_dir, allowed_media_roots,
@@ -173,7 +175,10 @@ def _parse_input_source(data: dict):
     ok, why = is_safe_input_source(raw_input)
     if not ok:
         return None, f"input_source not allowed: {why}"
-    return raw_input, None
+    try:
+        return _confine_source_for_device_token(raw_input), None
+    except (ValueError, OSError):
+        return None, f"input_source {_OUTSIDE_MEDIA_ROOTS}"
 
 
 _OUTSIDE_MEDIA_ROOTS = "must be inside one of your media folders"
@@ -189,6 +194,17 @@ def _confine_for_device_token(path: str):
     if not has_request_context() or current_auth_scheme() != SCHEME_BEARER:
         return path
     return str(confine_to_allowed(path, allowed_media_roots()))
+
+
+def _confine_source_for_device_token(source: str) -> str:
+    """Like _confine_for_device_token, for an input_source.
+
+    Only a local file is confined: a camera index or a stream URL passes. A
+    scheme of one letter is a Windows drive, so it is a file.
+    """
+    if source.isdigit() or len(urlparse(source).scheme) > 1:
+        return source
+    return _confine_for_device_token(source)
 
 
 def _validate_encrypt_inputs(data: dict):
@@ -270,7 +286,7 @@ def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: 
         "object_filter": bool(data.get("object_filter", True)),
         "use_pose_classification": bool(data.get("use_pose_classification", False)),
         # One switch for boxes, mode name and time on the saved video.
-        "overlays": bool(data.get("overlays", True)),
+        "overlays": bool(data.get("overlays", False)),
         "filter_confidence": _number(data, "filter_confidence", float, 0.30),
         # Codec: "auto" (default; libx264 for mode0/mode1, libsvtav1 for
         # mode2/mode3 via config.default_codec_for_mode), "libsvtav1",
@@ -338,6 +354,7 @@ def _start_worker(worker) -> bool:
 
 
 @pipeline_bp.route("/api/start", methods=["POST"])
+@idempotent
 def api_start():
     # _pipeline_thread / _stop_event live in pipeline_runner; assign through
     # that module so the forwarder and /api/stop see them.

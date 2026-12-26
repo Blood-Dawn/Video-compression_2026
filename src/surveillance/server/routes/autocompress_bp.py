@@ -15,6 +15,7 @@ Author: Bloodawn (KheivenD), 2026-06-06 (R3.1b - auto-compress blueprint).
 
 from flask import Blueprint, jsonify, request
 
+from surveillance.server.services.idempotency import idempotent
 from surveillance.server.logging_setup import log
 from surveillance.server.security.auth import password_only, refuse_device_token
 from surveillance.server.security.path_safety import allowed_media_roots, confine_to_allowed
@@ -52,6 +53,7 @@ def _output_dir() -> str:
 
 @autocompress_bp.route("/api/autocompress/start", methods=["POST"])
 @password_only
+@idempotent
 def api_autocompress_start():
     """Start the auto-compress daemon on a watched folder.
 
@@ -74,7 +76,7 @@ def api_autocompress_start():
         "profile": (body.get("profile") or None),
         "delete_original": bool(body.get("delete_original", False)),
         "poll_interval": int(body.get("poll_interval", 10) or 10),
-        "overlays": bool(body.get("overlays", True)),
+        "overlays": bool(body.get("overlays", False)),
     }
     started = ac.start_autocompress(config)
     if not started:

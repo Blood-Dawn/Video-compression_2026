@@ -1,11 +1,15 @@
 """Deep search engine: detector decoding, colour naming and tracking."""
 import io
+import shutil
+import subprocess
 
 import numpy as np
+import pytest
 
 from surveillance.engine.search import colors, deep_scan
 from surveillance.engine.search.object_detector import DFineDetector, Found, _merge, decode, tiles
 from surveillance.engine.search.tracks import Tracker
+from surveillance.media.ffmpeg import ffmpeg_path
 
 _FRAME = np.zeros((720, 1280, 3), dtype=np.uint8)
 
@@ -98,6 +102,17 @@ def test_read_ppm_stops_at_a_short_picture():
     first = deep_scan.read_ppm(stream)
     assert first.tolist() == [[[0, 0, 255], [255, 0, 0]]]       # BGR
     assert deep_scan.read_ppm(stream) is None
+
+
+@pytest.mark.skipif(not shutil.which(ffmpeg_path()), reason="FFmpeg is not installed")
+def test_a_ten_bit_video_is_read_to_the_end(tmp_path):
+    clip = tmp_path / "hdr.mkv"
+    subprocess.run([ffmpeg_path(), "-v", "error", "-f", "lavfi", "-i",
+                    "testsrc=size=320x240:rate=10:duration=3", "-pix_fmt", "yuv420p10le",
+                    "-c:v", "ffv1", str(clip)], check=True, timeout=60)
+    frames = list(deep_scan.stream_frames(clip))
+    assert len(frames) >= 6
+    assert all(frame.shape == (240, 320, 3) and frame.dtype == np.uint8 for _, frame in frames)
 
 
 class _Model:

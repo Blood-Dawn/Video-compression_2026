@@ -270,7 +270,7 @@ def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: 
         "object_filter": bool(data.get("object_filter", True)),
         "use_pose_classification": bool(data.get("use_pose_classification", False)),
         # One switch for boxes, mode name and time on the saved video.
-        "overlays": bool(data.get("overlays", True)),
+        "overlays": bool(data.get("overlays", False)),
         "filter_confidence": _number(data, "filter_confidence", float, 0.30),
         # Codec: "auto" (default; libx264 for mode0/mode1, libsvtav1 for
         # mode2/mode3 via config.default_codec_for_mode), "libsvtav1",

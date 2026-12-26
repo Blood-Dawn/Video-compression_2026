@@ -87,4 +87,5 @@ def test_a_locally_trained_model_can_be_named(monkeypatch, tmp_path):
 
     plate_reader._FastPlateOcrBackend()
 
-    assert calls == [{"onnx_model_path": model, "plate_config_path": config}]
+    assert calls == [{"onnx_model_path": model, "plate_config_path": config,
+                      "providers": ["CPUExecutionProvider"]}]

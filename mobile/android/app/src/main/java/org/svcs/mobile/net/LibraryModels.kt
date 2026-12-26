@@ -252,6 +252,8 @@ data class UploadFinish(
     val ok: Boolean = false,
     val path: String = "",
     val filename: String = "",
+    /** Auto compress on the desktop is watching the folder this landed in. */
+    @SerialName("server_compresses") val serverCompresses: Boolean = false,
 )
 
 /** Chunk POST outcome; Conflict carries the server's REAL offset (resume). */

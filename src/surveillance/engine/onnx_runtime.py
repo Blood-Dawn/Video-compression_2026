@@ -17,6 +17,9 @@ import logging
 import os
 import threading
 from contextlib import nullcontext
+from pathlib import Path
+
+from surveillance.engine.onnx_directml_fix import vector_weights_as_columns
 
 log = logging.getLogger(__name__)
 
@@ -35,6 +38,15 @@ def _gpu_id() -> int:
         return max(0, int(os.environ.get("SVCS_GPU_ID", "0")))
     except ValueError:
         return 0
+
+
+def _for_directml(path: str):
+    """The model to hand DirectML: the file, or a corrected copy in memory."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return path  # let ONNX Runtime report the missing file
+    return vector_weights_as_columns(data) or path
 
 
 def gpu_provider(device: str = "auto") -> str | None:
@@ -70,6 +82,7 @@ class Model:
 
     def _open(self, ort, provider: str | None):
         options = self._options
+        source = self._path
         providers: list = [_CPU]
         if provider:
             providers.insert(0, (provider, {"device_id": _gpu_id()}))
@@ -78,7 +91,8 @@ class Model:
             options = options or ort.SessionOptions()
             options.enable_mem_pattern = False
             options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-        return ort.InferenceSession(self._path, options, providers=providers)
+            source = _for_directml(self._path)
+        return ort.InferenceSession(source, options, providers=providers)
 
     def get_providers(self) -> list[str]:
         return self._session.get_providers()

@@ -24,17 +24,7 @@
 // configure here beyond deploying it.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import {
-  checkLockout,
-  emptyRateLimitRow,
-  interpretRateLimitRead,
-  LOCKOUT_S,
-  matchTokenAgainstBody,
-  recordFailure,
-  recordSuccess,
-  type RateLimitRead,
-  type RateLimitRow,
-} from "./logic.ts";
+import { interpretAttempt, isDuplicate, LOCKOUT_S, matchTokenAgainstBody } from "./logic.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -64,27 +54,13 @@ function clientIp(req: Request): string {
   return "unknown";
 }
 
-async function loadRateLimitRow(ip: string): Promise<RateLimitRead> {
-  const { data, error } = await supabase
+async function clearAttempts(ip: string): Promise<void> {
+  const { error } = await supabase
     .from("ingest_rate_limits")
-    .select("fail_times, locked_until")
-    .eq("client_ip", ip)
-    .maybeSingle();
-  return interpretRateLimitRead(data, error);
-}
-
-async function saveRateLimitRow(ip: string, row: RateLimitRow): Promise<void> {
-  const { error } = await supabase.from("ingest_rate_limits").upsert({
-    client_ip: ip,
-    fail_times: row.fail_times,
-    locked_until: row.locked_until != null ? new Date(row.locked_until * 1000).toISOString() : null,
-    updated_at: new Date().toISOString(),
-  });
+    .update({ fail_times: [], locked_until: null, updated_at: new Date().toISOString() })
+    .eq("client_ip", ip);
   if (error) {
-    console.error("could not save ingest_rate_limits row; the lockout is not being recorded", {
-      ip,
-      error: error.message,
-    });
+    console.error("could not clear ingest_rate_limits row", { ip, error: error.message });
   }
 }
 
@@ -94,33 +70,27 @@ Deno.serve(async (req) => {
   }
 
   const ip = clientIp(req);
-  const now = Date.now() / 1000;
 
-  const read = await loadRateLimitRow(ip);
-  if (!read.ok) {
-    console.error("could not read ingest_rate_limits; refusing the request", {
-      ip,
-      error: read.reason,
-    });
+  // Counted before the signature is checked; a verified request clears it.
+  const { data: allowed, error: limitError } = await supabase.rpc("ingest_begin_attempt", {
+    p_ip: ip,
+  });
+  const attempt = interpretAttempt(allowed, limitError);
+  if (attempt === "unavailable") {
+    console.error("rate limiter failed; refusing the request", { ip, error: limitError?.message });
     return new Response("rate limiter unavailable, try again later", { status: 503 });
   }
-  const existingRow = read.row;
-  const lockout = checkLockout(existingRow, now);
-  if (lockout.locked) {
+  if (attempt === "locked") {
     return new Response("too many failed signature attempts, try again later", {
       status: 429,
-      headers: { "Retry-After": String(Math.ceil(LOCKOUT_S)) },
+      headers: { "Retry-After": String(LOCKOUT_S) },
     });
   }
-  // A just-expired lockout gets its clean slate persisted now, same as
-  // auth.py's _is_locked_out popping both dicts once a lockout is served.
-  const baseRow = lockout.resetRow ?? existingRow ?? emptyRateLimitRow();
 
   const signatureHeader = req.headers.get("x-svcs-signature") || "";
   const rawBody = await req.text();
 
   if (!signatureHeader.startsWith("sha256=")) {
-    await saveRateLimitRow(ip, recordFailure(baseRow, now).row);
     return new Response("missing or malformed signature", { status: 401 });
   }
   const presentedDigest = signatureHeader.slice("sha256=".length).toLowerCase();
@@ -136,13 +106,12 @@ Deno.serve(async (req) => {
   const match = await matchTokenAgainstBody(tokens ?? [], rawBody, presentedDigest);
 
   if (!match) {
-    await saveRateLimitRow(ip, recordFailure(baseRow, now).row);
     return new Response("signature did not match any known ingest token", { status: 401 });
   }
 
-  // A verified request clears this IP's failure history, same as
-  // auth.py's _record_success.
-  await saveRateLimitRow(ip, recordSuccess());
+  // A verified request clears this IP's count, same as auth.py's
+  // _record_success.
+  await clearAttempts(ip);
 
   let payload: { event?: string; data?: Record<string, unknown> };
   try {
@@ -173,8 +142,13 @@ Deno.serve(async (req) => {
     bytes_in: Number(entry.bytes_in ?? 0),
     bytes_out: Number(entry.bytes_out ?? 0),
     error: entry.error != null ? String(entry.error) : null,
+    request_digest: presentedDigest,
   });
 
+  // A replay of a stored message: nothing to add, and not the sender's fault.
+  if (isDuplicate(insertError)) {
+    return new Response("ok (already stored)", { status: 200 });
+  }
   if (insertError) {
     console.error("could not insert job", insertError);
     return new Response("internal error", { status: 500 });

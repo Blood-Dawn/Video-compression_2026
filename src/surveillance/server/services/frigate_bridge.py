@@ -3,8 +3,8 @@ Bring Frigate footage into SVCS so Deep search can look through it.
 
 Frigate records and removes its own recordings. This only reads them: each
 finished review item (a stretch with something in it) and each export is copied
-into ``<output>/frigate/``, scanned for Deep search, and, when the switch is on,
-compressed. Compression replaces SVCS's copy only, never anything of Frigate's.
+into ``<output>/frigate/``, where automatic indexing scans it for Deep search,
+and, when the switch is on, it is compressed afterwards. Compression replaces SVCS's copy only, never anything of Frigate's.
 
 Settings come from the environment (the Home Assistant add-on writes them from
 its options). Nothing runs unless SVCS_FRIGATE_URL is set.
@@ -128,8 +128,8 @@ def _read_state(path: Path) -> dict:
 class Bridge:
     """One connection to Frigate and the record of what has been brought over.
 
-    ``index(path)`` returns True once the clip is searchable, False to try
-    again later. ``compress(path)`` returns the smaller file, or None when the
+    ``index(path)`` returns True once search is finished with the clip, False
+    while it still waits. ``compress(path)`` returns the smaller file, or None when the
     copy stays as it is.
     """
 
@@ -209,10 +209,11 @@ class Bridge:
 
     def index_new(self) -> None:
         for record in self._waiting("indexed"):
-            if _stop.is_set() or not self._index(Path(record["path"])):
+            if _stop.is_set():
                 return
-            record["indexed"] = True
-            self._save()
+            if self._index(Path(record["path"])):
+                record["indexed"] = True
+                self._save()
 
     def compress_new(self) -> None:
         if not self.settings.compress:
@@ -262,37 +263,37 @@ class Bridge:
             self.compress_new()
 
 
-def _scan_for_search(db_path: Path, path: Path, download_models: bool) -> bool:
-    """Scan one clip with Deep search. False when it cannot be done right now."""
-    from surveillance.server.services import deep_search
+def _searchable(db_path: Path, path: Path, download_models: bool) -> bool:
+    """True once automatic indexing is finished with this clip.
 
-    if not deep_search.installed():
-        if download_models and not deep_search.status(None)["job"]["running"]:
-            log.info("Downloading the Deep search models (once)")
-            deep_search.start_download()
-        return False
-    if not deep_search.start_scan(db_path, path):
-        return False            # someone is scanning; the clip stays queued
-    while deep_search.status(None)["job"]["running"]:
-        if _stop.wait(0.5):
-            deep_search.cancel()
-            return False
-    error = deep_search.status(None)["job"]["error"]
-    if error:
-        log.warning("Deep search skipped %s: %s", path.name, error)
-    return True                 # an unreadable clip would only fail again
+    The indexer does the scanning. It does not download models, so that is
+    asked for here.
+    """
+    from surveillance.server.services import auto_index, deep_search
+
+    state = auto_index.state(db_path, path)
+    if state == "off" and download_models and not deep_search.installed() \
+            and not deep_search.status(None)["job"]["running"]:
+        log.info("Downloading the Deep search models (once)")
+        deep_search.start_download()
+    if state == "failed":
+        log.warning("Deep search could not read %s", path.name)
+    return state in ("done", "failed")
 
 
 def _compress_copy(db_path: Path, output_dir: Path, path: Path) -> Path | None:
-    """Compress SVCS's copy in place of the original copy; search follows it."""
+    """Compress SVCS's copy and drop the larger one; search follows the new file."""
     from surveillance.server.services.autocompress_runner import compress_file
     from surveillance.storage.db import deep_objects
 
-    record = compress_file(path, str(output_dir), "mode0", None, True,
+    record = compress_file(path, str(output_dir), "mode0", None, False,
                            output_dir / "frigate", _stop)
-    if not record or path.exists():
+    if not record:
         return None
+    # Point search at the new file before the old one goes, so it is never lost.
     deep_objects.repoint(db_path, str(path), record["output"])
+    path.unlink(missing_ok=True)
+    path.with_name(path.name + ".ingested").unlink(missing_ok=True)
     return Path(record["output"])
 
 
@@ -314,7 +315,7 @@ def build(settings: Settings, output_dir: Path, client=None) -> Bridge:
     db_path = output_dir / "metadata.db"
     return Bridge(
         settings, output_dir, client,
-        index=lambda path: _scan_for_search(db_path, path, settings.download_models),
+        index=lambda path: _searchable(db_path, path, settings.download_models),
         compress=lambda path: _compress_copy(db_path, output_dir, path))
 
 

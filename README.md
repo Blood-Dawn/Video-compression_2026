@@ -63,6 +63,13 @@ The Search tab can rank clips by what they look like. Type "white pickup truck w
 
 It is a ranking, so the last results may not show what you asked for. On a 2 minute traffic camera sample cut into 30 clips, the right clip was in the first five results for 9 of 11 test phrases, and first for 4 of them. Indexing took about 30 seconds per 2 minutes of video on a 4 core machine.
 
+## Automatic indexing
+
+Once the search models are downloaded, new recordings are indexed by themselves: new clips are added to Search by picture, and finished videos get a Deep search scan, newest first. Older videos are left for you to scan by hand. The switch is on the Deep search tab. A scan you start yourself goes first.
+
+With a graphics card this keeps up easily. On the CPU, a Deep search scan took 3 to 6 times the length of the video on a 4 core machine, so a camera that records all day will build up a queue. The newest recording is always taken next.
+
+For headless and Docker installs, `SVCS_AUTO_INDEX=1` or `0` forces the switch, and `SVCS_INDEX_FOLDERS` names extra folders to watch (separated like `PATH`). Download the models with `python -m surveillance.engine.search.model_files`.
 ## Home Assistant and Frigate
 
 If you already record with [Frigate](https://frigate.video), SVCS can copy the footage Frigate flags and let you search it, and can shrink its own copies. In Home Assistant, add `https://github.com/Blood-Dawn/Video-compression_2026` as an app repository. Setup and limits are in [homeassistant/svcs/DOCS.md](homeassistant/svcs/DOCS.md).

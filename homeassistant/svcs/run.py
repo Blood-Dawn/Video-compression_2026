@@ -23,6 +23,7 @@ def environment(options: dict) -> dict:
         "SVCS_DASHBOARD_PASSWORD": text("password"),
         "SVCS_ALLOWED_HOSTS": text("allowed_hosts"),
         "SVCS_OUTPUT_DIR": OUTPUT_DIR,
+        "SVCS_AUTO_INDEX": "1",     # searching the footage is what the app is for
         "SVCS_FRIGATE_EXPORTS": text("include_exports"),
         "SVCS_FRIGATE_DOWNLOAD_MODELS": text("download_search_models"),
     }

@@ -98,6 +98,7 @@ def download(folder: Path | None = None, progress: Callable[[int], None] = lambd
 
 
 if __name__ == "__main__":
-    print(f"Downloading about {TOTAL_BYTES // 1_000_000} MB to {model_dir()}")
+    print(f"Downloading about {(TOTAL_BYTES + DETECTOR_BYTES) // 1_000_000} MB to {model_dir()}")
     download()
+    download_detector()
     print("Done.")

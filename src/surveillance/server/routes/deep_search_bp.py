@@ -11,7 +11,7 @@ from surveillance.engine.search import colors, model_files
 from surveillance.server.edition import is_field
 from surveillance.server.logging_setup import log
 from surveillance.server.security.auth import refuse_device_token
-from surveillance.server.services import deep_search
+from surveillance.server.services import auto_index, deep_search
 from surveillance.server.services.db_helpers import _get_archive_db_path
 from surveillance.storage.db import deep_objects
 
@@ -76,7 +76,7 @@ def api_deep_search():
 
 @deep_search_bp.route("/api/deep_search/status")
 def api_deep_status():
-    return jsonify(deep_search.status(_db()))
+    return jsonify({**deep_search.status(_db()), "auto": auto_index.status()})
 
 
 @deep_search_bp.route("/api/deep_search/setup", methods=["POST"])
@@ -90,6 +90,21 @@ def api_deep_setup():
                                  f"Copy the files into {model_files.model_dir()}"}), 403
     started = deep_search.start_download()
     return jsonify({"started": started}), 202 if started else 409
+
+
+@deep_search_bp.route("/api/deep_search/auto", methods=["POST"])
+def api_deep_auto():
+    """{"enabled": bool}: index new recordings by themselves."""
+    refused = refuse_device_token(_PASSWORD_ONLY)
+    if refused:
+        return refused
+    enabled = (request.get_json(silent=True) or {}).get("enabled")
+    if not isinstance(enabled, bool):
+        return jsonify({"error": "enabled must be true or false"}), 400
+    if auto_index.forced() is not None:
+        return jsonify({"error": "SVCS_AUTO_INDEX decides this on this computer"}), 409
+    auto_index.set_enabled(enabled)
+    return jsonify({"ok": True})
 
 
 @deep_search_bp.route("/api/deep_search/scan", methods=["POST"])

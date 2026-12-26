@@ -162,6 +162,7 @@ SAMPLES = [
     ("POST", "/api/deep_search/scan"),
     ("POST", "/api/deep_search/cancel"),
     ("POST", "/api/deep_search/forget"),
+    ("POST", "/api/deep_search/auto"),
     ("GET", "/api/deep_search/thumb"),
     ("GET", "/api/vehicles"),
     ("POST", "/api/vehicles/known"),
@@ -203,4 +204,4 @@ def test_sample_count_matches_route_count():
     # /api/library/delete (move videos to the trash folder), +2 for the phone
     # upload routes (/api/upload/arrivals, /api/upload/folder), +5 for
     # /api/visual_search (status, setup, index, thumb).
-    assert len(SAMPLES) == len(rules) == 129
+    assert len(SAMPLES) == len(rules) == 130

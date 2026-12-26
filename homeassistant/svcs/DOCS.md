@@ -13,7 +13,9 @@ identifications.
 4. On the Configuration tab set a dashboard password, then start the app.
 5. Open the web UI and go to Deep search.
 
-The first start downloads the search models, which needs internet once.
+The first start downloads the search models, which needs internet once. Each
+clip is scanned on its own after it arrives. Without a graphics card a scan
+takes several times as long as the clip, so a busy camera builds up a queue.
 
 ## Frigate
 
@@ -53,4 +55,5 @@ video on a four core cloud machine), so set the hours to a quiet time. Home Assi
 
 The same import runs in the Docker image at the repository root. Set
 `SVCS_FRIGATE_URL` (and the other `SVCS_FRIGATE_*` variables in
-`surveillance/server/services/frigate_bridge.py`) in `docker-compose.yml`.
+`surveillance/server/services/frigate_bridge.py`) in `docker-compose.yml`. Leave
+automatic indexing on, or nothing is scanned or compressed.

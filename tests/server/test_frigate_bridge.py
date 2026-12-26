@@ -227,3 +227,40 @@ def test_the_addon_options_become_settings():
     settings = fb.Settings.from_env(env)
     assert (settings.labels, settings.compress, settings.keep_days) == ("person,car", False, 0)
     assert env["SVCS_DASHBOARD_PASSWORD"] == "secret-pass"
+
+
+@pytest.mark.parametrize("state, searchable", [
+    ("done", True), ("failed", True), ("pending", False), ("off", False)])
+def test_the_indexer_decides_when_a_clip_is_searchable(monkeypatch, tmp_path, state,
+                                                      searchable):
+    from surveillance.server.services import auto_index
+    monkeypatch.setattr(auto_index, "state", lambda db, path: state)
+    clip = tmp_path / "clip.mp4"
+    assert fb._searchable(tmp_path / "metadata.db", clip, download_models=False) is searchable
+
+
+def test_a_clip_still_waiting_does_not_hold_back_the_others(tmp_path, frigate):
+    frigate.reviews = [review("1.0-abc", NOW - 100, NOW - 80),
+                       review("2.0-def", NOW - 50, NOW - 30)]
+    asked = []
+    make(tmp_path, frigate, on_index=lambda path: asked.append(path) or False).run_once()
+    assert sorted(asked) == clips(tmp_path)
+
+
+def test_search_follows_the_compressed_copy(monkeypatch, tmp_path):
+    from surveillance.server.services import autocompress_runner
+    from surveillance.storage.db import deep_objects
+    from surveillance.storage.db.schema import initialize_database
+    db = tmp_path / "metadata.db"
+    initialize_database(db)
+    deep_objects.ensure_tables(db)
+    original, smaller = tmp_path / "frigate" / "a.mp4", tmp_path / "compressed" / "a.mp4"
+    for path in (original, smaller):
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"x")
+    deep_objects.save(db, str(original), 20.0, "2026-01-01T00:00:00", [])
+    monkeypatch.setattr(autocompress_runner, "compress_file",
+                        lambda *args: {"output": str(smaller)})
+    assert fb._compress_copy(db, tmp_path, original) == smaller
+    assert [v["path"] for v in deep_objects.videos(db)] == [str(smaller)]
+    assert not original.exists()

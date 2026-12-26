@@ -209,13 +209,19 @@ create table if not exists public.jobs (
   bytes_in bigint not null default 0,
   bytes_out bigint not null default 0,
   error text,
-  received_at timestamptz not null default now()
+  received_at timestamptz not null default now(),
+  -- The verified signature of the request that created the row. Unique, so a
+  -- captured message sent again is not stored again (SVCS-WEB-009).
+  request_digest text
 );
 
 alter table public.jobs enable row level security;
 
 create index if not exists jobs_user_id_received_at_idx
   on public.jobs (user_id, received_at desc);
+
+create unique index if not exists jobs_request_digest_key
+  on public.jobs (request_digest);
 
 -- Users see their own jobs, unless they are a guest (guests see nothing in
 -- this MVP; see current_role() above and docs/plans/WEB-DASHBOARD-PLAN.md
@@ -232,13 +238,13 @@ create policy "jobs: admin reads all" on public.jobs
   for select using (public.current_role() = 'admin');
 
 -- ── ingest_rate_limits ───────────────────────────────────────────────────
--- Backs the ingest-job Edge Function's rate limiting (plan section 3 item
--- 7). Mirrors src/surveillance/server/security/auth.py's lockout scheme exactly (10 failures per
--- 300s window per client IP trips a 300s lockout; see
--- web/supabase/functions/ingest-job/logic.ts for the actual decision
--- logic and why it needs a Postgres-backed table at all: an Edge Function
--- has no in-process memory shared across invocations the way auth.py's
--- module-level dict does).
+-- Backs the ingest-job Edge Function's rate limiting. Same numbers as
+-- src/surveillance/server/security/auth.py: 10 attempts per 300s window per
+-- client IP trips a 300s lockout, and a verified request clears the count.
+-- It lives in Postgres because an Edge Function has no memory shared across
+-- invocations. ingest_begin_attempt() below counts an attempt BEFORE the
+-- signature is checked, so parallel requests cannot all get through
+-- (SVCS-WEB-010).
 --
 -- Never exposed to anon or authenticated at all, in either direction:
 -- this is failed-signature-attempt bookkeeping keyed by IP address, not
@@ -259,3 +265,49 @@ create table if not exists public.ingest_rate_limits (
 alter table public.ingest_rate_limits enable row level security;
 
 revoke all on public.ingest_rate_limits from anon, authenticated;
+
+create or replace function public.ingest_begin_attempt(p_ip text)
+returns boolean
+language plpgsql
+set search_path = public
+as $$
+declare
+  r public.ingest_rate_limits%rowtype;
+  t timestamptz;
+  recent jsonb;
+begin
+  insert into public.ingest_rate_limits (client_ip) values (p_ip)
+    on conflict (client_ip) do nothing;
+  -- The row lock makes parallel requests from one address take turns.
+  select * into r from public.ingest_rate_limits where client_ip = p_ip for update;
+  t := clock_timestamp();
+
+  if r.locked_until is not null then
+    if t < r.locked_until then
+      return false;
+    end if;
+    r.fail_times := '[]'::jsonb;
+  end if;
+
+  select coalesce(jsonb_agg(e.v), '[]'::jsonb) into recent
+    from jsonb_array_elements(r.fail_times) as e(v)
+    where extract(epoch from t) - e.v::text::numeric < 300;
+  recent := recent || to_jsonb(extract(epoch from t));
+
+  if jsonb_array_length(recent) >= 10 then
+    update public.ingest_rate_limits
+      set fail_times = '[]'::jsonb, locked_until = t + interval '300 seconds', updated_at = t
+      where client_ip = p_ip;
+  else
+    update public.ingest_rate_limits
+      set fail_times = recent, locked_until = null, updated_at = t
+      where client_ip = p_ip;
+  end if;
+  return true;
+end;
+$$;
+
+-- Only the Edge Function (service role) may count attempts. Anyone else who
+-- could call this could lock an address out.
+revoke execute on function public.ingest_begin_attempt(text) from public, anon, authenticated;
+grant execute on function public.ingest_begin_attempt(text) to service_role;

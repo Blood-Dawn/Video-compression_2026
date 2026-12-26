@@ -6,18 +6,11 @@
 // exists.
 import { describe, expect, it, vi } from "vitest";
 import {
-  checkLockout,
-  emptyRateLimitRow,
-  FAIL_MAX,
-  FAIL_WINDOW_S,
   hmacSha256Hex,
-  interpretRateLimitRead,
-  LOCKOUT_S,
+  interpretAttempt,
+  isDuplicate,
   matchTokenAgainstBody,
-  recordFailure,
-  recordSuccess,
   timingSafeEqual,
-  type IngestToken,
 } from "./logic";
 
 describe("hmacSha256Hex", () => {
@@ -135,117 +128,25 @@ describe("matchTokenAgainstBody", () => {
   });
 });
 
-describe("rate limiting (mirrors src/surveillance/server/security/auth.py's lockout constants)", () => {
-  it("uses the same constants as auth.py: 10 failures / 300s window / 300s lockout", () => {
-    expect(FAIL_MAX).toBe(10);
-    expect(FAIL_WINDOW_S).toBe(300);
-    expect(LOCKOUT_S).toBe(300);
+// The counting itself is tested against real Postgres in
+// web/supabase/tests/rls/.
+describe("interpretAttempt", () => {
+  it("passes the database's yes and no through", () => {
+    expect(interpretAttempt(true, null)).toBe("allowed");
+    expect(interpretAttempt(false, null)).toBe("locked");
   });
 
-  it("is not locked out with no prior state", () => {
-    expect(checkLockout(null, 1000).locked).toBe(false);
-  });
-
-  it("does not lock out before FAIL_MAX failures", () => {
-    let row = emptyRateLimitRow();
-    const now = 1_000_000;
-    for (let i = 0; i < FAIL_MAX - 1; i++) {
-      const result = recordFailure(row, now + i);
-      expect(result.lockedOut).toBe(false);
-      row = result.row;
-    }
-    expect(checkLockout(row, now + FAIL_MAX - 1).locked).toBe(false);
-  });
-
-  it("locks out on the FAIL_MAXth failure inside the window", () => {
-    let row = emptyRateLimitRow();
-    const now = 2_000_000;
-    let lastResult;
-    for (let i = 0; i < FAIL_MAX; i++) {
-      lastResult = recordFailure(row, now + i);
-      row = lastResult.row;
-    }
-    expect(lastResult!.lockedOut).toBe(true);
-    expect(checkLockout(row, now + FAIL_MAX - 1).locked).toBe(true);
-  });
-
-  it("a lockout expires after LOCKOUT_S and gives a clean slate", () => {
-    let row = emptyRateLimitRow();
-    const now = 3_000_000;
-    for (let i = 0; i < FAIL_MAX; i++) {
-      row = recordFailure(row, now + i).row;
-    }
-    // The lockout deadline is set relative to the LAST failure's own
-    // timestamp (now + FAIL_MAX - 1), not the first one - check just
-    // before and just after THAT deadline, not now + LOCKOUT_S.
-    const lockedUntil = now + (FAIL_MAX - 1) + LOCKOUT_S;
-    const stillLocked = checkLockout(row, lockedUntil - 1);
-    expect(stillLocked.locked).toBe(true);
-
-    const expired = checkLockout(row, lockedUntil + 1);
-    expect(expired.locked).toBe(false);
-    expect(expired.resetRow).toEqual(emptyRateLimitRow());
-  });
-
-  it("failures older than FAIL_WINDOW_S fall out of the sliding window", () => {
-    // 9 failures right at t=0, then nothing until well past the window -
-    // auth.py's sliding window means those 9 have expired by then, so one
-    // more failure should NOT trip a lockout (it would need 10 fresh
-    // failures within a single 300s window, not 9-old plus 1-new).
-    let row = emptyRateLimitRow();
-    for (let i = 0; i < FAIL_MAX - 1; i++) {
-      row = recordFailure(row, i).row;
-    }
-    const farFuture = FAIL_WINDOW_S + 1000; // well clear of every t in 0..8
-    const result = recordFailure(row, farFuture);
-    expect(result.lockedOut).toBe(false);
-    expect(result.row.fail_times).toEqual([farFuture]);
-  });
-
-  it("a failure just inside the window still counts toward the same lockout", () => {
-    // The mirror-image check for the test above: a failure at exactly
-    // FAIL_WINDOW_S - 1 after the first one is STILL inside the sliding
-    // window and must count, not fall out of it.
-    let row = emptyRateLimitRow();
-    for (let i = 0; i < FAIL_MAX - 1; i++) {
-      row = recordFailure(row, i).row;
-    }
-    const result = recordFailure(row, FAIL_WINDOW_S - 1);
-    expect(result.lockedOut).toBe(true);
-  });
-
-  it("recordSuccess clears failure history", () => {
-    let row = emptyRateLimitRow();
-    row = recordFailure(row, 1).row;
-    row = recordFailure(row, 2).row;
-    expect(row.fail_times.length).toBe(2);
-    expect(recordSuccess()).toEqual(emptyRateLimitRow());
+  it("fails closed on an error or an unexpected answer", () => {
+    expect(interpretAttempt(true, { message: "boom" })).toBe("unavailable");
+    expect(interpretAttempt(null, null)).toBe("unavailable");
+    expect(interpretAttempt(undefined, null)).toBe("unavailable");
   });
 });
 
-describe("interpretRateLimitRead (S27-039)", () => {
-  it("fails closed on a database error instead of reading it as 'no row'", () => {
-    const out = interpretRateLimitRead(null, { message: "relation does not exist" });
-    expect(out.ok).toBe(false);
-    if (!out.ok) expect(out.reason).toContain("relation does not exist");
-    // The old code turned this into null, which checkLockout reads as
-    // "not locked out".
-  });
-
-  it("treats a missing row as a first visit", () => {
-    expect(interpretRateLimitRead(null, null)).toEqual({ ok: true, row: null });
-  });
-
-  it("parses an existing lockout so checkLockout still enforces it", () => {
-    const out = interpretRateLimitRead(
-      { fail_times: [1, 2], locked_until: "2030-01-01T00:00:00.000Z" },
-      null,
-    );
-    expect(out.ok).toBe(true);
-    if (!out.ok) return;
-    expect(out.row?.fail_times).toEqual([1, 2]);
-    const lockedUntil = Date.parse("2030-01-01T00:00:00.000Z") / 1000;
-    expect(out.row?.locked_until).toBe(lockedUntil);
-    expect(checkLockout(out.row, lockedUntil - 1).locked).toBe(true);
+describe("isDuplicate", () => {
+  it("recognizes only a unique violation", () => {
+    expect(isDuplicate({ code: "23505" })).toBe(true);
+    expect(isDuplicate({ code: "23503" })).toBe(false);
+    expect(isDuplicate(null)).toBe(false);
   });
 });

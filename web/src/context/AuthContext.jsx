@@ -4,13 +4,19 @@
 // changes (sign-in, sign-out, token refresh).
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { needsSecondFactor } from "../lib/mfa";
 import { AuthContext } from "./useAuth";
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const loadedUserId = useRef(undefined);
+  const loadedKey = useRef(undefined);
+
+  // Passing the two-factor check counts as a new sign-in: the profile is not
+  // readable before it.
+  const keyFor = (session) =>
+    session?.user ? `${session.user.id}:${needsSecondFactor(session)}` : null;
 
   async function loadProfile(userId) {
     if (!userId) {
@@ -35,7 +41,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
-      loadedUserId.current = session?.user?.id ?? null;
+      loadedKey.current = keyFor(session);
       await loadProfile(session?.user?.id);
       setLoading(false);
     });
@@ -47,11 +53,11 @@ export function AuthProvider({ children }) {
     // change of user reloads the profile.
     const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setSession(session);
-      const userId = session?.user?.id ?? null;
-      if (userId === loadedUserId.current) return;
-      loadedUserId.current = userId;
+      const key = keyFor(session);
+      if (key === loadedKey.current) return;
+      loadedKey.current = key;
       setLoading(true);
-      await loadProfile(userId);
+      await loadProfile(session?.user?.id);
       setLoading(false);
     });
 
@@ -64,6 +70,7 @@ export function AuthProvider({ children }) {
     profile,
     role: profile?.role ?? null,
     loading,
+    mfaRequired: needsSecondFactor(session),
     signOut: () => supabase.auth.signOut(),
     // Re-read the profile after the user changes it (display name, own role).
     refreshProfile: () => loadProfile(session?.user?.id),

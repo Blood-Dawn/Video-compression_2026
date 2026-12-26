@@ -19,4 +19,15 @@ if (!url || !anonKey) {
   );
 }
 
-export const supabase = createClient(url, anonKey);
+// Older versions kept the sign-in in localStorage, where it outlived the
+// browser. Clear any copy left there (SVCS-WEB-012).
+for (const key of Object.keys(window.localStorage)) {
+  if (/^sb-.*-auth-token/.test(key)) window.localStorage.removeItem(key);
+}
+
+// sessionStorage: the sign-in ends when the tab closes. A static site has no
+// server to set an HttpOnly cookie, so the CSP in netlify.toml stays the main
+// defense against script injection.
+export const supabase = createClient(url, anonKey, {
+  auth: { storage: window.sessionStorage },
+});

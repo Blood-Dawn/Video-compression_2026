@@ -7,6 +7,7 @@ const refreshProfile = vi.hoisted(() => vi.fn());
 
 vi.mock("../lib/supabase", () => ({
   supabase: {
+    auth: { mfa: { listFactors: () => Promise.resolve({ data: { totp: [], all: [] } }) } },
     from: () => ({
       select: () => ({ order: () => Promise.resolve(db.select()) }),
       insert: (row) => Promise.resolve(db.insert(row)),

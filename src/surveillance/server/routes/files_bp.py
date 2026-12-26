@@ -16,7 +16,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from surveillance.server.state import _state_lock, _status, _demo_lock, _demo_state, _ALLOWED_EXTENSIONS
 from surveillance.server.logging_setup import log
 from surveillance.server.security import path_safety as _ps
-from surveillance.server.security.auth import is_loopback_addr
+from surveillance.server.security.auth import is_loopback_addr, password_only
 from surveillance.server.services.db_helpers import _is_empty_db_error
 from surveillance.server.services.cloud_detection import _default_output_dir, _detect_cloud_root  # noqa: F401 (test seam, see below)
 from surveillance.storage.db import (get_connection)
@@ -600,6 +600,7 @@ def _upload_dir() -> Path:
 
 
 @files_bp.route("/api/open_folder", methods=["POST"])
+@password_only
 def api_open_folder():
     """Open a folder in the native OS file explorer on the host machine.
 
@@ -713,6 +714,7 @@ def api_upload():
 
 
 @files_bp.route("/api/segments/clear", methods=["POST"])
+@password_only
 def api_segments_clear():
     """Hide all segments from the dashboard view by marking them hidden in the DB.
 
@@ -741,6 +743,7 @@ def api_segments_clear():
 
 
 @files_bp.route("/api/segments/hide_one", methods=["POST"])
+@password_only
 def api_segments_hide_one():
     """Hide one segment row by file_path.
 
@@ -780,6 +783,7 @@ def api_segments_hide_one():
 
 
 @files_bp.route("/api/segments/cleanup_missing", methods=["POST"])
+@password_only
 def api_segments_cleanup_missing():
     """Hide every segment whose file_path no longer exists on disk.
 

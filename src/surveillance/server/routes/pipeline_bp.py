@@ -9,6 +9,7 @@ import threading
 import time
 import uuid as _uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 from flask import has_request_context, Blueprint, jsonify, request
 
@@ -174,7 +175,10 @@ def _parse_input_source(data: dict):
     ok, why = is_safe_input_source(raw_input)
     if not ok:
         return None, f"input_source not allowed: {why}"
-    return raw_input, None
+    try:
+        return _confine_source_for_device_token(raw_input), None
+    except (ValueError, OSError):
+        return None, f"input_source {_OUTSIDE_MEDIA_ROOTS}"
 
 
 _OUTSIDE_MEDIA_ROOTS = "must be inside one of your media folders"
@@ -190,6 +194,17 @@ def _confine_for_device_token(path: str):
     if not has_request_context() or current_auth_scheme() != SCHEME_BEARER:
         return path
     return str(confine_to_allowed(path, allowed_media_roots()))
+
+
+def _confine_source_for_device_token(source: str) -> str:
+    """Like _confine_for_device_token, for an input_source.
+
+    Only a local file is confined: a camera index or a stream URL passes. A
+    scheme of one letter is a Windows drive, so it is a file.
+    """
+    if source.isdigit() or len(urlparse(source).scheme) > 1:
+        return source
+    return _confine_for_device_token(source)
 
 
 def _validate_encrypt_inputs(data: dict):

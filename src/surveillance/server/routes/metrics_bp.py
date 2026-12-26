@@ -57,7 +57,29 @@ def api_gpu_info():
             "note": "GPU detection failed",
             "mobile_note": "",
         }
-    return jsonify(info)
+    return jsonify(_with_model_gpu(info))
+
+
+def _with_model_gpu(info: dict) -> dict:
+    """Add whether the ONNX models (search, detection, SR) run on the GPU.
+
+    That does not depend on PyTorch, so the installed app can say yes here
+    while the PyTorch check above finds nothing.
+    """
+    try:
+        from surveillance.engine.onnx_runtime import gpu_provider
+        provider = gpu_provider()
+    except Exception:  # noqa: BLE001 - a status line must never fail the request
+        provider = None
+    if not provider:
+        return info
+    name = "DirectML" if provider == "DmlExecutionProvider" else "CUDA"
+    note = f"Search, detection and Real-ESRGAN General run on the graphics card ({name})."
+    if info.get("available"):
+        note = f"{note} {info['note']}"
+    else:
+        note = f"{note} The PyTorch models need CUDA or Apple Silicon."
+    return {**info, "model_gpu": name, "note": note}
 
 
 @metrics_bp.route("/api/network_info")

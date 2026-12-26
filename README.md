@@ -49,7 +49,7 @@ the Defense Innovation Unit (DIU) / NIWC Pacific.
 
 1. **Ingest.** Files, a watch folder, RTSP cameras, or clips sent from the phone. Several streams can run at once.
 2. **Find motion.** OpenCV MOG2 background subtraction marks what changed. CLAHE lifts contrast at night.
-3. **Confirm it.** YOLOv8n on ONNX Runtime (CPU) checks that the motion is a person or vehicle and not leaves or rain. Detections carry over 5 frames to save CPU.
+3. **Confirm it.** YOLOv8n on ONNX Runtime (on the graphics card when there is one) checks that the motion is a person or vehicle and not leaves or rain. Detections carry over 5 frames to save CPU.
 4. **Encode by activity.** FFmpeg gets raw frames on stdin. Each segment with a detected person or vehicle is encoded at the mode's foreground CRF (Mode 0: 26, Mode 1: 18, Mode 2: 23, Mode 3: 38), and segments with nothing in them drop to CRF 40. For file inputs the output bitrate is capped at the source's own bitrate, so a file never grows. An optional ROI setting (x264 and x265 only) also lowers quality inside the frame for grid cells that have stayed static, through FFmpeg's `addroi` filter.
 5. **Index and check.** Every clip lands in a SQLite index with its events. PSNR, SSIM and VMAF are available for benchmarks (`src/surveillance/telemetry/metrics.py`), and an optional VMAF target can pick the CRF for a file before it is encoded.
 
@@ -62,6 +62,14 @@ and 3, with NVENC when a supported GPU is present. Full detail:
 The Search tab can rank clips by what they look like. Type "white pickup truck with a ladder rack" and press "Search by picture". A [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) model (Apache 2.0) runs on your own computer. It is a one time download of about 380 MB that only happens when you ask, and footage is never sent anywhere. Times, dates and camera names in the phrase work as exact filters.
 
 It is a ranking, so the last results may not show what you asked for. On a 2 minute traffic camera sample cut into 30 clips, the right clip was in the first five results for 9 of 11 test phrases, and first for 4 of them. Indexing took about 30 seconds per 2 minutes of video on a 4 core machine.
+
+## Graphics card
+
+On 64-bit Windows the AI models run on the graphics card through DirectML, which works with NVIDIA, AMD and Intel cards that support DirectX 12. There is nothing extra to install. Without such a card, or if the card fails during a job, they run on the CPU.
+
+This covers detection, the pose check, Search by picture, Deep search and Real-ESRGAN General. The plate reader's small models and motion detection stay on the CPU. Video encoding uses the card when you pick an NVENC codec.
+
+Set `SVCS_DEVICE=cpu` to keep the models on the CPU, or `SVCS_GPU_ID=1` to use a second card.
 
 ## The four modes
 

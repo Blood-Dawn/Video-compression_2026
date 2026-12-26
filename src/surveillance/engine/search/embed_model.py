@@ -10,6 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from surveillance.engine.onnx_runtime import create_session
 from surveillance.engine.search.model_files import (
     MODEL_ID, TEXT_FILE, TOKENIZER_FILE, VISION_FILE, model_dir)
 from surveillance.engine.search.tokenizer import Tokenizer
@@ -46,8 +47,7 @@ class EmbeddingModel:
         self._tokenizer: Tokenizer | None = None
 
     def _session(self, name: str):
-        import onnxruntime as ort
-        return ort.InferenceSession(str(self.folder / name), providers=["CPUExecutionProvider"])
+        return create_session(self.folder / name)
 
     def embed_images(self, images: list[np.ndarray]) -> np.ndarray:
         """One unit vector per BGR image, shape (n, 768).

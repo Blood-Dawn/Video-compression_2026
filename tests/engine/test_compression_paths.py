@@ -61,7 +61,7 @@ def test_every_entry_point_passes_the_same_overlay_switch():
     runner = (src / "surveillance" / "server" / "services" / "pipeline_runner.py").read_text(encoding="utf-8")
     auto = (src / "surveillance" / "server" / "services" / "autocompress_runner.py").read_text(encoding="utf-8")
     demo = (src / "surveillance" / "demo" / "run_demo.py").read_text(encoding="utf-8")
-    assert 'overlays=bool(config.get("overlays", True))' in runner
+    assert 'overlays=bool(config.get("overlays", False))' in runner
     assert "overlays=_overlays" in auto
     assert "overlays=False" in demo            # the demo renderer draws its own
     assert 'object_filter=config.get("object_filter", True)' in runner

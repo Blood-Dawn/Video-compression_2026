@@ -53,6 +53,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from surveillance.storage import box_track
 
 try:
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -239,6 +240,8 @@ def encrypt_file(
     # In place, the input path now holds the only copy of the ciphertext.
     if delete_original and out_path.resolve() != path.resolve():
         path.unlink()
+    if delete_original:
+        box_track.remove(path)  # boxes would stay readable without the password
 
     return out_path
 

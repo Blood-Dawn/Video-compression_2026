@@ -709,7 +709,7 @@ def is_running() -> bool:
 
 
 #: Boxes, mode name and time burned into auto-compressed clips (Home toggle).
-_overlays = True
+_overlays = False
 
 
 def start_autocompress(config: dict) -> bool:
@@ -725,7 +725,7 @@ def start_autocompress(config: dict) -> bool:
         # both start the daemon, and a lost handle could never be stopped.
         if is_running():
             return False
-        _overlays = bool(config.get("overlays", True))
+        _overlays = bool(config.get("overlays", False))
 
         _persist_config(config, enabled=True)
 

@@ -34,6 +34,7 @@ from surveillance.server.services import job_history as _jh
 from surveillance.storage import compressed_index as cidx
 from surveillance.engine import watchfolder as wf
 from surveillance.storage import active_outputs as _active_outputs
+from surveillance.storage import box_track
 
 # Backstop behind the active-output registry: a file modified within this window
 # is treated as possibly-open and never purged. The primary in-flight guard is
@@ -186,6 +187,7 @@ def _delete(path: Path, comp_dir: Path) -> int:
             return 0
         size = path.stat().st_size
         path.unlink()
+        box_track.remove(path)
         return size
     except OSError as exc:
         log.warning("Retention: could not delete %s: %s", path.name, exc)

@@ -946,8 +946,9 @@ class _PipelineRun:
                  getattr(encoder, "denoise", "") or "off",
                  getattr(encoder, "roi_qp", False), mode)
         initialize_database(self.db_path)
-        # One overlay switch for every entry point: boxes with class names, the
-        # mode name and the time, or a clean picture when overlays is False.
+        # One overlay switch for every entry point: burn boxes with class names,
+        # the mode name and the time into the picture, or (the default) keep the
+        # picture clean and save the boxes beside the clip.
         try:
             encoder.draw_roi_boxes = bool(o.overlays)
         except AttributeError:  # pragma: no cover - minimal test doubles
@@ -1274,7 +1275,7 @@ class _PipelineRun:
             return False
 
         boxes = [r.to_tuple() for r in regions]
-        box_labels = [region_labels.get(id(r), "") for r in regions] if o.overlays else None
+        box_labels = [region_labels.get(id(r), "") for r in regions]
         time_text = _overlay_time_text(o.overlays, self._is_live_source,
                                        self.source_frame_index, self.fps)
         if o.upscale_output and o.enhance_scale > 1 and boxes:
@@ -1391,7 +1392,7 @@ def run_pipeline(
     target_vmaf: float | None = None,
     use_pose_classification: bool = False,
     pose_confidence: float = 0.25,
-    overlays: bool = True,
+    overlays: bool = False,
 ):
     """
     Main pipeline loop.
@@ -1498,6 +1499,8 @@ if __name__ == "__main__":
     )
     parser.add_argument("--demo", action="store_true", help="Write demo JSONL metadata")
     parser.add_argument("--preview", action="store_true")
+    parser.add_argument("--burn-boxes", action="store_true",
+                        help="Draw boxes, mode and time into the saved video.")
     parser.add_argument(
         "--warmup",
         type=int,
@@ -1562,6 +1565,7 @@ if __name__ == "__main__":
 
     try:
         run_pipeline(
+            overlays=args.burn_boxes,
             input_source=input_src,
             camera_id=args.camera_id,
             output_dir=args.output,

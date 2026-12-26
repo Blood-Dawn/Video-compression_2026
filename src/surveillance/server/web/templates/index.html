@@ -3173,7 +3173,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       <label class="sh-goal"><input type="checkbox" id="goal-quality"/><span><b>Best picture</b><small>Sharper video, bigger files. Good for evidence.</small></span></label>
       <label class="sh-goal"><input type="checkbox" id="goal-ai"/><span><b>Sharpen people and plates (AI)</b><small>Upscales the moving parts with an AI model.</small></span></label>
       <label class="sh-goal"><input type="checkbox" id="goal-search" checked/><span><b>Find people and cars later</b><small>Labels what is in each clip so Search can find it.</small></span></label>
-      <label class="sh-goal"><input type="checkbox" id="goal-overlay" checked/><span><b>Show boxes, mode and time</b><small>Draws them on the saved video.</small></span></label>
+      <label class="sh-goal"><input type="checkbox" id="goal-overlay"/><span><b>Burn boxes, mode and time into the video</b><small>Off keeps the video clean. Use Show boxes under the player to see them.</small></span></label>
       <label class="sh-goal"><input type="checkbox" id="goal-split"/><span><b>Split long videos into 10-minute files</b><small>Easier to share and play.</small></span></label>
       <label class="sh-goal"><input type="checkbox" id="goal-lock"/><span><b>Lock with a password</b><small>Only someone with the password can watch.</small></span></label>
       <div class="sh-lock" id="sh-lock" hidden>
@@ -3530,12 +3530,12 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       <!-- One overlay switch for Start, Auto-compress and Demo -->
       <div class="config-section" style="padding-top:0.5rem;padding-bottom:0.25rem;">
         <div class="toggle-row">
-          <input type="checkbox" id="overlay-toggle" checked aria-describedby="overlay-hint"/>
+          <input type="checkbox" id="overlay-toggle" aria-describedby="overlay-hint"/>
           <label for="overlay-toggle" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text);cursor:pointer;">
-            Show boxes, labels, mode and time on the video
+            Burn boxes, labels, mode and time into the saved video
           </label>
         </div>
-        <p class="config-hint" id="overlay-hint">Draws a box around each person or vehicle with its name, plus the mode and the time in the corner. Turn off to save a clean copy.</p>
+        <p class="config-hint" id="overlay-hint">Off by default: the saved video stays clean, so search works better. SVCS still tracks the boxes, and the Show boxes button under the player draws them while you watch. Turn on to draw them permanently, for a demo. Locked (encrypted) clips only get boxes when this is on.</p>
       </div>
 
       <!-- Encryption toggle (friendly) -->
@@ -5072,6 +5072,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/validation.js') }}"></script>
   <script src="{{ url_for('static', filename='js/widgets.js') }}"></script>
   <script src="{{ url_for('static', filename='js/simple.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/box_overlay.js') }}"></script>
   <script src="{{ url_for('static', filename='js/phone_uploads.js') }}"></script>
 
 <!-- Global server-activity drawer: visible on every tab (not just Home),

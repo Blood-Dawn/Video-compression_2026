@@ -366,3 +366,10 @@ a.x-shot:hover, a.x-shot:focus-visible { border-color: var(--amber); }
 .ds-shot .ds-play img { width: 100%; height: 180px; object-fit: contain; background: #000; }
 .ds-player { width: 100%; max-height: 60vh; background: #000; margin-bottom: 0.9rem; }
 label.btn[for="ds-file"] { display: inline-flex; align-items: center; }
+
+/* Show boxes (js/box_overlay.js) */
+.bx-wrap { position: relative; min-width: 0; }
+.bx-canvas { position: absolute; pointer-events: none; }
+.bx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.4rem 0; }
+.bx-bar[hidden] { display: none; }
+.bx-hint { font-size: 0.75rem; color: var(--text-dim); }

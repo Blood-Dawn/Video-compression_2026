@@ -37,6 +37,7 @@ from surveillance.server.services.cloud_detection import _default_output_dir
 from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS
 from surveillance.storage import paths as _paths
 from surveillance.storage import compressed_index as _cidx
+from surveillance.storage import box_track
 from surveillance.server.security import path_safety as _ps
 from surveillance.server.security.auth import is_loopback_addr, password_only, refuse_device_token
 
@@ -714,6 +715,20 @@ def api_library_thumb():
     return send_file(str(thumb), mimetype="image/jpeg", conditional=True)
 
 
+@library_bp.route("/api/library/boxes", methods=["GET"])
+def api_library_boxes():
+    """The boxes kept beside a clip, for the player to draw. 204 when none."""
+    p = _safe_video(request.args.get("path", ""), request.args.get("folder", ""))
+    if p is None:
+        return jsonify({"error": "not a video file"}), 400
+    track = box_track.sidecar_path(p)
+    if not track.is_file() or track.is_symlink():
+        return "", 204
+    resp = send_file(str(track), mimetype="text/plain", conditional=False, max_age=0)
+    resp.headers["Content-Encoding"] = "gzip"
+    return resp
+
+
 @library_bp.route("/api/library/file", methods=["GET"])
 def api_library_file():
     """Stream a video file (range-enabled) for the inline detail player."""
@@ -1047,6 +1062,9 @@ def api_library_trash_purge():
             log.warning("Library: could not purge %s: %s", p.name, exc)
             failed.append({"path": str(p), "error": "could not delete the file"})
             continue
+        # Only when no newer clip has taken the name outside the trash.
+        if not (p.parent.parent / p.name).exists():
+            box_track.remove(p.parent.parent / p.name)
         _drop_if_empty(p.parent)
         freed += size
         log.info("Library: purged %s from the trash", p.name)

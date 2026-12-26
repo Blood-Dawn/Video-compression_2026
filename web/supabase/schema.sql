@@ -107,6 +107,10 @@ begin
   if public.current_role() is distinct from 'admin' then
     raise exception 'only an admin may change a user''s role';
   end if;
+  -- SECURITY DEFINER skips the policies below, so check here too.
+  if not public.mfa_ok() then
+    raise exception 'enter your two-factor code first';
+  end if;
   if new_role not in ('admin', 'operator', 'guest') then
     raise exception 'role must be admin, operator, or guest';
   end if;
@@ -311,3 +315,37 @@ $$;
 -- could call this could lock an address out.
 revoke execute on function public.ingest_begin_attempt(text) from public, anon, authenticated;
 grant execute on function public.ingest_begin_attempt(text) to service_role;
+
+-- ── two-factor login (SVCS-WEB-011) ──────────────────────────────────────
+-- Restrictive policies add to the ones above: a user with a verified
+-- authenticator sees and changes nothing until they enter its code.
+-- True unless the caller turned two-factor login on and this session has not
+-- passed it yet. SECURITY DEFINER because signed-in users cannot read
+-- auth.mfa_factors themselves.
+create or replace function public.mfa_ok() returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+    or not exists (
+      select 1 from auth.mfa_factors
+      where user_id = auth.uid() and status = 'verified'
+    )
+$$;
+
+revoke execute on function public.mfa_ok() from public, anon;
+grant execute on function public.mfa_ok() to authenticated;
+
+drop policy if exists "profiles: second factor" on public.profiles;
+create policy "profiles: second factor" on public.profiles
+  as restrictive for all to authenticated using (public.mfa_ok());
+
+drop policy if exists "ingest_tokens: second factor" on public.ingest_tokens;
+create policy "ingest_tokens: second factor" on public.ingest_tokens
+  as restrictive for all to authenticated using (public.mfa_ok());
+
+drop policy if exists "jobs: second factor" on public.jobs;
+create policy "jobs: second factor" on public.jobs
+  as restrictive for all to authenticated using (public.mfa_ok());

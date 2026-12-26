@@ -62,6 +62,11 @@ Neither can run a long-lived compression pipeline. So the architecture is:
    Supabase's SQL Editor run
    `update public.profiles set role = 'admin' where id = '<your user id, from the auth.users table>';`
    There's no self-service "make me admin" button on purpose.
+
+   Two-factor login is turned on per user, on the Settings page. If someone
+   loses their authenticator, the project owner removes their row for that
+   user from `auth.mfa_factors`, found by email through `auth.users`.
+
 6. Deploy to Netlify: connect this GitHub repo, set the **base directory**
    to `web` (already set in `web/netlify.toml`, but Netlify's UI needs it
    too on first setup), and add the same two `VITE_SUPABASE_*` variables

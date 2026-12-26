@@ -4,6 +4,7 @@ import { useAuth } from "../context/useAuth";
 import { ingestFunctionUrl } from "../lib/ingestUrl";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
+import TwoFactorCard from "../components/TwoFactorCard";
 
 function randomSecret() {
   // 32 bytes of crypto-quality randomness, hex-encoded: same entropy class
@@ -124,6 +125,8 @@ export default function Settings() {
           {nameNotice && <p className="mt-2 text-sm text-slate-500">{nameNotice}</p>}
         </Card>
       </div>
+
+      <TwoFactorCard />
 
       <div>
         <h1 className="mb-1 text-lg font-semibold text-slate-900">Connect a desktop app</h1>

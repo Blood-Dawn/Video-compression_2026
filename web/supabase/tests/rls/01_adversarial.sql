@@ -414,4 +414,50 @@ end
 $$;
 reset role;
 
+-- ══════════════════════════════════════════════════════════════════════
+-- 13. Two-factor login is enforced by the database (SVCS-WEB-011)
+-- ══════════════════════════════════════════════════════════════════════
+select set_config('request.jwt.claims', '', false);
+insert into auth.mfa_factors (user_id, status) values
+  ('00000000-0000-0000-0000-00000000000a', 'verified'), ('00000000-0000-0000-0000-00000000000c', 'verified');
+
+call become('authenticated', '00000000-0000-0000-0000-00000000000a');
+call expect_count('password alone shows no jobs', 'select count(*) from public.jobs', 0);
+call expect_count('password alone shows no profile', 'select count(*) from public.profiles', 0);
+do $$
+begin
+  insert into public.ingest_tokens (user_id, label, secret)
+    values ('00000000-0000-0000-0000-00000000000a', 'x', 'x');
+  raise exception 'FAIL: password alone created a secret';
+exception
+  when insufficient_privilege then
+    raise notice 'ok: password alone cannot create a secret';
+end
+$$;
+
+select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
+do $$
+begin
+  if (select count(*) from public.profiles) <> 1 then
+    raise exception 'FAIL: the second factor does not restore access';
+  end if;
+  raise notice 'ok: the second factor restores access';
+end
+$$;
+reset role;
+
+select set_config('request.jwt.claims', '', false);
+call become('authenticated', '00000000-0000-0000-0000-00000000000c');
+do $$
+begin
+  perform public.admin_set_role('00000000-0000-0000-0000-00000000000a', 'guest');
+  raise exception 'FAIL: an admin changed a role without the second factor';
+exception
+  when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+    raise notice 'ok: admin_set_role needs the second factor';
+end
+$$;
+reset role;
+
 \echo '=== ALL ADVERSARIAL RLS CHECKS PASSED ==='

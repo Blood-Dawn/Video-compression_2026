@@ -1,0 +1,30 @@
+name: SVCS Dashboard
+version: "4.1.0"
+slug: svcs
+description: The SVCS surveillance video compression dashboard, on your Home Assistant box.
+url: https://github.com/Blood-Dawn/Video-compression_2026
+arch:
+  - amd64
+  - aarch64
+stage: experimental
+startup: application
+boot: auto
+init: true
+ports:
+  5000/tcp: 5000
+ports_description:
+  5000/tcp: SVCS dashboard
+webui: http://[HOST]:[PORT:5000]
+map:
+  - type: media
+    read_only: true
+  - type: share
+    read_only: false
+options:
+  username: operator
+  password: ""
+  allowed_hosts: homeassistant.local,homeassistant
+schema:
+  username: str
+  password: password
+  allowed_hosts: str

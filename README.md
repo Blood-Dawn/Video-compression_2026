@@ -163,7 +163,11 @@ releases). [CONTRIBUTING.md](CONTRIBUTING.md) covers how to send changes, and
 - Security camera mode was tested on an emulator with 1 minute clips. Long runs on real phones are next.
 - The Windows installer is unsigned for now. Code signing is planned.
 - The optional Real-ESRGAN upscaler comes from Tencent ARC Lab. Leave it off where sourcing rules matter.
-- Planned: benchmarks on low power boards (Raspberry Pi 5, Intel N100), a Home Assistant and Frigate add-on, and better detection in dark footage.
+- Planned: benchmarks on low power boards (Raspberry Pi 5, Intel N100), and better detection in dark footage.
+
+## Home Assistant and Frigate
+
+Experimental add-ons are in [ha-addons](ha-addons/README.md): one keeps a much smaller archive of Frigate footage without the dashboard (it also runs under plain Docker), and one runs the full dashboard.
 
 ## The team
 

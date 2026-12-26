@@ -152,6 +152,11 @@ actually does. Read this as the description of record.
   delete, so the operator can still see the device existed and when it was last
   used. Minting and revoking require the PASSWORD (Basic), never a token, so a
   stolen token cannot mint successors or revoke the operator's other devices.
+* **What a token can reach.** A paired phone's file paths, including a local
+  `input_source`, must be inside a media folder. Routes the phone app never
+  calls (demo runs, `/api/encrypt`, config import, hiding segments, opening a
+  folder on the host) need the password. See
+  `tests/server/test_token_folder_limits.py`.
 * **Token store durability.** Storage is `data_dir()/device_tokens.json`,
   registered in `STATE_FILE_NAMES` so a factory reset revokes every device. It
   deliberately does not live in the per-output-folder `metadata.db`, which

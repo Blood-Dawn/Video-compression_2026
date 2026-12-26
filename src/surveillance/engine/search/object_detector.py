@@ -13,6 +13,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from surveillance.engine.onnx_runtime import create_session
 from surveillance.engine.search.tracks import VEHICLES, iou
 
 _SIZE = 640
@@ -32,10 +33,7 @@ class Found:
 
 class DFineDetector:
     def __init__(self, path: str | Path, confidence: float = 0.5):
-        import onnxruntime as ort
-        available = ort.get_available_providers()
-        providers = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in available]
-        self._session = ort.InferenceSession(str(path), providers=providers)
+        self._session = create_session(path)
         self.confidence = confidence
 
     def infer(self, frame: np.ndarray) -> list[Found]:

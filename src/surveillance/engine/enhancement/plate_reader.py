@@ -235,13 +235,17 @@ class _FastPlateOcrBackend(_OcrBackend):
             return  # backend simply unavailable; pipeline degrades gracefully
         from surveillance.engine.enhancement.enhancer import _DEFAULT_MODELS_DIR
         models = _DEFAULT_MODELS_DIR / "plates"
+        # Both plate models stay on the CPU. They are small (a few ms each), and
+        # the libraries would otherwise put them on the GPU outside the lock in
+        # engine/onnx_runtime.py, which crashes DirectML.
+        cpu = ["CPUExecutionProvider"]
         try:
             model, config = (models / name for name in self._OCR_FILES)
             if model.is_file() and config.is_file():
                 self._recognizer = LicensePlateRecognizer(
-                    onnx_model_path=model, plate_config_path=config)
+                    onnx_model_path=model, plate_config_path=config, providers=cpu)
             else:
-                self._recognizer = LicensePlateRecognizer(self._OCR_MODEL)
+                self._recognizer = LicensePlateRecognizer(self._OCR_MODEL, providers=cpu)
         except Exception as exc:  # noqa: BLE001 - model download / init can throw
             log.warning("fast-plate-ocr init failed: %s.", exc)
             self._recognizer = None
@@ -253,10 +257,10 @@ class _FastPlateOcrBackend(_OcrBackend):
                 from open_image_models import create_detector  # type: ignore
                 self._detector = create_detector(
                     detector_file, backend="yolo_v9",
-                    class_labels=("License Plate",), conf_thresh=0.25)
+                    class_labels=("License Plate",), conf_thresh=0.25, providers=cpu)
             else:
                 from open_image_models import LicensePlateDetector  # type: ignore
-                self._detector = LicensePlateDetector(self._DET_MODEL)
+                self._detector = LicensePlateDetector(self._DET_MODEL, providers=cpu)
         except Exception as exc:  # noqa: BLE001
             log.info("open-image-models detector unavailable (%s); OCR-only mode.", exc)
             self._detector = None

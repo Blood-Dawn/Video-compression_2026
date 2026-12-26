@@ -75,13 +75,14 @@ dependencies = [
     # Author: Bloodawn (KheivenD), 2026-05-14 (installer prep).
     "platformdirs>=4.0.0",
     # ONNX Runtime - cross-platform inference engine for the slim install
-    # path (PLAN-V2 §6, M2). The detector (and, where it exports cleanly, the
-    # enhancer) can run on ONNX Runtime instead of PyTorch, which is what lets
-    # the installer drop from multi-GB to a few hundred MB once torch becomes
-    # optional (TASK 2.2). Pure-CPU wheel by default; tiny (~15 MB) next to
-    # torch. The exported .onnx weights ship as an optional component, not a
-    # committed binary. Author: Bloodawn (KheivenD), 2026-06-02 (TASK 2.1).
-    "onnxruntime>=1.16.0",
+    # path (PLAN-V2 §6, M2), which is what lets the installer drop torch.
+    # 64-bit Windows gets the DirectML build: it runs the models on any
+    # DirectX 12 graphics card (NVIDIA, AMD or Intel), falls back to the CPU
+    # without one, and needs no CUDA download. Everywhere else gets the CPU
+    # build. Both install the same `onnxruntime` module, so never have both
+    # in one environment (see surveillance/engine/onnx_runtime.py).
+    "onnxruntime-directml>=1.20.0; sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "onnxruntime>=1.16.0; sys_platform != 'win32' or platform_machine != 'AMD64'",
 ]
 
 [project.optional-dependencies]
@@ -135,10 +136,9 @@ enhance = [
 #     scripts/dev/install_plates.ps1                 # Windows helper (recommended)
 #   or, by hand (into the SAME env as core):
 #     pip install --no-deps fast-plate-ocr open-image-models
-#     pip install rich "onnxruntime>=1.19.2"     # rich = only missing dep;
-#         onnxruntime bump: the DETECTOR (open-image-models) pins >=1.19.2,
-#         higher than core's >=1.16.0, and --no-deps does not enforce it - so
-#         without this the plate detector silently fails (OCR-only mode).
+#     pip install rich                            # the only missing dep
+#   The DETECTOR (open-image-models) needs ONNX Runtime >= 1.19.2, which core
+#   installs. Do not pip install `onnxruntime` over onnxruntime-directml.
 #
 # Validated end-to-end in docs/PLATES-VALIDATION.md (contrib cv2 stays intact,
 # real inference runs). Maintenance note: --no-deps is not resolver-enforced,

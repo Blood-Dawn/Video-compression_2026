@@ -77,6 +77,10 @@ a quarter each of cars and motorcycles with Brazilian and Mercosur plates.
 | tiny 384 detector, s v2 reader | 80% | 68% |
 | small 608 detector, s v2 reader (now) | 97% | 79% |
 
+On the 8,000 picture testing split, whose plates do not appear in the
+training or validation splits, the reader before read 63% and the reader now
+reads 83% (plates found: 81% before, 97% now).
+
 The bigger detector mostly helps the small two line motorcycle plates (found
 47% and 75% before, 91% and 97% now). It takes longer per frame. These are
 Brazilian plates from fixed close cameras, so the numbers do not tell how well

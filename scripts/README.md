@@ -47,6 +47,7 @@ own tooling under `mobile/android/` (Gradle, `verify-toolchain.ps1`).
 | `data/pull_traffic_footage.py` | Record public traffic-camera HLS streams for offline tests. |
 | `data/render_virat_overlays.py` | Draw VIRAT annotations as preview videos. |
 | `dev/fuzz_ingest_upload.py` | Adversarial and mutation fuzzing of the upload and ingest paths. |
+| `dev/eval_plates.py` | Score a plate detector and reader pair on a local copy of RodoSol-ALPR (not included, academic and non commercial use). |
 
 ## archive/
 

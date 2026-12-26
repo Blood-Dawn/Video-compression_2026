@@ -31,6 +31,20 @@ as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;
 
+-- Real Supabase exposes the verified JWT's claims as auth.jwt(), and keeps
+-- enrolled authenticators in auth.mfa_factors.
+create or replace function auth.jwt() returns jsonb
+  language sql stable
+as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
+$$;
+
+create table if not exists auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  status text not null
+);
+
 -- ── roles ────────────────────────────────────────────────────────────────
 -- Mirrors real Supabase exactly: anon/authenticated are ordinary roles with
 -- no BYPASSRLS attribute and no table ownership, so RLS actually applies to

@@ -60,6 +60,8 @@ CONFIG_FILENAME = "webhook_config.json"
 _MAX_QUEUE = 64
 _MAX_PER_BATCH = 5
 _POST_TIMEOUT_S = 3.0
+# Waits between tries when the network or the receiver is briefly down.
+_RETRY_DELAYS_S = (5.0, 30.0, 120.0)
 
 DEFAULT_CONFIG = {
     "enabled": False,
@@ -162,7 +164,8 @@ def sign_body(body: bytes, secret: str) -> str:
 
 
 def _post(cfg: dict, event_type: str, payload: dict,
-          timeout: float = _POST_TIMEOUT_S) -> "tuple[bool, str]":
+          timeout: float = _POST_TIMEOUT_S,
+          sent_at: "float | None" = None) -> "tuple[bool, str]":
     """One synchronous JSON POST to the configured URL. Returns (ok, detail)."""
     url = cfg.get("url", "")
     # validate_push_url (not is_safe_push_url) so the connection below can be
@@ -171,7 +174,7 @@ def _post(cfg: dict, event_type: str, payload: dict,
     ok, why, addrs, host = validate_push_url(url)
     if not ok:
         return False, why
-    body_obj = {"event": event_type, "sent_at": time.time(), "data": payload}
+    body_obj = {"event": event_type, "sent_at": sent_at or time.time(), "data": payload}
     body = json.dumps(body_obj, separators=(",", ":")).encode("utf-8")
     req = urllib.request.Request(url, data=body, method="POST")
     req.add_header("Content-Type", "application/json")
@@ -208,12 +211,29 @@ def _adjust_inflight(delta: int) -> None:
         _inflight += delta
 
 
+def _worth_retrying(detail: str) -> bool:
+    """A redirect or a 4xx answer will not change on its own, except 429."""
+    return detail.startswith("HTTP 429") or not detail.startswith(("HTTP 3", "HTTP 4"))
+
+
+def _deliver(cfg: dict, event_type: str, payload: dict) -> "tuple[bool, str]":
+    """``_post`` with retries. Every try sends the same bytes, so a receiver
+    that already stored the message can recognize the repeat."""
+    sent_at = time.time()
+    for delay in _RETRY_DELAYS_S:
+        ok, detail = _post(cfg, event_type, payload, sent_at=sent_at)
+        if ok or not _worth_retrying(detail):
+            return ok, detail
+        time.sleep(delay)
+    return _post(cfg, event_type, payload, sent_at=sent_at)
+
+
 def _worker_loop() -> None:
     while True:
         item = _queue.get()
         try:
             cfg, event_type, payload = item
-            ok, detail = _post(cfg, event_type, payload)
+            ok, detail = _deliver(cfg, event_type, payload)
             if not ok:
                 log.warning("Webhook not delivered: %s", detail)
         except Exception as exc:  # noqa: BLE001 - a publish must never die loudly

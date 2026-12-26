@@ -44,6 +44,16 @@ run -d "${DB_NAME}" -f "${WEB_DIR}/supabase/schema.sql"
 echo "==> Running the adversarial probe"
 run -d "${DB_NAME}" -f "${HERE}/01_adversarial.sql"
 
+echo "==> 40 parallel intake attempts from one address: 10 may pass"
+allowed=$(for _ in $(seq 40); do
+  run -d "${DB_NAME}" -Atc "set role service_role; select public.ingest_begin_attempt('198.51.100.7');" &
+done; wait)
+passed=$(grep -c '^t$' <<<"${allowed}" || true)
+if [ "${passed}" != "10" ]; then
+  echo "FAIL: ${passed} parallel attempts passed, expected 10" >&2
+  exit 1
+fi
+
 echo "==> Dropping ${DB_NAME}"
 run -d postgres -c "drop database if exists ${DB_NAME};"
 

@@ -79,38 +79,48 @@ def _name(tensor: memoryview) -> bytes:
     return next((bytes(v) for f, _, v, _ in _fields(tensor) if f == _NAME), b"")
 
 
-def _vectors_to_widen(graph: memoryview) -> set[bytes]:
-    """1-D weights that only feed a MatMul whose result is only reshaped."""
+def _strings(parts: list, wanted: int) -> list[bytes]:
+    return [bytes(value) for field, _, value, _ in parts if field == wanted]
+
+
+def _node(data: memoryview) -> tuple[bytes, list[bytes], list[bytes]]:
+    """(operation, input names, output names)."""
+    parts = list(_fields(data))
+    return b"".join(_strings(parts, _OP)), _strings(parts, _IN), _strings(parts, _OUT)
+
+
+def _graph_parts(graph: memoryview) -> tuple[list, set[bytes], set[bytes]]:
+    """(nodes, names of the 1-D weights, names of the graph's outputs)."""
     nodes, vectors, outputs = [], set(), set()
     for field, _, value, _ in _fields(graph):
         if field == _NODE:
-            parts = list(_fields(value))
-            nodes.append((
-                next((bytes(v) for f, _, v, _ in parts if f == _OP), b""),
-                [bytes(v) for f, _, v, _ in parts if f == _IN],
-                [bytes(v) for f, _, v, _ in parts if f == _OUT],
-            ))
+            nodes.append(_node(value))
         elif field == _INITIALIZER and _rank(value) == 1:
             vectors.add(_name(value))
         elif field == _GRAPH_OUTPUT:
-            outputs.update(bytes(v) for f, _, v, _ in _fields(value) if f == 1)
+            outputs.update(_strings(list(_fields(value)), 1))
+    return nodes, vectors, outputs
 
+
+def _vectors_to_widen(graph: memoryview) -> set[bytes]:
+    """1-D weights that only feed a MatMul whose result is only reshaped."""
+    nodes, vectors, outputs = _graph_parts(graph)
     users: dict[bytes, list] = {}
-    for op, inputs, outs in nodes:
+    for op, inputs, results in nodes:
         for position, name in enumerate(inputs):
-            users.setdefault(name, []).append((op, position, outs))
+            users.setdefault(name, []).append((op, position, results))
 
     def only_reshaped(result: bytes) -> bool:
         after = users.get(result, [])
         return (result not in outputs and bool(after)
                 and all(op == b"Reshape" and position == 0 for op, position, _ in after))
 
-    return {
-        name for name in vectors
-        if users.get(name) and all(
-            op == b"MatMul" and position == 1 and only_reshaped(outs[0])
-            for op, position, outs in users[name])
-    }
+    def safe(name: bytes) -> bool:
+        return name in users and all(
+            op == b"MatMul" and position == 1 and only_reshaped(results[0])
+            for op, position, results in users[name])
+
+    return {name for name in vectors if safe(name)}
 
 
 def vector_weights_as_columns(model: bytes) -> bytes | None:

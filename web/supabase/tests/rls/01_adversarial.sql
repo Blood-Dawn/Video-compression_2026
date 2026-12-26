@@ -336,4 +336,128 @@ reset role;
 call expect_count('alice is still not an admin',
   'select count(*) from public.profiles where id = ''00000000-0000-0000-0000-00000000000a'' and role = ''admin''', 0);
 
+-- ══════════════════════════════════════════════════════════════════════
+-- 12. Job intake: replays (SVCS-WEB-009) and the rate limit (SVCS-WEB-010)
+-- ══════════════════════════════════════════════════════════════════════
+do $$
+begin
+  insert into public.jobs (user_id, kind, request_digest)
+    values ('00000000-0000-0000-0000-00000000000a', 'pipeline', 'digest-1');
+  insert into public.jobs (user_id, kind, request_digest)
+    values ('00000000-0000-0000-0000-00000000000a', 'pipeline', 'digest-1');
+  raise exception 'FAIL: the same request was stored twice';
+exception
+  when unique_violation then
+    raise notice 'ok: a replayed request is not stored again';
+end
+$$;
+
+do $$
+declare
+  i int;
+begin
+  for i in 1..10 loop
+    if not public.ingest_begin_attempt('192.0.2.1') then
+      raise exception 'FAIL: attempt % was refused', i;
+    end if;
+  end loop;
+  if public.ingest_begin_attempt('192.0.2.1') then
+    raise exception 'FAIL: the 11th attempt was allowed';
+  end if;
+  if not public.ingest_begin_attempt('192.0.2.2') then
+    raise exception 'FAIL: one address locked another out';
+  end if;
+  raise notice 'ok: 10 attempts, then locked, per address';
+
+  -- An expired lockout starts clean.
+  update public.ingest_rate_limits set locked_until = now() - interval '1 second'
+    where client_ip = '192.0.2.1';
+  if not public.ingest_begin_attempt('192.0.2.1') then
+    raise exception 'FAIL: still locked after the lockout expired';
+  end if;
+  raise notice 'ok: an expired lockout is lifted';
+
+  -- Failures older than the 300s window no longer count.
+  update public.ingest_rate_limits
+    set fail_times = (select jsonb_agg(extract(epoch from now()) - 301) from generate_series(1, 9)),
+        locked_until = null
+    where client_ip = '192.0.2.1';
+  perform public.ingest_begin_attempt('192.0.2.1');
+  if (select jsonb_array_length(fail_times) from public.ingest_rate_limits
+        where client_ip = '192.0.2.1') <> 1 then
+    raise exception 'FAIL: old failures still counted';
+  end if;
+  raise notice 'ok: old failures age out';
+end
+$$;
+
+call become('anon', null);
+do $$
+begin
+  perform public.ingest_begin_attempt('192.0.2.3');
+  raise exception 'FAIL: anon can count attempts';
+exception
+  when insufficient_privilege then
+    raise notice 'ok: anon may not count attempts';
+end
+$$;
+reset role;
+call become('authenticated', '00000000-0000-0000-0000-00000000000a');
+do $$
+begin
+  perform public.ingest_begin_attempt('192.0.2.3');
+  raise exception 'FAIL: a signed-in user can count attempts';
+exception
+  when insufficient_privilege then
+    raise notice 'ok: a signed-in user may not count attempts';
+end
+$$;
+reset role;
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 13. Two-factor login is enforced by the database (SVCS-WEB-011)
+-- ══════════════════════════════════════════════════════════════════════
+select set_config('request.jwt.claims', '', false);
+insert into auth.mfa_factors (user_id, status) values
+  ('00000000-0000-0000-0000-00000000000a', 'verified'), ('00000000-0000-0000-0000-00000000000c', 'verified');
+
+call become('authenticated', '00000000-0000-0000-0000-00000000000a');
+call expect_count('password alone shows no jobs', 'select count(*) from public.jobs', 0);
+call expect_count('password alone shows no profile', 'select count(*) from public.profiles', 0);
+do $$
+begin
+  insert into public.ingest_tokens (user_id, label, secret)
+    values ('00000000-0000-0000-0000-00000000000a', 'x', 'x');
+  raise exception 'FAIL: password alone created a secret';
+exception
+  when insufficient_privilege then
+    raise notice 'ok: password alone cannot create a secret';
+end
+$$;
+
+select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
+do $$
+begin
+  if (select count(*) from public.profiles) <> 1 then
+    raise exception 'FAIL: the second factor does not restore access';
+  end if;
+  raise notice 'ok: the second factor restores access';
+end
+$$;
+reset role;
+
+select set_config('request.jwt.claims', '', false);
+call become('authenticated', '00000000-0000-0000-0000-00000000000c');
+do $$
+begin
+  perform public.admin_set_role('00000000-0000-0000-0000-00000000000a', 'guest');
+  raise exception 'FAIL: an admin changed a role without the second factor';
+exception
+  when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+    raise notice 'ok: admin_set_role needs the second factor';
+end
+$$;
+reset role;
+
 \echo '=== ALL ADVERSARIAL RLS CHECKS PASSED ==='

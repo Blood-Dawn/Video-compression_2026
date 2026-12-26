@@ -34,15 +34,10 @@ dependencies = [
     # Pipeline utilities
     "tqdm>=4.65.0",
     "pyyaml>=6.0",
-    "click>=8.1.0",
     "Flask>=3.0.0",
     # Metrics and evaluation
     "scikit-image>=0.21.0",
     "scipy>=1.11.0",
-    # Notebooks
-    "jupyter>=1.0.0",
-    "matplotlib>=3.7.0",
-    "pandas>=2.0.0",
     # System metrics (CPU, RAM, battery monitoring)
     "psutil>=5.9.0",
     # Testing
@@ -153,6 +148,14 @@ enhance = [
 # used. Author: Bloodawn (KheivenD), 2026-05-14; ONNX default 2026-07-04.
 plates = [
     "easyocr>=1.7.0",
+]
+
+# The charts notebook (reports/notebooks). Nothing in the app imports these.
+# Install:  uv sync --extra notebooks
+notebooks = [
+    "jupyter>=1.0.0",
+    "matplotlib>=3.7.0",
+    "pandas>=2.0.0",
 ]
 
 # Opt-in crash reporting (Sentry). Disabled by default; the user has to

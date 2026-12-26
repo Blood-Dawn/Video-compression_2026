@@ -15,6 +15,7 @@ from __future__ import annotations
 import gzip
 import json
 import logging
+import threading
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -48,8 +49,14 @@ class BoxTrackWriter:
         self._file = None
         self._last: list = []
         self._failed = False
+        # The stop button discards from another thread while frames are added.
+        self._lock = threading.RLock()
 
     def add(self, frame_index: int, boxes, labels=None) -> None:
+        with self._lock:
+            self._add(frame_index, boxes, labels)
+
+    def _add(self, frame_index: int, boxes, labels) -> None:
         if self._failed:
             return
         labels = labels or []
@@ -68,6 +75,10 @@ class BoxTrackWriter:
             self.discard()
 
     def close(self) -> None:
+        with self._lock:
+            self._close()
+
+    def _close(self) -> None:
         if self._file is None:
             return
         try:
@@ -79,6 +90,10 @@ class BoxTrackWriter:
 
     def discard(self) -> None:
         """Drop the file: the clip was aborted or could not be written."""
+        with self._lock:
+            self._discard()
+
+    def _discard(self) -> None:
         self._failed = True
         opened, self._file = self._file, None
         if opened is None:

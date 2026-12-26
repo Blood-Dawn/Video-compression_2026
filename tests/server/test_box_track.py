@@ -1,6 +1,7 @@
 """Boxes kept beside a clean clip, and drawn by the player on request."""
 import gzip
 import json
+import threading
 
 import numpy as np
 import pytest
@@ -79,3 +80,21 @@ def test_route_serves_boxes_and_purge_removes_them(tmp_path, monkeypatch):
                           "folder": str(tmp_path), "confirm": True})
     assert r.status_code == 200
     assert not box_track.sidecar_path(clip).exists()
+
+
+def test_stop_during_a_write_leaves_no_sidecar(tmp_path, monkeypatch):
+    """The stop button discards from another thread while a frame is being added."""
+    writer = box_track.BoxTrackWriter(tmp_path / "clip.mp4", 64, 64, 10.0)
+    real_open = gzip.open
+    stopper = threading.Thread(target=writer.discard)
+
+    def open_while_stopping(*args, **kwargs):
+        stopper.start()
+        stopper.join(0.2)  # without a lock the discard finishes right here
+        return real_open(*args, **kwargs)
+
+    monkeypatch.setattr(box_track.gzip, "open", open_while_stopping)
+    writer.add(0, BOXES)
+    stopper.join()
+    writer.add(1, [])
+    assert not writer.path.exists()

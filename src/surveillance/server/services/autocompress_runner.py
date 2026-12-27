@@ -45,6 +45,7 @@ from surveillance.storage import box_track, compressed_index as cidx
 from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 
 from surveillance.engine.pipeline.pipeline import run_pipeline
+from surveillance.engine import gpu_use
 
 
 # The default mode auto-compress uses when no preset is chosen (owner decision:
@@ -523,6 +524,7 @@ def scan_once(
                 _ac_status.update(fields)
 
     pass_started = time.time()
+    gpu_use.start()
     attempted = 0
     batch_done = 0
     errors: list[str] = []
@@ -644,7 +646,8 @@ def _record_batch_job(watch_root, pass_started, attempted, done,
                     # Mode and preset let the Recent Jobs list filter
                     # auto-compress passes the same way as manual runs.
                     "mode": mode or DEFAULT_MODE,
-                    **({"preset": str(preset)} if preset else {})},
+                    **({"preset": str(preset)} if preset else {}),
+                    **gpu_use.job_counts()},
             bytes_in=sum(int(e.get("src_bytes", 0) or 0) for e in done),
             bytes_out=sum(int(e.get("out_bytes", 0) or 0) for e in done),
             error="; ".join(errors[-3:]) if errors else None,

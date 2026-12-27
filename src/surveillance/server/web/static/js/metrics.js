@@ -93,24 +93,70 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeHelp();
 });
 
+// What the card is called, or null when nothing runs on it.
+function _gpuName(data) {
+  if (data.model_gpu) return data.gpu_name || 'Graphics card';
+  return data.available ? data.device_name : null;
+}
+
+// The GPU cell on Home, and device choices named after the real card.
+function _showGpu(data) {
+  const name = _gpuName(data);
+  const cell = document.getElementById('hw-gpu-cell');
+  if (cell) {
+    cell.style.display = '';
+    _hwSet('hw-gpu-val', 'text', name || 'none, using CPU');
+  }
+  // The installed app reaches the card through DirectML, so "CUDA" and
+  // "Apple Silicon" would be the wrong names for the same choice.
+  const select = document.getElementById('enhance-device');
+  if (!select || !data.model_gpu || data.cuda_available || data.mps_available) return;
+  const cuda = select.querySelector('option[value="cuda"]');
+  const mps = select.querySelector('option[value="mps"]');
+  if (cuda) cuda.textContent = 'Graphics card (' + name + ')';
+  if (mps) mps.hidden = true;
+}
+
+async function loadGpuInfo() {
+  try {
+    _showGpu(await (await fetch('/api/gpu_info')).json());
+  } catch (_) { /* the cell stays hidden; Check GPU reports errors */ }
+}
+
+function _gpuReport(data) {
+  const name = _gpuName(data);
+  const test = data.test;
+  if (data.model_gpu && test && test.ok) {
+    return { color: 'var(--green)', text: name + ' is detected and working. Test run: the detection model took ' +
+      test.gpu_ms + ' ms on it and ' + test.cpu_ms + ' ms on the CPU. Search, detection and Real-ESRGAN General ' +
+      'use it, and jobs that do get a GPU badge.' };
+  }
+  if (data.model_gpu && test) {
+    return { color: 'var(--amber)', text: name + ' is detected, but the test failed: ' + test.reason + '.' };
+  }
+  let text = data.note || 'No GPU detected. CPU will be used.';
+  if (data.mobile_note) text += ' ' + data.mobile_note;
+  return { color: data.will_work ? 'var(--green)' : data.available ? 'var(--amber)' : 'var(--text-dim)', text };
+}
+
 async function checkGpu() {
   const msgEl = document.getElementById('gpu-status-msg');
-  msgEl.textContent = 'Checking GPU…';
+  msgEl.textContent = 'Testing the GPU…';
   msgEl.style.color = 'var(--text-dim)';
   try {
-    const res  = await fetch('/api/gpu_info');
+    const res  = await fetch('/api/gpu_info?test=1');
     const data = await res.json();
-    const color = data.will_work || data.model_gpu ? 'var(--green)' : data.available ? 'var(--amber)' : 'var(--text-dim)';
-    msgEl.style.color = color;
-    let msg = data.note || '';
-    if (data.mobile_note) msg += ' ' + data.mobile_note;
-    if (data.torch_version) msg += ` (torch ${data.torch_version})`;
-    msgEl.textContent = msg || 'No GPU detected. CPU will be used.';
+    const report = _gpuReport(data);
+    msgEl.style.color = report.color;
+    msgEl.textContent = report.text + ' Checked at ' + new Date().toLocaleTimeString() + '.';
+    _showGpu(data);
   } catch(e) {
     msgEl.textContent = 'GPU check failed: ' + e;
     msgEl.style.color = 'var(--red)';
   }
 }
+
+window.addEventListener('DOMContentLoaded', loadGpuInfo);
 
 // Hardware / power metrics
 let _hwInterval = null;

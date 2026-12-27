@@ -31,6 +31,7 @@ from surveillance.server.services.gui_state_persist import _save_gui_state
 from surveillance.server.services.cpu_sampler import _start_cpu_sampler, _stop_cpu_sampler
 
 from surveillance.engine.pipeline.pipeline import run_pipeline
+from surveillance.engine import gpu_use
 
 # Repo root (…/src/surveillance/server/services/pipeline_runner.py -> parents[4]); default fallback.
 _ROOT = Path(__file__).resolve().parents[4]
@@ -171,6 +172,8 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
     # Samples are labelled with the mode and written next to this run's
     # segments as a per-clip cpu_stats.json.
     _start_cpu_sampler(config.get("mode", "mode0"), output_dir=config.get("output_dir"))
+
+    gpu_use.start()
 
     log.info("━" * 60)
     log.info("GUI PIPELINE START")
@@ -540,6 +543,7 @@ def _record_job_history(config, stop_event, started, error, frames, segments,
                     # speed table can show speed with YOLO on, per mode.
                     "yolo": bool(config.get("object_filter", True)),
                     **speed,
+                    **gpu_use.job_counts(),
                     # M4 job registry: lets a client correlate this history
                     # entry with the job_id it got back from /api/start.
                     "job_id": config.get("job_id"),

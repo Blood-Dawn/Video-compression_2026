@@ -766,6 +766,7 @@
     .jf-chip:hover, .jf-chip:focus-visible { background:rgba(31,212,200,0.18); }
     .jf-chip.jf-clear { border-style:dashed; background:transparent; color:var(--text-dim); }
     .job-row .job-mode { color:var(--text-dim); border:1px solid var(--border); border-radius:3px; padding:0 0.3rem; font-size:0.68rem; }
+    .job-row .job-gpu { color:var(--green); border-color:var(--green); }
 
     /* ─────────────── PROGRESS BAR ─────────────── */
     .progress-row {
@@ -3560,20 +3561,25 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <details>
             <summary>Super-Resolution Details</summary>
             <div style="padding-top:0.75rem;">
+              <!-- Outside #enhance-extra: the card also runs search and
+                   detection, so testing it must work with sharpening off. -->
+              <div class="config-field">
+                <div class="config-label">Graphics Card</div>
+                <div id="gpu-status-msg" style="font-family:var(--mono);font-size: 0.75rem;
+                     color:var(--text-dim);margin-top:0.3rem;line-height:1.5;"></div>
+                <button class="btn btn-ghost" style="margin-top:0.3rem;font-size: 0.75rem;padding:0.2rem 0.6rem;"
+                        data-on-click="checkGpu">Check GPU</button>
+              </div>
               <div id="enhance-extra" style="opacity:0.4;pointer-events:none;">
                 <!-- GPU device selector -->
                 <div class="config-field">
-                  <label class="config-label" for="enhance-device">Compute Device</label>
+                  <label class="config-label" for="enhance-device">Sharpening Device</label>
                   <select id="enhance-device" aria-label="enhance device">
                     <option value="auto" selected>Auto-detect (recommended)</option>
                     <option value="cuda">NVIDIA GPU (CUDA)</option>
                     <option value="mps">Apple Silicon (MPS)</option>
                     <option value="cpu">CPU only</option>
                   </select>
-                  <div id="gpu-status-msg" style="font-family:var(--mono);font-size: 0.75rem;
-                       color:var(--text-dim);margin-top:0.3rem;line-height:1.5;"></div>
-                  <button class="btn btn-ghost" style="margin-top:0.3rem;font-size: 0.75rem;padding:0.2rem 0.6rem;"
-                          data-on-click="checkGpu">Check GPU</button>
                 </div>
                 <div class="config-field">
                   <label class="config-label" for="enhance-model">SR Model</label>
@@ -3978,6 +3984,10 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               <span class="hw-label">RAM</span>
               <div class="hw-bar-track"><div class="hw-bar-fill ram" id="hw-ram-fill"></div></div>
               <span class="hw-val" id="hw-ram-val"> - </span>
+            </div>
+            <div class="hw-cell" id="hw-gpu-cell" style="display:none;">
+              <span class="hw-label">GPU</span>
+              <span class="hw-val" id="hw-gpu-val"> - </span>
             </div>
             <div class="hw-cell" id="hw-battery-cell" style="display:none;">
               <span class="hw-label">BATT</span>

@@ -51,6 +51,8 @@ import math
 import cv2
 import numpy as np
 
+from surveillance.engine import gpu_use
+
 log = logging.getLogger(__name__)
 
 _VEHICLE_CLASSES = {"bicycle", "car", "motorcycle", "bus", "truck", "train", "boat", "airplane"}
@@ -644,6 +646,8 @@ class ObjectFilter:
             return {name for name in self._onnx.class_names_in(crop, conf=self.confidence)
                     if name in self.target_classes}
         results = self._model(crop, verbose=False, conf=self.confidence, device=self._device)
+        if self._device == "cuda":
+            gpu_use.note(gpu_use.DETECTION)
         return {result.names.get(int(box.cls[0]), "")
                 for result in results for box in result.boxes} & set(self.target_classes)
 
@@ -664,6 +668,8 @@ class ObjectFilter:
                     for r in self._model(crop, verbose=False, conf=self.confidence,
                                          device=self._device)
                     for b in r.boxes]
+            if self._device == "cuda":
+                gpu_use.note(gpu_use.DETECTION)
         return {name for name, (bx1, by1, bx2, by2) in seen
                 if name in self.target_classes
                 and x1 <= left + (bx1 + bx2) / 2 <= x2

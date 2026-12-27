@@ -120,6 +120,9 @@ function _segMode(s) {
     return 'Split (' + s.modes_combined.map(m => 'M' + m).join('+') + ')';
   }
 
+  // The mode stored with the clip beats any guess from its path.
+  if (/^mode[0-3]$/.test(s.mode || '')) return 'Mode ' + s.mode.slice(4);
+
   // 2. Heuristic: split-screen / composite videos. The demo runner
   //    writes the stitched output into demo_comp<suffix>/ alongside a
   //    "splitscreen" or "compare" filename. Treat these as multi-mode.
@@ -135,11 +138,16 @@ function _segMode(s) {
     return 'Split-screen';
   }
 
-  // 3. Direct subfolder marker - most reliable signal for single-mode files
+  // 3. The encoder's own name, <camera>_modeN_<timestamp>.mp4. Checked before
+  //    the looser rules because a source name may contain "modeN" too.
+  const named = fp.match(/_mode([0-3])_\d{8}t\d{6}z(?:_\d+)?\.mp4(?:\.enc)?$/);
+  if (named) return 'Mode ' + named[1];
+
+  // 4. Direct subfolder marker - most reliable signal for single-mode files
   const m = fp.match(/[\\/]mode([0-3])\b/);
   if (m) return 'Mode ' + m[1];
 
-  // 4. Fallback: filename suffix (some pipelines write segment_modeN.mp4)
+  // 5. Fallback: filename suffix (some pipelines write segment_modeN.mp4)
   const m2 = fp.match(/_mode([0-3])(?:[._]|$)/);
   if (m2) return 'Mode ' + m2[1];
 
@@ -147,6 +155,22 @@ function _segMode(s) {
 }
 
 /** Text color for a _segMode() label, shared by the metrics and search tables. */
+// "H.264 · CRF 26": what really wrote the file. Clips saved before 4.2 have
+// no record and show a dash.
+const _CODEC_NAMES = {
+  libx264: 'H.264', libx265: 'H.265', libsvtav1: 'AV1 (SVT)', 'libaom-av1': 'AV1 (aom)',
+  av1: 'AV1 (aom)', h264_nvenc: 'H.264 GPU', hevc_nvenc: 'H.265 GPU', av1_nvenc: 'AV1 GPU',
+};
+function _segCodec(s) {
+  if (!s.codec) return ' - ';
+  let text = (_CODEC_NAMES[s.codec] || s.codec) + (s.crf != null ? ' · CRF ' + s.crf : '');
+  const asked = s.codec_requested;
+  if (asked && asked !== 'auto' && asked !== s.codec) {
+    text += ' (asked for ' + (_CODEC_NAMES[asked] || asked) + ')';
+  }
+  return text;
+}
+
 function _segModeColor(mode) {
   return mode === ' - ' ? 'var(--text-dim)'
     : mode.startsWith('Split') ? 'var(--purple)'
@@ -325,7 +349,14 @@ function _fmtSecs(s) {
 function _speedText(c) {
   if (!c || !c.realtime_x || !c.video_seconds || !c.wall_seconds) return '';
   return ', ' + _fmtSecs(c.video_seconds) + ' of video in ' + _fmtSecs(c.wall_seconds) +
-    ' (' + c.realtime_x.toFixed(1) + 'x playback)';
+    ' (' + _speedWords(c.realtime_x) + ')';
+}
+
+// "2.0x faster than playback" or "5.0x slower than playback". A run below 1x
+// is said the slow way round, never as "0.2x faster".
+function _speedWords(x) {
+  return x >= 1 ? x.toFixed(1) + 'x faster than playback'
+    : (1 / x).toFixed(1) + 'x slower than playback';
 }
 
 async function loadSpeedPanel() {
@@ -353,8 +384,7 @@ async function loadSpeedPanel() {
         '<td>' + escHtml(_fmtSecs(c.video_seconds)) + '</td>' +
         '<td>' + escHtml(_fmtSecs(c.wall_seconds)) + '</td>' +
         '<td>' + escHtml(ratio) + '</td>' +
-        '<td class="' + (fast ? 'sp-ok' : 'sp-slow') + '">' + c.realtime_x.toFixed(1) + 'x ' +
-          (fast ? 'faster than playback' : 'slower than playback') + '</td>' +
+        '<td class="' + (fast ? 'sp-ok' : 'sp-slow') + '">' + _speedWords(c.realtime_x) + '</td>' +
         '<td>' + escHtml(smaller) + '</td></tr>';
     }).join('');
     const slow = runs.filter(j => j.counts.realtime_x < 1).length;

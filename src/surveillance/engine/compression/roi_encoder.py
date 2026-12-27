@@ -33,8 +33,14 @@ from surveillance.storage import active_outputs as _active_outputs
 log = logging.getLogger(__name__)
 
 
-def _unique_segment_path(output_dir, camera_id: str, timestamp: str) -> Path:
+def _unique_segment_path(output_dir, camera_id: str, timestamp: str,
+                         mode: str | None = None) -> Path:
     """Output path for a segment, never one that already exists.
+
+    The name is ``<camera>_<mode>_<timestamp>.mp4``, e.g.
+    ``gate_mode2_20261227T140009Z.mp4``, so clips of one source made in
+    different modes can be told apart in any file list. Callers that have no
+    mode (demo and legacy paths) get ``<camera>_<timestamp>.mp4``.
 
     The timestamp has one second resolution, and a file processed faster than
     real time can finish several segments inside one second. Without this the
@@ -43,11 +49,12 @@ def _unique_segment_path(output_dir, camera_id: str, timestamp: str) -> Path:
     segment of a second keeps the plain name; later ones get _1, _2, ...
     The timestamp stored in the database is unchanged.
     """
-    base = Path(output_dir) / f"{camera_id}_{timestamp}.mp4"
+    stem = f"{camera_id}_{mode}_{timestamp}" if mode else f"{camera_id}_{timestamp}"
+    base = Path(output_dir) / f"{stem}.mp4"
     candidate, n = base, 0
     while candidate.exists():
         n += 1
-        candidate = base.with_name(f"{camera_id}_{timestamp}_{n}.mp4")
+        candidate = base.with_name(f"{stem}_{n}.mp4")
     return candidate
 
 
@@ -81,6 +88,7 @@ def _ffmpeg_pipe_process(args: list) -> subprocess.Popen:
 from surveillance.engine.motion.background_subtraction import ForegroundRegion
 from surveillance.storage.db import initialize_database, insert_segment, get_connection
 from surveillance.storage import box_track
+from surveillance.engine import gpu_use
 from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
 
 
@@ -198,6 +206,9 @@ _NVENC_PRESETS = {
     "slow": "p6", "slower": "p7", "veryslow": "p7",
 }
 
+# Stands for "no cap" on NVENC, which needs an explicit rate to mean it.
+_NVENC_NO_CAP_KBPS = 300_000
+
 # Activity-grid geometry for encoder-level ROI (R4 Phase 2 finding 1).
 # 16x9 cells on a 16:9 frame = square-ish cells; coarse on purpose - the goal
 # is "which parts of this static scene ever see motion", not per-object masks.
@@ -273,6 +284,12 @@ def _ffmpeg_has_encoder(name: str) -> bool:
 # "usable" means a tiny real encode succeeds.
 # Author: Bloodawn (KheivenD), 2026-09-24 (cleanup sweep).
 _HW_ENCODERS = {"h264_nvenc", "hevc_nvenc", "av1_nvenc"}
+_AV1_CODECS = ("libaom-av1", "libsvtav1", "av1", "av1_nvenc")
+
+# The quality number a user gives, on the H.264 scale. 0 is left out on
+# purpose: NVENC reads cq 0 as "automatic", the opposite of what was asked.
+# Above 51 x264 silently stops at 51 and NVENC refuses to start.
+CRF_USER_MIN, CRF_USER_MAX = 1, 51
 _USABLE_CACHE: dict = {}
 
 
@@ -348,6 +365,13 @@ def _require_encoded_output(output_path, return_code: int, timestamp: str) -> No
         )
 
 
+def _listed_boxes(boxes, labels, unlisted):
+    """The boxes, and their labels, that are drawn and recorded."""
+    listed = [i for i in range(len(boxes)) if i not in (unlisted or ())]
+    return ([boxes[i] for i in listed],
+            None if labels is None else [labels[i] for i in listed])
+
+
 class ROIEncoder:
     """
     Encodes video with separate quality tiers for foreground and background.
@@ -362,6 +386,9 @@ class ROIEncoder:
     encode_frame_sequence() is kept for backward compatibility with code that
     passes a pre-written video file path.
     """
+
+    #: "mode0".."mode3", set by the pipeline so it appears in output names.
+    mode: str | None = None
 
     def __init__(
         self,
@@ -425,6 +452,10 @@ class ROIEncoder:
         # install keeps working without the user knowing what to do.
         # Author: Bloodawn (KheivenD).
         wanted = (codec or "libsvtav1").strip().lower()
+        # What was asked for and the mode that asked, stored with each clip.
+        # The pipeline overwrites both right after construction.
+        self.codec_requested = wanted
+        self.mode: str | None = None
         if wanted not in _KNOWN_CODECS:
             log.warning("Unknown codec %r; falling back to libx264.", wanted)
             wanted = "libx264"
@@ -442,7 +473,9 @@ class ROIEncoder:
         # the user-supplied "H.264-style" CRFs into the target codec's range
         # so callers don't have to know the difference. av1_nvenc's CQ scale is
         # also 0-63, so it takes the same translation.
-        if self.codec in ("libaom-av1", "libsvtav1", "av1", "av1_nvenc"):
+        foreground_crf = max(CRF_USER_MIN, min(CRF_USER_MAX, foreground_crf))
+        background_crf = max(CRF_USER_MIN, min(CRF_USER_MAX, background_crf))
+        if self.codec in _AV1_CODECS:
             # Heuristic mapping: H.264 CRF n -> AV1 CRF n + 5
             self.foreground_crf = min(63, foreground_crf + 5)
             self.background_crf = min(63, background_crf + 5)
@@ -590,6 +623,7 @@ class ROIEncoder:
         elapsed_s: int,
         labels: list[str] | None = None,
         time_text: str | None = None,
+        drawn=None,
     ) -> np.ndarray:
         """Apply mode compositing, green ROI boxes and the corner overlay.
 
@@ -605,6 +639,8 @@ class ROIEncoder:
         else:
             out = frame
 
+        if drawn is not None:
+            boxes, labels = drawn
         draw_boxes = draw_boxes and bool(boxes)
         if (draw_boxes or mode_label) and out is frame:
             out = frame.copy()
@@ -615,6 +651,11 @@ class ROIEncoder:
         if mode_label:
             draw_corner_overlay(out, mode_label, elapsed_s, time_text)
         return out
+
+    def _file_tag(self, codec: str, crf: int) -> str:
+        """Comment written inside the video, so the file itself says how it was made."""
+        mode = f" mode={self.mode}" if self.mode else ""
+        return f"comment=SVCS codec={codec} crf={crf}{mode}"
 
     # Output-argument builders (R4 Phase 2, docs/RESEARCH-COMPRESSION.md).
     # Pure functions of encoder state so tests can assert the exact FFmpeg
@@ -639,6 +680,7 @@ class ROIEncoder:
             kw.update(self._svtav1_kwargs(crf, gop, kbps))
         elif codec in ("h264_nvenc", "hevc_nvenc", "av1_nvenc"):
             kw.update(self._nvenc_kwargs(crf, gop, kbps))
+            gpu_use.note(gpu_use.ENCODING)
         else:  # libx264 / libx265
             kw.update(self._x26x_kwargs(crf, gop, kbps))
         return kw
@@ -671,9 +713,11 @@ class ROIEncoder:
                     "preset": _NVENC_PRESETS.get(self.preset, "p4")}
         if gop:
             kw["g"] = gop
-        if kbps:
-            kw["maxrate"] = f"{kbps}k"
-            kw["bufsize"] = f"{2 * kbps}k"
+        # With no cap NVENC still applies a low ceiling of its own, so every
+        # quality number below about 20 gave the same file. Lift it.
+        ceiling = kbps or _NVENC_NO_CAP_KBPS
+        kw["maxrate"] = f"{ceiling}k"
+        kw["bufsize"] = f"{2 * ceiling}k"
         return kw
 
     def _x26x_kwargs(self, crf: int, gop: int, kbps) -> dict:
@@ -860,7 +904,7 @@ class ROIEncoder:
         roi_count = sum(len(b) for b in bboxes_per_frame)
 
         timestamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
-        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp)
+        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp, self.mode)
 
         h, w = shape[:2]
         _ffmpeg_args = (
@@ -871,6 +915,7 @@ class ROIEncoder:
                 # Legacy buffered path stays on libx264 (demo/back-compat) but
                 # picks up the long-GOP + capped-CRF settings (R4 Phase 2).
                 **self._build_output_kwargs(crf, fps, codec="libx264"),
+                metadata=self._file_tag("libx264", crf),
             )
             .overwrite_output()
             .compile(cmd=ffmpeg_path())
@@ -906,6 +951,10 @@ class ROIEncoder:
                 object_type=object_type,
                 avg_sharpness=avg_sharpness,
                 sharpness_label=sharpness_label,
+                mode=self.mode,
+                codec="libx264",
+                codec_requested=self.codec_requested,
+                crf=crf,
                 db_path=self.db_path,
             )
         finally:
@@ -990,7 +1039,7 @@ class ROIEncoder:
         h, w = frame_shape[:2]
         crf = self.foreground_crf if has_targets else self.background_crf
         timestamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
-        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp)
+        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp, self.mode)
 
         # Build codec-specific output kwargs (extracted to a helper in R4
         # Phase 2 so the long-GOP / capped-CRF / NVENC handling is shared and
@@ -998,6 +1047,7 @@ class ROIEncoder:
         # in "vf"; the ROI rectangles were learned from the PREVIOUS segments'
         # boxes, so the first segment always encodes at full quality.
         out_kwargs = self._build_output_kwargs(crf, fps)
+        out_kwargs["metadata"] = self._file_tag(self.codec, crf)
         vf = self._build_vf(w, h)
         if vf:
             out_kwargs["vf"] = vf
@@ -1030,6 +1080,7 @@ class ROIEncoder:
         self._stream_frame_count = 0
         self._stream_roi_count   = 0
         self._stream_has_targets = has_targets
+        self._stream_crf = crf
         # Boxes that are not burned in are kept beside the clip. Never for a
         # locked clip: the sidecar would be readable without the password.
         self._stream_box_track = (None if encrypt
@@ -1059,12 +1110,16 @@ class ROIEncoder:
         compress_background: bool = False,
         labels: list[str] | None = None,
         time_text: str | None = None,
+        unlisted: set[int] | None = None,
     ) -> None:
         """Write one frame to the open streaming segment.
 
         Applies mode compositing, ROI boxes, and corner overlay exactly as
         encode_segment() does, but one frame at a time so no frame buffer
         is needed in the calling code.
+
+        ``unlisted`` are positions in ``boxes`` whose pixels are kept like any
+        other but which are not drawn or recorded as boxes.
         """
         if self._stream_process is None:
             raise RuntimeError("write_frame() called before begin_segment()")
@@ -1074,12 +1129,14 @@ class ROIEncoder:
 
         h, w = frame.shape[:2]
         burn = self.draw_roi_boxes if draw_roi_boxes is None else draw_roi_boxes
+        shown, shown_labels = _listed_boxes(boxes, labels, unlisted)
         frame_out = self._render_frame(
             frame, boxes,
             object_only=object_only,
             background_frame=background_frame,
             compress_background=compress_background,
             draw_boxes=burn,
+            drawn=(shown, shown_labels),
             mode_label=mode_label,
             elapsed_s=int(self._stream_frame_count / self._stream_fps),
             labels=labels,
@@ -1106,7 +1163,7 @@ class ROIEncoder:
         self._stream_process.stdin.write(np.ascontiguousarray(frame_out))
         track = getattr(self, "_stream_box_track", None)
         if not burn and track is not None:
-            track.add(self._stream_frame_count, boxes, labels)
+            track.add(self._stream_frame_count, shown, shown_labels)
         self._stream_frame_count += 1
         self._stream_roi_count   += len(boxes)
         if boxes:
@@ -1277,6 +1334,10 @@ class ROIEncoder:
             person_count    = person_count,
             pose_verified_person_count = pose_verified_person_count,
             detection_times = detection_times,
+            mode            = self.mode,
+            codec           = self.codec,
+            codec_requested = self.codec_requested,
+            crf             = self._stream_crf,
             db_path         = self.db_path,
         )
 
@@ -1366,7 +1427,7 @@ class ROIEncoder:
         """
         timestamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
         has_targets = any(len(r) > 0 for r in regions_per_frame)
-        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp)
+        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp, self.mode)
 
         crf = self.foreground_crf if has_targets else self.background_crf
 
@@ -1375,7 +1436,8 @@ class ROIEncoder:
         if self._source_has_audio is None:
             self._source_has_audio = self._probe_has_audio(input_path)
 
-        output_kwargs: dict = dict(vcodec="libx264", crf=crf, preset=self.preset)
+        output_kwargs: dict = dict(vcodec="libx264", crf=crf, preset=self.preset,
+                                   metadata=self._file_tag("libx264", crf))
         if self._source_has_audio:
             output_kwargs["acodec"] = "copy"
 
@@ -1404,6 +1466,10 @@ class ROIEncoder:
             file_size=file_size,
             duration=float(segment_duration_s),
             file_path=str(output_path),
+            mode=self.mode,
+            codec="libx264",
+            codec_requested=self.codec_requested,
+            crf=crf,
             db_path=self.db_path,
         )
 

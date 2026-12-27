@@ -218,6 +218,23 @@ function _renderJobChips() {
     (chips.length > 1 ? '<button type="button" class="jf-chip jf-clear" data-jf-chip="*">Clear all</button>' : '');
 }
 
+// Only for jobs where the graphics card did work, not for what was selected.
+function _jobGpuBadge(c) {
+  if (!Array.isArray(c.gpu) || !c.gpu.length) return '';
+  const card = c.gpu_name ? ' (' + c.gpu_name + ')' : '';
+  return '<span class="job-mode job-gpu" title="' +
+    escHtml('The graphics card' + card + ' did the ' + c.gpu.join(' and ')) + '">GPU</span>';
+}
+
+// What a run did to the size, including when it did not help. "saved 0 B" hid
+// that the output came out larger than the source.
+function _sizeChangeText(before, after) {
+  if (!(before > 0 && after > 0)) return '';
+  if (after < before) return ', saved ' + fmtBytes(before - after);
+  if (after === before) return ', same size as the original';
+  return ', ' + fmtBytes(after - before) + ' larger than the original (try another mode)';
+}
+
 function _jobBlockHtml(j, ji) {
   const c = j.counts || {};
   const what = j.kind === 'autocompress' ? (c.compressed ?? 0) + ' file(s)'
@@ -226,8 +243,7 @@ function _jobBlockHtml(j, ji) {
   // For retention, bytes_in is the space freed (no bytes_out).
   const saved = j.kind === 'retention'
     ? (j.bytes_in > 0 ? ', freed ' + fmtBytes(j.bytes_in) : '')
-    : ((j.bytes_in > 0 && j.bytes_out > 0)
-        ? ', saved ' + fmtBytes(Math.max(0, j.bytes_in - j.bytes_out)) : '');
+    : _sizeChangeText(j.bytes_in, j.bytes_out);
   const jf = _JF();
   const mode = jf ? jf.jobMode(j) : null;
   const status = String(j.status || 'completed');
@@ -244,6 +260,7 @@ function _jobBlockHtml(j, ji) {
   return '<div class="job-block"><div class="job-row">' +
     '<span class="job-status ' + escHtml(status) + '">' + escHtml(status.toUpperCase()) + '</span>' +
     (mode !== null ? '<span class="job-mode" title="' + escHtml(jf.MODE_NAMES[mode] || '') + '">M' + mode + '</span>' : '') +
+    _jobGpuBadge(c) +
     '<span class="job-label" title="' + escHtml(j.label || '') + '">' + escHtml(j.label || ' - ') + '</span>' +
     '<span class="job-meta">' + escHtml(what + saved +
       (j.kind === 'pipeline' && _speedText(c) ? _speedText(c) : (j.elapsed_s != null ? ', ' + fmtDuration(j.elapsed_s) : ''))) + '</span></div>' +

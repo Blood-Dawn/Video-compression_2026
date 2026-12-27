@@ -85,17 +85,36 @@ async function initUsageConsent() {
   const t = document.getElementById("usage-stats-toggle");
   if (t) t.addEventListener("change", () => _setUsageConsent(t.checked));
 
-  // First run (no decision yet): show the consent banner.
-  if (!data.known) {
-    // Redesign 2026-11: do not stack the consent banner on the first-run setup overlay.
-    const ov = document.getElementById("setup-overlay");
-    const overlayOpen = () => ov && getComputedStyle(ov).display !== "none";
-    if (overlayOpen()) {
-      const mo = new MutationObserver(() => { if (!overlayOpen()) { mo.disconnect(); _buildUsageBanner(); } });
-      mo.observe(ov, { attributes: true, attributeFilter: ["style", "class"] });
-    } else {
-      _buildUsageBanner();
-    }
+  // No decision yet: ask after the first finished job, not on arrival. The
+  // banner used to cover controls while a new user was still finding them.
+  if (!data.known) _askAfterFirstJob(_askConsent);
+}
+
+const _USAGE_POLL_MS = 15000;
+
+async function _hasFinishedJob() {
+  try {
+    const d = await (await fetch("/api/jobs/recent?limit=1")).json();
+    return !!(d.jobs && d.jobs.length);
+  } catch (e) {
+    return false;
+  }
+}
+
+async function _askAfterFirstJob(ask) {
+  if (await _hasFinishedJob()) return ask();
+  setTimeout(() => _askAfterFirstJob(ask), _USAGE_POLL_MS);
+}
+
+function _askConsent() {
+  // Redesign 2026-11: do not stack the consent banner on the first-run setup overlay.
+  const ov = document.getElementById("setup-overlay");
+  const overlayOpen = () => ov && getComputedStyle(ov).display !== "none";
+  if (overlayOpen()) {
+    const mo = new MutationObserver(() => { if (!overlayOpen()) { mo.disconnect(); _buildUsageBanner(); } });
+    mo.observe(ov, { attributes: true, attributeFilter: ["style", "class"] });
+  } else {
+    _buildUsageBanner();
   }
 }
 window.initUsageConsent = initUsageConsent;

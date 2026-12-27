@@ -29,6 +29,7 @@ Author: Bloodawn (KheivenD), 2026-05-14 (installer prep).
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -84,7 +85,53 @@ def _set_frozen_env() -> None:
             sys.argv.extend(["--host", "127.0.0.1"])
 
 
+def _windowed_setup() -> None:
+    """Make the windowed (no console) Windows build behave.
+
+    With no console, sys.stdout and sys.stderr are None, so prints go to a log
+    file instead. Child programs (FFmpeg, PowerShell) would each flash a console
+    window of their own, so they are started without one.
+    """
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return
+    if sys.stdout is None or sys.stderr is None:
+        folder = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "SVCS"
+        folder.mkdir(parents=True, exist_ok=True)
+        # Line buffered so the log is complete even if the app is killed.
+        path = folder / "desktop.log"
+        # Append: a second launch must not wipe the log of the copy already
+        # running. Start over only once the file has grown large.
+        mode = "w" if path.is_file() and path.stat().st_size > 5_000_000 else "a"
+        log_file = open(path, mode, encoding="utf-8",  # noqa: SIM115
+                        errors="replace", buffering=1)
+        sys.stdout = sys.stdout or log_file
+        sys.stderr = sys.stderr or log_file
+
+    class _QuietPopen(subprocess.Popen):
+        def __init__(self, *args, **kwargs):
+            flags = kwargs.get("creationflags", 0)
+            if not flags & (subprocess.CREATE_NEW_CONSOLE | subprocess.DETACHED_PROCESS):
+                kwargs["creationflags"] = flags | subprocess.CREATE_NO_WINDOW
+            super().__init__(*args, **kwargs)
+
+    subprocess.Popen = _QuietPopen
+
+
+def _report_failure() -> None:
+    """The windowed app has no console, so say on screen that it did not start."""
+    if not getattr(sys, "frozen", False) or "--no-browser" in sys.argv:
+        return  # source runs print to the terminal; servers must not block
+    try:
+        from surveillance.server.desktop import show_error
+
+        show_error("SVCS stopped with an error. Details are in "
+                   "desktop.log in %LOCALAPPDATA%\\SVCS.")
+    except Exception:  # noqa: BLE001 - never hide the original failure
+        traceback.print_exc()
+
+
 def main() -> int:
+    _windowed_setup()
     _prime_sys_path()
     _set_frozen_env()
 
@@ -112,10 +159,14 @@ def main() -> int:
     except KeyboardInterrupt:
         return 0
     except SystemExit as e:
-        return int(e.code) if isinstance(e.code, int) else 0
+        code = int(e.code) if isinstance(e.code, int) else 0
+        if code:
+            _report_failure()
+        return code
     except Exception:  # noqa: BLE001
         sys.stderr.write("SVCS crashed. Traceback follows.\n\n")
         traceback.print_exc()
+        _report_failure()
         if getattr(sys, "frozen", False) and sys.stdin and sys.stdin.isatty():
             input("\nPress Enter to close...")
         return 2

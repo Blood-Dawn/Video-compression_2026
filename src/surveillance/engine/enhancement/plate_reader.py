@@ -54,6 +54,8 @@ from typing import Any, Sequence
 import cv2
 import numpy as np
 
+from surveillance.engine.enhancement.plate_filters import (
+    FixedTextFilter, VehicleFinder, deep_search_vehicles)
 from surveillance.media.frame_source import FrameSource
 
 log = logging.getLogger(__name__)
@@ -632,6 +634,20 @@ def _rank_candidates(per_text_frames, per_text_confs, per_text_bboxes,
     return candidates
 
 
+def _group_reads(reads: list[tuple], fixed: FixedTextFilter | None):
+    """Per-text frames, confidences and first bbox, without captions and signs."""
+    frames: dict[str, list[int]] = defaultdict(list)
+    confs: dict[str, list[float]] = defaultdict(list)
+    bboxes: dict[str, tuple[int, int, int, int]] = {}
+    for text, conf, frame_idx, bbox, spot in reads:
+        if spot is not None and fixed.is_fixed_text(spot):
+            continue
+        frames[text].append(frame_idx)
+        confs[text].append(conf)
+        bboxes.setdefault(text, bbox)
+    return frames, confs, bboxes
+
+
 class PlateReader:
     """Post-process license-plate reader.
 
@@ -657,6 +673,7 @@ class PlateReader:
         device: str | None = None,
         sr_scale: int = 4,
         min_ocr_confidence: float = 0.40,
+        vehicle_finder: VehicleFinder | None = None,
     ) -> None:
         """
         Args:
@@ -671,10 +688,15 @@ class PlateReader:
                                 strongly recommended for plates.
             min_ocr_confidence: Per-frame OCR reads below this confidence
                                 are dropped before consensus voting.
+            vehicle_finder:     Frame -> vehicle boxes, used to tell captions
+                                and signs from plates. Defaults to the Deep
+                                search detector when its model is present.
         """
         self._device = device
         self._sr_scale = sr_scale
         self._min_ocr_conf = float(min_ocr_confidence)
+        self._vehicle_finder = vehicle_finder
+        self._fixed_dropped = 0
 
         # Lazy enhancer: skip the heavy import unless the caller actually
         # invokes read_plates_from_video. Tests can pass a stub.
@@ -749,9 +771,11 @@ class PlateReader:
     def _sample_video(self, source, stride: int, cap_max: int, roi_boxes):
         """OCR every stride-th frame. Returns the per-text frames, confidences,
         first bbox and the number of frames examined."""
-        per_text_frames: dict[str, list[int]] = defaultdict(list)
-        per_text_confs:  dict[str, list[float]] = defaultdict(list)
-        per_text_bboxes: dict[str, tuple[int, int, int, int]] = {}
+        reads: list[tuple] = []
+        # Only whole frames can be judged: a given region is already a choice.
+        fixed = None
+        if not roi_boxes:
+            fixed = FixedTextFilter(self._vehicle_finder or deep_search_vehicles())
         frame_idx = 0
         examined = 0
         while examined < cap_max:
@@ -766,17 +790,29 @@ class PlateReader:
 
             for crop in self._crops_for_frame(frame, roi_boxes):
                 upscaled = self._upscale(crop)
-                for text, ocr_conf, bbox in self._ocr.ocr(upscaled):
-                    norm = _normalise_plate_text(text)
-                    if norm is None or ocr_conf < self._min_ocr_conf:
-                        continue
-                    per_text_frames[norm].append(frame_idx)
-                    per_text_confs[norm].append(ocr_conf)
-                    per_text_bboxes.setdefault(norm, bbox)
+                reads.extend(self._reads_in(upscaled, frame, frame_idx, fixed))
 
             examined += 1
             frame_idx += 1
-        return per_text_frames, per_text_confs, per_text_bboxes, examined
+        self._fixed_dropped = fixed.dropped() if fixed else 0
+        return (*_group_reads(reads, fixed), examined)
+
+    def _reads_in(self, upscaled, frame, frame_idx: int, fixed) -> list[tuple]:
+        """(text, confidence, frame index, bbox, spot) for each usable read."""
+        found = []
+        for text, ocr_conf, bbox in self._ocr.ocr(upscaled):
+            spot = None
+            x, y, w, h = bbox
+            # A box the size of the picture means no plate was detected.
+            if fixed and (w, h) != (upscaled.shape[1], upscaled.shape[0]):
+                sx = frame.shape[1] / upscaled.shape[1]
+                sy = frame.shape[0] / upscaled.shape[0]
+                spot = fixed.see(frame, frame_idx, (int(x * sx), int(y * sy),
+                                                    int((x + w) * sx), int((y + h) * sy)))
+            norm = _normalise_plate_text(text)
+            if norm is not None and ocr_conf >= self._min_ocr_conf:
+                found.append((norm, ocr_conf, frame_idx, bbox, spot))
+        return found
 
     def read_images(self, images: Sequence[np.ndarray]) -> list[list[tuple[str, float]]]:
         """(plate text, OCR confidence) for each picture.
@@ -868,6 +904,9 @@ class PlateReader:
         best = candidates[0].text if candidates else None
 
         sr_backend = self._sr_backend_after_run(warnings)
+        if self._fixed_dropped:
+            warnings.append(f"Ignored {self._fixed_dropped} fixed text areas that are not "
+                            "on a vehicle (captions or signs).")
 
         if examined == 0:
             warnings.append("No frames could be read from the video.")

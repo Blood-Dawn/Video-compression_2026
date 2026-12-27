@@ -160,7 +160,7 @@ your browser or file manager when Android asks.
 
 ```bash
 uv sync --frozen
-uv run python run_gui.py --host 127.0.0.1   # then open http://localhost:5000
+uv run python run_gui.py --host 127.0.0.1   # Windows opens the SVCS window; elsewhere http://localhost:5000
 ```
 
 Needs FFmpeg on your PATH. Android builds need JDK 17 and Android SDK 35 and

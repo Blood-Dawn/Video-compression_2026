@@ -39,7 +39,8 @@ OutputDir=..\dist
 OutputBaseFilename=SVCS-Setup-{#MyAppVersion}
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern
+; Follows the Windows light or dark setting (Inno Setup 6.6 or newer).
+WizardStyle=modern dynamic
 ; Folder-mode PyInstaller build is x64; install into the 64-bit Program Files.
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -51,22 +52,34 @@ LicenseFile=..\LICENSE
 ; Branding (installer aesthetic pass): SVCS brand kit built from the same
 ; assets as the press release (amber/navy palette, camera-bracket mark).
 SetupIconFile=svcs.ico
-WizardImageFile=wizard_banner.bmp
-WizardSmallImageFile=wizard_small.bmp
-WizardImageStretch=no
+; Drawn at 2.5x so they stay sharp on high DPI screens.
+WizardImageFile=wizard_banner.png
+WizardSmallImageFile=wizard_small.png
+; Dark mode reads its own settings; without them Setup shows stock art.
+WizardImageFileDynamicDark=wizard_banner.png
+WizardSmallImageFileDynamicDark=wizard_small.png
+DisableWelcomePage=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+WelcomeLabel1=Welcome to SVCS
+WelcomeLabel2=This installs [name/ver] on your computer.%n%nSVCS shrinks camera video and helps you search it for people and cars.
+FinishedHeadingLabel=SVCS is ready
+FinishedLabelNoIcons=SVCS is installed. It opens in your web browser.
+FinishedLabel=SVCS is installed. It opens in your web browser, and you can find it in the Start menu as SVCS Dashboard.
+ClickFinish=Click Finish to close Setup.
+
 [Types]
-Name: "full";    Description: "Full installation (recommended)"
-Name: "compact"; Description: "Compact - use a system FFmpeg on PATH"
-Name: "custom";  Description: "Custom installation"; Flags: iscustom
+Name: "full";    Description: "Everything (recommended)"
+Name: "compact"; Description: "Smaller: use the FFmpeg already on this computer"
+Name: "custom";  Description: "Choose what to install"; Flags: iscustom
 
 [Components]
-Name: "main";           Description: "SVCS dashboard + ONNX detector"; Types: full compact custom; Flags: fixed
-Name: "ffmpeg";         Description: "Bundled FFmpeg (~243 MB) - uncheck to use a system FFmpeg on PATH"; Types: full
-Name: "enhance_models"; Description: "AI Super-Resolution models (ESPCN/FSRCNN/EDSR/LapSRN and Real-ESRGAN General, ~120 MB) - uncheck to use plain bicubic upscaling"; Types: full
+Name: "main";           Description: "SVCS app, object detector and plate reader (required)"; Types: full compact custom; Flags: fixed
+Name: "ffmpeg";         Description: "Video tools (FFmpeg). Keep checked unless you already have FFmpeg."; Types: full
+Name: "enhance_models"; Description: "Sharper picture enlarging (AI upscaling models)"; Types: full
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -96,6 +109,12 @@ Source: "..\dist\SVCS\_internal\models\*"; DestDir: "{app}\_internal\models"; \
 Source: "..\dist\SVCS\_internal\models\plates\*"; DestDir: "{app}\_internal\models\plates"; \
     Flags: ignoreversion skipifsourcedoesntexist; Components: main
 
+[InstallDelete]
+; Over an older install, clear the bundled libraries first so files the new
+; version no longer ships do not stay behind. Settings, the encryption key and
+; videos live outside the program folder and are not touched.
+Type: filesandordirs; Name: "{app}\_internal"; Check: IsUpdate
+
 [Registry]
 ; Double-clicking a .enc file opens the SVCS Unlock viewer (asks for the password or key file).
 Root: HKA; Subkey: "Software\Classes\.enc"; ValueType: string; ValueData: "SVCS.EncryptedVideo"; Flags: uninsdeletevalue
@@ -118,6 +137,69 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,SVCS Dashboar
 ; are never touched by the uninstaller.
 
 [Code]
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8E2C1F4A-3B6D-4E2A-9C7F-5A1D0B2E6C44}_is1';
+
+function InstalledVersion: String;
+begin
+  if not RegQueryStringValue(HKA, UninstallKey, 'DisplayVersion', Result) then
+    Result := '';
+end;
+
+function IsUpdate: Boolean;
+begin
+  Result := InstalledVersion <> '';
+end;
+
+// An update says so on the first and last pages and on the install button.
+procedure InitializeWizard;
+begin
+  if not IsUpdate then
+    exit;
+  if InstalledVersion = '{#MyAppVersion}' then
+    WizardForm.WelcomeLabel1.Caption := 'Reinstall SVCS'
+  else
+    WizardForm.WelcomeLabel1.Caption := 'Update SVCS';
+  WizardForm.WelcomeLabel2.Caption := 'SVCS ' + InstalledVersion + ' is already on this computer. ' +
+    'Setup will replace it with {#MyAppVersion}.' + #13#10 + #13#10 +
+    'Your settings, encryption key and videos are kept.' + #13#10 + #13#10 +
+    'Click Next to continue.';
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if not IsUpdate then
+    exit;
+  if CurPageID = wpReady then
+  begin
+    WizardForm.NextButton.Caption := 'Update';
+    WizardForm.PageNameLabel.Caption := 'Ready to Update';
+    WizardForm.PageDescriptionLabel.Caption := 'Setup is now ready to update SVCS on your computer.';
+    WizardForm.ReadyLabel.Caption := 'Click Update to continue, or click Back if you want to review or change any settings.';
+  end;
+  if CurPageID = wpFinished then
+    WizardForm.FinishedHeadingLabel.Caption := 'SVCS is up to date';
+end;
+
+// Says on the last page before installing that this run updates the copy
+// already on the computer.
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := '';
+  if IsUpdate then
+    Result := 'SVCS ' + InstalledVersion + ' is already installed. This replaces it with {#MyAppVersion}.' + NewLine +
+              'Your settings, encryption key and videos are kept.' + NewLine + NewLine;
+  if MemoDirInfo <> '' then
+    Result := Result + MemoDirInfo + NewLine + NewLine;
+  if MemoTypeInfo <> '' then
+    Result := Result + MemoTypeInfo + NewLine + NewLine;
+  if MemoComponentsInfo <> '' then
+    Result := Result + MemoComponentsInfo + NewLine + NewLine;
+  if MemoTasksInfo <> '' then
+    Result := Result + MemoTasksInfo + NewLine;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   AppDataDir: String;

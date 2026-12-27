@@ -86,7 +86,8 @@ def test_missing_or_broken_cpu_stats_are_none(tmp_path):
 
 def _row(path="clip.mp4", classes='["car"]', size=2048, dur=12.34):
     return ("2026-05-01T120000Z", "cam_01", 1, 4, size, dur, path, "vehicle", 55.5, "sharp", classes,
-            "red", "street", "day", 2, 0, 1)
+            "red", "street", "day", 2, 0, 1,
+            "mode2", "libsvtav1", "auto", 28)
 
 
 def test_row_to_json_shapes_every_field(tmp_path):
@@ -97,6 +98,7 @@ def test_row_to_json_shapes_every_field(tmp_path):
     assert out["object_classes"] == ["car"] and out["playable_url"].startswith("/api/media?path=")
     assert (out["cpu_avg"], out["cpu_max"], out["cpu_min"], out["cpu_samples"], out["cpu_duration_s"]) == (1, 2, 0, 3, 4.5)
     assert out["pose_verified_person_count"] == 1 and out["vehicle_count"] == 2
+    assert (out["mode"], out["codec"], out["codec_requested"], out["crf"]) == ("mode2", "libsvtav1", "auto", 28)
 
 
 def test_row_without_a_file_or_stats_has_no_url_and_null_cpu(tmp_path):

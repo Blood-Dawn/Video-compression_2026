@@ -663,7 +663,27 @@ async function compressLibrarySelection() {
 window.compressLibrarySelection = compressLibrarySelection;
 
 // Prefill the last-used folder, then lazy-load on first LIBRARY tab open.
+// On a phone the sort and filter controls filled the first screen and pushed
+// every video below the fold. They sit behind one button there.
+function _addLibraryFilterToggle() {
+  const row = document.getElementById("library-filterrow");
+  if (!row || document.getElementById("library-filter-toggle")) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "library-filter-toggle";
+  btn.className = "btn btn-ghost";
+  btn.textContent = "Filters";
+  btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("aria-controls", "library-filterrow");
+  btn.addEventListener("click", () => {
+    const open = row.classList.toggle("is-open");
+    btn.setAttribute("aria-expanded", String(open));
+  });
+  row.appendChild(btn);
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
+  _addLibraryFilterToggle();
   const savedSort = _lsGet("svcs.lib.sort");
   const sortEl = document.getElementById("library-sort");
   if (sortEl && savedSort && Array.from(sortEl.options).some((o) => o.value === savedSort)) sortEl.value = savedSort;

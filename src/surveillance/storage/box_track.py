@@ -18,6 +18,8 @@ import logging
 import threading
 from pathlib import Path
 
+from surveillance.engine.search import still_scene
+
 log = logging.getLogger(__name__)
 
 SUFFIX = ".boxes.gz"
@@ -29,9 +31,11 @@ def sidecar_path(clip: str | Path) -> Path:
 
 
 def remove(clip: str | Path) -> None:
-    """Delete the boxes of a clip that is being erased or locked. Never raises."""
+    """Delete what is kept beside a clip that is being erased or locked: its
+    boxes and its still picture. Never raises."""
     try:
         sidecar_path(clip).unlink(missing_ok=True)
+        still_scene.sidecar_path(clip).unlink(missing_ok=True)
     except OSError as exc:
         log.warning("Could not delete the boxes of %s: %s", Path(clip).name, exc)
 

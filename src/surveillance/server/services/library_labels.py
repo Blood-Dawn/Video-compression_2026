@@ -25,6 +25,11 @@ from surveillance.server.services.sqlite_uri import readonly_uri
 
 _MODE_RE = re.compile(r"(?:^|[\\/_ .-])(mode[0-3])(?:$|[\\/_ .-])", re.IGNORECASE)
 
+# The mode the encoder put just before the timestamp. Checked first, because a
+# source file may itself have "mode1" in its name.
+_NAME_MODE_RE = re.compile(
+    r"_(mode[0-3])_\d{8}T\d{6}Z(?:_\d+)?\.mp4(?:\.enc)?$", re.IGNORECASE)
+
 _lock = threading.Lock()
 # db path -> (mtime, {file name lower: (classes tuple, person_count, vehicle_count)})
 _cache: dict[str, tuple[float, dict]] = {}
@@ -36,7 +41,7 @@ _FRIENDLY = {"car": "vehicle", "truck": "vehicle", "bus": "vehicle",
 
 def mode_of(path: str) -> str | None:
     """mode0..mode3 when the path or file name says which mode made the clip."""
-    m = _MODE_RE.search(str(path))
+    m = _NAME_MODE_RE.search(str(path)) or _MODE_RE.search(str(path))
     return m.group(1).lower() if m else None
 
 
@@ -102,6 +107,13 @@ def _db_for(folder: Path) -> list[Path]:
         if db.is_file():
             out.append(db)
     return out
+
+
+def recorded_by_pipeline(path: str) -> bool:
+    """True when a metadata.db beside (or above) this file lists it as a segment."""
+    p = Path(path)
+    name = _norm_name(p.name)
+    return any(name in _load_db(db) for db in _db_for(p.parent))
 
 
 def tags_for(classes, person_count: int = 0, vehicle_count: int = 0) -> list[str]:

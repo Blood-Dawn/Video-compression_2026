@@ -174,11 +174,31 @@ def _parse_counts(text: str, clauses: list, params: list, explain: dict) -> str:
     return text
 
 
+# How something moves is not stored per clip. These words must not become free
+# text, which would have to appear in the clip's data and so match nothing.
+_MOTION_WORDS = {"parked": "still", "stationary": "still", "stopped": "still",
+                 "motionless": "still", "moving": "moving", "driving": "moving"}
+_FILLER = {"that", "is", "are", "was", "were", "not", "still"}
+
+
+def _without_motion_words(tokens: list[str], explain: dict) -> list[str]:
+    """The words left to filter on, noting how the thing was said to move."""
+    motion = [_MOTION_WORDS[t] for t in tokens if t in _MOTION_WORDS]
+    if not motion:
+        return tokens
+    explain["motion"] = motion[0]
+    left = [t for t in tokens if t not in _MOTION_WORDS and t not in _FILLER]
+    # "parked" on its own means parked vehicles.
+    if "parked" in tokens and not any(t in _CLASS_WORDS for t in left):
+        left.append("car")
+    return left
+
+
 def _parse_word_filters(text: str, clauses: list, params: list, explain: dict) -> list[str]:
     """Map colors, classes, scenes and times of day; returns the unknown words."""
     # Word-mapped filters over the remaining tokens.
     free_text: list[str] = []
-    for token in re.findall(r"[a-z0-9_-]+", text):
+    for token in _without_motion_words(re.findall(r"[a-z0-9_-]+", text), explain):
         if token in _STOPWORDS:
             continue
         if token in _COLOR_WORDS:
@@ -315,7 +335,7 @@ def search(q: str, db_path: str, limit: int = 100) -> dict[str, Any]:
     sql = (
         "SELECT id, timestamp, camera_id, file_path, object_type, object_classes,"
         " dominant_color, scene_type, time_of_day, person_count, vehicle_count,"
-        " duration, file_size, detection_times FROM segments"
+        " duration, file_size, detection_times, mode FROM segments"
         f" WHERE {where} ORDER BY timestamp DESC LIMIT ?"
     )
     limit = max(1, min(int(limit), 500))

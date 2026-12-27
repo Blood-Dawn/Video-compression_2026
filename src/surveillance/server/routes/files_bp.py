@@ -19,6 +19,7 @@ from surveillance.server.security import path_safety as _ps
 from surveillance.server.security.auth import is_loopback_addr, password_only
 from surveillance.server.services.db_helpers import _is_empty_db_error
 from surveillance.server.services.cloud_detection import _default_output_dir, _detect_cloud_root  # noqa: F401 (test seam, see below)
+from surveillance.storage.db.schema import add_missing_columns
 from surveillance.storage.db import (get_connection)
 from surveillance.storage import upload_limits as _limits
 # _detect_cloud_root is deliberately in scope but never called here: M0.7 says
@@ -197,7 +198,8 @@ def _query_segment_rows(all_dbs, filters, params, row_limit):
                time_of_day,
                COALESCE(vehicle_count, 0)        AS vehicle_count,
                COALESCE(person_count, 0)         AS person_count,
-               COALESCE(pose_verified_person_count, 0) AS pose_verified_person_count
+               COALESCE(pose_verified_person_count, 0) AS pose_verified_person_count,
+               mode, codec, codec_requested, crf
         FROM segments
         WHERE {where}
         ORDER BY timestamp DESC
@@ -211,6 +213,9 @@ def _query_segment_rows(all_dbs, filters, params, row_limit):
         db_dir = str(db_path.parent)
         try:
             with get_connection(str(db_path)) as conn:
+                # A db from an older version lacks the newer columns until a
+                # run touches it; without this its clips would vanish here.
+                add_missing_columns(conn)
                 rows = conn.execute(query, params).fetchall()
         except sqlite3.Error:
             continue  # corrupt or schema-mismatched db
@@ -311,6 +316,10 @@ def _segment_to_json(r, db_dir: str, cpu_cache: dict) -> dict:
         "vehicle_count":   r[14],
         "person_count":    r[15],
         "pose_verified_person_count": r[16],
+        "mode":            r[17],
+        "codec":           r[18],
+        "codec_requested": r[19],
+        "crf":             r[20],
         "cpu_avg":         cpu_stats.get("avg"),
         "cpu_max":         cpu_stats.get("max"),
         "cpu_min":         cpu_stats.get("min"),

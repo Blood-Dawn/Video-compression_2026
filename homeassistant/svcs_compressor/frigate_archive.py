@@ -179,11 +179,21 @@ def warmup_length(frames: int) -> int:
     return 120 if frames >= 1080 else max(15, -(-frames // 9))
 
 
+def pipeline_keeps_opening() -> bool:
+    """SVCS after 4.1.0 writes the warm-up frames, so nothing needs to go in front."""
+    from surveillance.engine.pipeline import pipeline
+
+    return hasattr(pipeline._PipelineRun, "_write_opening_frame")
+
+
 def add_lead_in(original: Path, work: Path) -> Path:
     """Put a copy of the opening frames in front, for the warm-up to use up.
 
-    Without this every archive file would start a few seconds late.
+    Without this every archive file would start a few seconds late on an SVCS
+    that uses up its warm-up frames. A newer one gets the file as it is.
     """
+    if pipeline_keeps_opening():
+        return original
     frames, fps = probe_frames(original)
     if frames <= 0 or fps <= 0:
         raise RuntimeError(f"cannot read the frame rate of {original.name}")

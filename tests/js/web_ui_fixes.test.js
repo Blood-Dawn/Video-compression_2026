@@ -168,7 +168,7 @@ const _SEG = {
 function loadSegmentsEnv(segments) {
   const { ctx, els } = load('files.js', {
     fetch: async () => ({ ok: true, status: 200, json: async () => ({ segments }) }),
-    numText: (v) => String(Number(v) || 0), _segMode: () => 'mode1', _segModeColor: () => 'red', _colorSwatch: () => '#000',
+    numText: (v) => String(Number(v) || 0), _segMode: () => 'mode1', _segCodec: () => ' - ', _segModeColor: () => 'red', _colorSwatch: () => '#000',
     _updateCompressionRatio() {}, _updateLibrarySummary() {},
   });
   const tbody = ctx.document.getElementById('segments-tbody');
@@ -228,7 +228,7 @@ test('a password with edge spaces is sent unchanged (A11-009)', async () => {
 test('no id looked up by a script is missing from the page (A11-001)', () => {
   // Elements that are created at run time, or are null-guarded leftovers.
   const allowed = new Set([
-    'phone-toasts', 'theme-toggle', 'usage-consent-banner', 'jobs-summary',
+    'phone-toasts', 'theme-toggle', 'usage-consent-banner', 'jobs-summary', 'library-filter-toggle',
     'demo-src-display', 'demo-src-status', 'metrics-enc-badge', 'resize-divider-v',
     'home-log-section', 'home-vsplit', 'home-recordings', 'home-rec-scroll',
   ]);

@@ -31,7 +31,8 @@ from surveillance.storage.db import get_connection, initialize_database  # noqa:
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_node_suite_passes():
     proc = subprocess.run(
-        ["node", "--test", str(ROOT / "tests" / "js" / "web_ui_fixes.test.js")],
+        ["node", "--test", str(ROOT / "tests" / "js" / "web_ui_fixes.test.js"),
+         str(ROOT / "tests" / "js" / "walk_the_store.test.js")],
         cwd=ROOT, capture_output=True, text=True, timeout=120,
     )
     assert proc.returncode == 0, proc.stdout[-4000:] + proc.stderr[-2000:]

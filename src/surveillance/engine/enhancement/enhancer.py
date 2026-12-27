@@ -40,6 +40,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from surveillance.engine import gpu_use
 from surveillance.engine.onnx_runtime import create_session
 
 log = logging.getLogger(__name__)
@@ -593,6 +594,8 @@ class Enhancer:
         padded = (cv2.copyMakeBorder(frame, 0, pad_h, 0, pad_w, cv2.BORDER_REPLICATE)
                   if (pad_h or pad_w) else frame)
         out, _ = self._rrdb_upsampler.enhance(padded, outscale=self._active_scale)
+        if self._device in ("cuda", "mps"):
+            gpu_use.note(gpu_use.SHARPENING)
         if pad_h or pad_w:
             out = out[: h * self._active_scale, : w * self._active_scale]
         return out

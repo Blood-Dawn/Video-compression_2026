@@ -649,8 +649,14 @@ class ObjectFilter:
 
     def _classes_with_context(self, frame, x1, y1, x2, y2) -> set:
         """Target classes centred in the box, seen in a padded square around it."""
+        return {name for name, _ in self._detections_near(
+            frame, x1, y1, x2, y2, self.context_pad)}
+
+    def _detections_near(self, frame, x1, y1, x2, y2, pad) -> list:
+        """(class, box) for each target centred in (x1, y1, x2, y2), looking at
+        a square with ``pad`` margin around it. Boxes are in frame pixels."""
         fh, fw = frame.shape[:2]
-        side = max(int(max(x2 - x1, y2 - y1) * (1 + 2 * self.context_pad)), _MIN_CONTEXT_PX)
+        side = max(int(max(x2 - x1, y2 - y1) * (1 + 2 * pad)), _MIN_CONTEXT_PX)
         left = max(0, min((x1 + x2 - side) // 2, fw - side))
         top = max(0, min((y1 + y2 - side) // 2, fh - side))
         crop = frame[top:top + side, left:left + side]
@@ -664,10 +670,29 @@ class ObjectFilter:
                     for r in self._model(crop, verbose=False, conf=self.confidence,
                                          device=self._device)
                     for b in r.boxes]
-        return {name for name, (bx1, by1, bx2, by2) in seen
+        return [(name, (int(left + bx1), int(top + by1), int(left + bx2), int(top + by2)))
+                for name, (bx1, by1, bx2, by2) in seen
                 if name in self.target_classes
                 and x1 <= left + (bx1 + bx2) / 2 <= x2
-                and y1 <= top + (by1 + by2) / 2 <= y2}
+                and y1 <= top + (by1 + by2) / 2 <= y2]
+
+    def locate(self, frame, box) -> list:
+        """Where the people and vehicles around ``box`` (x1, y1, x2, y2) are.
+
+        Returns [(class name, (x1, y1, x2, y2))], or [] when there is no
+        working detector. Used to keep hold of an object that has stopped.
+        """
+        if not self._available:
+            return []
+        x1, y1, x2, y2 = box
+        try:
+            seen = self._detections_near(frame, x1, y1, x2, y2,
+                                         max(self.context_pad, 0.5))
+        except Exception as exc:  # noqa: BLE001 - a failed look finds nothing
+            log.debug("Object detector failed while locating: %s", exc)
+            return []
+        return [(name, b) for name, b in seen
+                if name in _VEHICLE_CLASSES or name in _PERSON_CLASSES]
 
     def _init_suppression(self, shape: tuple) -> None:
         h, w = shape[:2]

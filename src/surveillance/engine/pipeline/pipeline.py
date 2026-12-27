@@ -34,7 +34,10 @@ import numpy as np
 from surveillance.storage.db import initialize_database
 from surveillance.media.frame_source import FrameSource
 from surveillance.telemetry.redact import scrub_url_credentials
-from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
+from surveillance.engine.motion.background_subtraction import (
+    BackgroundSubtractor, ForegroundRegion,
+)
+from surveillance.engine.detection.object_hold import ObjectHolder
 from surveillance.engine.compression.roi_encoder import ROIEncoder, _MODE_LABELS
 from surveillance.engine.enhancement.enhancer import Enhancer
 from surveillance.demo.demo_metadata import DemoMetadataWriter
@@ -997,6 +1000,11 @@ class _PipelineRun:
         self._is_live_source = not (isinstance(self.input_source, (str, os.PathLike))
                                     and os.path.isfile(self.input_source))
         self.object_only = (self.mode == "mode3")
+        self.holder = None
+        self.held_boxes: list = []
+        if self.mode in ("mode2", "mode3") and self.obj_filter is not None \
+                and self.obj_filter.active:
+            self.holder = ObjectHolder(self.obj_filter.locate, self.fps)
         self.stats = _SegmentStats()
 
 
@@ -1140,7 +1148,14 @@ class _PipelineRun:
         mode = self.mode
         mask = self.subtractor.apply(frame)
         if mode == "mode2" and self.source_frame_index % 2 == 0:
-            self.plate.learn(frame, mask)
+            # A held object may have stopped and left the motion mask; it
+            # must not be learned into the background plate.
+            learn_mask = mask
+            if self.held_boxes:
+                learn_mask = mask.copy()
+                for x, y, w, h in self.held_boxes:
+                    learn_mask[y:y + h, x:x + w] = 255
+            self.plate.learn(frame, learn_mask)
         raw_regions = self.subtractor.get_foreground_regions(mask)
 
         # R5 TASK 5.6: exclude-zone mask. A region dropped here never
@@ -1208,6 +1223,10 @@ class _PipelineRun:
             frame = self.enh.step(frame, regions)
 
         mode_decision = get_mode_decision(mode, regions)
+        # Modes 2 and 3 show only the boxes, so an object that stopped (or
+        # that motion missed for a moment) needs a box of its own. It does not
+        # count as activity for mode 3: which frames are kept is unchanged.
+        held = self._held_regions(frame, regions, region_labels)
 
         # Track clean-background streak for mode2 keyframe refresh.
         #
@@ -1224,7 +1243,8 @@ class _PipelineRun:
         # skipped frame that may still contain a missed object.
         if mode == "mode2":
             self.current_bg_frame = self.plate.track(
-                frame, mode_decision.target_detected, self.post_warmup_frame_count,
+                frame, mode_decision.target_detected or bool(held),
+                self.post_warmup_frame_count,
                 self.segment_open, self.current_bg_frame, self.enhancer, o.upscale_output)
 
         if mode_decision.target_detected:
@@ -1239,11 +1259,24 @@ class _PipelineRun:
         if not mode_decision.buffer_frame:
             # Modes 1 and 3: a frame with no activity is not part of any segment
             return True
-        return self._write_and_count_opening(frame, regions, region_labels)
+        return self._write_and_count_opening(frame, regions, region_labels, held)
 
-    def _write_and_count_opening(self, frame, regions, region_labels) -> bool:
+    def _held_regions(self, frame, regions, region_labels) -> list:
+        """Boxes for objects that are still there; adds their labels."""
+        if self.holder is None:
+            return []
+        held = []
+        for x, y, w, h, label in self.holder.step(
+                frame, [r.to_tuple() for r in regions]):
+            region = ForegroundRegion(x, y, w, h, w * h)
+            region_labels[id(region)] = label
+            held.append(region)
+        self.held_boxes = [r.to_tuple() for r in held]
+        return held
+
+    def _write_and_count_opening(self, frame, regions, region_labels, held=()) -> bool:
         was_open = self.segment_open
-        keep_going = self._write_frame(frame, regions, region_labels)
+        keep_going = self._write_frame(frame, regions, region_labels, held)
         if self.segment_open and not was_open:
             # The opening frame was classified before a segment existed to
             # collect its stats, so count it now.
@@ -1254,7 +1287,7 @@ class _PipelineRun:
                 self.stats.note_pose(self.obj_filter.pose_confirmed_count())
         return keep_going
 
-    def _write_frame(self, frame, regions, region_labels) -> bool:
+    def _write_frame(self, frame, regions, region_labels, held=()) -> bool:
         """Encode one kept frame, opening and closing segments as needed."""
         o = self.o
         # Full-frame output upscale - increases the output video resolution.
@@ -1274,8 +1307,9 @@ class _PipelineRun:
             log.info("Stop event received mid-segment. Ending pipeline loop.")
             return False
 
-        boxes = [r.to_tuple() for r in regions]
-        box_labels = [region_labels.get(id(r), "") for r in regions]
+        shown = [*regions, *held]
+        boxes = [r.to_tuple() for r in shown]
+        box_labels = [region_labels.get(id(r), "") for r in shown]
         time_text = _overlay_time_text(o.overlays, self._is_live_source,
                                        self.source_frame_index, self.fps)
         if o.upscale_output and o.enhance_scale > 1 and boxes:

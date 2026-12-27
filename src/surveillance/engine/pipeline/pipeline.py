@@ -938,6 +938,7 @@ class _PipelineRun:
         )
         encoder = self.encoder
         encoder.mode = mode
+        encoder.codec_requested = str(o.codec or "auto").strip().lower() or "auto"
         # getattr fallbacks keep this diagnostic line working against lightweight
         # encoder doubles in the tests; the real ROIEncoder always has these.
         log.info("Encoder: codec=%s (resolved %s), fg_crf=%d, bg_crf=%d, gop=%ss, "

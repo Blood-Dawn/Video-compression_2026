@@ -27,7 +27,7 @@ async function loadSegments() {
     if (!data.segments || !data.segments.length) {
       // Empty state (R4 Phase 1, NN/g): explain what will appear and how to
       // make it appear, instead of a bare "no data" label.
-      tbody.innerHTML = '<tr><td colspan="16" class="empty-state">No compressed segments yet. Choose a video on Home and press Start. Finished segments appear here.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="17" class="empty-state">No compressed segments yet. Choose a video on Home and press Start. Finished segments appear here.</td></tr>';
       _lastSegmentsHtml = '';
       _updateLibrarySummary([]);
       _segmentData = [];
@@ -100,6 +100,7 @@ async function loadSegments() {
         <td>${escHtml(ts)}</td>
         <td title="${escHtml(s.camera_id)}">${escHtml(camDisplay)}${staleTag}</td>
         <td style="color:${modeColor};font-size:0.75rem;font-weight:bold;letter-spacing:0.04em;">${escHtml(mode)}</td>
+        <td style="font-size:0.75rem;white-space:nowrap">${escHtml(_segCodec(s))}</td>
         <td style="color:var(--teal)">${objType}</td>
         <td class="c-color">${color}</td>
         <td class="c-scene" style="font-size:0.75rem">${scene}</td>
@@ -125,7 +126,7 @@ async function loadSegments() {
     console.error('loadSegments failed:', e);
     if (tbody) {
       _lastSegmentsHtml = '';
-      tbody.innerHTML = `<tr><td colspan="16" class="empty-state">Could not load recordings (${escHtml(e && e.message || String(e))}). They will reload on the next refresh.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="17" class="empty-state">Could not load recordings (${escHtml(e && e.message || String(e))}). They will reload on the next refresh.</td></tr>`;
     }
   }
 }
@@ -271,6 +272,7 @@ function showMetricsDetail(s) {
   const rows = [
     ['Camera', camDisplay || ' - '],
     ['Mode', _segMode(s)],
+    ['Codec', _segCodec(s)],
     ['Timestamp', formatTimestamp(s.timestamp)],
     ['Duration', s.duration_s + 's'],
     ['Object Type', s.object_type || 'unknown'],

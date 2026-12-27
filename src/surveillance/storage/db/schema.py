@@ -46,6 +46,12 @@ _ADDED_COLUMNS = [
     # JSON object {class: seconds from the start of the clip where it first
     # appears}, so a search result can open the clip at that moment.
     ("detection_times", "TEXT DEFAULT NULL"),
+    # How the clip was made: mode, the encoder that wrote it, the codec the
+    # user picked ("auto" included) and the CRF/CQ that encoder was given.
+    ("mode", "TEXT DEFAULT NULL"),
+    ("codec", "TEXT DEFAULT NULL"),
+    ("codec_requested", "TEXT DEFAULT NULL"),
+    ("crf", "INTEGER DEFAULT NULL"),
 ]
 
 
@@ -91,6 +97,18 @@ def get_connection(db_path: str | Path = DB_NAME) -> Iterator[sqlite3.Connection
         conn.close()
 
 
+def add_missing_columns(conn) -> None:
+    """Bring a segments table made by an older version up to date."""
+    # Reading PRAGMA table_info once is cheaper than swallowing
+    # repeated OperationalError on duplicate columns.
+    existing = {col[1] for col in conn.execute("PRAGMA table_info(segments)")}
+    if not existing:  # no segments table at all
+        return
+    for name, decl in _ADDED_COLUMNS:
+        if name not in existing:
+            conn.execute(f"ALTER TABLE segments ADD COLUMN {name} {decl}")
+
+
 def initialize_database(db_path: str | Path = DB_NAME) -> None:
     """Create the segments table and performance indexes if they do not exist.
 
@@ -117,12 +135,7 @@ def initialize_database(db_path: str | Path = DB_NAME) -> None:
             )
         """)
 
-        # Reading PRAGMA table_info once is cheaper than swallowing
-        # repeated OperationalError on duplicate columns.
-        existing = {col[1] for col in conn.execute("PRAGMA table_info(segments)")}
-        for name, decl in _ADDED_COLUMNS:
-            if name not in existing:
-                conn.execute(f"ALTER TABLE segments ADD COLUMN {name} {decl}")
+        add_missing_columns(conn)
 
         # Index on (camera_id, timestamp) makes query_recent_targets O(log n).
         # Without this, every query is a full table scan. A problem after

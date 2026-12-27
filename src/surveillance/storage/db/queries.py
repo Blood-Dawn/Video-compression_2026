@@ -35,6 +35,10 @@ def insert_segment(
     pose_verified_person_count: int = 0,
     detection_times: str | None = None,   # JSON object, e.g. '{"person": 3.2, "car": 11.0}'
     db_path: str | Path = DB_NAME,
+    mode: str | None = None,
+    codec: str | None = None,
+    codec_requested: str | None = None,
+    crf: int | None = None,
 ) -> None:
     """Insert one encoded segment into the metadata index.
 
@@ -67,6 +71,10 @@ def insert_segment(
         detection_times: JSON object mapping each stored class to the second,
             counted from the start of this clip, where it first appears.
         db_path: Path to the SQLite database file.
+        mode: Compression mode that made the clip ("mode0" to "mode3").
+        codec: FFmpeg encoder that actually wrote the file.
+        codec_requested: What the user picked, "auto" included.
+        crf: Quality number handed to that encoder (on its own scale).
     """
     with get_connection(db_path) as conn:
         conn.execute(
@@ -77,9 +85,10 @@ def insert_segment(
                 avg_sharpness, sharpness_label,
                 object_classes, dominant_color, scene_type,
                 time_of_day, vehicle_count, person_count,
-                pose_verified_person_count, detection_times
+                pose_verified_person_count, detection_times,
+                mode, codec, codec_requested, crf
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 timestamp,
@@ -100,6 +109,10 @@ def insert_segment(
                 person_count,
                 pose_verified_person_count,
                 detection_times,
+                mode,
+                codec,
+                codec_requested,
+                crf,
             ),
         )
 

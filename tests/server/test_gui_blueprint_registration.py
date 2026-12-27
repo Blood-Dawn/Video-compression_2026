@@ -33,6 +33,7 @@ EXPECTED = {
     "/api/jobs/recent": "pipeline",
     "/api/start": "pipeline",
     "/api/stop": "pipeline",
+    "/api/codecs": "pipeline",
     "/api/segments": "files",
     "/api/storage": "files",
     "/api/scan_videos": "files",

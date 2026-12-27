@@ -34,6 +34,9 @@ _LIVE_STOP_GRACE_SECONDS = 45
 
 # Supported VMAF target band, taken from the search module so the route and the
 # searcher cannot drift apart.
+from surveillance.engine.compression.roi_encoder import (CRF_USER_MAX, CRF_USER_MIN,
+                                                        _ffmpeg_encoder_usable)
+from surveillance.config import default_codec_for_mode
 from surveillance.engine.compression.vmaf_target import TARGET_VMAF_MIN as _TARGET_VMAF_MIN
 from surveillance.engine.compression.vmaf_target import TARGET_VMAF_MAX as _TARGET_VMAF_MAX
 
@@ -254,6 +257,16 @@ def _number_at_least(data: dict, key: str, cast, default, minimum):
     return value
 
 
+def _crf_or_none(data: dict, key: str):
+    """data[key] as a CRF the encoders accept, None when blank, else a 400."""
+    if not str(data.get(key, "")).strip():
+        return None
+    value = _number(data, key, int)
+    if not CRF_USER_MIN <= value <= CRF_USER_MAX:
+        raise ValueError(f"{key} must be between {CRF_USER_MIN} and {CRF_USER_MAX}")
+    return value
+
+
 def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: str,
                         encrypt_key_file):
     """The pipeline config dict for a validated start request."""
@@ -298,12 +311,11 @@ def _build_start_config(data: dict, camera_id: str, resolved_input, output_dir: 
         # Foreground CRF. None means the mode default (18 for Mode 0/1/2, 38
         # for Mode 3). Lower = better quality, larger file.
         # Author: Bloodawn (KheivenD), 2026-05-02 (Mode 3 redo).
-        "crf": (_number(data, "crf", int) if str(data.get("crf", "")).strip() else None),
+        "crf": _crf_or_none(data, "crf"),
         # background_crf drives the dual-CRF background stream (None keeps the
         # encoder default); preset names the surveillance preset the config
         # came from (informational).
-        "background_crf": (_number(data, "background_crf", int)
-                           if str(data.get("background_crf", "")).strip() else None),
+        "background_crf": _crf_or_none(data, "background_crf"),
         "preset": (str(data.get("preset")).strip() or None) if data.get("preset") else None,
         "verbose": bool(data.get("verbose", False)),
         # Storage cap (capped CRF), 0 = uncapped.
@@ -351,6 +363,25 @@ def _start_worker(worker) -> bool:
             _status["error"] = "could not start the pipeline thread"
         return False
     return True
+
+
+_CODEC_CHOICES = ("libx264", "libx265", "libsvtav1", "libaom-av1",
+                  "h264_nvenc", "hevc_nvenc", "av1_nvenc")
+
+
+@pipeline_bp.route("/api/codecs")
+def api_codecs():
+    """Which codecs this machine can really encode with, and what "auto" means.
+
+    A GPU codec is only "usable" after a tiny test encode succeeds, so a PC
+    without the card says so before a job quietly falls back to H.264.
+    """
+    return jsonify({
+        "usable": {name: _ffmpeg_encoder_usable(name) for name in _CODEC_CHOICES},
+        "auto": {m: default_codec_for_mode(m) for m in ("mode0", "mode1", "mode2", "mode3")},
+        "crf_min": CRF_USER_MIN,
+        "crf_max": CRF_USER_MAX,
+    })
 
 
 @pipeline_bp.route("/api/start", methods=["POST"])

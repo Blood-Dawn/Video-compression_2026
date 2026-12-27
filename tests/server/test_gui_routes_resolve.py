@@ -29,6 +29,7 @@ SAMPLES = [
     ("GET", "/api/jobs/recent"),
     ("POST", "/api/start"),
     ("POST", "/api/stop"),
+    ("GET", "/api/codecs"),
     ("GET", "/api/segments"),
     ("GET", "/api/storage"),
     ("GET", "/api/scan_videos"),

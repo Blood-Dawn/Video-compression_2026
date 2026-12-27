@@ -120,6 +120,9 @@ function _segMode(s) {
     return 'Split (' + s.modes_combined.map(m => 'M' + m).join('+') + ')';
   }
 
+  // The mode stored with the clip beats any guess from its path.
+  if (/^mode[0-3]$/.test(s.mode || '')) return 'Mode ' + s.mode.slice(4);
+
   // 2. Heuristic: split-screen / composite videos. The demo runner
   //    writes the stitched output into demo_comp<suffix>/ alongside a
   //    "splitscreen" or "compare" filename. Treat these as multi-mode.
@@ -152,6 +155,22 @@ function _segMode(s) {
 }
 
 /** Text color for a _segMode() label, shared by the metrics and search tables. */
+// "H.264 · CRF 26": what really wrote the file. Clips saved before 4.2 have
+// no record and show a dash.
+const _CODEC_NAMES = {
+  libx264: 'H.264', libx265: 'H.265', libsvtav1: 'AV1 (SVT)', 'libaom-av1': 'AV1 (aom)',
+  av1: 'AV1 (aom)', h264_nvenc: 'H.264 GPU', hevc_nvenc: 'H.265 GPU', av1_nvenc: 'AV1 GPU',
+};
+function _segCodec(s) {
+  if (!s.codec) return ' - ';
+  let text = (_CODEC_NAMES[s.codec] || s.codec) + (s.crf != null ? ' · CRF ' + s.crf : '');
+  const asked = s.codec_requested;
+  if (asked && asked !== 'auto' && asked !== s.codec) {
+    text += ' (asked for ' + (_CODEC_NAMES[asked] || asked) + ')';
+  }
+  return text;
+}
+
 function _segModeColor(mode) {
   return mode === ' - ' ? 'var(--text-dim)'
     : mode.startsWith('Split') ? 'var(--purple)'

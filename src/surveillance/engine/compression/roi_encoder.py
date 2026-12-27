@@ -206,6 +206,9 @@ _NVENC_PRESETS = {
     "slow": "p6", "slower": "p7", "veryslow": "p7",
 }
 
+# Stands for "no cap" on NVENC, which needs an explicit rate to mean it.
+_NVENC_NO_CAP_KBPS = 300_000
+
 # Activity-grid geometry for encoder-level ROI (R4 Phase 2 finding 1).
 # 16x9 cells on a 16:9 frame = square-ish cells; coarse on purpose - the goal
 # is "which parts of this static scene ever see motion", not per-object masks.
@@ -281,6 +284,12 @@ def _ffmpeg_has_encoder(name: str) -> bool:
 # "usable" means a tiny real encode succeeds.
 # Author: Bloodawn (KheivenD), 2026-09-24 (cleanup sweep).
 _HW_ENCODERS = {"h264_nvenc", "hevc_nvenc", "av1_nvenc"}
+_AV1_CODECS = ("libaom-av1", "libsvtav1", "av1", "av1_nvenc")
+
+# The quality number a user gives, on the H.264 scale. 0 is left out on
+# purpose: NVENC reads cq 0 as "automatic", the opposite of what was asked.
+# Above 51 x264 silently stops at 51 and NVENC refuses to start.
+CRF_USER_MIN, CRF_USER_MAX = 1, 51
 _USABLE_CACHE: dict = {}
 
 
@@ -436,6 +445,10 @@ class ROIEncoder:
         # install keeps working without the user knowing what to do.
         # Author: Bloodawn (KheivenD).
         wanted = (codec or "libsvtav1").strip().lower()
+        # What was asked for and the mode that asked, stored with each clip.
+        # The pipeline overwrites both right after construction.
+        self.codec_requested = wanted
+        self.mode: str | None = None
         if wanted not in _KNOWN_CODECS:
             log.warning("Unknown codec %r; falling back to libx264.", wanted)
             wanted = "libx264"
@@ -453,7 +466,9 @@ class ROIEncoder:
         # the user-supplied "H.264-style" CRFs into the target codec's range
         # so callers don't have to know the difference. av1_nvenc's CQ scale is
         # also 0-63, so it takes the same translation.
-        if self.codec in ("libaom-av1", "libsvtav1", "av1", "av1_nvenc"):
+        foreground_crf = max(CRF_USER_MIN, min(CRF_USER_MAX, foreground_crf))
+        background_crf = max(CRF_USER_MIN, min(CRF_USER_MAX, background_crf))
+        if self.codec in _AV1_CODECS:
             # Heuristic mapping: H.264 CRF n -> AV1 CRF n + 5
             self.foreground_crf = min(63, foreground_crf + 5)
             self.background_crf = min(63, background_crf + 5)
@@ -627,6 +642,11 @@ class ROIEncoder:
             draw_corner_overlay(out, mode_label, elapsed_s, time_text)
         return out
 
+    def _file_tag(self, codec: str, crf: int) -> str:
+        """Comment written inside the video, so the file itself says how it was made."""
+        mode = f" mode={self.mode}" if self.mode else ""
+        return f"comment=SVCS codec={codec} crf={crf}{mode}"
+
     # Output-argument builders (R4 Phase 2, docs/RESEARCH-COMPRESSION.md).
     # Pure functions of encoder state so tests can assert the exact FFmpeg
     # arguments without running an encode.
@@ -683,9 +703,11 @@ class ROIEncoder:
                     "preset": _NVENC_PRESETS.get(self.preset, "p4")}
         if gop:
             kw["g"] = gop
-        if kbps:
-            kw["maxrate"] = f"{kbps}k"
-            kw["bufsize"] = f"{2 * kbps}k"
+        # With no cap NVENC still applies a low ceiling of its own, so every
+        # quality number below about 20 gave the same file. Lift it.
+        ceiling = kbps or _NVENC_NO_CAP_KBPS
+        kw["maxrate"] = f"{ceiling}k"
+        kw["bufsize"] = f"{2 * ceiling}k"
         return kw
 
     def _x26x_kwargs(self, crf: int, gop: int, kbps) -> dict:
@@ -883,6 +905,7 @@ class ROIEncoder:
                 # Legacy buffered path stays on libx264 (demo/back-compat) but
                 # picks up the long-GOP + capped-CRF settings (R4 Phase 2).
                 **self._build_output_kwargs(crf, fps, codec="libx264"),
+                metadata=self._file_tag("libx264", crf),
             )
             .overwrite_output()
             .compile(cmd=ffmpeg_path())
@@ -918,6 +941,10 @@ class ROIEncoder:
                 object_type=object_type,
                 avg_sharpness=avg_sharpness,
                 sharpness_label=sharpness_label,
+                mode=self.mode,
+                codec="libx264",
+                codec_requested=self.codec_requested,
+                crf=crf,
                 db_path=self.db_path,
             )
         finally:
@@ -1010,6 +1037,7 @@ class ROIEncoder:
         # in "vf"; the ROI rectangles were learned from the PREVIOUS segments'
         # boxes, so the first segment always encodes at full quality.
         out_kwargs = self._build_output_kwargs(crf, fps)
+        out_kwargs["metadata"] = self._file_tag(self.codec, crf)
         vf = self._build_vf(w, h)
         if vf:
             out_kwargs["vf"] = vf
@@ -1042,6 +1070,7 @@ class ROIEncoder:
         self._stream_frame_count = 0
         self._stream_roi_count   = 0
         self._stream_has_targets = has_targets
+        self._stream_crf = crf
         # Boxes that are not burned in are kept beside the clip. Never for a
         # locked clip: the sidecar would be readable without the password.
         self._stream_box_track = (None if encrypt
@@ -1289,6 +1318,10 @@ class ROIEncoder:
             person_count    = person_count,
             pose_verified_person_count = pose_verified_person_count,
             detection_times = detection_times,
+            mode            = self.mode,
+            codec           = self.codec,
+            codec_requested = self.codec_requested,
+            crf             = self._stream_crf,
             db_path         = self.db_path,
         )
 
@@ -1387,7 +1420,8 @@ class ROIEncoder:
         if self._source_has_audio is None:
             self._source_has_audio = self._probe_has_audio(input_path)
 
-        output_kwargs: dict = dict(vcodec="libx264", crf=crf, preset=self.preset)
+        output_kwargs: dict = dict(vcodec="libx264", crf=crf, preset=self.preset,
+                                   metadata=self._file_tag("libx264", crf))
         if self._source_has_audio:
             output_kwargs["acodec"] = "copy"
 
@@ -1416,6 +1450,10 @@ class ROIEncoder:
             file_size=file_size,
             duration=float(segment_duration_s),
             file_path=str(output_path),
+            mode=self.mode,
+            codec="libx264",
+            codec_requested=self.codec_requested,
+            crf=crf,
             db_path=self.db_path,
         )
 

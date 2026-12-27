@@ -37,8 +37,9 @@ from surveillance.telemetry.redact import scrub_url_credentials
 from surveillance.engine.motion.background_subtraction import (
     BackgroundSubtractor, ForegroundRegion,
 )
-from surveillance.engine.detection.object_hold import ObjectHolder
+from surveillance.engine.detection.object_hold import ObjectHolder, covered
 from surveillance.engine.motion.background_plate import BackgroundPlate
+from surveillance.engine.detection.still_boxes import StillCheck
 from surveillance.engine.compression.roi_encoder import ROIEncoder, _MODE_LABELS
 from surveillance.engine.enhancement.enhancer import Enhancer
 from surveillance.demo.demo_metadata import DemoMetadataWriter
@@ -324,6 +325,10 @@ def _yolo_model_available() -> bool:
 
 
 NIGHT_LUMA_THRESHOLD = 60.0
+# Regions kept without being a finding, and the margin motion boxes carry
+# (get_foreground_regions' default pad).
+_WHOLE_FRAME_LABELS = ("warmup", "camera moving")
+_MOTION_PAD = 20
 
 
 def _resolve_denoise(denoise, mode: str, input_source) -> str:
@@ -1008,6 +1013,7 @@ class _PipelineRun:
             self.holder = ObjectHolder(self.obj_filter.locate, self.fps)
         self.camera_was_moving = False
         self.camera_was_shaky = False
+        self.still = StillCheck(self.fps)
         self.stats = _SegmentStats()
 
 
@@ -1150,6 +1156,8 @@ class _PipelineRun:
         Returns (regions, region_labels)."""
         mode = self.mode
         mask = self.subtractor.apply(frame)
+        steadied = getattr(self.subtractor, "aligned_frame", None)
+        self.still.observe(frame if steadied is None else steadied)
         if getattr(self.subtractor, "camera_moving", False) is True:
             return self._whole_frame(frame)
         self._note_camera_state(mode)
@@ -1169,9 +1177,13 @@ class _PipelineRun:
             raw_regions = self._zone_filter(raw_regions, self._zone_cfg["exclude"],
                                             self.frame_w, self.frame_h)
 
+        # Warmup blobs are noise, so they stay out of the clip's metadata
+        # (mode 0 has always noted them).
+        counted = self.segment_open and (
+            mode == "mode0" or self.source_frame_index >= self.effective_warmup)
         regions, region_labels = _classify_regions(
             self.obj_filter, frame, raw_regions,
-            self.stats if self.segment_open else None,
+            self.stats if counted else None,
             self.frames_in_segment / max(self.fps, 1.0))
 
         # R5 TASK 5.7: behavior events on tracked objects (line-crossing,
@@ -1199,6 +1211,7 @@ class _PipelineRun:
             self.held_boxes = []
             if self.holder is not None:
                 self.holder.reset()
+            self.still.reset()
             log.info("Camera moved at %.1fs: keeping whole frames until it settles.",
                      _frames_to_seconds(self.source_frame_index, self.fps))
         height, width = frame.shape[:2]
@@ -1223,28 +1236,45 @@ class _PipelineRun:
             self.current_bg_frame = _refreshed_background(
                 fresh, self.current_bg_frame, self.enhancer, self.o.upscale_output)
 
-    def _in_warmup(self) -> bool:
-        """True when this frame is warmup the other modes must skip (mode0 keeps it)."""
-        if self.source_frame_index >= self.effective_warmup:
-            return False
+    def _write_opening_frame(self, frame) -> bool:
+        """Keep a warmup frame: the model cannot say yet what moves in it.
+
+        Mode 0 writes it without boxes. The other modes keep the whole picture,
+        so nothing that happens in the first seconds is lost.
+        """
         if self.source_frame_index + 1 == self.effective_warmup:
-            log.info("Warmup complete after %d frames. Encoding started.",
+            log.info("Warmup complete after %d frames. Motion detection in use.",
                      self.effective_warmup)
-        # Mode 0 promises every frame, and it needs no detections to
-        # keep one, so warmup frames are written without boxes while
-        # the subtractor learns. The other modes need a trained
-        # subtractor to choose frames, so they still skip warmup.
-        return self.mode != "mode0"
+        regions, labels = [], {}
+        if self.mode != "mode0":
+            height, width = frame.shape[:2]
+            region = ForegroundRegion(0, 0, width, height, width * height)
+            regions, labels = [region], {id(region): "warmup"}
+        was_open = self.segment_open
+        if was_open:
+            self.stats.observe_frame(frame, [])
+        keep_going = self._write_frame(frame, regions, labels)
+        if self.segment_open and not was_open:
+            self.stats.observe_frame(frame, [])
+        return keep_going
+
+    def _rebuild_opening_plate(self, frame) -> None:
+        """Mode 2: swap the first-frame plate for the one learned during warmup."""
+        enhancer = self.enhancer if self.o.upscale_output else None
+        first = enhancer.upscale_frame(frame) if enhancer is not None else frame
+        self.current_bg_frame = _segment_background(
+            self.plate.last_clean, self.plate.median.image(), first, enhancer)
 
     def _handle_frame(self, frame) -> bool:
         o = self.o
         mode = self.mode
         regions, region_labels = self._detect(frame)
 
-        if self._in_warmup():
-            return True
         if self.source_frame_index < self.effective_warmup:
-            regions = []
+            return self._write_opening_frame(frame)
+        if (mode == "mode2" and self.segment_open
+                and self.source_frame_index == self.effective_warmup):
+            self._rebuild_opening_plate(frame)
 
         # Per-frame metadata accumulation
         if self.segment_open:
@@ -1312,6 +1342,23 @@ class _PipelineRun:
         self.held_boxes = [r.to_tuple() for r in held]
         return held
 
+    def _unlisted_boxes(self, boxes, labels, motion_count: int) -> set:
+        """Positions in ``boxes`` that stay in the picture but are not shown.
+
+        The first ``motion_count`` are motion boxes: hidden when they are a
+        whole-frame box or nothing in them went anywhere. The rest are held
+        objects: shown only if they have travelled and no shown motion box
+        already covers them, so one car does not get two boxes.
+        """
+        unlisted = {i for i in range(motion_count)
+                    if labels[i] in _WHOLE_FRAME_LABELS
+                    or self.still.is_still(boxes[i], pad=_MOTION_PAD)}
+        listed = [boxes[i] for i in range(motion_count) if i not in unlisted]
+        for i in range(motion_count, len(boxes)):
+            if boxes[i] not in self.holder.travelled_boxes or covered(boxes[i], listed):
+                unlisted.add(i)
+        return unlisted
+
     def _write_and_count_opening(self, frame, regions, region_labels, held=()) -> bool:
         was_open = self.segment_open
         keep_going = self._write_frame(frame, regions, region_labels, held)
@@ -1348,6 +1395,7 @@ class _PipelineRun:
         shown = [*regions, *held]
         boxes = [r.to_tuple() for r in shown]
         box_labels = [region_labels.get(id(r), "") for r in shown]
+        unlisted = self._unlisted_boxes(boxes, box_labels, len(regions))
         time_text = _overlay_time_text(o.overlays, self._is_live_source,
                                        self.source_frame_index, self.fps)
         if o.upscale_output and o.enhance_scale > 1 and boxes:
@@ -1366,6 +1414,7 @@ class _PipelineRun:
             # unchanged (product direction 2026-10-01), and modes 2 and 3
             # already trade background detail for size by compositing.
             compress_background=False,
+            **({"unlisted": unlisted} if unlisted else {}),
         )
         self.frames_in_segment += 1
 
@@ -1481,8 +1530,9 @@ def run_pipeline(
     WARMUP PERIOD:
     MOG2 and KNN both need time to build an accurate background model. During the
     first `warmup_frames` frames the mask output is essentially noise. The fix:
-    feed frames through the subtractor during warmup but do NOT accumulate them
-    for encoding. Encoding only begins after warmup is complete.
+    feed frames through the subtractor during warmup and keep every one of them
+    whole, since it cannot yet say what moves. Mode 0 writes them without
+    boxes; modes 1 to 3 write the full picture.
 
     INTERMEDIATE FORMAT:
     Frames are piped to FFmpeg via stdin as they are read. There is no lossy

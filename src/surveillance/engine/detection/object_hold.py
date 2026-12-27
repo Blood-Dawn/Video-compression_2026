@@ -48,14 +48,22 @@ def _iou(a, b) -> float:
     return inter / union
 
 
-def _explained(area, boxes) -> bool:
+def _explained(area, boxes, pad: int = _PAD) -> bool:
     """True when ``boxes`` already fill most of ``area``."""
     x1, y1, x2, y2 = area
     filled = np.zeros((max(1, y2 - y1), max(1, x2 - x1)), np.uint8)
     for bx1, by1, bx2, by2 in boxes:
-        filled[max(0, by1 - _PAD - y1):max(0, by2 + _PAD - y1),
-               max(0, bx1 - _PAD - x1):max(0, bx2 + _PAD - x1)] = 1
+        filled[max(0, by1 - pad - y1):max(0, by2 + pad - y1),
+               max(0, bx1 - pad - x1):max(0, bx2 + pad - x1)] = 1
     return float(filled.mean()) >= _EXPLAINED
+
+
+def covered(box, others) -> bool:
+    """True when the (x, y, w, h) boxes in ``others`` fill most of ``box``."""
+    x, y, w, h = box
+    return _explained((x, y, x + w, y + h),
+                      [(ox, oy, ox + ow, oy + oh) for ox, oy, ow, oh in others],
+                      pad=0)
 
 
 def _shift(a, b) -> float:
@@ -101,10 +109,12 @@ class ObjectHolder:
         self._idle = int(round((fps or 25) * _IDLE_SECONDS))
         self._objects: list[_Held] = []
         self._frame_no = 0
+        self.travelled_boxes: set = set()  # of the last step's boxes
 
     def reset(self) -> None:
         """Forget everything, e.g. after the camera has moved."""
         self._objects = []
+        self.travelled_boxes = set()
 
     def step(self, frame, motion_boxes) -> list:
         """Advance one frame. ``motion_boxes`` are (x, y, w, h) regions that
@@ -144,6 +154,7 @@ class ObjectHolder:
             and (o.travelled or now - o.last_motion <= self._idle)]
 
         held = []
+        self.travelled_boxes = set()
         for obj in self._objects:
             if not obj.travelled and now - obj.last_motion > self._coast:
                 continue  # seen, but nothing says it ever moved
@@ -153,6 +164,8 @@ class ObjectHolder:
             y2 = min(fh, obj.box[3] + _PAD)
             if x2 > x1 and y2 > y1:
                 held.append((x1, y1, x2 - x1, y2 - y1, obj.label))
+                if obj.travelled:
+                    self.travelled_boxes.add((x1, y1, x2 - x1, y2 - y1))
         return held
 
     def _sight(self, label: str, box, now: int) -> None:

@@ -1,7 +1,7 @@
 # SVCS: Selective Video Compression System
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Release: v4.0.0](https://img.shields.io/badge/release-v4.0.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v4.0.0)
+[![Release: v4.1.0](https://img.shields.io/badge/release-v4.1.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v4.1.0)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%2010%2B-brightgreen)](#download)
 
 **Keep what moves. Drop the rest.**
@@ -70,6 +70,7 @@ Once the search models are downloaded, new recordings are indexed by themselves:
 With a graphics card this keeps up easily. On the CPU, a Deep search scan took 3 to 6 times the length of the video on a 4 core machine, so a camera that records all day will build up a queue. The newest recording is always taken next.
 
 For headless and Docker installs, `SVCS_AUTO_INDEX=1` or `0` forces the switch, and `SVCS_INDEX_FOLDERS` names extra folders to watch (separated like `PATH`). Download the models with `python -m surveillance.engine.search.model_files`.
+
 ## Home Assistant and Frigate
 
 If you already record with [Frigate](https://frigate.video), SVCS can copy the footage Frigate flags and let you search it, and can shrink its own copies. In Home Assistant, add `https://github.com/Blood-Dawn/Video-compression_2026` as an app repository. Setup and limits are in [homeassistant/svcs/DOCS.md](homeassistant/svcs/DOCS.md).
@@ -135,11 +136,11 @@ Average Mode 0 saving by CDnet category:
 
 ## Download
 
-**Mac (Apple Silicon).** Download `SVCS-4.0.0-macOS-arm64.zip` from the same
+**Mac (Apple Silicon).** Download `SVCS-4.1.0-macOS-arm64.zip` from the same
 release, run `brew install ffmpeg` once, then right click SVCS and choose Open.
 
-**Windows desktop.** Download `SVCS-Setup-4.0.0.exe` from the
-[v4.0.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v4.0.0),
+**Windows desktop.** Download `SVCS-Setup-4.1.0.exe` from the
+[v4.1.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v4.1.0),
 or install from PowerShell in one line:
 
 ```powershell
@@ -151,8 +152,8 @@ The installer is not code signed yet, so first check the download against
 `SHA256SUMS.txt` itself and stops on a mismatch). Windows SmartScreen will then warn ("More info", then
 "Run anyway"). Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
 
-**Android.** Download `svcs-mobile-v4.0.0.apk` from the same release
-(`svcs-mobile-v4.0.0-universal.apk` for 32 bit phones and emulators). It is sideloaded, so allow installs from
+**Android.** Download `svcs-mobile-v4.1.0.apk` from the same release
+(`svcs-mobile-v4.1.0-universal.apk` for 32 bit phones and emulators). It is sideloaded, so allow installs from
 your browser or file manager when Android asks.
 
 ## For developers

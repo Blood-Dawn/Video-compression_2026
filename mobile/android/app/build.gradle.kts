@@ -62,8 +62,11 @@ android {
         //      source's own bitrate whenever no explicit limit is set.
         // 21 = 4.0.0: Android 14 compression crash fix, safer in-app update,
         //      pairing and share-in hardening, server tab fixes.
-        versionCode = 21
-        versionName = "4.0.0"
+        // 22 = 4.1.0: live view rejoins after falling behind, no double
+        //      compression after an upload, no bigger on-phone copies,
+        //      predictive back and faster-feeling library.
+        versionCode = 22
+        versionName = "4.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

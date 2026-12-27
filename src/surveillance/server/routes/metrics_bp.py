@@ -60,8 +60,8 @@ def api_gpu_info():
     info = _with_model_gpu(info)
     # "Check GPU" asks for proof: a real model run on the card, timed.
     if request.args.get("test") and info.get("model_gpu"):
-        from surveillance.engine import gpu_use
-        info["test"] = gpu_use.self_test()
+        from surveillance.engine import gpu_test
+        info["test"] = gpu_test.self_test()
     return jsonify(info)
 
 

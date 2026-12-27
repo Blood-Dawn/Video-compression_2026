@@ -8,7 +8,7 @@ import threading
 import numpy as np
 import pytest
 
-from surveillance.engine import gpu_use, onnx_runtime
+from surveillance.engine import gpu_test, gpu_use, onnx_runtime
 
 
 class _Session:
@@ -58,7 +58,7 @@ def test_gpu_info_runs_the_test_only_when_asked(monkeypatch):
     from surveillance.server.app import app
 
     monkeypatch.setattr(onnx_runtime, "gpu_provider", lambda device="auto": "DmlExecutionProvider")
-    monkeypatch.setattr(gpu_use, "self_test", lambda: {"ok": True, "gpu_ms": 4.0, "cpu_ms": 40.0})
+    monkeypatch.setattr(gpu_test, "self_test", lambda: {"ok": True, "gpu_ms": 4.0, "cpu_ms": 40.0})
     client = app.test_client()
     plain = client.get("/api/gpu_info").get_json()
     assert plain["gpu_name"] == "Test Card" and "test" not in plain
@@ -66,6 +66,6 @@ def test_gpu_info_runs_the_test_only_when_asked(monkeypatch):
 
 
 def test_self_test_reports_a_card_that_refused_the_model(monkeypatch):
-    monkeypatch.setattr(gpu_use, "_time_model", lambda path, device: (5.0, "CPUExecutionProvider"))
-    result = gpu_use.self_test()
+    monkeypatch.setattr(gpu_test, "_time_model", lambda path, device: (5.0, "CPUExecutionProvider"))
+    result = gpu_test.self_test()
     assert result["ok"] is False

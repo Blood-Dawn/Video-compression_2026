@@ -26,6 +26,8 @@ import numpy as np
 from fast_plate_ocr import LicensePlateRecognizer
 from open_image_models import LicensePlateDetector
 
+from surveillance.engine.enhancement.plate_filters import is_light_on_dark
+
 
 def load_split(root: Path, split: str, limit: int | None) -> list[Path]:
     """Image paths of one official split, evenly spread over the four groups."""
@@ -64,15 +66,30 @@ def iou(a, b) -> float:
     return inter / union if union > 0 else 0.0
 
 
-def read_text(ocr: LicensePlateRecognizer, crop: np.ndarray) -> str:
+def predict(ocr: LicensePlateRecognizer, crop: np.ndarray):
     # The library takes arrays as they are, and OpenCV pictures are BGR.
     code = cv2.COLOR_BGR2GRAY if ocr.config.image_color_mode == "grayscale" else cv2.COLOR_BGR2RGB
-    crop = cv2.cvtColor(crop, code)
-    found = ocr.run(crop)
+    return ocr.run(cv2.cvtColor(crop, code), return_confidence=True)
+
+
+def confidence(found) -> float:
+    probs = found[0].char_probs if found else None
+    if probs is None:
+        return 0.0
+    return float(np.mean(probs[:len(found[0].plate) or None]))
+
+
+def read_text(ocr: LicensePlateRecognizer, crop: np.ndarray, invert_dark: bool) -> str:
+    """The plate text, read the way the app reads it."""
+    found = predict(ocr, crop)
+    if invert_dark and is_light_on_dark(crop):
+        inverted = predict(ocr, cv2.bitwise_not(crop))
+        if confidence(inverted) > confidence(found):
+            found = inverted
     return found[0].plate.upper() if found else ""
 
 
-def evaluate(paths: list[Path], detector, ocr, scale: float) -> dict:
+def evaluate(paths: list[Path], detector, ocr, scale: float, invert_dark: bool) -> dict:
     totals: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     start = time.perf_counter()
     for path in paths:
@@ -90,11 +107,12 @@ def evaluate(paths: list[Path], detector, ocr, scale: float) -> dict:
             if iou((box.x1, box.y1, box.x2, box.y2), target) >= 0.5:
                 found = True
                 crop = image[max(0, box.y1):box.y2, max(0, box.x1):box.x2]
-                end_to_end = crop.size > 0 and read_text(ocr, crop) == truth
+                end_to_end = crop.size > 0 and read_text(ocr, crop, invert_dark) == truth
                 break
 
         x1, y1, x2, y2 = (int(v) for v in target)
-        from_true_box = read_text(ocr, image[max(0, y1):y2 + 1, max(0, x1):x2 + 1]) == truth
+        true_crop = image[max(0, y1):y2 + 1, max(0, x1):x2 + 1]
+        from_true_box = read_text(ocr, true_crop, invert_dark) == truth
 
         for group in (path.parent.name, "all"):
             row = totals[group]
@@ -122,6 +140,8 @@ def main() -> None:
                         help="hub model name, or a path to an .onnx file")
     parser.add_argument("--ocr-config", type=Path, help="plate config for a local .onnx file")
     parser.add_argument("--conf", type=float, default=0.25)
+    parser.add_argument("--no-invert-dark", action="store_true",
+                        help="read dark plates only as they are")
     args = parser.parse_args()
 
     detector = LicensePlateDetector(args.detector, conf_thresh=args.conf)
@@ -130,9 +150,9 @@ def main() -> None:
     else:
         ocr = LicensePlateRecognizer(args.ocr)
     paths = load_split(args.data, args.split, args.limit)
-    result = evaluate(paths, detector, ocr, args.scale)
+    result = evaluate(paths, detector, ocr, args.scale, not args.no_invert_dark)
     print(json.dumps({"split": args.split, "scale": args.scale, "detector": args.detector,
-                      "ocr": args.ocr, **result}))
+                      "ocr": args.ocr, "invert_dark": not args.no_invert_dark, **result}))
 
 
 if __name__ == "__main__":

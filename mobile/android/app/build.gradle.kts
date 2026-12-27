@@ -65,8 +65,8 @@ android {
         // 22 = 4.1.0: live view rejoins after falling behind, no double
         //      compression after an upload, no bigger on-phone copies,
         //      predictive back and faster-feeling library.
-        versionCode = 22
-        versionName = "4.1.0"
+        versionCode = 23
+        versionName = "4.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

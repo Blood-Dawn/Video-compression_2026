@@ -10,6 +10,7 @@ SVCS 4.1 runs the AI models on your graphics card, reads more license plates and
 ## Fixes and security
 - A paired phone can no longer reach files outside its media folders.
 - Deep search reads 10-bit videos to the end.
+- The local RTSP test server starts again, and reports an error when it cannot.
 - A webhook alert the network dropped is sent again.
 - Phone: live view rejoins after falling behind, uploads are not compressed twice, and on-phone compression no longer saves a bigger copy.
 

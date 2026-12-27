@@ -21,10 +21,12 @@ import hashlib
 import os
 import platform
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
 import threading
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -56,6 +58,8 @@ MEDIAMTX_SHA256 = {
 _DOWNLOAD_TIMEOUT_S = 30
 _CHUNK = 1 << 16
 RTSP_PORT = 8554
+# How long start() waits for MediaMTX to open its port or exit.
+_START_TIMEOUT_S = 5.0
 
 # MediaMTX's built-in defaults listen on every interface and let any host
 # publish or read, so the demo server is pinned to loopback and every other
@@ -71,7 +75,7 @@ hls: no
 webrtc: no
 srt: no
 rtsp: yes
-rtspTransports: [tcp]
+protocols: [tcp]
 rtspAddress: 127.0.0.1:{RTSP_PORT}
 authInternalUsers:
   - user: any
@@ -111,6 +115,36 @@ def _platform_asset() -> tuple[str, str]:
         if arch == "arm64":
             arch = "arm64v8"  # the release names its 64-bit ARM Linux build this way
         return f"mediamtx_v{MEDIAMTX_VERSION}_linux_{arch}.tar.gz", "mediamtx"
+
+
+def _port_open() -> bool:
+    """True if something accepts connections on the RTSP port."""
+    try:
+        with socket.create_connection(("127.0.0.1", RTSP_PORT), timeout=0.2):
+            return True
+    except OSError:
+        return False
+
+
+def _wait_until_listening(proc: subprocess.Popen) -> bool:
+    """Wait for a new server. False if it exited, True once it listens (or is
+    still alive when the wait runs out, as on a slow first launch)."""
+    deadline = time.monotonic() + _START_TIMEOUT_S
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            return False
+        if _port_open():
+            return True
+        time.sleep(0.05)
+    return proc.poll() is None
+
+
+def _last_log_line(log_path: Path) -> str:
+    try:
+        lines = log_path.read_text(encoding="utf-8", errors="replace").split("\n")
+    except OSError:
+        return ""
+    return next((line.strip() for line in reversed(lines) if line.strip()), "")
 
 
 class DownloadIntegrityError(RuntimeError):
@@ -360,22 +394,36 @@ class RtspServerManager:
 
 
     def start(self) -> None:
-        """Start MediaMTX.  Raises RuntimeError if not ready or already running."""
+        """Start MediaMTX.  Raises RuntimeError if not ready, already running,
+        or if the server exits instead of listening."""
         with self._lock:
             if self._server_running:
                 raise RuntimeError("RTSP server is already running")
+            if self._downloading:
+                # The exe is on disk before unpacking ends; Windows refuses to run it then.
+                raise RuntimeError("MediaMTX is still downloading. Try again in a moment.")
         binary = self.resolved_binary()
         if binary is None:
             raise RuntimeError("MediaMTX binary not found. Run download first.")
 
         config = binary.parent / "svcs-mediamtx.yml"
         config.write_text(_LOOPBACK_CONFIG, encoding="utf-8")
-        proc = subprocess.Popen(
-            [str(binary), str(config)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            cwd=str(binary.parent),
-        )
+        if _port_open():
+            raise RuntimeError(f"Port {RTSP_PORT} is already in use by another program")
+        log_path = binary.parent / "svcs-mediamtx.log"
+        with open(log_path, "wb") as out:
+            proc = subprocess.Popen(
+                [str(binary), str(config)],
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                cwd=str(binary.parent),
+            )
+        if not _wait_until_listening(proc):
+            detail = _last_log_line(log_path)
+            message = "The RTSP server exited right after starting" + (f": {detail}" if detail else "")
+            with self._lock:
+                self._server_error = message
+            raise RuntimeError(message)
         with self._lock:
             self._proc = proc
             self._server_running = True

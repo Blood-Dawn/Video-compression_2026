@@ -96,6 +96,12 @@ Source: "..\dist\SVCS\_internal\models\*"; DestDir: "{app}\_internal\models"; \
 Source: "..\dist\SVCS\_internal\models\plates\*"; DestDir: "{app}\_internal\models\plates"; \
     Flags: ignoreversion skipifsourcedoesntexist; Components: main
 
+[InstallDelete]
+; Over an older install, clear the bundled libraries first so files the new
+; version no longer ships do not stay behind. Settings, the encryption key and
+; videos live outside the program folder and are not touched.
+Type: filesandordirs; Name: "{app}\_internal"; Check: IsUpdate
+
 [Registry]
 ; Double-clicking a .enc file opens the SVCS Unlock viewer (asks for the password or key file).
 Root: HKA; Subkey: "Software\Classes\.enc"; ValueType: string; ValueData: "SVCS.EncryptedVideo"; Flags: uninsdeletevalue
@@ -118,6 +124,39 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,SVCS Dashboar
 ; are never touched by the uninstaller.
 
 [Code]
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8E2C1F4A-3B6D-4E2A-9C7F-5A1D0B2E6C44}_is1';
+
+function InstalledVersion: String;
+begin
+  if not RegQueryStringValue(HKA, UninstallKey, 'DisplayVersion', Result) then
+    Result := '';
+end;
+
+function IsUpdate: Boolean;
+begin
+  Result := InstalledVersion <> '';
+end;
+
+// Says on the last page before installing that this run updates the copy
+// already on the computer.
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := '';
+  if IsUpdate then
+    Result := 'SVCS ' + InstalledVersion + ' is already installed. This replaces it with {#MyAppVersion}.' + NewLine +
+              'Your settings, encryption key and videos are kept.' + NewLine + NewLine;
+  if MemoDirInfo <> '' then
+    Result := Result + MemoDirInfo + NewLine + NewLine;
+  if MemoTypeInfo <> '' then
+    Result := Result + MemoTypeInfo + NewLine + NewLine;
+  if MemoComponentsInfo <> '' then
+    Result := Result + MemoComponentsInfo + NewLine + NewLine;
+  if MemoTasksInfo <> '' then
+    Result := Result + MemoTasksInfo + NewLine;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   AppDataDir: String;

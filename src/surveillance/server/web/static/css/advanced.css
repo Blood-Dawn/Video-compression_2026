@@ -1,0 +1,45 @@
+/* Advanced view of Home, and the Simple | Advanced switch in the header. */
+.adv-toggle{display:inline-flex;gap:2px;padding:3px;align-items:center}
+.adv-toggle .vs-simple,.adv-toggle .vs-adv{padding:0.35rem 0.7rem;border-radius:999px;color:var(--text-dim)}
+body:not(.svcs-advanced) .adv-toggle .vs-simple,
+body.svcs-advanced .adv-toggle .vs-adv{background:var(--amber);color:var(--bg);font-weight:700}
+
+/* Every settings group is visible in this view, so the extra "Advanced settings" fold goes. */
+body.svcs-advanced #advanced-toggle{display:none}
+body.svcs-advanced #advanced-panel{display:block}
+body.svcs-advanced #advanced-panel .config-section{padding:0 1.25rem;border-top:1px solid var(--border);border-bottom:0;margin:0}
+body.svcs-advanced #advanced-panel .config-section>details>summary{
+  display:flex;align-items:center;gap:0.5rem;min-height:48px;margin:0;padding:0;cursor:pointer;
+  font-family:var(--body);font-size:1rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text)}
+body.svcs-advanced #advanced-panel summary .adv-value{
+  margin-left:auto;text-align:right;font-weight:400;font-size:0.85rem;color:var(--text-dim)}
+.adv-need{font-size:0.9rem;color:var(--amber-text);margin:0 0 0.75rem}
+
+/* Start and Stop stay on screen while you change settings. */
+#run-summary{display:none}
+body.svcs-advanced #run-bar{
+  position:sticky;bottom:0;z-index:15;margin:0 1.25rem 1rem;padding:0.75rem 1rem;
+  background:var(--surface);border:1px solid var(--border-ctl);border-radius:6px;
+  box-shadow:0 -6px 18px rgba(0,0,0,0.18)}
+body.svcs-advanced #run-summary{display:block;margin:0 0 0.5rem;font-size:0.9rem;line-height:1.4;color:var(--text)}
+body.svcs-advanced #run-bar .btn-row:has(#btn-start){margin:0;padding:0;border:0;background:transparent;flex-wrap:nowrap}
+
+/* Spacing and alignment inside the steps. */
+.compress-col .step-card>.config-field{padding:0 1.25rem}
+.compress-col .profile-card{margin:0 1.25rem 1rem}
+
+/* The activity chips are a status readout: show what is on, not every choice. */
+body.svcs-advanced #tab-home .mode-chip:not(.active):not(.chip-warn){display:none}
+body.svcs-advanced #tab-home .mode-chip{border-radius:4px}
+
+@media (min-width:1101px){
+  body.svcs-advanced .home-grid .activity-col{
+    position:sticky;top:0;max-height:calc(100vh - 104px);overflow-y:auto}
+}
+@media (max-width:720px){
+  body.svcs-advanced #run-bar{margin:0 0.75rem 1rem}
+  .compress-col .profile-card{margin:0 0.75rem 1rem}
+}
+
+/* The shared header rule makes labelled buttons 44px circles. This one is a two-part switch. */
+header button.adv-toggle[aria-label]{width:auto;height:44px;min-width:44px;border-radius:999px;white-space:nowrap;border:1px solid var(--border-ctl);background:transparent}

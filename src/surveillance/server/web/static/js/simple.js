@@ -71,7 +71,6 @@
     var b = $("adv-toggle");
     if (b) {
       b.setAttribute("aria-pressed", adv ? "true" : "false");
-      b.textContent = adv ? "Simple" : "Advanced";
       b.title = adv ? "Back to the simple view" : "Show every setting";
     }
   }

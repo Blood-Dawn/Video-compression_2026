@@ -2453,6 +2453,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/tabs.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ux.css') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/advanced.css') }}" />
 </head>
 
 <body>
@@ -2492,7 +2493,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       <button type="button" id="cmdk-open" class="ux-cmdk-open" data-on-click="SvcsUx.openPalette"
               aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Commands <kbd id="cmdk-hint">Ctrl K</kbd></button>
       <button type="button" id="adv-toggle" class="adv-toggle" aria-pressed="false"
-              data-on-click="SvcsSimple.toggle" title="Show every setting">Advanced</button>
+              data-on-click="SvcsSimple.toggle" title="Show every setting" aria-label="Advanced view"><span class="vs-simple">Simple</span><span class="vs-adv">Advanced</span></button>
       <button data-on-click="openHelp" title="Help" aria-label="Help"
               style="background:none;border:1px solid var(--border);border-radius:50%;
                      width:26px;height:26px;color:var(--text-dim);font-family:var(--mono);
@@ -3299,108 +3300,6 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           (or `| grep av1` on Linux/macOS) to see what's available locally.
           Author: Bloodawn (KheivenD).
         -->
-        <details class="codec-more">
-          <summary>Codec and quality</summary>
-        <div class="config-field" style="margin-top:0.4rem;">
-          <label class="config-label" for="codec-select">Codec</label>
-          <select id="codec-select" style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="codec select">
-            <option value="auto" selected>Auto (per-mode) - recommended</option>
-            <option value="libsvtav1">libsvtav1 (AV1 / SVT-AV1)</option>
-            <option value="libaom-av1">libaom-av1 (AV1 reference - slower)</option>
-            <option value="libx264">libx264 (H.264 - universal)</option>
-            <option value="libx265">libx265 (H.265 / HEVC - smaller)</option>
-            <optgroup label="Hardware (NVIDIA GPU - fast, low power)">
-              <option value="h264_nvenc">h264_nvenc (GPU H.264)</option>
-              <option value="hevc_nvenc">hevc_nvenc (GPU H.265)</option>
-              <option value="av1_nvenc">av1_nvenc (GPU AV1 - RTX 40+)</option>
-            </optgroup>
-          </select>
-          <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
-            Auto: H.264 for Mode 0/1 (universal playback), AV1 for Mode 2/3 (max savings).
-            GPU (NVENC) codecs are best for real-time camera ingest; server auto-falls-back
-            to libx264 if a chosen encoder is missing from your ffmpeg build.
-          </div>
-        </div>
-        <!--
-          Foreground CRF override. Empty = use the mode default (18 for
-          Mode 0/1/2, 38 for Mode 3). Lower = better quality, larger file.
-          AV1 uses a +5 offset internally (so 18 here becomes AV1 23).
-          Author: Bloodawn (KheivenD), 2026-05-02.
-        -->
-        <div class="config-field" style="margin-top:0.4rem;">
-          <label class="config-label" for="crf-input">Quality (CRF)</label>
-          <input type="number" id="crf-input" min="0" max="63"
-                 placeholder="auto · 18 (Mode 0/1/2) · 38 (Mode 3)"
-                 style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="auto · 18 (Mode 0/1/2) · 38 (Mode 3)"/>
-          <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
-            Lower = sharper / bigger. Higher = blurrier / smaller. Try 38-45 for tiny output.
-          </div>
-        </div>
-
-        <!-- R4 Phase 2 efficiency knobs (docs/research/RESEARCH-COMPRESSION.md). Staged
-             disclosure: collapsed by default so non-technical operators are
-             not shown encoder internals. -->
-        <details class="source-advanced" style="margin-top:0.5rem;">
-          <summary style="cursor:pointer;font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);">
-            Storage &amp; quality (advanced)
-          </summary>
-          <!-- R5 TASK 5.1: target perceptual quality instead of a fixed CRF.
-               Off by default, so the fixed-CRF modes are untouched. -->
-          <div class="config-field">
-            <label style="display:flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size: 0.75rem;cursor:pointer;">
-              <input type="checkbox" id="targetvmaf-toggle" data-on-change="onTargetVmafToggle" aria-label="targetvmaf toggle"/>
-              Target quality (VMAF) instead of fixed CRF
-            </label>
-            <div id="targetvmaf-row" style="display:none;margin-top:0.35rem;">
-              <input type="number" id="targetvmaf-input" min="85" max="97" step="1" value="93"
-                     style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="Target VMAF quality score"/>
-              <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
-                Spends only the bits needed to hit this perceived quality (85 to 97; 93 is a good
-                default). Smallest file at constant quality. Adds a short one-time search per clip;
-                the result is cached. Falls back to the fixed CRF if VMAF is unavailable.
-              </div>
-            </div>
-          </div>
-          <div class="config-field" style="margin-top:0.4rem;">
-            <label class="config-label" for="maxbitrate-input">Max bitrate cap (kbps)</label>
-            <input type="number" id="maxbitrate-input" min="0" max="200000" placeholder="0 = uncapped"
-                   style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="0 = uncapped"/>
-            <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
-              Bounds file size while keeping CRF quality targeting (capped CRF). 0 = no cap.
-            </div>
-          </div>
-          <div class="config-field" style="margin-top:0.4rem;">
-            <label class="config-label" for="gop-input">Keyframe interval (seconds)</label>
-            <input type="number" id="gop-input" min="0" max="600" placeholder="20"
-                   style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="20"/>
-            <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
-              Longer = smaller for static cameras. 20s is a good default; higher hurts seeking.
-            </div>
-          </div>
-          <div class="config-field" style="margin-top:0.4rem;">
-            <label class="config-label" for="denoise-select">Denoise (night / IR)</label>
-            <select id="denoise-select" style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="denoise select">
-              <option value="auto" selected>Auto (only for night footage)</option>
-              <option value="">Off</option>
-              <option value="hqdn3d">hqdn3d (light, fast)</option>
-              <option value="atadenoise">atadenoise (temporal, static cams)</option>
-            </select>
-            <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
-              Cuts noisy night/IR bitrate. Costs CPU and can soften plates/faces, so keep off by day.
-            </div>
-          </div>
-          <div class="config-field" style="margin-top:0.4rem;">
-            <label style="display:flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size: 0.75rem;cursor:pointer;">
-              <input type="checkbox" id="roiqp-toggle" aria-label="roiqp toggle"/>
-              Encoder-level ROI (x264/x265)
-            </label>
-            <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
-              Degrades long-static areas at the encoder instead of by pixel edit. Adapts after the
-              first couple of segments. No effect on AV1 or GPU codecs.
-            </div>
-          </div>
-        </details>
-        </details><!-- /codec-more -->
       </div>
       </div><!-- /step-card 1 -->
 
@@ -3555,10 +3454,115 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       <div class="advanced-toggle" id="advanced-toggle" data-on-click="toggleAdvanced">Advanced settings</div>
       <div class="advanced-panel" id="advanced-panel">
 
+        <div class="config-section">
+        <details class="codec-more">
+          <summary>Video quality</summary>
+        <div class="config-field" style="margin-top:0.4rem;">
+          <label class="config-label" for="codec-select">Codec</label>
+          <select id="codec-select" style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="codec select">
+            <option value="auto" selected>Auto (per-mode) - recommended</option>
+            <option value="libsvtav1">libsvtav1 (AV1 / SVT-AV1)</option>
+            <option value="libaom-av1">libaom-av1 (AV1 reference - slower)</option>
+            <option value="libx264">libx264 (H.264 - universal)</option>
+            <option value="libx265">libx265 (H.265 / HEVC - smaller)</option>
+            <optgroup label="Hardware (NVIDIA GPU - fast, low power)">
+              <option value="h264_nvenc">h264_nvenc (GPU H.264)</option>
+              <option value="hevc_nvenc">hevc_nvenc (GPU H.265)</option>
+              <option value="av1_nvenc">av1_nvenc (GPU AV1 - RTX 40+)</option>
+            </optgroup>
+          </select>
+          <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
+            Auto: H.264 for Mode 0/1 (universal playback), AV1 for Mode 2/3 (max savings).
+            GPU (NVENC) codecs are best for real-time camera ingest; server auto-falls-back
+            to libx264 if a chosen encoder is missing from your ffmpeg build.
+          </div>
+        </div>
+        <!--
+          Foreground CRF override. Empty = use the mode default (18 for
+          Mode 0/1/2, 38 for Mode 3). Lower = better quality, larger file.
+          AV1 uses a +5 offset internally (so 18 here becomes AV1 23).
+          Author: Bloodawn (KheivenD), 2026-05-02.
+        -->
+        <div class="config-field" style="margin-top:0.4rem;">
+          <label class="config-label" for="crf-input">Quality (CRF)</label>
+          <input type="number" id="crf-input" min="0" max="63"
+                 placeholder="auto · 18 (Mode 0/1/2) · 38 (Mode 3)"
+                 style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="auto · 18 (Mode 0/1/2) · 38 (Mode 3)"/>
+          <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
+            Lower = sharper / bigger. Higher = blurrier / smaller. Try 38-45 for tiny output.
+          </div>
+        </div>
+
+        <!-- R4 Phase 2 efficiency knobs (docs/research/RESEARCH-COMPRESSION.md). Staged
+             disclosure: collapsed by default so non-technical operators are
+             not shown encoder internals. -->
+        <details class="source-advanced" style="margin-top:0.5rem;">
+          <summary style="cursor:pointer;font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);">
+            Storage &amp; quality (advanced)
+          </summary>
+          <!-- R5 TASK 5.1: target perceptual quality instead of a fixed CRF.
+               Off by default, so the fixed-CRF modes are untouched. -->
+          <div class="config-field">
+            <label style="display:flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size: 0.75rem;cursor:pointer;">
+              <input type="checkbox" id="targetvmaf-toggle" data-on-change="onTargetVmafToggle" aria-label="targetvmaf toggle"/>
+              Target quality (VMAF) instead of fixed CRF
+            </label>
+            <div id="targetvmaf-row" style="display:none;margin-top:0.35rem;">
+              <input type="number" id="targetvmaf-input" min="85" max="97" step="1" value="93"
+                     style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="Target VMAF quality score"/>
+              <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
+                Spends only the bits needed to hit this perceived quality (85 to 97; 93 is a good
+                default). Smallest file at constant quality. Adds a short one-time search per clip;
+                the result is cached. Falls back to the fixed CRF if VMAF is unavailable.
+              </div>
+            </div>
+          </div>
+          <div class="config-field" style="margin-top:0.4rem;">
+            <label class="config-label" for="maxbitrate-input">Max bitrate cap (kbps)</label>
+            <input type="number" id="maxbitrate-input" min="0" max="200000" placeholder="0 = uncapped"
+                   style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="0 = uncapped"/>
+            <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
+              Bounds file size while keeping CRF quality targeting (capped CRF). 0 = no cap.
+            </div>
+          </div>
+          <div class="config-field" style="margin-top:0.4rem;">
+            <label class="config-label" for="gop-input">Keyframe interval (seconds)</label>
+            <input type="number" id="gop-input" min="0" max="600" placeholder="20"
+                   style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="20"/>
+            <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
+              Longer = smaller for static cameras. 20s is a good default; higher hurts seeking.
+            </div>
+          </div>
+          <div class="config-field" style="margin-top:0.4rem;">
+            <label class="config-label" for="denoise-select">Denoise (night / IR)</label>
+            <select id="denoise-select" style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="denoise select">
+              <option value="auto" selected>Auto (only for night footage)</option>
+              <option value="">Off</option>
+              <option value="hqdn3d">hqdn3d (light, fast)</option>
+              <option value="atadenoise">atadenoise (temporal, static cams)</option>
+            </select>
+            <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
+              Cuts noisy night/IR bitrate. Costs CPU and can soften plates/faces, so keep off by day.
+            </div>
+          </div>
+          <div class="config-field" style="margin-top:0.4rem;">
+            <label style="display:flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size: 0.75rem;cursor:pointer;">
+              <input type="checkbox" id="roiqp-toggle" aria-label="roiqp toggle"/>
+              Encoder-level ROI (x264/x265)
+            </label>
+            <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
+              Degrades long-static areas at the encoder instead of by pixel edit. Adapts after the
+              first couple of segments. No effect on AV1 or GPU codecs.
+            </div>
+          </div>
+        </details>
+        </details><!-- /codec-more -->
+        </div>
+
         <!-- Enhancement details -->
         <div class="config-section">
           <details>
-            <summary>Super-Resolution Details</summary>
+            <summary>AI sharpening</summary>
             <div style="padding-top:0.75rem;">
               <div id="enhance-extra" style="opacity:0.4;pointer-events:none;">
                 <!-- GPU device selector -->
@@ -3588,10 +3592,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                     <option value="realesrnet">RealESRNet (AI, same family as Real-ESRGAN without the GAN sharpening, needs the "enhance" install extra + weights)</option>
                   </select>
                   <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-top:0.3rem;line-height:1.5;">
-                    Missing weights silently fall back to bicubic - the SR ENHANCE chip on the Home tab always
-                    shows the backend that actually ran, not just what was requested. Run
-                    <code>scripts/release/download_enhance_models.py</code> or see DEV.md to fetch every model's weights.
-                    Real-ESRGAN General is built with <code>scripts/release/export_onnx_models.py realesr-general</code>.
+                    A model that is not installed falls back to Bicubic (no AI). The SR ENHANCE chip shows what
+                    actually ran. Add models in Tools, AI models.
                   </div>
                 </div>
                 <div class="config-field">
@@ -3629,7 +3631,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <!-- Encryption details -->
         <div class="config-section">
           <details>
-            <summary>Encryption Details</summary>
+            <summary>Encryption</summary>
             <div style="padding-top:0.75rem;">
               <div id="encrypt-extra" style="opacity:0.4;pointer-events:none;">
                 <div class="config-field">
@@ -3657,7 +3659,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <!-- BG method + warmup (hidden advanced fields) -->
         <div class="config-section">
           <details>
-            <summary>Detection Engine</summary>
+            <summary>Detection</summary>
             <div style="padding-top:0.75rem;">
               <div class="config-field">
                 <label class="config-label" for="bg-method">BG Subtraction Method</label>
@@ -3694,7 +3696,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                   <input type="checkbox" id="pose-toggle" aria-describedby="pose-hint"/>
                   Pose check for people
                 </label>
-                <p class="config-hint" id="pose-hint">Looks for a body skeleton inside each person box and marks those clips with [P] in the library. It only adds a label, so the video itself is the same. Needs the Smart filter and the pose model (run <code>scripts/release/export_onnx_models.py pose</code>). Costs extra processing time.</p>
+                <p class="config-hint" id="pose-hint">Looks for a body skeleton inside each person box and marks those clips with [P] in the library. It only adds a label, so the video itself is the same. Needs the Smart filter and the pose model (see Tools, AI models). Costs extra processing time.</p>
               </div>
               <div class="config-field" style="margin-top:0.75rem;">
                 <label class="config-label" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
@@ -3717,7 +3719,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <!-- Demo / Compare Modes -->
         <div class="config-section">
           <details id="demo-sidebar-details">
-            <summary>Demo / Compare Modes</summary>
+            <summary>Compare modes</summary>
             <div style="padding-top:0.75rem;">
               <p style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-bottom:0.75rem;line-height:1.5;">
                 Run the pipeline on the current source in multiple modes and render annotated output videos. Outputs are saved to OneDrive / the configured folder.
@@ -3884,11 +3886,14 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <div class="lr-detail" id="lr-summary" hidden></div>
         <div class="lr-note">Measured from the file sizes on disk.</div>
       </div>
+      <div id="run-bar">
+        <p id="run-summary"></p>
             <div id="start-hint" role="status" hidden style="margin-top:auto;margin-bottom:0.4rem;font-size:0.8rem;color:var(--amber-text);">Choose an output destination in Setup first.</div>
       <div class="btn-row" style="margin-top:0;">
         <button id="btn-start" class="btn btn-primary" data-on-click="startPipeline">▶ START</button>
         <button id="btn-stop" class="btn btn-danger" data-on-click="stopPipeline" disabled>■ STOP</button>
       </div>
+      </div><!-- /run-bar -->
       <div class="profile-card" id="profile-card">
         <div class="profile-title">Profile</div>
         <p class="profile-help">Save these settings to a file, or load a profile someone shared. Your video and passwords are never saved.</p>
@@ -5061,6 +5066,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/plates.js') }}"></script>
   <script src="{{ url_for('static', filename='js/presets.js') }}"></script>
 <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
+<script src="{{ url_for('static', filename='js/advanced.js') }}"></script>
   <script src="{{ url_for('static', filename='js/cameras.js') }}"></script>
   <script src="{{ url_for('static', filename='js/usage.js') }}"></script>
   <script src="{{ url_for('static', filename='js/push.js') }}"></script>

@@ -385,7 +385,8 @@ def _record_compressed_outputs(config: dict) -> None:
         if not _has_video_stream(output):
             log.warning("Not indexing unverified output %s", output.name)
             return
-        cidx.record(src, output, mode=config.get("mode"), output_bytes=out_total)
+        cidx.record(src, output, mode=config.get("mode"), output_bytes=out_total,
+                    outputs=[p for _, p in candidates])
         log.info("Compressed index: %s -> %s", src.name, output.name)
     except Exception as exc:  # noqa: BLE001 - best effort
         log.warning("Compressed-index recording skipped: %s", exc)
@@ -403,8 +404,8 @@ NO_CLIPS_NOTE = (
 
 
 LARGER_NOTE = (
-    "The compressed file came out larger than the original, so it was not "
-    "listed as compressed and your original is untouched. Try a different mode."
+    "The compressed file came out larger than the original, so it does not "
+    "count as space saved and your original is untouched. Try a different mode."
 )
 
 

@@ -380,7 +380,8 @@ def _process_one(
     if _discard_if_not_smaller(src, src_bytes, new_files):
         return None
 
-    entry = cidx.record(src, output, preset=preset, mode=encode_kwargs.get("mode", mode))
+    entry = cidx.record(src, output, preset=preset, mode=encode_kwargs.get("mode", mode),
+                        outputs=new_files)
     log.info("Auto-compressed %s -> %s", src.name, output.name)
 
     # R5 TASK 5.8: tamper-evident manifest. Recorded only AFTER ffprobe

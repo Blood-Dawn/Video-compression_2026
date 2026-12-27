@@ -135,11 +135,16 @@ function _segMode(s) {
     return 'Split-screen';
   }
 
-  // 3. Direct subfolder marker - most reliable signal for single-mode files
+  // 3. The encoder's own name, <camera>_modeN_<timestamp>.mp4. Checked before
+  //    the looser rules because a source name may contain "modeN" too.
+  const named = fp.match(/_mode([0-3])_\d{8}t\d{6}z(?:_\d+)?\.mp4(?:\.enc)?$/);
+  if (named) return 'Mode ' + named[1];
+
+  // 4. Direct subfolder marker - most reliable signal for single-mode files
   const m = fp.match(/[\\/]mode([0-3])\b/);
   if (m) return 'Mode ' + m[1];
 
-  // 4. Fallback: filename suffix (some pipelines write segment_modeN.mp4)
+  // 5. Fallback: filename suffix (some pipelines write segment_modeN.mp4)
   const m2 = fp.match(/_mode([0-3])(?:[._]|$)/);
   if (m2) return 'Mode ' + m2[1];
 

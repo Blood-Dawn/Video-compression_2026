@@ -260,11 +260,13 @@ def _iter_video_entries(folder: Path, recursive: bool, budget: "_WalkBudget | No
 
 def _classify_items(items) -> None:
     """Mark each walked item original or compressed, in place."""
+    from surveillance.server.services import library_labels as _ll
     # Load the compressed index once. out_to_src maps a recorded output back to
     # its source so a compressed clip can show where it came from.
     _idx = _cidx._load()
     _entries = _idx.get("entries", {})
-    out_to_src = {e.get("output", ""): e.get("source", "") for e in _entries.values()}
+    out_to_src = {out: e.get("source", "") for e in _entries.values()
+                  for out in _cidx.entry_outputs(e)}
     _comp_dirname = _cidx.COMPRESSED_DIRNAME
 
     for i in items:
@@ -276,7 +278,11 @@ def _classify_items(items) -> None:
             except (OSError, ValueError):
                 rp = path_str
         in_comp_loc = _comp_dirname in {p.lower() for p in Path(rp).parts}
-        if in_comp_loc or rp in out_to_src:
+        # Clips the index no longer names (before 4.2 it kept one output per
+        # source) are still SVCS outputs: the encoder's name plus a database row.
+        made_here = (bool(_cidx.OUTPUT_NAME_RE.search(path_str))
+                     and _ll.recorded_by_pipeline(path_str))
+        if in_comp_loc or rp in out_to_src or made_here:
             i["kind"] = "compressed"
             i["source"] = out_to_src.get(rp)
         else:

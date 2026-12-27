@@ -1303,8 +1303,7 @@ class _PipelineRun:
         self.post_warmup_frame_count += 1
 
         # Verbose: progress every 100 frames to the SSE log and console.
-        if o.verbose and self.post_warmup_frame_count % 100 == 0:
-            _log_progress(self.source_frame_index, self.total_frames, self.segment_index)
+        self._report_progress()
 
         # Optional: sharpen foreground ROIs before encoding.
         if self.enh is not None and regions:
@@ -1345,6 +1344,10 @@ class _PipelineRun:
             # Modes 1 and 3: a frame with no activity is not part of any segment
             return True
         return self._write_and_count_opening(frame, regions, region_labels, held)
+
+    def _report_progress(self) -> None:
+        if self.o.verbose and self.post_warmup_frame_count % 100 == 0:
+            _log_progress(self.source_frame_index, self.total_frames, self.segment_index)
 
     def _preview_quit(self, frame, regions) -> bool:
         """Show the preview window; True when the user pressed q."""

@@ -40,6 +40,8 @@ import cv2
 import numpy as np
 from dataclasses import dataclass
 
+from surveillance.engine.motion.camera_shake import CameraShake
+
 
 @dataclass
 class ForegroundRegion:
@@ -63,6 +65,12 @@ class ForegroundRegion:
         x2 = min(frame_w, self.x + self.w + pad)
         y2 = min(frame_h, self.y + self.h + pad)
         return ForegroundRegion(x, y, x2 - x, y2 - y, (x2 - x) * (y2 - y))
+
+
+# Brightness levels of slack around the neighbouring background pixels.
+_EDGE_GIVE = 10
+# A blob is real motion when at least this share of it matches no neighbour.
+_NEW_SHARE = 0.05
 
 
 class BackgroundSubtractor:
@@ -97,6 +105,8 @@ class BackgroundSubtractor:
         clahe_clip_limit: float = 2.0,
         clahe_tile_size: int = 8,
         var_threshold: int | None = None,
+        steady_camera: bool = True,
+        relearn_frames: int = 30,
     ):
         """
         Args:
@@ -130,6 +140,12 @@ class BackgroundSubtractor:
             var_threshold: Override the MOG2 varThreshold directly. If None, uses
                            VAR_THRESHOLD_NIGHT when night_mode=True, else VAR_THRESHOLD_DAY.
                            Only applies to MOG2 (KNN uses a different internal parameter).
+            steady_camera: Line frames up before subtraction when the camera
+                           wobbles, and report the whole frame as foreground
+                           while it is being panned or has just been moved.
+                           A camera that holds still is not affected.
+            relearn_frames: After a camera move, how many frames count as all
+                            foreground while the model learns the new view.
         """
         if method not in self.SUPPORTED_METHODS:
             raise ValueError(f"method must be one of {self.SUPPORTED_METHODS}")
@@ -161,9 +177,26 @@ class BackgroundSubtractor:
             cv2.MORPH_ELLIPSE, (morph_kernel_size, morph_kernel_size)
         )
 
+        self._history = history
+        self._var_threshold = resolved_threshold
+        self.relearn_frames = max(1, int(relearn_frames))
+        self._relearning = 0
+        self._shake = CameraShake() if steady_camera else None
+        self._bg_range = None     # (low, high) background, one pixel of give
+        self._bg_age = 0
+        # The frame and mask lined up with the background model. Same objects as
+        # the inputs until the camera is found to wobble.
+        self.aligned_frame = None
+        self.aligned_mask = None
+        # True while the view is new: the caller keeps the whole frame.
+        self.camera_moving = False
+        self._build_model(method)
+
+    def _build_model(self, method: str) -> None:
+        history = self._history
         if method == "MOG2":
             self._subtractor = cv2.createBackgroundSubtractorMOG2(
-                history=history, varThreshold=resolved_threshold, detectShadows=False
+                history=history, varThreshold=self._var_threshold, detectShadows=False
             )
         elif method == "KNN":
             self._subtractor = cv2.createBackgroundSubtractorKNN(
@@ -224,8 +257,20 @@ class BackgroundSubtractor:
 
         Returns:
             Binary mask as uint8 array with same spatial dimensions as frame.
-            255 = foreground pixel, 0 = background pixel.
+            255 = foreground pixel, 0 = background pixel. The mask is in the
+            frame's own coordinates, also when the frame was lined up first.
         """
+        to_current = None
+        if self._shake is not None:
+            to_current = self._shake.update(frame)
+            if self._shake.moved:
+                self._build_model(self.method)
+                self._bg_range = None
+                self._relearning = self.relearn_frames
+        self.camera_moving = self._relearning > 0
+        if to_current is not None:
+            frame = self._warp(frame, to_current, back=True)
+        self.aligned_frame = frame
         model_input = self._apply_clahe(frame) if self.use_clahe else frame
 
         raw_mask = self._subtractor.apply(model_input, learningRate=self.learning_rate)
@@ -235,7 +280,63 @@ class BackgroundSubtractor:
 
         # Close fills small gaps inside objects, then open removes speckle noise.
         cleaned = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, self._kernel)
-        return cv2.morphologyEx(cleaned, cv2.MORPH_OPEN, self._kernel)
+        mask = cv2.morphologyEx(cleaned, cv2.MORPH_OPEN, self._kernel)
+        if to_current is not None:
+            mask = self._drop_edge_blobs(model_input, mask)
+        self.aligned_mask = mask
+        if self.camera_moving:
+            self._relearning -= 1
+            return np.full(mask.shape, 255, np.uint8)
+        if to_current is not None:
+            mask = self._warp(mask, to_current, back=False)
+        return mask
+
+    @staticmethod
+    def _warp(image: np.ndarray, to_current: np.ndarray, back: bool) -> np.ndarray:
+        """Move a frame into reference coordinates (back) or a mask out of them."""
+        h, w = image.shape[:2]
+        flags = cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP if back else cv2.INTER_NEAREST
+        border = cv2.BORDER_REPLICATE if back else cv2.BORDER_CONSTANT
+        return cv2.warpAffine(image, to_current, (w, h), flags=flags, borderMode=border)
+
+    def background_image(self) -> np.ndarray | None:
+        """The model's picture of the empty scene, or None if it has none."""
+        try:
+            return self._subtractor.getBackgroundImage()
+        except cv2.error:
+            return None
+
+    def _drop_edge_blobs(self, frame: np.ndarray, mask: np.ndarray) -> np.ndarray:
+        """Drop blobs that are only the background seen one pixel to the side.
+
+        Lining up is never exact (interpolation, rolling shutter, a swaying
+        pole), and what is left shows up as thin lines along hard edges. A blob
+        is dropped whole or kept whole, so a real object is never thinned.
+        """
+        self._bg_age -= 1
+        if self._bg_range is None or self._bg_age < 0:
+            background = self.background_image()
+            if background is None or background.shape != frame.shape:
+                return mask
+            square = np.ones((3, 3), np.uint8)
+            give = (_EDGE_GIVE,) * 4
+            self._bg_range = (cv2.subtract(cv2.erode(background, square), give),
+                              cv2.add(cv2.dilate(background, square), give))
+            self._bg_age = 15
+        low, high = self._bg_range
+        outside = cv2.max(cv2.subtract(low, frame), cv2.subtract(frame, high))
+        if outside.ndim == 3:
+            outside = cv2.max(cv2.max(outside[:, :, 0], outside[:, :, 1]), outside[:, :, 2])
+        count, labels = cv2.connectedComponents(mask)
+        if count <= 1:
+            return mask
+        inside_blob = mask > 0
+        ids = labels[inside_blob]
+        total = np.bincount(ids, minlength=count)
+        new = np.bincount(ids, weights=outside[inside_blob] > 0, minlength=count)
+        keep = new >= _NEW_SHARE * total
+        keep[0] = False
+        return np.where(keep[labels], 255, 0).astype(np.uint8)
 
     def get_foreground_regions(
         self,

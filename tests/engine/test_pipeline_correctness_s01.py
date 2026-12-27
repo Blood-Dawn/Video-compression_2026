@@ -246,8 +246,8 @@ class _WarmupSource(_Source):
         return fallback
 
 
-@pytest.mark.parametrize("mode,expected_frames", [("mode0", 8), ("mode1", 5)])
-def test_warmup_frames_are_kept_only_in_mode0(monkeypatch, tmp_path, mode, expected_frames):
+@pytest.mark.parametrize("mode", ["mode0", "mode1", "mode2", "mode3"])
+def test_warmup_frames_are_kept_in_every_mode(monkeypatch, tmp_path, mode):
     log = {}
     _patch(monkeypatch, _frames(8), log)
     monkeypatch.setattr(pp, "FrameSource", lambda *a, **k: _WarmupSource(_frames(8)))
@@ -255,9 +255,8 @@ def test_warmup_frames_are_kept_only_in_mode0(monkeypatch, tmp_path, mode, expec
         input_source="dummy.mp4", camera_id="cam_s01", output_dir=str(tmp_path),
         segment_seconds=60, mode=mode, warmup_frames=3,
     )
-    assert len(log["frames"]) == expected_frames
-    assert log["begin"][0]["audio_start_s"] == pytest.approx(
-        0.0 if mode == "mode0" else 0.3)
+    assert len(log["frames"]) == 8
+    assert log["begin"][0]["audio_start_s"] == pytest.approx(0.0)
 
 
 # Review follow-up for PR 99

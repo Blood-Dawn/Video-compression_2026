@@ -616,6 +616,7 @@ class ROIEncoder:
         elapsed_s: int,
         labels: list[str] | None = None,
         time_text: str | None = None,
+        drawn=None,
     ) -> np.ndarray:
         """Apply mode compositing, green ROI boxes and the corner overlay.
 
@@ -631,6 +632,8 @@ class ROIEncoder:
         else:
             out = frame
 
+        if drawn is not None:
+            boxes, labels = drawn
         draw_boxes = draw_boxes and bool(boxes)
         if (draw_boxes or mode_label) and out is frame:
             out = frame.copy()
@@ -1100,12 +1103,16 @@ class ROIEncoder:
         compress_background: bool = False,
         labels: list[str] | None = None,
         time_text: str | None = None,
+        unlisted: set[int] | None = None,
     ) -> None:
         """Write one frame to the open streaming segment.
 
         Applies mode compositing, ROI boxes, and corner overlay exactly as
         encode_segment() does, but one frame at a time so no frame buffer
         is needed in the calling code.
+
+        ``unlisted`` are positions in ``boxes`` whose pixels are kept like any
+        other but which are not drawn or recorded as boxes.
         """
         if self._stream_process is None:
             raise RuntimeError("write_frame() called before begin_segment()")
@@ -1115,12 +1122,16 @@ class ROIEncoder:
 
         h, w = frame.shape[:2]
         burn = self.draw_roi_boxes if draw_roi_boxes is None else draw_roi_boxes
+        listed = [i for i in range(len(boxes)) if i not in (unlisted or ())]
+        shown = [boxes[i] for i in listed]
+        shown_labels = None if labels is None else [labels[i] for i in listed]
         frame_out = self._render_frame(
             frame, boxes,
             object_only=object_only,
             background_frame=background_frame,
             compress_background=compress_background,
             draw_boxes=burn,
+            drawn=(shown, shown_labels),
             mode_label=mode_label,
             elapsed_s=int(self._stream_frame_count / self._stream_fps),
             labels=labels,
@@ -1147,7 +1158,7 @@ class ROIEncoder:
         self._stream_process.stdin.write(np.ascontiguousarray(frame_out))
         track = getattr(self, "_stream_box_track", None)
         if not burn and track is not None:
-            track.add(self._stream_frame_count, boxes, labels)
+            track.add(self._stream_frame_count, shown, shown_labels)
         self._stream_frame_count += 1
         self._stream_roi_count   += len(boxes)
         if boxes:

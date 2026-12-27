@@ -18,6 +18,7 @@ def _manager(monkeypatch, tmp_path):
     import threading
     server._lock = threading.Lock()
     server._server_running = False
+    server._downloading = False
     server._proc = None
     server._server_error = None
     monkeypatch.setattr(server, "resolved_binary", lambda: binary)
@@ -70,5 +71,14 @@ def test_start_refuses_a_busy_port(monkeypatch, tmp_path):
     monkeypatch.setattr(rtsp_server, "_port_open", lambda: True)
 
     with pytest.raises(RuntimeError, match="already in use"):
+        server.start()
+    popen.assert_not_called()
+
+
+def test_start_waits_for_the_download_to_finish(monkeypatch, tmp_path):
+    server, popen = _manager(monkeypatch, tmp_path)
+    server._downloading = True
+
+    with pytest.raises(RuntimeError, match="still downloading"):
         server.start()
     popen.assert_not_called()

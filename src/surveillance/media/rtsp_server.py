@@ -399,6 +399,9 @@ class RtspServerManager:
         with self._lock:
             if self._server_running:
                 raise RuntimeError("RTSP server is already running")
+            if self._downloading:
+                # The exe is on disk before unpacking ends; Windows refuses to run it then.
+                raise RuntimeError("MediaMTX is still downloading. Try again in a moment.")
         binary = self.resolved_binary()
         if binary is None:
             raise RuntimeError("MediaMTX binary not found. Run download first.")

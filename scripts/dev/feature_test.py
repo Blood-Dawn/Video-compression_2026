@@ -14,6 +14,10 @@ and keeps every output file so you can open it and look.
     uv run python scripts/dev/feature_test.py --break encryption
                                                               prove it can fail
 
+If uv says "did not find executable at ...\\AppData\\Roaming\\uv\\python\\...", the Python
+that .venv points to is missing for your account. Run "uv python install 3.13"
+(or the exact version in the message), then run the script again.
+
 Results are PASS, FAIL or SKIP. A SKIP is something that did not run, with
 the reason. It is never counted as a pass.
 

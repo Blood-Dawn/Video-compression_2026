@@ -425,6 +425,7 @@ async function runNlSearch() {
     if (ex.date) bits.push('date: ' + ex.date);
     if (ex.camera) bits.push('camera: ' + ex.camera);
     if (ex.count) bits.push('count: ' + JSON.stringify(ex.count));
+    if (ex.motion) bits.push(ex.motion + ' is not checked here, use Deep search for that');
     if (ex.free_text) bits.push('free text: ' + ex.free_text.join(', '));
     explainEl.textContent = bits.length
       ? ('Understood: ' + bits.join('  |  '))

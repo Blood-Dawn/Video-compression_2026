@@ -34,6 +34,7 @@ import numpy as np
 from surveillance.storage.db import initialize_database
 from surveillance.media.frame_source import FrameSource
 from surveillance.telemetry.redact import scrub_url_credentials
+from surveillance.engine.search import still_scene
 from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
 from surveillance.engine.compression.roi_encoder import ROIEncoder, _MODE_LABELS
 from surveillance.engine.enhancement.enhancer import Enhancer
@@ -999,6 +1000,7 @@ class _PipelineRun:
                                     and os.path.isfile(self.input_source))
         self.object_only = (self.mode == "mode3")
         self.stats = _SegmentStats()
+        self.still = still_scene.StillScene()
 
 
     def _open_new_segment(self, first_frame, first_regions, start_frame_index: int = 0):
@@ -1006,6 +1008,7 @@ class _PipelineRun:
         o = self.o
         mode = self.mode
         self.stats.reset()
+        self.still = still_scene.StillScene()
 
         # The CRF is fixed for the whole segment when it opens. Modes 0 and 2 keep
         # every frame, so their segments open on whatever frame comes next, often
@@ -1069,8 +1072,14 @@ class _PipelineRun:
 
         # Use the source's frame_w/frame_h, not the last-read frame: that frame
         # is None when the segment closes because the source hit EOF.
+        picture = self.still.picture()
+        self._note_still_objects(picture)
         meta = self.stats.summary(self.target_frames_this_segment, self.frame_w, self.frame_h)
         out = encoder.finish_segment(**meta)
+        # Modes 0 and 2 keep the whole scene in the video. Never for a locked
+        # clip: the picture would be readable without the password.
+        if picture is not None and self.mode in ("mode1", "mode3") and not self.o.encrypt:
+            still_scene.save(out["file_path"], picture)
         log.info("Saved segment %d: %s [type=%s color=%s scene=%s %s]",
                  self.segment_index + 1, out["file_path"],
                  getattr(encoder, "_stream_object_type", "?"),
@@ -1080,6 +1089,15 @@ class _PipelineRun:
                      out["sharpness_label"], out["avg_sharpness"])
         self._log_segment_detail(out, meta)
         self._segment_done()
+
+    def _note_still_objects(self, picture) -> None:
+        """List what never moved too. The per-frame detector only looks where
+        something moved, so a parked truck would be missing from search."""
+        if picture is None or not hasattr(self.obj_filter, "classes_in_picture"):
+            return
+        classes = self.obj_filter.classes_in_picture(picture)
+        # Time 0: a still thing is there from the first frame of the clip.
+        self.stats.note_classes(classes, 0.0)
 
     def _log_segment_detail(self, out, meta) -> None:
         # Logged at Normal verbosity too: detections, size, ratio vs raw, progress.
@@ -1275,6 +1293,7 @@ class _PipelineRun:
             log.info("Stop event received mid-segment. Ending pipeline loop.")
             return False
 
+        self.still.add(frame)
         boxes = [r.to_tuple() for r in regions]
         box_labels = [region_labels.get(id(r), "") for r in regions]
         time_text = _overlay_time_text(o.overlays, self._is_live_source,

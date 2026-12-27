@@ -155,6 +155,7 @@ SAMPLES = [
     ("GET", "/api/visual_search/status"),
     ("POST", "/api/visual_search/setup"),
     ("POST", "/api/visual_search/index"),
+    ("POST", "/api/visual_search/image"),
     ("GET", "/api/visual_search/thumb"),
     ("GET", "/api/deep_search"),
     ("GET", "/api/deep_search/status"),

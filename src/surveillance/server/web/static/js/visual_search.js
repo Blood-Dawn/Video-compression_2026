@@ -44,7 +44,7 @@ function _vsWait() {
       } else {
         // Only a finished index run skips indexing: after a download there is
         // still nothing to search.
-        runVisualSearch(state.job.kind === 'index');
+        _vsAgain(state.job.kind === 'index');
       }
     } catch (e) {
       _vsShow('Could not check progress: ' + e.message, false);
@@ -86,27 +86,68 @@ async function _vsCatchUp(state) {
   return started.started !== false;
 }
 
+// True when the model is installed and the clips are indexed. Otherwise it
+// shows what is happening, and the search runs again when that ends.
+async function _vsReady(afterJob) {
+  const state = await _vsFetch('/api/visual_search/status');
+  if (!state.installed && !state.job.running) {
+    _vsShow('Search by picture needs a one time download of about ' + state.download_mb
+      + ' MB. It then runs on this computer and your footage is not sent anywhere.', true);
+    return false;
+  }
+  // After a job, clips that still have no index (a missing drive) are left alone.
+  if (afterJob !== true && await _vsCatchUp(state)) {
+    _vsShow('Getting ready...', false);
+    _vsWait();
+    return false;
+  }
+  return true;
+}
+
+let _vsPictureFile = null;
+let _vsAgain = runVisualSearch;
+
+// A button rather than a <label>, so the keyboard can reach it.
+function vsChoose() { document.getElementById('vs-file').click(); }
+
+async function vsPicture(input) {
+  if (!input.files.length) return;
+  _vsPictureFile = input.files[0];
+  input.value = '';
+  await runPictureSearch();
+}
+
+async function runPictureSearch(afterJob) {
+  const box = document.getElementById('vs-results');
+  _vsAgain = runPictureSearch;
+  box.innerHTML = '';
+  _vsShow('Looking for ' + _vsPictureFile.name + '...', false);
+  try {
+    if (!await _vsReady(afterJob)) return;
+    const form = new FormData();
+    form.append('picture', _vsPictureFile);
+    const data = await _vsFetch('/api/visual_search/image', { method: 'POST', body: form });
+    _vsShow(data.count
+      ? data.count + ' closest matches for ' + _vsPictureFile.name
+        + ', best first. Looking alike does not prove it is the same one.'
+      : 'No clips to compare.', false);
+    box.innerHTML = data.segments.map(_vsTile).join('');
+  } catch (e) {
+    _vsShow('Search failed: ' + e.message, false);
+  }
+}
+
 async function runVisualSearch(afterJob) {
   const q = (document.getElementById('nl-search-q').value || '').trim();
   const box = document.getElementById('vs-results');
+  _vsAgain = runVisualSearch;
   if (!q) {
     _vsShow('Type what it looks like, for example "red truck at night".', false);
     return;
   }
   box.innerHTML = '';
   try {
-    const state = await _vsFetch('/api/visual_search/status');
-    if (!state.installed && !state.job.running) {
-      _vsShow('Search by picture needs a one time download of about ' + state.download_mb
-        + ' MB. It then runs on this computer and your footage is not sent anywhere.', true);
-      return;
-    }
-    // After a job, clips that still have no index (a missing drive) are left alone.
-    if (afterJob !== true && await _vsCatchUp(state)) {
-      _vsShow('Getting ready...', false);
-      _vsWait();
-      return;
-    }
+    if (!await _vsReady(afterJob)) return;
     const data = await _vsFetch('/api/visual_search?q=' + encodeURIComponent(q));
     _vsShow(data.count
       ? data.count + ' closest matches for "' + data.looked_for + '", best first. The last ones may not show it.'
@@ -118,3 +159,5 @@ async function runVisualSearch(afterJob) {
 }
 window.runVisualSearch = runVisualSearch;
 window.vsSetup = vsSetup;
+window.vsChoose = vsChoose;
+window.vsPicture = vsPicture;

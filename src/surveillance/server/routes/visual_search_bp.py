@@ -7,9 +7,11 @@ password rather than a device token.
 """
 import subprocess
 
+import cv2
+import numpy as np
 from flask import Blueprint, Response, current_app, jsonify, request
 
-from surveillance.engine.search import model_files
+from surveillance.engine.search import model_files, still_scene
 from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS, ffmpeg_path
 from surveillance.server.edition import is_field
 from surveillance.server.logging_setup import log
@@ -22,6 +24,7 @@ visual_search_bp = Blueprint("visual_search", __name__)
 
 _PASSWORD_ONLY = "Setting up visual search requires the dashboard password, not a device token."
 _NOT_SET_UP = "Visual search is not set up yet"
+_MAX_PICTURE_BYTES = 20 * 1024 * 1024
 
 
 def _archive_db():
@@ -52,6 +55,32 @@ def api_visual_search():
         return jsonify(visual_search.search(q, db_path, visual_search.get_model(), limit))
     except Exception:  # noqa: BLE001
         log.exception("Visual search failed")
+        return jsonify({"error": "Search failed, see the server log"}), 500
+
+
+@visual_search_bp.route("/api/visual_search/image", methods=["POST"])
+def api_visual_image():
+    """A "picture" file: find the clips that show something like it. The
+    picture is read in memory and not kept."""
+    upload = request.files.get("picture")
+    data = upload.read(_MAX_PICTURE_BYTES + 1) if upload else b""
+    if len(data) > _MAX_PICTURE_BYTES:
+        return jsonify({"error": "That picture is over 20 MB"}), 413
+    try:
+        picture = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
+    except cv2.error:
+        picture = None
+    if picture is None:
+        return jsonify({"error": "Choose a JPG, PNG, BMP or WebP picture"}), 400
+    if not model_files.installed():
+        return jsonify({"error": _NOT_SET_UP}), 409
+    db_path = _archive_db()
+    if db_path is None:
+        return jsonify({"count": 0, "segments": []})
+    try:
+        return jsonify(visual_search.search_picture(picture, db_path, visual_search.get_model()))
+    except Exception:  # noqa: BLE001
+        log.exception("Picture search failed")
         return jsonify({"error": "Search failed, see the server log"}), 500
 
 
@@ -109,7 +138,10 @@ def api_visual_thumb():
     path = visual_search.resolve_clip(db_path, found[0]) if found else None
     if path is None:
         return jsonify({"error": "not found"}), 404
-    cmd = [ffmpeg_path(), "-v", "error", "-nostdin", "-ss", f"{found[1]:.2f}",
+    seek = ["-ss", f"{found[1]:.2f}"]
+    if found[1] < 0:        # found in the still picture, which the video may not show
+        path, seek = still_scene.sidecar_path(path), []     # seeking a picture gives nothing
+    cmd = [ffmpeg_path(), "-v", "error", "-nostdin", *seek,
            *LOCAL_INPUT_PROTOCOLS, "-i", str(path), "-frames:v", "1",
            "-vf", _thumb_filter(found[2]), "-f", "image2pipe", "-c:v", "mjpeg", "-"]
     try:

@@ -132,6 +132,14 @@ def _object_crops(seconds: float, frame: np.ndarray, detector) -> list[Crop]:
     return crops
 
 
+def still_crops(picture: np.ndarray, detector=None) -> list[Crop]:
+    """Pictures of a clip's still scene. Seconds -1 marks them as coming from it."""
+    out = _tiles(-1.0, picture)
+    if detector is not None:
+        out += _object_crops(-1.0, picture, detector)
+    return out
+
+
 def crops_for(frames: list[tuple[float, np.ndarray]], detector=None) -> list[Crop]:
     """Every picture worth embedding from a clip's sampled frames."""
     if not frames:

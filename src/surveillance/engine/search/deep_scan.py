@@ -11,7 +11,7 @@ from typing import Callable, Iterator
 import cv2
 import numpy as np
 
-from surveillance.engine.search.tracks import Track, Tracker
+from surveillance.engine.search.tracks import Track, Tracker, iou
 from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS, ffmpeg_path
 
 SAMPLE_SECONDS = 0.5
@@ -75,3 +75,25 @@ def scan(path: Path, detector, progress: Callable[[float], None] = lambda s: Non
         tracker.update(seconds, found, frame)
         progress(seconds)
     return tracker.results()
+
+
+_SAME_PLACE = 0.5       # overlap above which the video already shows this object
+
+
+def _fractions(box, width: int, height: int) -> tuple[float, float, float, float]:
+    return box[0] / width, box[1] / height, box[2] / width, box[3] / height
+
+
+def only_in_picture(picture: np.ndarray, detector, tracks: list[Track],
+                    duration: float) -> list[Track]:
+    """Things in the clip's still picture that the video scan did not list."""
+    height, width = picture.shape[:2]
+    seen = [(v.box[0], v.box[1], v.box[0] + v.box[2], v.box[1] + v.box[3])
+            for t in tracks if not t.moved for v in t.views]
+    tracker = Tracker()
+    tracker.update(0.0, detector.infer(picture), picture)
+    missing = [t for t in tracker.tracks
+               if not any(iou(_fractions(t.box, width, height), box) > _SAME_PLACE for box in seen)]
+    for track in missing:
+        track.last = duration
+    return missing

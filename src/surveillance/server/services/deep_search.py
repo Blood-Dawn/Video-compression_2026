@@ -8,6 +8,7 @@ Scans and the model download run one at a time on a background thread.
 from __future__ import annotations
 
 import logging
+import re
 import subprocess
 import threading
 from datetime import datetime
@@ -17,7 +18,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from surveillance.engine.search import colors, deep_scan, model_files
+from surveillance.engine.search import colors, deep_scan, model_files, still_scene
 from surveillance.engine.search.object_detector import DFineDetector
 from surveillance.engine.search.tracks import VEHICLES
 from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS, ffprobe_path
@@ -113,10 +114,12 @@ def scan_video(db_path, path: Path, model, detector, reader=None,
     deep_objects.ensure_tables(db_path)
     duration = video_seconds(path)
     tracks = deep_scan.scan(path, detector, progress)
+    picture = still_scene.load(path)
+    stills = [] if picture is None else deep_scan.only_in_picture(picture, detector, tracks, duration)
     rows = []
-    for track in tracks:
+    for track in tracks + stills:
         progress(duration)      # lets a cancel land between objects
-        rows.append(_row(track, model, reader))
+        rows.append({**_row(track, model, reader), "from_still": track in stills})
     now = datetime.now().isoformat(timespec="seconds")
     return deep_objects.save(db_path, str(path), duration, now, rows)
 
@@ -220,6 +223,26 @@ def status(db_path: Path | None) -> dict:
     return {"installed": installed(), "download_mb": missing_mb(), "job": job, "videos": videos}
 
 
+_MOTION_WORDS = {"still": r"parked|stationary|stopped|motionless|not moving",
+                 "moving": r"moving|driving|walking|running"}
+
+
+def movement_in(text: str) -> str:
+    """"still" or "moving" when a description says so, else ""."""
+    # "not moving" is tried first: it holds the word "moving".
+    for movement, words in _MOTION_WORDS.items():
+        if re.search(rf"\b(?:{words})\b", text.lower()):
+            return movement
+    return ""
+
+
+def _with_movement(asked: dict) -> dict:
+    """"parked truck" means the ones that stayed put, unless the menu says otherwise."""
+    if asked.get("movement") or asked.get("like"):
+        return asked
+    return {**asked, "movement": movement_in(asked.get("q") or "")}
+
+
 def _colour_share(item: dict, wanted: dict[str, str]) -> float | None:
     """How strongly the asked colours show, or None when one is missing."""
     total = 0.0
@@ -267,6 +290,7 @@ def search(db_path: Path, asked: dict, model=visual_search.get_model, limit: int
     deep_objects.ensure_tables(db_path)
     videos = _visible_videos(db_path)
     wanted = asked.get("colors") or {}
+    asked = _with_movement(asked)
     found = []
     for item in deep_objects.objects(db_path, asked.get("video_id")):
         share = _colour_share(item, wanted)

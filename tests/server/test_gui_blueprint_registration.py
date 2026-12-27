@@ -52,6 +52,7 @@ EXPECTED = {
     "/api/visual_search/status": "visual_search",
     "/api/visual_search/setup": "visual_search",
     "/api/visual_search/index": "visual_search",
+    "/api/visual_search/image": "visual_search",
     "/api/visual_search/thumb": "visual_search",
     "/api/deep_search": "deep_search",
     "/api/deep_search/status": "deep_search",

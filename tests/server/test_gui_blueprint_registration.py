@@ -214,7 +214,7 @@ def test_route_count():
     # then +5 for /api/visual_search (status, setup, index, thumb),
     # then +4 for /api/vehicles (list, add, remove, scan).
     rules = _rules()
-    assert len(rules) == 127, f"expected 127 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 129, f"expected 129 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

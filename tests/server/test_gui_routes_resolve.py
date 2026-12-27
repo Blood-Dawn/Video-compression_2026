@@ -206,4 +206,4 @@ def test_sample_count_matches_route_count():
     # /api/library/delete (move videos to the trash folder), +2 for the phone
     # upload routes (/api/upload/arrivals, /api/upload/folder), +5 for
     # /api/visual_search (status, setup, index, thumb).
-    assert len(SAMPLES) == len(rules) == 130
+    assert len(SAMPLES) == len(rules) == 132

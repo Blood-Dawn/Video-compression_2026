@@ -23,6 +23,10 @@ services:
       # Host names (besides IP addresses and localhost) the dashboard answers
       # to, comma separated. Add the name you browse to, such as nas.local.
       SVCS_ALLOWED_HOSTS: "${SVCS_ALLOWED_HOSTS:-}"
+      # New recordings are indexed for search once the models are downloaded.
+      # 0 turns that off. SVCS_INDEX_FOLDERS adds folders to watch.
+      SVCS_AUTO_INDEX: "${SVCS_AUTO_INDEX:-}"
+      SVCS_INDEX_FOLDERS: "${SVCS_INDEX_FOLDERS:-}"
     volumes:
       # Compressed output (mount your own storage / NAS path here).
       - ./outputs:/app/outputs

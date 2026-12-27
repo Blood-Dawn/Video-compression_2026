@@ -207,6 +207,10 @@ def allowed_media_roots() -> list:
     except Exception:  # noqa: BLE001
         pass
 
+    # Folders the operator asked to have indexed, so their results can play.
+    for folder in os.environ.get("SVCS_INDEX_FOLDERS", "").split(os.pathsep):
+        _add(folder.strip())
+
     # Per-user + app-data dirs.
     from surveillance.storage import paths as _paths
     for fn in ("default_videos_dir", "data_dir"):

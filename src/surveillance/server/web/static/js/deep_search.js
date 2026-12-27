@@ -64,12 +64,36 @@ function _dsShowState(state) {
     '<option value="' + Number(v.id) + '">' + escHtml(v.file) + ' (' + Number(v.objects) + ' found)</option>').join('');
   list.value = state.videos.some((v) => String(v.id) === chosen) ? chosen : '';
   _dsEl('ds-search-card').hidden = !state.videos.length;
+  _dsShowAuto(state.auto);
   if (running) _dsSay(_dsJobLine(state.job));
   else if (state.job.error) _dsSay(state.job.error);
   else if (!state.installed) {
     _dsSay('Deep search needs a one time download of about ' + state.download_mb
       + ' MB. It then runs on this computer and your footage is not sent anywhere.');
   } else _dsSay('');
+}
+
+// The automatic indexing switch and what it is doing.
+function _dsShowAuto(auto) {
+  const box = _dsEl('ds-auto');
+  box.checked = auto.enabled;
+  box.disabled = auto.locked;
+  let line = '';
+  if (auto.error) line = auto.error;
+  else if (auto.running) line = 'Indexing ' + auto.name + (auto.waiting > 1 ? ', ' + (auto.waiting - 1) + ' more waiting' : '');
+  if (auto.enabled && !auto.gpu) {
+    line += (line ? '. ' : '') + 'No graphics card in use: a scan takes several times the length of the video, newest first.';
+  }
+  _dsEl('ds-auto-status').textContent = line;
+}
+
+async function dsAuto(box) {
+  try {
+    await _dsPost('/api/deep_search/auto', { enabled: box.checked });
+  } catch (e) {
+    _dsSay(e.message);
+  }
+  await dsRefresh();
 }
 
 // Refresh the card; while a job runs keep polling, then show what it found.
@@ -83,6 +107,8 @@ async function dsRefresh(wasRunning) {
     } else if (wasRunning === true && state.job.video_id) {
       _dsEl('ds-video').value = String(state.job.video_id);
       await dsSearch();
+    } else if (state.auto.running && _dsEl('tab-deep').offsetParent) {
+      _dsTimer = setTimeout(dsRefresh, 5000);
     }
   } catch (e) {
     _dsSay('Could not check Deep search: ' + e.message);
@@ -249,5 +275,5 @@ function dsMoreLike(id) {
 }
 
 Object.assign(window, {
-  dsKindChanged, dsOnTabShow, dsSetup, dsScan, dsUpload, dsCancel, dsForget, dsSearch, dsPlay, dsMoreLike,
+  dsAuto, dsKindChanged, dsOnTabShow, dsSetup, dsScan, dsUpload, dsCancel, dsForget, dsSearch, dsPlay, dsMoreLike,
 });

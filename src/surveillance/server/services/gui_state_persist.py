@@ -46,7 +46,7 @@ def _seed_config(data: dict) -> None:
             cfg.setdefault(name, str(value))
     # Saved auto-compress config (folder/mode/delete flag and the user's
     # on/off INTENT) and retention policy (max age / max size / enabled).
-    for key in ("autocompress", "retention"):
+    for key in ("autocompress", "retention", "auto_index"):
         if isinstance(data.get(key), dict):
             cfg.setdefault(key, data[key])
     _status.setdefault("setup_complete", bool(data.get("setup_complete", False)))
@@ -94,6 +94,7 @@ def _write_gui_state() -> None:
         lib_dir = cfg.get("library_folder", "")
         autoc = cfg.get("autocompress", {})
         retention = cfg.get("retention", {})
+        auto_index = cfg.get("auto_index", {})
         setup_done = bool(_status.get("setup_complete", False))
     with _demo_lock:
         demo_root = _demo_state.get("last_output_root", "")
@@ -103,6 +104,7 @@ def _write_gui_state() -> None:
         "library_folder": str(lib_dir or ""),
         "autocompress": autoc if isinstance(autoc, dict) else {},
         "retention": retention if isinstance(retention, dict) else {},
+        "auto_index": auto_index if isinstance(auto_index, dict) else {},
         "setup_complete": setup_done,
         "last_demo_output_root": str(demo_root or ""),
         "saved_at": time.time(),
@@ -188,3 +190,17 @@ def get_retention_config() -> dict:
     with _state_lock:
         rc = _status.get("config", {}).get("retention", {})
         return dict(rc) if isinstance(rc, dict) else {}
+
+
+def set_auto_index_config(cfg: dict) -> None:
+    """Persist the automatic indexing switch and the time it counts from."""
+    with _state_lock:
+        _status.setdefault("config", {})["auto_index"] = dict(cfg)
+    _save_gui_state()
+
+
+def get_auto_index_config() -> dict:
+    """Return the saved automatic indexing settings, or {} if none."""
+    with _state_lock:
+        cfg = _status.get("config", {}).get("auto_index", {})
+        return dict(cfg) if isinstance(cfg, dict) else {}

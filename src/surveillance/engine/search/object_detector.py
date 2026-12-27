@@ -41,8 +41,8 @@ class Found:
 
 
 class DFineDetector:
-    def __init__(self, path: str | Path, confidence: float = 0.5):
-        self._session = create_session(path)
+    def __init__(self, path: str | Path, confidence: float = 0.5, options=None):
+        self._session = create_session(path, options=options)
         self.confidence = confidence
 
     def infer(self, frame: np.ndarray) -> list[Found]:

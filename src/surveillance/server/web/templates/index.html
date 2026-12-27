@@ -4269,7 +4269,9 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <p class="x-hint" id="ds-status" role="status"></p>
             <button type="button" class="btn btn-primary" id="ds-setup" data-on-click="dsSetup" hidden>Download the models</button>
           </div>
-          <p class="x-hint">A scan looks twice a second and takes about as long as the video. It can only find what the video still holds, so anything compression left out stays out.</p>
+          <p class="x-hint">A scan looks twice a second. Without a graphics card it takes several times as long as the video. It can only find what the video still holds, so anything compression left out stays out.</p>
+          <label class="x-row"><input type="checkbox" id="ds-auto" data-on-change="dsAuto" data-args-change='["$this"]'/> Scan new recordings automatically</label>
+          <p class="x-hint" id="ds-auto-status" role="status"></p>
         </div>
 
         <div class="x-card" id="ds-search-card" hidden>

@@ -30,7 +30,6 @@ log = logging.getLogger("svcs.frigate")
 
 _PADDING_S = 2
 _MAX_CLIP_S = 900       # a car that sits for hours must not become one huge clip
-_PAGE = 100
 _MAX_TRIES = 3
 _DAY = 86400
 _thread: threading.Thread | None = None
@@ -143,9 +142,12 @@ class Bridge:
         state = _read_state(self._state_file)
         self.since = state.get("since") or clock() - settings.backfill_hours * 3600
         self.clips: dict[str, dict] = state.get("clips", {})
+        # Exports never to fetch (again). None until Frigate has listed them once.
+        self.skip_exports: list[str] | None = state.get("skip_exports")
 
     def _save(self) -> None:
-        write_private_json(self._state_file, {"since": self.since, "clips": self.clips})
+        write_private_json(self._state_file, {"since": self.since, "clips": self.clips,
+                                              "skip_exports": self.skip_exports})
 
     # -- fetching ----------------------------------------------------------
 
@@ -169,11 +171,15 @@ class Bridge:
         return True
 
     def fetch_reviews(self) -> None:
-        items = self.client.json("/api/review", after=self.since, sort="date_asc",
-                                 limit=_PAGE, cameras=self.settings.cameras,
+        # No page limit on purpose. Frigate lists alerts first and newest first,
+        # with no way to ask for oldest first, so a page would skip the rest.
+        items = self.client.json("/api/review", after=self.since,
+                                 cameras=self.settings.cameras,
                                  labels=self.settings.labels)
         newest, retry_from = self.since, None
-        for item in items:
+        for item in sorted(items, key=lambda entry: entry["start_time"]):
+            if _stop.is_set():
+                return          # ``since`` stays; what is here is not fetched again
             end = item.get("end_time")
             if end is None:
                 continue        # still happening; it matches again once it ends
@@ -189,17 +195,36 @@ class Bridge:
         self.since = newest if retry_from is None else min(newest, retry_from - 1)
 
     def fetch_exports(self) -> None:
+        """Copy each export once.
+
+        Frigate dates an export by when its footage starts, not by when it was
+        made. So age only counts the first time the list is read; an export that
+        appears later is wanted however old its footage is.
+        """
         cameras = self.settings.cameras.split(",") if self.settings.cameras else []
-        oldest = self._clock() - self.settings.backfill_hours * 3600
-        for item in self.client.json("/api/exports"):
-            if item.get("in_progress") or (cameras and item.get("camera") not in cameras):
+        items = self.client.json("/api/exports")
+        listed = {f"export-{item['id']}": item for item in items}
+        if self.skip_exports is None:
+            oldest = self._clock() - self.settings.backfill_hours * 3600
+            self.skip_exports = [ident for ident, item in listed.items()
+                                 if ident not in self.clips
+                                 and float(item.get("date") or oldest) < oldest]
+        skip = set(self.skip_exports) & set(listed)     # forget deleted exports
+        for ident, item in listed.items():
+            if _stop.is_set():
+                break
+            if ident in skip or item.get("in_progress") \
+                    or (cameras and item.get("camera") not in cameras):
                 continue
             name = Path(str(item.get("video_path", ""))).name
-            ident = f"export-{item['id']}"
-            made = float(item.get("date") or self._clock())
-            if not name.lower().endswith(".mp4") or (made < oldest and ident not in self.clips):
+            if not name.lower().endswith(".mp4"):
                 continue
-            self._fetch(ident, item["camera"], made, f"/exports/{urllib.parse.quote(name)}", made)
+            made = float(item.get("date") or self._clock())
+            # keep_days counts from the day SVCS copied it.
+            if self._fetch(ident, item["camera"], made,
+                           f"/exports/{urllib.parse.quote(name)}", self._clock()):
+                skip.add(ident)
+        self.skip_exports = sorted(skip)
 
     # -- searching and compressing ----------------------------------------
 

@@ -16,6 +16,10 @@ identifications.
 The first start downloads the search models, which needs internet once. Each
 clip is scanned on its own after it arrives. Without a graphics card a scan
 takes several times as long as the clip, so a busy camera builds up a queue.
+In one test on a busy desktop limited to 4 cores, a 20 second clip took about
+2 minutes. Limit **Cameras** or **Objects** if the queue keeps growing. A clip
+arrives only after Frigate closes its review item, so someone who stays in view
+delays it.
 
 ## Frigate
 
@@ -33,6 +37,9 @@ password. Keep Frigate's port 5000 off your network: it has no login.
 
 Copies go to `media/svcs/frigate/`, one folder per camera, and are deleted after
 **Keep copies (days)**. SVCS never changes or deletes anything of Frigate's.
+
+The first time, only footage inside **Look back (hours)** comes over. Exports you
+make after that are all copied, however old their footage is.
 
 ## Compression
 

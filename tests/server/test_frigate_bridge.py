@@ -40,9 +40,13 @@ class FakeFrigate(BaseHTTPRequestHandler):
         if frigate.locked and "frigate_token=ok" not in (self.headers["Cookie"] or ""):
             return self._send(401)
         if url.path == "/api/review":
-            after = float(parse_qs(url.query)["after"][0])
+            # Like Frigate 0.18: newest first, no sort option, limit cuts the old ones.
+            query = parse_qs(url.query)
+            after = float(query["after"][0])
             items = [r for r in frigate.reviews
                      if r["end_time"] is None or r["end_time"] > after]
+            items.sort(key=lambda r: r["start_time"], reverse=True)
+            items = items[:int(query["limit"][0])] if "limit" in query else items
             return self._send(200, json.dumps(items).encode())
         if url.path == "/api/exports":
             return self._send(200, json.dumps(frigate.exports).encode())
@@ -165,6 +169,35 @@ def test_exports_are_copied_once(tmp_path, frigate):
     bridge.run_once()
     bridge.run_once()
     assert fetched(frigate, "/exports/") == ["/exports/front_e1.mp4"]
+
+
+def test_a_large_backlog_is_not_cut_short(tmp_path, frigate):
+    frigate.reviews = [review(f"{n}.0-x{n:04d}", NOW - 3000 + n * 10, NOW - 2995 + n * 10)
+                       for n in range(250)]
+    make(tmp_path, frigate).run_once()
+    assert len(clips(tmp_path)) == 250
+
+
+def test_a_new_export_of_old_footage_is_copied_once(tmp_path, frigate):
+    old = {"camera": "front", "in_progress": False, "date": NOW - 30 * 86400}
+    frigate.exports = [{**old, "id": "before", "video_path": "/x/before.mp4"}]
+    now = [NOW]
+    bridge = make(tmp_path, frigate, clock=lambda: now[0], keep_days=2)
+    bridge.run_once()
+    assert not clips(tmp_path)          # older than the first look back
+
+    frigate.exports.append({**old, "id": "after", "video_path": "/x/after.mp4"})
+    bridge.run_once()
+    bridge.run_once()
+    assert len(clips(tmp_path)) == 1 and fetched(frigate, "/exports/") == ["/exports/after.mp4"]
+
+    # Its copy expires by when SVCS made it, and it is not fetched a second time.
+    now[0] += 5 * 86400
+    frigate.reviews = [review("2.0-def", now[0] - 100, now[0] - 80)]
+    bridge.run_once()
+    make(tmp_path, frigate, clock=lambda: now[0], keep_days=2).run_once()
+    assert fetched(frigate, "/exports/") == ["/exports/after.mp4"]
+    assert [clip.name.startswith("front_") for clip in clips(tmp_path)] == [True]
 
 
 def test_search_is_retried_until_it_can_run(tmp_path, frigate):

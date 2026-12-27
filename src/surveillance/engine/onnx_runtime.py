@@ -19,6 +19,7 @@ import threading
 from contextlib import nullcontext
 from pathlib import Path
 
+from surveillance.engine import gpu_use
 from surveillance.engine.onnx_directml_fix import vector_weights_as_columns
 
 log = logging.getLogger(__name__)
@@ -31,13 +32,6 @@ _DIRECTML = "DmlExecutionProvider"
 # session, but two sessions running together also fail on a real card
 # (DmlCommandRecorder, "Unspecified error").
 _directml_lock = threading.Lock()
-
-
-def _gpu_id() -> int:
-    try:
-        return max(0, int(os.environ.get("SVCS_GPU_ID", "0")))
-    except ValueError:
-        return 0
 
 
 def _for_directml(path: str):
@@ -67,6 +61,8 @@ class Model:
     def __init__(self, path, device: str = "auto", options=None):
         import onnxruntime as ort
         self._path = str(path)
+        self._task = (gpu_use.SHARPENING if "esr" in Path(self._path).name.lower()
+                      else gpu_use.DETECTION)
         self._options = options
         self._session = None
         provider = gpu_provider(device)
@@ -85,7 +81,7 @@ class Model:
         source = self._path
         providers: list = [_CPU]
         if provider:
-            providers.insert(0, (provider, {"device_id": _gpu_id()}))
+            providers.insert(0, (provider, {"device_id": gpu_use.gpu_id()}))
         if provider == _DIRECTML:
             # DirectML rejects a session with either of these left on.
             options = options or ort.SessionOptions()
@@ -108,7 +104,10 @@ class Model:
         first = session.get_providers()[0]
         with _directml_lock if first == _DIRECTML else nullcontext():
             try:
-                return session.run(outputs, feeds)
+                result = session.run(outputs, feeds)
+                if first != _CPU:
+                    gpu_use.note(self._task)
+                return result
             except Exception as exc:
                 if first == _CPU:
                     raise

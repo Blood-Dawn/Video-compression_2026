@@ -57,7 +57,12 @@ def api_gpu_info():
             "note": "GPU detection failed",
             "mobile_note": "",
         }
-    return jsonify(_with_model_gpu(info))
+    info = _with_model_gpu(info)
+    # "Check GPU" asks for proof: a real model run on the card, timed.
+    if request.args.get("test") and info.get("model_gpu"):
+        from surveillance.engine import gpu_use
+        info["test"] = gpu_use.self_test()
+    return jsonify(info)
 
 
 def _with_model_gpu(info: dict) -> dict:
@@ -79,7 +84,8 @@ def _with_model_gpu(info: dict) -> dict:
         note = f"{note} {info['note']}"
     else:
         note = f"{note} The PyTorch models need CUDA or Apple Silicon."
-    return {**info, "model_gpu": name, "note": note}
+    from surveillance.engine import gpu_use
+    return {**info, "model_gpu": name, "gpu_name": gpu_use.card_name(), "note": note}
 
 
 @metrics_bp.route("/api/network_info")

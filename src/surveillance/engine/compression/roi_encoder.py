@@ -81,6 +81,7 @@ def _ffmpeg_pipe_process(args: list) -> subprocess.Popen:
 from surveillance.engine.motion.background_subtraction import ForegroundRegion
 from surveillance.storage.db import initialize_database, insert_segment, get_connection
 from surveillance.storage import box_track
+from surveillance.engine import gpu_use
 from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
 
 
@@ -639,6 +640,7 @@ class ROIEncoder:
             kw.update(self._svtav1_kwargs(crf, gop, kbps))
         elif codec in ("h264_nvenc", "hevc_nvenc", "av1_nvenc"):
             kw.update(self._nvenc_kwargs(crf, gop, kbps))
+            gpu_use.note(gpu_use.ENCODING)
         else:  # libx264 / libx265
             kw.update(self._x26x_kwargs(crf, gop, kbps))
         return kw

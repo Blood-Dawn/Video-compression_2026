@@ -34,7 +34,8 @@ import numpy as np
 from surveillance.storage.db import initialize_database
 from surveillance.media.frame_source import FrameSource
 from surveillance.telemetry.redact import scrub_url_credentials
-from surveillance.engine.motion.background_subtraction import BackgroundSubtractor
+from surveillance.engine.motion.background_subtraction import (BackgroundSubtractor,
+                                                             ForegroundRegion)
 from surveillance.engine.compression.roi_encoder import ROIEncoder, _MODE_LABELS
 from surveillance.engine.enhancement.enhancer import Enhancer
 from surveillance.demo.demo_metadata import DemoMetadataWriter
@@ -554,6 +555,17 @@ class _Mode2Plate:
         self._streak = 0
         self._buffer = deque(maxlen=max(1, lag_frames + 1))
 
+    def forget(self) -> None:
+        """Drop everything learned: it shows a view the camera has left."""
+        self.last_clean = self.accum = None
+        self._streak = self._frames_since = 0
+        self._buffer.clear()
+
+    def restart(self, background) -> None:
+        """Start the plate again from the model's picture of the new view."""
+        self.last_clean = background.copy()
+        self.accum = background.astype(np.float32)
+
     def learn(self, frame, mask) -> None:
         self.accum = _update_background_plate(self.accum, frame, mask, self._dilate)
 
@@ -997,6 +1009,8 @@ class _PipelineRun:
         self._is_live_source = not (isinstance(self.input_source, (str, os.PathLike))
                                     and os.path.isfile(self.input_source))
         self.object_only = (self.mode == "mode3")
+        self.camera_was_moving = False
+        self.camera_was_shaky = False
         self.stats = _SegmentStats()
 
 
@@ -1139,8 +1153,16 @@ class _PipelineRun:
         Returns (regions, region_labels)."""
         mode = self.mode
         mask = self.subtractor.apply(frame)
+        if getattr(self.subtractor, "camera_moving", False) is True:
+            return self._whole_frame(frame)
+        self._note_camera_state(mode)
         if mode == "mode2" and self.source_frame_index % 2 == 0:
-            self.plate.learn(frame, mask)
+            # Lined up with the model, so a wobbling camera does not blur the plate.
+            aligned = getattr(self.subtractor, "aligned_frame", None)
+            if aligned is None or aligned is frame:
+                self.plate.learn(frame, mask)
+            else:
+                self.plate.learn(aligned, self.subtractor.aligned_mask)
         raw_regions = self.subtractor.get_foreground_regions(mask)
 
         # R5 TASK 5.6: exclude-zone mask. A region dropped here never
@@ -1169,6 +1191,39 @@ class _PipelineRun:
                     self.output_dir, self.camera_id, region_labels)):
             self._event_engine = None
         return regions, region_labels
+
+    def _whole_frame(self, frame):
+        """The view is new (panned, tilted or knocked): keep all of it.
+
+        Motion cannot be told apart from the camera's own movement here, so
+        neither the detector filter, the zones nor the events get a say.
+        """
+        if not self.camera_was_moving:
+            self.camera_was_moving = True
+            self.plate.forget()
+            log.info("Camera moved at %.1fs: keeping whole frames until it settles.",
+                     _frames_to_seconds(self.source_frame_index, self.fps))
+        height, width = frame.shape[:2]
+        region = ForegroundRegion(0, 0, width, height, width * height)
+        return [region], {id(region): "camera moving"}
+
+    def _note_camera_state(self, mode: str) -> None:
+        """Log camera shake once, and replace the mode 2 plate after a move."""
+        shake = getattr(self.subtractor, "_shake", None)
+        if not self.camera_was_shaky and getattr(shake, "shaky", False) is True:
+            self.camera_was_shaky = True
+            log.info("Camera shake at %.1fs: lining frames up for motion detection.",
+                     _frames_to_seconds(self.source_frame_index, self.fps))
+        if not self.camera_was_moving:
+            return
+        self.camera_was_moving = False
+        fresh = self.subtractor.background_image() if mode == "mode2" else None
+        if fresh is None:
+            return
+        self.plate.restart(fresh)
+        if self.segment_open and self.current_bg_frame is not None:
+            self.current_bg_frame = _refreshed_background(
+                fresh, self.current_bg_frame, self.enhancer, self.o.upscale_output)
 
     def _in_warmup(self) -> bool:
         """True when this frame is warmup the other modes must skip (mode0 keeps it)."""

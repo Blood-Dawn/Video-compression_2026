@@ -3,11 +3,15 @@
 run_gui.py  -  Launch the SVCS web dashboard.
 
 Usage:
-    python run_gui.py              # default: http://localhost:5000
+    python run_gui.py              # Windows: opens the SVCS window
+    python run_gui.py --browser    # open in the web browser instead
+    python run_gui.py --no-browser # server only, no window (Docker, tests)
     python run_gui.py --port 8080  # custom port
     python run_gui.py --host 0.0.0.0 --port 5000  # accessible over LAN
 
-The dashboard opens in your browser at http://localhost:5000.
+On Windows the dashboard opens in its own window (see
+surveillance/server/desktop.py); elsewhere it opens in your browser at
+http://localhost:5000.
 Drop your test videos into the data/ folder and click the ⟳ button
 to find them automatically.
 
@@ -33,11 +37,13 @@ Author: Bloodawn (KheivenD)
 """
 
 import argparse
+import functools
 import hashlib
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from pathlib import Path
@@ -225,7 +231,10 @@ def main():
                              "Use 0.0.0.0 for LAN access; that requires credentials.")
     parser.add_argument("--port", type=int, default=5000, help="Port (default: 5000)")
     parser.add_argument("--no-browser", action="store_true",
-                        help="Don't auto-open browser")
+                        help="Server only: open no window and no browser")
+    parser.add_argument("--browser", action="store_true",
+                        help="Open the dashboard in the web browser instead of "
+                             "the SVCS window")
     parser.add_argument("--no-sync", action="store_true",
                         help="Skip the auto `uv sync --extra enhance` "
                              "check that runs when pyproject.toml has changed.")
@@ -280,6 +289,18 @@ def main():
         # Crash reporting must NEVER block the app from launching. If
         # anything goes wrong here we silently fall back to no Sentry.
         pass
+
+    # The desktop window, unless the caller asked for a browser or for neither.
+    desktop = None
+    if not args.no_browser and not args.browser:
+        from surveillance.server import desktop as _desktop
+        if _desktop.available():
+            desktop = _desktop
+    # SVCS already running: show it, and do not start a second copy of its
+    # background work (auto compress, hardware sampler).
+    if desktop and desktop.answers(f"http://127.0.0.1:{args.port}"):
+        desktop.run_window(f"http://127.0.0.1:{args.port}")
+        return
 
     print(f"\n{'━'*55}")
     print("  SVCS Dashboard")
@@ -354,8 +375,13 @@ def main():
     if _exposure:
         print(f"\n  [warn] {_exposure}\n")
 
-    if not args.no_browser:
-        Timer(1.2, _open_browser, args=[http_host, args.port]).start()
+    port = args.port
+    if desktop and not desktop.port_is_free(port):
+        port = desktop.free_port()
+        print(f"  Port {args.port} is taken; the window uses {port}.")
+
+    if not args.no_browser and not desktop:
+        Timer(1.2, _open_browser, args=[http_host, port]).start()
 
     try:
         # Import it as surveillance.server.security.tls_cert, the module the
@@ -373,7 +399,18 @@ def main():
                 print("  [warn] HTTPS did not start, so the dashboard is only on this "
                       "computer.\n         Fix HTTPS (see the log) or pass "
                       "--http-on-network to serve plain HTTP on the network.")
-        app.run(host=http_host, port=args.port, debug=False, threaded=True)
+        serve = functools.partial(app.run, host=http_host, port=port,
+                                  debug=False, threaded=True)
+        if desktop:
+            server = threading.Thread(target=serve, daemon=True, name="svcs-server")
+            server.start()
+            if not desktop.wait_until_listening(port, server):
+                desktop.show_error("SVCS could not start its local server. "
+                                   "See the log in %LOCALAPPDATA%\\SVCS.")
+                sys.exit(3)
+            desktop.run_window(f"http://127.0.0.1:{port}")
+        else:
+            serve()
     except OSError as exc:
         # Port already in use is the most common Flask startup failure.
         # Win32 reports it as WinError 10048; Linux/macOS as EADDRINUSE.

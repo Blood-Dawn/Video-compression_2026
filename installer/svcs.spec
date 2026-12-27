@@ -174,6 +174,10 @@ hiddenimports = [
     "werkzeug.middleware",
     "werkzeug.middleware.proxy_fix",
 
+    # Desktop window (pywebview): the Windows backend is picked at runtime.
+    *(["webview.platforms.edgechromium", "webview.platforms.winforms", "clr"]
+      if sys.platform == "win32" else []),
+
     # Our own first-party package, collected programmatically above via
     # collect_submodules("surveillance").
     *_firstparty_hidden,
@@ -354,7 +358,7 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,                # UPX compression sometimes trips AV scanners
-    console=True,             # Keep console for v1; will switch to windowed once stable
+    console=False,            # Desktop app: its own window, no console behind it
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

@@ -1256,66 +1256,6 @@
       gap: 0.75rem;
       background: var(--bg);
     }
-    /*
-      Compact filter row above the metrics table. Was wrapping to a
-      second line on narrow widths which made the area look "cropped"
-      and over-spaced - tightened padding, dropped flex-wrap so the
-      row stays a single line, gave the checkbox label proper width
-      so the "Enc" word never gets clipped.
-      Author: Bloodawn (KheivenD), 2026-05-03 (metrics top fix).
-    */
-    .metrics-mini-search {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.3rem 0.6rem;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg-tertiary);
-      flex-shrink: 0;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      min-height: 32px;
-    }
-    .metrics-mini-search input,
-    .metrics-mini-search select {
-      font-family: var(--mono);
-      font-size: 0.75rem;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border);
-      color: var(--text-primary);
-      padding: 0.2rem 0.4rem;
-      border-radius: 3px;
-      height: 22px;
-      box-sizing: border-box;
-    }
-    .metrics-mini-search input  { width: 110px; min-width: 90px; }
-    .metrics-mini-search select { width: 110px; min-width: 90px; }
-    .metrics-mini-search input:focus,
-    .metrics-mini-search select:focus { border-color: var(--teal); outline: none; /* ring supplied by :focus-visible below */ }
-    .metrics-mini-search .enc-toggle {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-      font-family: var(--mono);
-      font-size: 0.75rem;
-      color: var(--text-dim);
-      cursor: pointer;
-      white-space: nowrap;
-      padding: 0 0.25rem;
-      flex-shrink: 0;
-    }
-    .metrics-mini-search .enc-toggle input { width: 14px; height: 14px; margin: 0; }
-    .metrics-mini-search .clear-btn {
-      font-size: 0.75rem;
-      padding: 0.2rem 0.55rem;
-      margin-left: auto;
-      flex-shrink: 0;
-      color: var(--red);
-      border-color: var(--red);
-      height: 22px;
-      line-height: 1;
-      white-space: nowrap;
-    }
     #metrics-table-wrap {
       flex: 1;
       overflow-y: auto;
@@ -3200,6 +3140,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 <section class="sidebar compress-col" aria-label="Compression setup">
       <h2 class="side-title">Compress a video</h2>
 
+      <div class="adv-a">
       <!-- ── STEP 1: Source ─────────────────────── -->
       <div class="step-card">
       <div class="step-header">
@@ -3218,15 +3159,15 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           </span>
         </label>
         <div id="upload-status" role="status"></div>
-        <details class="source-advanced" id="library-on-machine" open>
-          <summary class="source-advanced-summary">Already on this machine</summary>
-          <p class="x-hint">Clips found in the data folder. Click one to use it as the source.</p>
+        <details class="source-advanced" id="library-on-machine" hidden>
+          <summary class="source-advanced-summary">Use a video already on this computer</summary>
+          <p class="x-hint">Videos in the SVCS data folder. Click one to compress it without uploading it again.</p>
           <div id="video-list"></div>
         </details>
 
         <!-- Secondary: server-side path / browse (advanced / server only) -->
         <details class="source-advanced" id="source-advanced-toggle">
-          <summary class="source-advanced-summary">Server file path (advanced)</summary>
+          <summary class="source-advanced-summary">Type a file path or camera address</summary>
           <div style="margin-top:0.5rem;">
             <div class="config-label" style="margin-bottom:4px;">File path or camera index</div>
             <div class="input-with-btn">
@@ -3315,7 +3256,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       <div class="config-field" style="margin-bottom:0.5rem;">
         <label class="config-label" for="preset-select">Surveillance preset</label>
         <select id="preset-select" style="width:100%;font-family:var(--mono);font-size: 0.75rem;" aria-label="preset select"></select>
-        <div style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
+        <div class="adv-hint" style="font-size: 0.75rem;color:var(--text-dim);margin-top:3px;font-family:var(--mono);">
           Pick what the camera watches - we set the mode + codec. Fine-tune with the cards below or Advanced.
         </div>
       </div>
@@ -3362,6 +3303,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         </div>
       </div>
       </div><!-- /step-card 2 -->
+      </div><!-- /adv-a -->
+      <div class="adv-b">
 
       <!-- ── STEP 3: Options + Start ────────────── -->
       <div class="step-card">
@@ -3369,6 +3312,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <span class="step-num">3</span>
         <span class="step-label">Settings</span>
         <span class="step-sub">Tune &amp; go</span>
+        <label class="adv-explain"><input type="checkbox" id="adv-explain"/> Explain settings</label>
       </div>
 
       <!-- Detection Sensitivity slider -->
@@ -3420,7 +3364,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             SR  Sharpen detections (AI super-resolution)
           </label>
         </div>
-        <p class="x-hint" style="margin:0.35rem 0 0 1.6rem;font-size:0.72rem;color:var(--text-dim);">
+        <p class="x-hint adv-hint" style="margin:0.35rem 0 0 1.6rem;font-size:0.72rem;color:var(--text-dim);">
           Re-draws small detected objects (16 to 200 px) with the model chosen under Advanced. It does not make the file
           smaller. Bicubic only smooths; the real AI models (EDSR, Real-ESRGAN and others) need their weight files.
           Turn on "Upscale output" for a bigger picture.
@@ -3435,7 +3379,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             Burn boxes, labels, mode and time into the saved video
           </label>
         </div>
-        <p class="config-hint" id="overlay-hint">Off by default: the saved video stays clean, so search works better. SVCS still tracks the boxes, and the Show boxes button under the player draws them while you watch. Turn on to draw them permanently, for a demo. Locked (encrypted) clips only get boxes when this is on.</p>
+        <p class="config-hint adv-hint" id="overlay-hint">Off by default: the saved video stays clean, so search works better. SVCS still tracks the boxes, and the Show boxes button under the player draws them while you watch. Turn on to draw them permanently, for a demo. Locked (encrypted) clips only get boxes when this is on.</p>
       </div>
 
       <!-- Encryption toggle (friendly) -->
@@ -3589,6 +3533,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                     <option value="realesrgan">Real-ESRGAN (AI, best quality, needs the "enhance" install extra + weights)</option>
                     <option value="realesrnet">RealESRNet (AI, same family as Real-ESRGAN without the GAN sharpening, needs the "enhance" install extra + weights)</option>
                   </select>
+                  <p class="adv-model" id="enhance-model-note" role="status"></p>
                   <div style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-top:0.3rem;line-height:1.5;">
                     A model that is not installed falls back to Bicubic (no AI). The SR ENHANCE chip shows what
                     actually ran. Add models in Tools, AI models.
@@ -3680,35 +3625,36 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
                   <option value="960">960 · maximum, about 2x slower than 640</option>
                   <option value="1280">1280 · maximum, about 4x slower than 640, offline footage only</option>
                 </select>
-                <div id="detector-size-hint" class="config-hint">Smaller sizes run faster. Larger sizes find small or distant people and vehicles more reliably. A size that is not installed falls back to 320 (see Tools, AI models).</div>
+                <p class="adv-model" id="detector-size-note" role="status"></p>
+                <div id="detector-size-hint" class="config-hint adv-hint">Smaller sizes run faster. Larger sizes find small or distant people and vehicles more reliably. A size that is not installed falls back to 320 (see Tools, AI models).</div>
               </div>
               <div class="config-field" style="margin-top:0.75rem;">
                 <label class="config-label" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                   <input type="checkbox" id="object-filter-toggle" checked data-on-change="_onObjectFilterChange" data-args-change='["$checked"]' aria-describedby="object-filter-hint"/>
                   Smart filter &amp; object detection (recommended)
                 </label>
-                <p class="config-hint" id="object-filter-hint">Uses YOLOv8-nano to confirm each moving region is a real target (person, vehicle, animal) before recording, eliminating false triggers from trees, flags, and lighting changes. This is also the only source of the Object Type, Color, and Person/Vehicle Count data shown in Metrics and used by Search - leave it off and every segment will be recorded as type "unknown" regardless of what is actually in the video.</p>
+                <p class="config-hint adv-hint" id="object-filter-hint">Uses YOLOv8-nano to confirm each moving region is a real target (person, vehicle, animal) before recording, eliminating false triggers from trees, flags, and lighting changes. This is also the only source of the Object Type, Color, and Person/Vehicle Count data shown in Metrics and used by Search - leave it off and every segment will be recorded as type "unknown" regardless of what is actually in the video.</p>
               </div>
               <div class="config-field" style="margin-top:0.75rem;">
                 <label class="config-label" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                   <input type="checkbox" id="pose-toggle" aria-describedby="pose-hint"/>
                   Pose check for people
                 </label>
-                <p class="config-hint" id="pose-hint">Looks for a body skeleton inside each person box and marks those clips with [P] in the library. It only adds a label, so the video itself is the same. Needs the Smart filter and the pose model (see Tools, AI models). Costs extra processing time.</p>
+                <p class="config-hint adv-hint" id="pose-hint">Looks for a body skeleton inside each person box and marks those clips with [P] in the library. It only adds a label, so the video itself is the same. Needs the Smart filter and the pose model (see Tools, AI models). Costs extra processing time.</p>
               </div>
               <div class="config-field" style="margin-top:0.75rem;">
                 <label class="config-label" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                   <input type="checkbox" id="verbose-toggle" aria-describedby="verbose-hint"/>
                   Verbose logging
                 </label>
-                <p class="config-hint" id="verbose-hint">Normal shows the key steps. Verbose adds per-frame progress and per-segment detail (detections, size, ratio, percent done) to the live log and console.</p>
+                <p class="config-hint adv-hint" id="verbose-hint">Normal shows the key steps. Verbose adds per-frame progress and per-segment detail (detections, size, ratio, percent done) to the live log and console.</p>
               </div>
               <div class="config-field" id="filter-confidence-row">
                 <label class="config-label" for="filter-confidence">Filter Confidence</label>
                 <input type="range" id="filter-confidence" min="0.10" max="0.70" step="0.05" value="0.30"
                        data-on-input="@mirror" data-args-input='["filter-conf-val",2]' aria-describedby="filter-confidence-hint"/>
                 <span id="filter-conf-val" class="slider-value-badge">0.30</span>
-                <p class="config-hint" id="filter-confidence-hint">Minimum YOLO confidence to keep a detection. Lower = more sensitive (may re-introduce false positives); higher = stricter (may miss distant targets).</p>
+                <p class="config-hint adv-hint" id="filter-confidence-hint">Minimum YOLO confidence to keep a detection. Lower = more sensitive (may re-introduce false positives); higher = stricter (may miss distant targets).</p>
               </div>
             </div>
           </details>
@@ -3865,34 +3811,9 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           </details>
         </div>
 
-        <!-- Archive Search shortcut -->
-        <div class="config-section">
-          <button class="btn btn-ghost" style="width:100%;font-size: 0.75rem;letter-spacing:0.06em;"
-                  data-on-click="toggleArchivePanel" id="btn-archive-toggle">
-            ARCHIVE SEARCH
-          </button>
-        </div>
 
       </div><!-- /advanced-panel -->
       </div><!-- /step-card 3 -->
-
-      <!-- Action buttons -->
-      <div class="last-result" id="last-result" hidden aria-live="polite">
-        <div class="lr-k">Last result</div>
-        <div class="lr-head" id="lr-head"></div>
-        <div class="lr-detail" id="lr-detail"></div>
-        <div class="lr-detail" id="lr-summary" hidden></div>
-        <div class="lr-note">Measured from the file sizes on disk.</div>
-      </div>
-      <div id="run-bar">
-        <p id="run-summary"></p>
-            <div id="start-hint" role="status" hidden style="margin-top:auto;margin-bottom:0.4rem;font-size:0.8rem;color:var(--amber-text);">Choose an output destination in Setup first.</div>
-      <div class="btn-row" style="margin-top:0;">
-        <button id="btn-start" class="btn btn-primary" data-on-click="startPipeline">▶ START</button>
-        <button id="btn-stop" class="btn btn-danger" data-on-click="stopPipeline" disabled>■ STOP</button>
-      </div>
-        <p id="run-live" hidden></p>
-      </div><!-- /run-bar -->
       <div class="profile-card" id="profile-card">
         <div class="profile-title">Profile</div>
         <p class="profile-help">Save these settings to a file, or load a profile someone shared. Your video and passwords are never saved.</p>
@@ -3909,10 +3830,29 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <input type="file" id="profile-file" accept=".json,application/json"
                style="display:none;" aria-label="Choose a profile file to load"/>
       </div>
+      </div><!-- /adv-b -->
+
+      <!-- Action buttons -->
+      <div id="run-bar">
+        <p id="run-summary"></p>
+            <div id="start-hint" role="status" hidden style="margin-top:auto;margin-bottom:0.4rem;font-size:0.8rem;color:var(--amber-text);">Choose an output destination in Setup first.</div>
+      <div class="btn-row" style="margin-top:0;">
+        <button id="btn-start" class="btn btn-primary" data-on-click="startPipeline">▶ START</button>
+        <button id="btn-stop" class="btn btn-danger" data-on-click="stopPipeline" disabled>■ STOP</button>
+      </div>
+        <p id="run-live" hidden></p>
+      </div><!-- /run-bar -->
     </section>
 <div class="activity-col">
 
         <h2 class="side-title home-title">Activity</h2>
+      <div class="last-result" id="last-result" hidden aria-live="polite">
+        <div class="lr-k">Last result</div>
+        <div class="lr-head" id="lr-head"></div>
+        <div class="lr-detail" id="lr-detail"></div>
+        <div class="lr-detail" id="lr-summary" hidden></div>
+        <div class="lr-note">Measured from the file sizes on disk.</div>
+      </div>
 
         <!-- Status hero strip -->
         <div class="home-hero">

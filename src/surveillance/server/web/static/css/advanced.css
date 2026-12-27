@@ -66,3 +66,33 @@ header button.adv-toggle[aria-label]{width:auto;height:44px;min-width:44px;borde
   header button[aria-label="Send feedback"]::after{content:"Feedback";font-size:0.65rem}
   header #cmdk-open{display:none}
 }
+
+/* What the chosen model is for, and whether it is installed. */
+.adv-model{margin:0.35rem 0 0;font-size:0.85rem;line-height:1.4;color:var(--teal)}
+
+/* Explanations are there when asked for, so the settings read as a short list. */
+.adv-explain{display:none;margin-left:auto;align-items:center;gap:0.4rem;font-size:0.85rem;color:var(--text-dim);cursor:pointer}
+body.svcs-advanced .adv-explain{display:inline-flex}
+body.svcs-advanced:not(.svcs-explain) #tab-home .adv-hint,
+body.svcs-advanced:not(.svcs-explain) #tab-home .preset-desc{display:none}
+body.svcs-advanced #tab-home .upload-zone{min-height:0;padding:1rem}
+body.svcs-advanced .step-card .config-section{padding-top:0.25rem;padding-bottom:0.25rem}
+
+/* Wide screens: the steps sit side by side and Activity takes the third column, so no
+   part of the window is left empty. */
+@media (min-width:1400px){
+  body.svcs-advanced #tab-home .home-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+  body.svcs-advanced #tab-home .compress-col{
+    grid-column:1 / span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    column-gap:0;align-items:start}
+  body.svcs-advanced .compress-col>.side-title,
+  body.svcs-advanced .compress-col>#run-bar{grid-column:1 / -1}
+  body.svcs-advanced .compress-col .step-card{margin-right:0}
+}
+
+/* Metrics: the Columns menu may hang below a short table. */
+#tab-metrics #metrics-left{overflow:visible}
+
+/* The result card and the profile box line up with the cards around them. */
+body.svcs-advanced .activity-col>#last-result{margin:0 24px 12px}
+@media (min-width:1400px){ body.svcs-advanced .compress-col .adv-b>#profile-card{margin:12px 0 0 14px} }

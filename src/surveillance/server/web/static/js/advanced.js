@@ -51,6 +51,7 @@
       var text = g[1]();
       if (value.textContent !== text) value.textContent = text;
     });
+    modelNotes();
     NEEDS.forEach(function (n) {
       var box = $(n[0]);
       if (!box) return;
@@ -91,6 +92,74 @@
     show();
   }
 
+  // What each model is for, and whether this install has it.
+  var SR_USE = {
+    bicubic: "Built in, no AI. It only smooths the enlarged picture.",
+    espcn: "Fastest AI model. For long or live footage.",
+    fsrcnn: "Fast. A good default for most cameras.",
+    edsr: "Sharper and much slower. For short clips you need to read closely.",
+    lapsrn: "Medium speed. For 2x or 4x enlargement.",
+    realesrgan_onnx: "For small or noisy objects, such as distant cars. Moderate speed.",
+    realesrgan: "Highest quality and slow. For short clips.",
+    realesrnet: "High quality with a smoother look, and slow. For short clips."
+  };
+  var SIZE_USE = {
+    320: "For close, clear scenes and live cameras.",
+    416: "A little more reach than 320, still quick.",
+    512: "For medium distances.",
+    640: "For parking lots and other distant people and cars.",
+    960: "For recorded footage with very small targets. Slow.",
+    1280: "For recorded footage only. Very slow."
+  };
+  var models = null;
+  function find(list, key, value) {
+    return (list || []).filter(function (m) { return String(m[key]) === value; })[0];
+  }
+  function note(id, text) {
+    var el = $(id);
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  function modelNotes() {
+    var sr = $("enhance-model"), size = $("detector-size");
+    if (sr) {
+      var m = models && find(models.enhancement, "key", sr.value);
+      var state = sr.value === "bicubic" ? "" : !m ? "" :
+        m.present ? "Installed. " : "Not installed, so Bicubic is used. ";
+      note("enhance-model-note", state + (SR_USE[sr.value] || ""));
+    }
+    if (size) {
+      var d = models && find(models.detector_sizes, "size", size.value);
+      var has = !d ? "" : d.installed ? "Installed. " : "Not installed, so 320 is used. ";
+      note("detector-size-note", has + (SIZE_USE[size.value] || ""));
+    }
+  }
+  function loadModels() {
+    fetch("/api/setup/dependencies").then(function (r) { return r.json(); })
+      .then(function (d) { models = d.models; modelNotes(); })
+      .catch(function () { /* the note then says what the model is for, without a status */ });
+  }
+
+  // The data-folder list is only worth showing when it has something in it.
+  function watchLocalVideos() {
+    var box = $("library-on-machine"), list = $("video-list");
+    if (!box || !list) return;
+    function show() { box.hidden = !list.querySelector("[title]"); }
+    new MutationObserver(show).observe(list, { childList: true });
+    if (typeof window.scanVideos === "function") window.scanVideos();
+  }
+
+  function explainSwitch() {
+    var box = $("adv-explain");
+    if (!box) return;
+    try { box.checked = localStorage.getItem("svcs.explain") === "1"; } catch (e) { /* stays off */ }
+    function apply() { document.body.classList.toggle("svcs-explain", box.checked); }
+    box.addEventListener("change", function () {
+      apply();
+      try { localStorage.setItem("svcs.explain", box.checked ? "1" : "0"); } catch (e) { /* not saved */ }
+    });
+    apply();
+  }
+
   // Presets and profiles set fields from code without firing events, so look again shortly after.
   function later() { setTimeout(refresh, 0); setTimeout(refresh, 600); }
   function init() {
@@ -98,6 +167,9 @@
     later();
     setTimeout(refresh, 2000);
     watchRun();
+    explainSwitch();
+    watchLocalVideos();
+    loadModels();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

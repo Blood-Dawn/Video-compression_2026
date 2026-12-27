@@ -45,3 +45,20 @@ def test_start_and_stop_share_the_run_bar(html):
 def test_assets_load(client, html, name):
     assert name in html
     assert client.get("/static/" + name).status_code == 200
+
+
+def test_model_pickers_have_a_note(html):
+    assert 'id="enhance-model-note"' in html and 'id="detector-size-note"' in html
+
+
+def test_local_video_list_stays_hidden_until_it_has_videos(html):
+    assert 'id="library-on-machine" hidden' in html
+
+
+def test_old_metrics_filter_strip_rules_are_gone(html):
+    # They forced the new toolbar into a 32px scrolling strip and clipped the Columns menu.
+    assert ".metrics-mini-search {" not in html
+
+
+def test_the_steps_are_grouped_for_the_wide_layout(html):
+    assert html.index('class="adv-a"') < html.index('class="adv-b"') < html.index('id="run-bar"')

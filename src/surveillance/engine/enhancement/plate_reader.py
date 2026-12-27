@@ -55,7 +55,7 @@ import cv2
 import numpy as np
 
 from surveillance.engine.enhancement.plate_filters import (
-    FixedTextFilter, VehicleFinder, deep_search_vehicles, is_light_on_dark)
+    FixedTextFilter, VehicleFinder, deep_search_vehicles)
 from surveillance.media.frame_source import FrameSource
 
 log = logging.getLogger(__name__)
@@ -362,20 +362,6 @@ class _FastPlateOcrBackend(_OcrBackend):
             return None
 
     def _read_crop(self, crop: np.ndarray):
-        """Predictions for one plate crop. A light-on-dark plate is read
-        inverted as well, and the more confident reading wins."""
-        preds = self._run_reader(crop)
-        if crop.ndim == 3 and is_light_on_dark(crop):
-            inverted = self._run_reader(cv2.bitwise_not(crop))
-            if self._best_confidence(inverted) > self._best_confidence(preds):
-                return inverted
-        return preds
-
-    def _best_confidence(self, preds) -> float:
-        return max((self._confidence(p) for p in preds if getattr(p, "plate", None)),
-                   default=0.0)
-
-    def _run_reader(self, crop: np.ndarray):
         try:
             # The library takes arrays as they are, and OpenCV pictures are BGR.
             mode = getattr(getattr(self._recognizer, "config", None),

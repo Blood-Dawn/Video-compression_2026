@@ -1,17 +1,15 @@
 """
-Two checks around the plate detector, for what it gets wrong on street cameras.
+Tells captions and signs apart from plates.
 
 Burned-in captions and road signs look enough like plates to be boxed. They
 never move and are not on a vehicle, which is how they are told apart from a
-parked car's plate. White-on-black plates read badly as they are, so they are
-also read inverted.
+parked car's plate.
 """
 from __future__ import annotations
 
 import logging
 from typing import Callable
 
-import cv2
 import numpy as np
 
 from surveillance.engine.search.tracks import VEHICLES, iou
@@ -24,14 +22,6 @@ _CHECKS = 3         # frames looked at for a vehicle under such a spot
 
 Box = tuple[int, int, int, int]  # x1, y1, x2, y2
 VehicleFinder = Callable[[np.ndarray], list[Box]]
-
-
-def is_light_on_dark(crop: np.ndarray) -> bool:
-    """True when the bright pixels are the minority: light characters on a dark
-    plate. Taken from the crop's own two tones, so a dim picture does not count."""
-    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
-    _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    return bool(mask.mean() < 127)
 
 
 def deep_search_vehicles() -> VehicleFinder | None:

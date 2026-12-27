@@ -1,24 +1,10 @@
-"""Captions and signs are not plates, and dark plates are also read inverted."""
-from types import SimpleNamespace
-
+"""Captions and signs are not plates."""
 import numpy as np
 
 from surveillance.engine.enhancement import plate_reader
-from surveillance.engine.enhancement.plate_filters import FixedTextFilter, is_light_on_dark
+from surveillance.engine.enhancement.plate_filters import FixedTextFilter
 
 _FRAME = np.zeros((200, 400, 3), dtype=np.uint8)
-
-
-def _plate(background: int, text: int) -> np.ndarray:
-    crop = np.full((20, 60, 3), background, dtype=np.uint8)
-    crop[5:15, 10:50:6] = text
-    return crop
-
-
-def test_polarity_comes_from_the_two_tones_not_the_brightness():
-    assert is_light_on_dark(_plate(10, 240))
-    assert not is_light_on_dark(_plate(240, 10))
-    assert not is_light_on_dark(_plate(70, 10))     # a dim black-on-white plate
 
 
 def _watch(vehicles, boxes):
@@ -44,21 +30,6 @@ def test_nothing_is_dropped_without_a_vehicle_detector():
     fixed = FixedTextFilter(None)
     spot = [fixed.see(_FRAME, i, (10, 10, 90, 30)) for i in range(6)][-1]
     assert not fixed.is_fixed_text(spot) and fixed.dropped() == 0
-
-
-def test_the_more_confident_reading_of_a_dark_plate_wins():
-    class _Recognizer:
-        config = SimpleNamespace(image_color_mode="rgb")
-
-        def run(self, crop, return_confidence=False):
-            inverted = crop[0, 0, 0] > 128
-            text, sure = ("ABC123", 0.9) if inverted else ("A8C1Z3", 0.5)
-            return [SimpleNamespace(plate=text, char_probs=np.full(len(text), sure))]
-
-    backend = object.__new__(plate_reader._FastPlateOcrBackend)
-    backend._recognizer, backend._detector = _Recognizer(), None
-    assert [r[0] for r in backend.ocr(_plate(10, 240))] == ["ABC123"]
-    assert [r[0] for r in backend.ocr(_plate(70, 10))] == ["A8C1Z3"]
 
 
 def test_a_video_read_leaves_out_the_caption(monkeypatch):

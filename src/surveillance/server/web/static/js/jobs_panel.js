@@ -226,6 +226,15 @@ function _jobGpuBadge(c) {
     escHtml('The graphics card' + card + ' did the ' + c.gpu.join(' and ')) + '">GPU</span>';
 }
 
+// What a run did to the size, including when it did not help. "saved 0 B" hid
+// that the output came out larger than the source.
+function _sizeChangeText(before, after) {
+  if (!(before > 0 && after > 0)) return '';
+  if (after < before) return ', saved ' + fmtBytes(before - after);
+  if (after === before) return ', same size as the original';
+  return ', ' + fmtBytes(after - before) + ' larger than the original (try another mode)';
+}
+
 function _jobBlockHtml(j, ji) {
   const c = j.counts || {};
   const what = j.kind === 'autocompress' ? (c.compressed ?? 0) + ' file(s)'
@@ -234,8 +243,7 @@ function _jobBlockHtml(j, ji) {
   // For retention, bytes_in is the space freed (no bytes_out).
   const saved = j.kind === 'retention'
     ? (j.bytes_in > 0 ? ', freed ' + fmtBytes(j.bytes_in) : '')
-    : ((j.bytes_in > 0 && j.bytes_out > 0)
-        ? ', saved ' + fmtBytes(Math.max(0, j.bytes_in - j.bytes_out)) : '');
+    : _sizeChangeText(j.bytes_in, j.bytes_out);
   const jf = _JF();
   const mode = jf ? jf.jobMode(j) : null;
   const status = String(j.status || 'completed');

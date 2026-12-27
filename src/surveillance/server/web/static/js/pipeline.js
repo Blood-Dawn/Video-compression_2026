@@ -108,7 +108,9 @@ function _friendlyStatus(data) {
   if (!data.running) {
     if (data.segment_count > 0) {
       // The measured result (real file sizes) is on the Last result card.
-      return { text: `Done: ${data.segment_count} segment${data.segment_count > 1 ? 's' : ''} saved`, cls: 'done' };
+      // output_note says why a run did not help (it came out larger, say).
+      const note = data.output_note ? `. ${data.output_note}` : '';
+      return { text: `Done: ${data.segment_count} segment${data.segment_count > 1 ? 's' : ''} saved${note}`, cls: 'done' };
     }
     return { text: 'Ready. Configure a source and press Start.', cls: '' };
   }

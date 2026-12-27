@@ -57,3 +57,20 @@ kbd { font-family: var(--mono); font-size: 0.75rem; border: 1px solid var(--bord
 .ux-cmdk li[aria-selected="true"], .ux-cmdk li[role="option"]:hover { background: var(--surface3); color: var(--text-bright); }
 .ux-cmdk-none { color: var(--text-dim); cursor: default; }
 .ux-cmdk-foot { margin: 0; padding: 0.5rem 1rem; border-top: 1px solid var(--border); color: var(--text-dim); font-size: 0.75rem; display: flex; gap: 0.4rem; align-items: center; }
+
+/* First-run dialog: let its buttons wrap instead of clipping on a phone. */
+#setup-overlay div:has(> #setup-cancel-btn) { flex-wrap: wrap; }
+
+/* Library on a phone: name search stays, the other filters open on request. */
+#library-filter-toggle { display: none; }
+@media (max-width: 600px) {
+  #library-filter-toggle { display: inline-block; }
+  #library-filterrow:not(.is-open) > select { display: none; }
+}
+
+/* Recent jobs: the size and speed sentence wraps instead of being cut off. */
+.job-row { flex-wrap: wrap; row-gap: 0.2rem; }
+.job-row .job-meta { white-space: normal; }
+
+/* Search result links use the dashboard's link color, not the browser blue. */
+#archive-results-table a { color: var(--amber-text); }

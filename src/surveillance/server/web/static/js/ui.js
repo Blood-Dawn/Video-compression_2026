@@ -349,7 +349,14 @@ function _fmtSecs(s) {
 function _speedText(c) {
   if (!c || !c.realtime_x || !c.video_seconds || !c.wall_seconds) return '';
   return ', ' + _fmtSecs(c.video_seconds) + ' of video in ' + _fmtSecs(c.wall_seconds) +
-    ' (' + c.realtime_x.toFixed(1) + 'x playback)';
+    ' (' + _speedWords(c.realtime_x) + ')';
+}
+
+// "2.0x faster than playback" or "5.0x slower than playback". A run below 1x
+// is said the slow way round, never as "0.2x faster".
+function _speedWords(x) {
+  return x >= 1 ? x.toFixed(1) + 'x faster than playback'
+    : (1 / x).toFixed(1) + 'x slower than playback';
 }
 
 async function loadSpeedPanel() {
@@ -377,8 +384,7 @@ async function loadSpeedPanel() {
         '<td>' + escHtml(_fmtSecs(c.video_seconds)) + '</td>' +
         '<td>' + escHtml(_fmtSecs(c.wall_seconds)) + '</td>' +
         '<td>' + escHtml(ratio) + '</td>' +
-        '<td class="' + (fast ? 'sp-ok' : 'sp-slow') + '">' + c.realtime_x.toFixed(1) + 'x ' +
-          (fast ? 'faster than playback' : 'slower than playback') + '</td>' +
+        '<td class="' + (fast ? 'sp-ok' : 'sp-slow') + '">' + _speedWords(c.realtime_x) + '</td>' +
         '<td>' + escHtml(smaller) + '</td></tr>';
     }).join('');
     const slow = runs.filter(j => j.counts.realtime_x < 1).length;

@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 
 _CHECK_EVERY = 5        # frames between looks at a moving object
-_STILL_EVERY = 5        # frames between looks at an object that is not moving
+_STILL_EVERY = 15       # frames between looks at an object that is not moving
 _SCAN_EVERY = 5         # frames between searches of motion for new objects
 _STILL_PX = 4           # a smaller move than this counts as not moving
 _COAST_SECONDS = 1.0    # how long a box outlives the last sighting

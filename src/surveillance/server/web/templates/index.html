@@ -2661,10 +2661,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 
           <!-- Upload size limit. One cap for both upload routes so a single
                request cannot fill the disk. Default 8 GB, raise it here. -->
-          <details class="source-advanced" id="upload-limit-panel" style="margin-bottom:0.8rem;" data-on-toggle="@ifopen" data-args-toggle='["uploadLimitRefresh"]'>
-            <summary style="cursor:pointer;font-family:var(--display);font-size:0.95rem;letter-spacing:0.08em;color:var(--text-dim);">
-              UPLOAD SIZE LIMIT
-            </summary>
+          <details class="source-advanced x-card x-tool" id="upload-limit-panel" data-sec="upload-limit-panel" data-on-toggle="@ifopen" data-args-toggle='["uploadLimitRefresh"]'>
+            <summary class="x-sum"><span class="x-h3">Upload size limit</span><span class="x-hint">The largest video the dashboard accepts.</span></summary>
             <div style="padding:0.5rem 0 0;">
               <div style="font-family:var(--mono);font-size:0.6rem;color:var(--text-dim);line-height:1.6;margin-bottom:0.6rem;">
                 The largest single video file the dashboard will accept from a browser or the
@@ -3893,6 +3891,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <button id="btn-start" class="btn btn-primary" data-on-click="startPipeline">▶ START</button>
         <button id="btn-stop" class="btn btn-danger" data-on-click="stopPipeline" disabled>■ STOP</button>
       </div>
+        <p id="run-live" hidden></p>
       </div><!-- /run-bar -->
       <div class="profile-card" id="profile-card">
         <div class="profile-title">Profile</div>
@@ -4469,7 +4468,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         </div>
 
         <div class="archive-results-wrap" id="archive-results-wrap">
-          <div class="archive-status" id="archive-status">Configure filters above and press SEARCH.</div>
+          <div class="archive-status" id="archive-status">Set the filters above, then press Search.</div>
           <table id="archive-results-table" style="display:none;">
             <thead>
               <tr>

@@ -32,6 +32,7 @@
       ["modes", document.querySelector("#tab-home .preset-grid")],
       ["start", $("start-hint")],
       ["start", start && start.closest(".btn-row")],
+      ["start", $("run-live")],
       ["result", $("last-result")],
       ["progress", $("status-message")],
       ["progress", progressRow],
@@ -163,7 +164,8 @@
       var runs = (j.jobs || []).filter(function (x) { return x.counts && x.counts.realtime_x > 0; });
       if (runs.length) {
         var avg = runs.reduce(function (a, x) { return a + x.counts.realtime_x; }, 0) / runs.length;
-        $("sh-tot-speed").textContent = avg.toFixed(1) + "x faster than playback";
+        $("sh-tot-speed").textContent = avg >= 1 ? avg.toFixed(1) + "x faster than playback"
+          : (1 / avg).toFixed(1) + "x slower than playback";
       }
     } catch (e) { /* keep dashes */ }
   }

@@ -76,12 +76,28 @@
     }
   }
 
+  // While a run is going, say so next to the button that started it (both views).
+  function watchRun() {
+    var stop = $("btn-stop"), line = $("run-live"), msg = $("status-message");
+    if (!stop || !line || !msg) return;
+    function show() {
+      line.hidden = stop.disabled;
+      var text = "Compressing. " + msg.textContent.trim();
+      if (!stop.disabled && line.textContent !== text) line.textContent = text;
+    }
+    var seen = new MutationObserver(show);
+    seen.observe(stop, { attributes: true, attributeFilter: ["disabled"] });
+    seen.observe(msg, { childList: true, characterData: true, subtree: true });
+    show();
+  }
+
   // Presets and profiles set fields from code without firing events, so look again shortly after.
   function later() { setTimeout(refresh, 0); setTimeout(refresh, 600); }
   function init() {
     ["input", "change", "click"].forEach(function (type) { document.addEventListener(type, later); });
     later();
     setTimeout(refresh, 2000);
+    watchRun();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

@@ -557,6 +557,17 @@ class _Mode2Plate:
         self._streak = 0
         self._buffer = deque(maxlen=max(1, lag_frames + 1))
 
+    def forget(self) -> None:
+        """Drop everything learned: it shows a view the camera has left."""
+        self.last_clean = self.accum = None
+        self._streak = self._frames_since = 0
+        self._buffer.clear()
+
+    def restart(self, background) -> None:
+        """Start the plate again from the model's picture of the new view."""
+        self.last_clean = background.copy()
+        self.accum = background.astype(np.float32)
+
     def learn(self, frame, mask) -> None:
         self.accum = _update_background_plate(self.accum, frame, mask, self._dilate)
 
@@ -1005,6 +1016,8 @@ class _PipelineRun:
         if self.mode in ("mode2", "mode3") and self.obj_filter is not None \
                 and self.obj_filter.active:
             self.holder = ObjectHolder(self.obj_filter.locate, self.fps)
+        self.camera_was_moving = False
+        self.camera_was_shaky = False
         self.stats = _SegmentStats()
 
 
@@ -1147,15 +1160,23 @@ class _PipelineRun:
         Returns (regions, region_labels)."""
         mode = self.mode
         mask = self.subtractor.apply(frame)
+        if getattr(self.subtractor, "camera_moving", False) is True:
+            return self._whole_frame(frame)
+        self._note_camera_state(mode)
         if mode == "mode2" and self.source_frame_index % 2 == 0:
+            # Lined up with the model, so a wobbling camera does not blur the plate.
+            aligned = getattr(self.subtractor, "aligned_frame", None)
+            if aligned is None or aligned is frame:
+                learn_frame, learn_mask = frame, mask
+            else:
+                learn_frame, learn_mask = aligned, self.subtractor.aligned_mask
             # A held object may have stopped and left the motion mask; it
             # must not be learned into the background plate.
-            learn_mask = mask
             if self.held_boxes:
-                learn_mask = mask.copy()
+                learn_mask = learn_mask.copy()
                 for x, y, w, h in self.held_boxes:
                     learn_mask[y:y + h, x:x + w] = 255
-            self.plate.learn(frame, learn_mask)
+            self.plate.learn(learn_frame, learn_mask)
         raw_regions = self.subtractor.get_foreground_regions(mask)
 
         # R5 TASK 5.6: exclude-zone mask. A region dropped here never
@@ -1184,6 +1205,43 @@ class _PipelineRun:
                     self.output_dir, self.camera_id, region_labels)):
             self._event_engine = None
         return regions, region_labels
+
+    def _whole_frame(self, frame):
+        """The view is new (panned, tilted or knocked): keep all of it.
+
+        Motion cannot be told apart from the camera's own movement here, so
+        neither the detector filter, the zones nor the events get a say.
+        """
+        if not self.camera_was_moving:
+            self.camera_was_moving = True
+            self.plate.forget()
+            # Held boxes belong to the old view.
+            self.held_boxes = []
+            if self.holder is not None:
+                self.holder.reset()
+            log.info("Camera moved at %.1fs: keeping whole frames until it settles.",
+                     _frames_to_seconds(self.source_frame_index, self.fps))
+        height, width = frame.shape[:2]
+        region = ForegroundRegion(0, 0, width, height, width * height)
+        return [region], {id(region): "camera moving"}
+
+    def _note_camera_state(self, mode: str) -> None:
+        """Log camera shake once, and replace the mode 2 plate after a move."""
+        shake = getattr(self.subtractor, "_shake", None)
+        if not self.camera_was_shaky and getattr(shake, "shaky", False) is True:
+            self.camera_was_shaky = True
+            log.info("Camera shake at %.1fs: lining frames up for motion detection.",
+                     _frames_to_seconds(self.source_frame_index, self.fps))
+        if not self.camera_was_moving:
+            return
+        self.camera_was_moving = False
+        fresh = self.subtractor.background_image() if mode == "mode2" else None
+        if fresh is None:
+            return
+        self.plate.restart(fresh)
+        if self.segment_open and self.current_bg_frame is not None:
+            self.current_bg_frame = _refreshed_background(
+                fresh, self.current_bg_frame, self.enhancer, self.o.upscale_output)
 
     def _in_warmup(self) -> bool:
         """True when this frame is warmup the other modes must skip (mode0 keeps it)."""
@@ -1263,7 +1321,7 @@ class _PipelineRun:
 
     def _held_regions(self, frame, regions, region_labels) -> list:
         """Boxes for objects that are still there; adds their labels."""
-        if self.holder is None:
+        if self.holder is None or self.camera_was_moving:
             return []
         held = []
         for x, y, w, h, label in self.holder.step(

@@ -29,6 +29,7 @@ _CHECK_EVERY = 5        # frames between looks at each object
 _COAST_SECONDS = 1.0    # how long a box outlives the last sighting
 _TRAVEL_FRACTION = 0.4  # of the object's longer side, to count as travelled
 _TRAVEL_MIN_PX = 16
+_IDLE_SECONDS = 10.0    # without motion, then a never-travelled object is dropped
 _SAME_IOU = 0.3
 _PAD = 8
 _EXPLAINED = 0.7        # of a motion region filled by held boxes
@@ -65,6 +66,7 @@ class _Held:
         self.start = _centre(box)
         self.last_seen = frame_no
         self.last_check = frame_no
+        self.last_motion = frame_no
         self.travelled = False
 
     def saw(self, label: str, box, frame_no: int) -> None:
@@ -82,6 +84,7 @@ class ObjectHolder:
     def __init__(self, locate, fps: float) -> None:
         self._locate = locate
         self._coast = max(_CHECK_EVERY * 2, int(round((fps or 25) * _COAST_SECONDS)))
+        self._idle = int(round((fps or 25) * _IDLE_SECONDS))
         self._objects: list[_Held] = []
         self._frame_no = 0
 
@@ -102,7 +105,11 @@ class ObjectHolder:
                 area = (x, y, x + w, y + h)
                 # A region that held boxes already fill holds nothing new;
                 # skipping it saves a detector run per object per look.
-                if not _explained(area, [o.box for o in self._objects]):
+                if _explained(area, [o.box for o in self._objects]):
+                    for obj in self._objects:
+                        if _iou(area, obj.box) >= _SAME_IOU:
+                            obj.last_motion = now
+                else:
                     for label, box in self._locate(frame, area):
                         self._sight(label, box, now)
 
@@ -117,10 +124,15 @@ class ObjectHolder:
                 label, box = max(found, key=lambda f: _iou(f[1], obj.box))
                 obj.saw(label, box, now)
 
-        self._objects = [o for o in self._objects if now - o.last_seen <= self._coast]
+        self._objects = [
+            o for o in self._objects
+            if now - o.last_seen <= self._coast
+            and (o.travelled or now - o.last_motion <= self._idle)]
 
         held = []
         for obj in self._objects:
+            if not obj.travelled and now - obj.last_motion > self._coast:
+                continue  # seen, but nothing says it ever moved
             x1 = max(0, obj.box[0] - _PAD)
             y1 = max(0, obj.box[1] - _PAD)
             x2 = min(fw, obj.box[2] + _PAD)
@@ -133,6 +145,6 @@ class ObjectHolder:
         best = max(self._objects, key=lambda o: _iou(o.box, box), default=None)
         if best is not None and _iou(best.box, box) >= _SAME_IOU:
             best.saw(label, box, now)
-            best.last_check = now
+            best.last_check = best.last_motion = now
         else:
             self._objects.append(_Held(label, box, now))

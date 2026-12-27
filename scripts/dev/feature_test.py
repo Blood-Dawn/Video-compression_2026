@@ -1689,6 +1689,7 @@ def s_http_ai():
     def need_models():
         from surveillance.engine.search import model_files
         if model_files.installed():
+            server().post("/api/visual_search/setup", expect_status=(202, 409))
             return
         if not ARGS.download:
             from surveillance.server.services import deep_search

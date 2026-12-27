@@ -86,3 +86,16 @@ def test_reset_forgets_everything():
     holder.reset()
     scene.box = None
     assert holder.step(FRAME, []) == []
+
+
+def test_a_box_that_only_grows_has_not_travelled():
+    # A half-hidden parked car: the detector's box jumps wider on one side.
+    scene = _Scene()
+    scene.box = (300, 100, 380, 140)
+    holder = ObjectHolder(scene.locate, fps=30)
+    holder.step(FRAME, [(295, 95, 90, 50)])
+    held = None
+    for i in range(400):
+        scene.box = (300, 100, 380 + min(i, 60), 140)
+        held = holder.step(FRAME, [])
+    assert held == []

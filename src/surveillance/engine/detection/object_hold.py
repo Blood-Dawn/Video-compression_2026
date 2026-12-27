@@ -55,15 +55,25 @@ def _explained(area, boxes) -> bool:
     return float(filled.mean()) >= _EXPLAINED
 
 
-def _centre(box):
-    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+def _shift(a, b) -> float:
+    """How far box ``a`` has moved to become ``b``.
+
+    Both sides of an axis must move the same way. A detector box that grows or
+    shrinks on one side (a half-hidden parked car) has not moved.
+    """
+    total = 0.0
+    for low, high in ((0, 2), (1, 3)):
+        d1, d2 = b[low] - a[low], b[high] - a[high]
+        if d1 * d2 > 0:
+            total += min(abs(d1), abs(d2))
+    return total
 
 
 class _Held:
     def __init__(self, label: str, box, frame_no: int) -> None:
         self.label = label
         self.box = box
-        self.start = _centre(box)
+        self.start = box
         self.last_seen = frame_no
         self.last_check = frame_no
         self.last_motion = frame_no
@@ -71,10 +81,9 @@ class _Held:
 
     def saw(self, label: str, box, frame_no: int) -> None:
         self.label, self.box, self.last_seen = label, box, frame_no
-        cx, cy = _centre(box)
         need = max(_TRAVEL_MIN_PX,
                    _TRAVEL_FRACTION * max(box[2] - box[0], box[3] - box[1]))
-        if abs(cx - self.start[0]) + abs(cy - self.start[1]) >= need:
+        if _shift(self.start, box) >= need:
             self.travelled = True
 
 

@@ -166,6 +166,30 @@ class _Api:
             webview.create_window(TITLE, url, width=1000, height=700)
 
 
+def _match_fullscreen(form, wanted: bool) -> None:
+    """Make the window cover the screen exactly when the page is fullscreen."""
+    if bool(wanted) == bool(form.is_fullscreen):
+        return
+    form.toggle_fullscreen()
+    if not wanted:
+        form.WindowState = form.old_state  # pywebview forgets "maximized"
+
+
+def _follow_fullscreen(window) -> None:
+    """WebView2 only fills its window with a fullscreen video; grow the window too."""
+    from System import Action  # pythonnet, present wherever the window is
+
+    form = window.native
+
+    def attach():
+        def changed(sender, _args):
+            _match_fullscreen(form, sender.ContainsFullScreenElement)
+
+        form.browser.webview.CoreWebView2.ContainsFullScreenElementChanged += changed
+
+    form.Invoke(Action(attach))  # WebView2 may only be touched on its own thread
+
+
 def run_window(url: str) -> None:
     """Show the window and block until the user closes it."""
     import webview
@@ -180,8 +204,13 @@ def run_window(url: str) -> None:
         js_api=_Api(url),
     )
 
+    followed = []
+
     def on_loaded():
         window.run_js(_OWN_LINKS_JS)
+        if not followed:  # "loaded" fires again after every page reload
+            followed.append(True)
+            _follow_fullscreen(window)
 
     def on_closing():
         work = busy_with()

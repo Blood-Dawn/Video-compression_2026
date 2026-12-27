@@ -115,3 +115,22 @@ def test_only_own_pages_open_in_a_second_window(monkeypatch):
     api.open_page("https://example.com/")
     api.open_page("http://127.0.0.1:5000/api/files/thumb?x=1")
     assert opened == ["http://127.0.0.1:5000/api/files/thumb?x=1"]
+
+@pytest.mark.parametrize("was_full, wanted, toggles", [
+    (False, True, 1), (True, False, 1), (True, True, 0), (False, False, 0),
+])
+def test_window_follows_page_fullscreen(was_full, wanted, toggles):
+    class _Form:
+        is_fullscreen = was_full
+        old_state = "maximized"
+        WindowState = "other"
+        toggled = 0
+
+        def toggle_fullscreen(self):
+            self.toggled += 1
+
+    form = _Form()
+    desktop._match_fullscreen(form, wanted)
+    assert form.toggled == toggles
+    # Leaving fullscreen puts a maximized window back the way it was.
+    assert form.WindowState == ("maximized" if was_full and not wanted else "other")

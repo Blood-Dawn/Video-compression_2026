@@ -377,16 +377,87 @@ function _nlClock(sec) {
   return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
 }
 
-// The moment in the clip where the searched thing first shows up. A link that
-// opens the clip at that second (browser media fragment) when the file is a
-// plain mp4; just the time when it is encrypted or missing.
+// The search results, in words a person would use. The first column plays the
+// clip at the moment the searched thing shows up, because watching it is the
+// point of searching.
 function _nlMomentCell(s) {
-  if (s.seek_seconds === null || s.seek_seconds === undefined) return '';
-  const label = 'at ' + _nlClock(s.seek_seconds);
   const path = String(s.file_path || '');
-  if (!/\.(mp4|webm|mov)$/i.test(path)) return escHtml(label);
-  const url = '/api/media?path=' + encodeURIComponent(path) + '#t=' + Number(s.seek_seconds);
-  return '<a href="' + escHtml(url) + '" target="_blank" rel="noopener">' + escHtml(label) + '</a>';
+  const name = path.split(/[\\/]/).pop();
+  const at = s.seek_seconds === null || s.seek_seconds === undefined
+    ? '' : ' at ' + _nlClock(s.seek_seconds);
+  if (!/\.(mp4|webm|mov)$/i.test(path)) return escHtml((at.trim() || 'Locked or missing'));
+  const url = '/api/media?path=' + encodeURIComponent(path) +
+    (at ? '#t=' + Number(s.seek_seconds) : '');
+  return '<a href="' + escHtml(url) + '" target="_blank" rel="noopener" title="' +
+    escHtml(name) + '">Watch' + escHtml(at) + '</a>';
+}
+
+// "20261227T074038Z" (UTC) as a date and time in the viewer's own zone.
+function _nlWhen(stamp) {
+  const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z?$/.exec(String(stamp || ''));
+  if (!m) return String(stamp || '');
+  const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+// The index stores classes as a JSON list; show them as a plain sentence part.
+function _nlSeen(classes, fallback) {
+  let list = classes;
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list); } catch (e) { list = list.split(','); }
+  }
+  if (!Array.isArray(list) || !list.length) list = [fallback || ''];
+  return list.map(c => _nlPlain(c).trim()).filter(Boolean).join(', ');
+}
+
+function _nlPlain(value) {
+  const words = { dusk_dawn: 'dawn or dusk', parking_lot: 'parking lot' };
+  const v = String(value || '');
+  return v === 'unknown' ? '' : (words[v] || v.replace(/_/g, ' '));
+}
+
+function _nlResultRow(s) {
+  const scene = [_nlPlain(s.scene_type), _nlPlain(s.time_of_day)].filter(Boolean).join(', ');
+  const cells = [
+    escHtml(_nlWhen(s.timestamp)),
+    escHtml(s.camera_id || ''),
+    escHtml(_nlSeen(s.object_classes, s.object_type)),
+    escHtml(_nlPlain(s.dominant_color)),
+    escHtml(scene),
+    String(Number(s.person_count) || 0),
+    String(Number(s.vehicle_count) || 0),
+  ];
+  return '<tr><td>' + _nlMomentCell(s) + '</td><td>' + cells.join('</td><td>') + '</td></tr>';
+}
+
+// What the search understood from the sentence, as short phrases.
+function _nlExplainBits(ex) {
+  const bits = [];
+  if (ex.colors) bits.push(ex.colors.join(' or '));
+  if (ex.classes) bits.push(ex.classes.join(' or '));
+  if (ex.scenes) bits.push(ex.scenes.map(_nlPlain).join(' or '));
+  if (ex.time_of_day) bits.push(ex.time_of_day.map(_nlPlain).join(' or '));
+  if (ex.after_hour !== undefined) bits.push('after ' + ex.after_hour + ':00');
+  if (ex.before_hour !== undefined) bits.push('before ' + ex.before_hour + ':00');
+  if (ex.hours) bits.push('between ' + ex.hours[0] + ':00 and ' + ex.hours[1] + ':00');
+  if (ex.date) bits.push('on ' + ex.date);
+  if (ex.camera) bits.push('camera ' + ex.camera);
+  if (ex.count) bits.push('count ' + Object.entries(ex.count).map(p => p.join(' ')).join(', '));
+  if (ex.free_text) bits.push('"' + ex.free_text.join(' ') + '"');
+  return bits;
+}
+
+// Ways forward from an empty result.
+function _nlWireEmpty() {
+  const wire = (id, go) => {
+    const a = document.getElementById(id);
+    if (a) a.addEventListener('click', e => { e.preventDefault(); go(); });
+  };
+  wire('nl-empty-library', () => document.querySelector('.tab-btn[data-tab="library"]').click());
+  wire('nl-empty-picture', () => {
+    const b = document.querySelector('[data-on-click="runVisualSearch"]');
+    if (b) b.click();
+  });
 }
 
 async function runNlSearch() {
@@ -405,52 +476,31 @@ async function runNlSearch() {
   statusEl.style.display = 'none';
   table.style.display = 'table';
   table.querySelector('thead tr').innerHTML = `
-    <th>Timestamp</th><th>Camera</th><th>Type</th><th>Classes</th>
-    <th>Color</th><th>Scene</th><th>Time of day</th><th>Vehicles</th><th>People</th><th>File</th><th>Moment</th>`;
+    <th>Watch</th><th>When</th><th>Camera</th><th>Seen</th>
+    <th>Color</th><th>Scene</th><th>People</th><th>Vehicles</th>`;
   const body = table.querySelector('tbody');
-  body.innerHTML = '<tr><td colspan="11" style="color:var(--text-dim);">Searching...</td></tr>';
+  body.innerHTML = '<tr><td colspan="8" style="color:var(--text-dim);">Searching...</td></tr>';
   try {
     const r = await fetch('/api/nl_search?q=' + encodeURIComponent(q));
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
-    const ex = data.explain || {};
-    const bits = [];
-    if (ex.classes) bits.push('class: ' + ex.classes.join(', '));
-    if (ex.colors) bits.push('color: ' + ex.colors.join(', '));
-    if (ex.scenes) bits.push('scene: ' + ex.scenes.join(', '));
-    if (ex.time_of_day) bits.push('time: ' + ex.time_of_day.join(', '));
-    if (ex.after_hour !== undefined) bits.push('after ' + ex.after_hour + ':00');
-    if (ex.before_hour !== undefined) bits.push('before ' + ex.before_hour + ':00');
-    if (ex.hours) bits.push('between ' + ex.hours[0] + ':00 and ' + ex.hours[1] + ':00');
-    if (ex.date) bits.push('date: ' + ex.date);
-    if (ex.camera) bits.push('camera: ' + ex.camera);
-    if (ex.count) bits.push('count: ' + JSON.stringify(ex.count));
-    if (ex.free_text) bits.push('free text: ' + ex.free_text.join(', '));
+    const bits = _nlExplainBits(data.explain || {});
     explainEl.textContent = bits.length
-      ? ('Understood: ' + bits.join('  |  '))
-      : 'No structured filters recognized; matched as free text.';
+      ? 'Looking for: ' + bits.join(', ')
+      : 'Matching your words against what was recorded.';
     countEl.textContent = data.count + (data.count === 1 ? ' result' : ' results');
     if (!data.segments.length) {
-      body.innerHTML = '<tr><td colspan="11" style="color:var(--text-dim);">No matches.</td></tr>';
+      body.innerHTML = '<tr><td colspan="8" style="color:var(--text-dim);">' +
+        'No clips match. Try fewer words, ' +
+        '<a href="#" id="nl-empty-library">see every clip in the Library</a>, or ' +
+        '<a href="#" id="nl-empty-picture">search by picture</a>.</td></tr>';
+      _nlWireEmpty();
       return;
     }
-    body.innerHTML = data.segments.map(s => `
-      <tr>
-        <td>${escHtml(s.timestamp || '')}</td>
-        <td>${escHtml(s.camera_id || '')}</td>
-        <td>${escHtml(s.object_type || '')}</td>
-        <td>${escHtml(s.object_classes || '')}</td>
-        <td>${escHtml(s.dominant_color || '')}</td>
-        <td>${escHtml(s.scene_type || '')}</td>
-        <td>${escHtml(s.time_of_day || '')}</td>
-        <td>${Number(s.vehicle_count) || 0}</td>
-        <td>${Number(s.person_count) || 0}</td>
-        <td title="${escHtml(s.file_path || '')}">${escHtml(String(s.file_path || '').split(/[\\/]/).pop())}</td>
-        <td>${_nlMomentCell(s)}</td>
-      </tr>`).join('');
+    body.innerHTML = data.segments.map(_nlResultRow).join('');
   } catch (e) {
     explainEl.textContent = '';
-    body.innerHTML = '<tr><td colspan="11" style="color:#f66;">Search failed: '
+    body.innerHTML = '<tr><td colspan="8" style="color:#f66;">Search failed: '
       + escHtml(String(e && e.message ? e.message : e)) + '</td></tr>';
   }
 }

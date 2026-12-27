@@ -18,7 +18,7 @@ body.svcs-advanced #advanced-panel summary .adv-value{
 /* Start and Stop stay on screen while you change settings. */
 #run-summary{display:none}
 body.svcs-advanced #run-bar{
-  position:sticky;bottom:0;z-index:15;margin:0 1.25rem 1rem;padding:0.75rem 1rem;
+  position:sticky;bottom:12px;z-index:15;margin:0 1.25rem 1rem;padding:0.75rem 1rem;
   background:var(--surface);border:1px solid var(--border-ctl);border-radius:6px;
   box-shadow:0 -6px 18px rgba(0,0,0,0.18)}
 body.svcs-advanced #run-summary{display:block;margin:0 0 0.5rem;font-size:0.9rem;line-height:1.4;color:var(--text)}

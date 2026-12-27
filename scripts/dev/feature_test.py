@@ -64,6 +64,9 @@ def parse_args():
                    help="one of your own videos to run through modes and detection (repeatable)")
     p.add_argument("--download", action="store_true",
                    help="download the AI search models (about 460 MB) and MediaMTX if missing")
+    p.add_argument("--rtsp-url", action="append", default=[],
+                   help="RTSP camera or public test stream to record from (repeatable); "
+                        "replaces the built-in public ones")
     p.add_argument("--pytest", action="store_true", help="also run the existing pytest suite")
     p.add_argument("--android", action="store_true", help="also run the Android unit tests (needs a JDK)")
     p.add_argument("--ui", action="store_true",
@@ -1514,6 +1517,46 @@ def s_http_alerts():
         server().post("/api/webhook/config", {"url": "http://169.254.169.254/x"}, expect_status=400)
 
 
+# Run by other people, so any of them can be offline. That is a SKIP, not a FAIL.
+PUBLIC_RTSP = [
+    "rtsp://wowzaec2demo.streamlock.net/vod/mp4:BigBuckBunny_115k.mp4",
+    "rtsp://rtsp.stream/pattern",
+    "rtsp://freja.hiof.no:1935/rtplive/_definst_/hessdalen03.stream",
+]
+
+
+def rtsp_offline_reason(url: str) -> str | None:
+    """None if ffprobe can see video there, otherwise why not."""
+    try:
+        r = subprocess.run([ffmpeg_tool("ffprobe"), "-v", "error", "-rtsp_transport", "tcp",
+                            "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height",
+                            "-of", "csv=p=0", url], capture_output=True, text=True, timeout=25)
+    except subprocess.TimeoutExpired:
+        return "no answer within 25 seconds"
+    if r.returncode != 0 or not r.stdout.strip():
+        return (r.stderr.strip().splitlines() or ["no video stream"])[-1][:150]
+    say("stream found:", url, r.stdout.strip())
+    return None
+
+
+def record_from_rtsp(c: "Client", url: str, label: str):
+    """Start a real job on a live stream, let it run, press Stop, check the recording."""
+    out = _SERVER["out"] / f"rtsp_{uuid.uuid4().hex[:8]}"
+    c.post("/api/start", {"input_source": url, "camera_id": "rtspcam", "mode": "mode0",
+                          "object_filter": False, "output_dir": str(out)})
+    time.sleep(20)
+    c.post("/api/stop", expect_status=(200, 409))
+    status = wait_for(lambda: (lambda x: x if not x["running"] else None)(
+        c.get("/api/status", quiet=True).json()), 120, "the recording to stop")
+    say(label + ": frames", status.get("frame_count"), " error:", status.get("error"))
+    files = videos_in(out)
+    expect(files, f"nothing was recorded from {url}")
+    infos = [probe(f) for f in files]
+    for f, info in zip(files, infos):
+        say(f.name, info)
+    expect(sum(i["frames"] for i in infos) > 30, "the recording is almost empty")
+
+
 @section("http_streaming", "Server: live HLS stream, RTSP, camera tools")
 def s_http_streaming():
     with check("HLS live stream: start, playlist, a video segment, latency, stop"):
@@ -1550,7 +1593,9 @@ def s_http_streaming():
             c.post("/api/rtsp/download")
             wait_for(lambda: c.get("/api/rtsp/status", quiet=True).json().get("binary_present"),
                      300, "MediaMTX download")
-        c.post("/api/rtsp/start")
+        def started():          # 409 while the download is still being unpacked
+            return c.post("/api/rtsp/start", expect_status=(200, 409), quiet=True).status == 200
+        wait_for(started, 60, "the RTSP server to start")
         try:
             time.sleep(2)
             if not c.get("/api/rtsp/status").json().get("server_running"):
@@ -1570,9 +1615,25 @@ def s_http_streaming():
             run([ffmpeg_tool("ffmpeg"), "-y", "-v", "error", "-rtsp_transport", "tcp", "-i", url,
                  "-frames:v", "1", shot], timeout=60)
             expect(shot.is_file() and shot.stat().st_size > 0, "no frame came back over RTSP")
+            record_from_rtsp(c, url, "SVCS records from its own RTSP stream")
         finally:
             c.post("/api/rtsp/stop_push")
             c.post("/api/rtsp/stop")
+
+    public = ARGS.rtsp_url or PUBLIC_RTSP
+    with check("SVCS records from a public RTSP stream on the internet"):
+        c = server()
+        tried = []
+        for url in public:
+            why = rtsp_offline_reason(url)
+            if why is None:
+                record_from_rtsp(c, url, "public stream")
+                break
+            say("not reachable:", url, "-", why)
+            tried.append(url)
+        else:
+            raise Skip(f"none of {len(tried)} public stream(s) answered, they are offline or your "
+                       "network blocks RTSP (try --rtsp-url rtsp://your-camera)")
 
     with check("camera tools: ONVIF search and RTSP address builder"):
         c = server()

@@ -1359,6 +1359,13 @@ class _PipelineRun:
                 self.stats.note_pose(self.obj_filter.pose_confirmed_count())
         return keep_going
 
+    def _unlisted_boxes(self, regions, box_labels) -> set[int]:
+        """Boxes on things that went nowhere (a parked car), and the whole-frame
+        box of warmup or a camera move: kept in the picture but not shown."""
+        return {i for i, r in enumerate(regions)
+                if box_labels[i] in _WHOLE_FRAME_LABELS
+                or self.still_check.is_still(r.to_tuple(), pad=_MOTION_PAD)}
+
     def _write_frame(self, frame, regions, region_labels) -> bool:
         """Encode one kept frame, opening and closing segments as needed."""
         o = self.o
@@ -1382,11 +1389,7 @@ class _PipelineRun:
         self.still.add(frame)
         boxes = [r.to_tuple() for r in regions]
         box_labels = [region_labels.get(id(r), "") for r in regions]
-        # Boxes on things that went nowhere (a parked car), and the whole-frame
-        # box of warmup or a camera move, are kept in the picture but not shown.
-        unlisted = {i for i, r in enumerate(regions)
-                    if box_labels[i] in _WHOLE_FRAME_LABELS
-                    or self.still_check.is_still(r.to_tuple(), pad=_MOTION_PAD)}
+        unlisted = self._unlisted_boxes(regions, box_labels)
         time_text = _overlay_time_text(o.overlays, self._is_live_source,
                                        self.source_frame_index, self.fps)
         if o.upscale_output and o.enhance_scale > 1 and boxes:

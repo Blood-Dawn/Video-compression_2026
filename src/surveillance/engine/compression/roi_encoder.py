@@ -365,6 +365,13 @@ def _require_encoded_output(output_path, return_code: int, timestamp: str) -> No
         )
 
 
+def _listed_boxes(boxes, labels, unlisted):
+    """The boxes, and their labels, that are drawn and recorded."""
+    listed = [i for i in range(len(boxes)) if i not in (unlisted or ())]
+    return ([boxes[i] for i in listed],
+            None if labels is None else [labels[i] for i in listed])
+
+
 class ROIEncoder:
     """
     Encodes video with separate quality tiers for foreground and background.
@@ -1122,9 +1129,7 @@ class ROIEncoder:
 
         h, w = frame.shape[:2]
         burn = self.draw_roi_boxes if draw_roi_boxes is None else draw_roi_boxes
-        listed = [i for i in range(len(boxes)) if i not in (unlisted or ())]
-        shown = [boxes[i] for i in listed]
-        shown_labels = None if labels is None else [labels[i] for i in listed]
+        shown, shown_labels = _listed_boxes(boxes, labels, unlisted)
         frame_out = self._render_frame(
             frame, boxes,
             object_only=object_only,

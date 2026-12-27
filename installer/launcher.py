@@ -98,7 +98,11 @@ def _windowed_setup() -> None:
         folder = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "SVCS"
         folder.mkdir(parents=True, exist_ok=True)
         # Line buffered so the log is complete even if the app is killed.
-        log_file = open(folder / "desktop.log", "w", encoding="utf-8",  # noqa: SIM115
+        path = folder / "desktop.log"
+        # Append: a second launch must not wipe the log of the copy already
+        # running. Start over only once the file has grown large.
+        mode = "w" if path.is_file() and path.stat().st_size > 5_000_000 else "a"
+        log_file = open(path, mode, encoding="utf-8",  # noqa: SIM115
                         errors="replace", buffering=1)
         sys.stdout = sys.stdout or log_file
         sys.stderr = sys.stderr or log_file

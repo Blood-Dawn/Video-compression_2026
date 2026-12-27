@@ -134,3 +134,31 @@ def test_window_follows_page_fullscreen(was_full, wanted, toggles):
     assert form.toggled == toggles
     # Leaving fullscreen puts a maximized window back the way it was.
     assert form.WindowState == ("maximized" if was_full and not wanted else "other")
+
+
+def test_second_launch_keeps_the_running_log(monkeypatch, tmp_path):
+    import importlib.util
+    import subprocess
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "svcs_launcher", Path(__file__).parents[2] / "installer" / "launcher.py")
+    launcher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launcher)
+
+    monkeypatch.setattr(subprocess, "Popen", subprocess.Popen)  # restored after
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(subprocess, "CREATE_NEW_CONSOLE", 0x10, raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    log = tmp_path / "SVCS" / "desktop.log"
+    log.parent.mkdir()
+    log.write_text("first copy\n", encoding="utf-8")
+
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+    launcher._windowed_setup()
+    print("second copy")
+    sys.stdout.close()
+
+    assert log.read_text(encoding="utf-8") == "first copy\nsecond copy\n"

@@ -35,8 +35,11 @@ from surveillance.storage.db import initialize_database
 from surveillance.media.frame_source import FrameSource
 from surveillance.telemetry.redact import scrub_url_credentials
 from surveillance.engine.search import still_scene
-from surveillance.engine.motion.background_subtraction import (BackgroundSubtractor,
-                                                             ForegroundRegion)
+from surveillance.engine.motion.background_subtraction import (
+    BackgroundSubtractor, ForegroundRegion,
+)
+from surveillance.engine.detection.object_hold import ObjectHolder, covered
+from surveillance.engine.motion.background_plate import BackgroundPlate
 from surveillance.engine.detection.still_boxes import StillCheck
 from surveillance.engine.compression.roi_encoder import ROIEncoder, _MODE_LABELS
 from surveillance.engine.enhancement.enhancer import Enhancer
@@ -322,19 +325,6 @@ def _yolo_model_available() -> bool:
         return False
 
 
-def _update_background_plate(accum, frame, mask, dilate_kernel, alpha=0.03):
-    """Running average of the pixels that are background in this frame.
-
-    Pixels under (a dilated) foreground mask are not learned, so moving
-    objects do not smear into the plate. Returns the float32 accumulator.
-    """
-    if accum is None or accum.shape != frame.shape:
-        return frame.astype(np.float32)
-    keep = cv2.bitwise_not(cv2.dilate(mask, dilate_kernel)) if mask is not None else None
-    cv2.accumulateWeighted(frame, accum, alpha, mask=keep)
-    return accum
-
-
 NIGHT_LUMA_THRESHOLD = 60.0
 # Regions kept without being a finding, and the margin motion boxes carry
 # (get_foreground_regions' default pad).
@@ -379,17 +369,17 @@ def _resolve_denoise(denoise, mode: str, input_source) -> str:
         return "hqdn3d"
     return ""
 
-def _segment_background(clean_background, bg_accum, first_frame, enhancer):
+def _segment_background(clean_background, median, first_frame, enhancer):
     """The background a mode2 segment starts from, at the written frame size.
 
-    Prefers the learned clean plate, then the running average, then black.
+    Prefers the learned clean plate, then the median plate, then black.
     The clean plate is always stored at source size, so it is upscaled when
     ``enhancer`` is given (only when output is upscaled) and the sizes differ.
     """
     if clean_background is not None:
         raw_bg = clean_background.copy()
-    elif bg_accum is not None:
-        raw_bg = cv2.convertScaleAbs(bg_accum)
+    elif median is not None:
+        raw_bg = median.copy()
     else:
         raw_bg = np.zeros_like(first_frame)
     if enhancer is not None and raw_bg.shape[:2] != first_frame.shape[:2]:
@@ -538,9 +528,9 @@ class _Mode2Plate:
     Mode 2 needs a clean background to paste the moving patches on. It used
     to come only from a gap with no detections; a scene that never goes fully
     quiet (a swaying branch, busy road) never had one, so mode 2 was patches
-    on black and looked exactly like mode 3. The running average in ``accum``
-    learns every pixel only while it is background (mask == 0), so it
-    converges to a clean plate even when something is always moving.
+    on black and looked exactly like mode 3. ``median`` (see
+    motion/background_plate.py) gives a clean plate even when something is
+    always moving.
 
     The clean keyframe is chosen when a quiet gap ends, not during it. That
     lets us pick a frame from before the detected object re-entered the
@@ -554,26 +544,27 @@ class _Mode2Plate:
         self.lag_frames = lag_frames
         self.guard_frames = guard_frames
         self.last_clean = None
-        self.accum = None
-        self._dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
-        self._refresh_frames = max(1, int(round((fps or 25) * 10)))
+        # Learns from every second source frame.
+        self.median = BackgroundPlate(fps, every_nth=2)
+        self._refresh_frames = max(1, int(round((fps or 25) * 4)))
         self._frames_since = 0
         self._streak = 0
         self._buffer = deque(maxlen=max(1, lag_frames + 1))
 
     def forget(self) -> None:
         """Drop everything learned: it shows a view the camera has left."""
-        self.last_clean = self.accum = None
+        self.last_clean = None
+        self.median.clear()
         self._streak = self._frames_since = 0
         self._buffer.clear()
 
     def restart(self, background) -> None:
         """Start the plate again from the model's picture of the new view."""
         self.last_clean = background.copy()
-        self.accum = background.astype(np.float32)
+        self.median.restart(background)
 
-    def learn(self, frame, mask) -> None:
-        self.accum = _update_background_plate(self.accum, frame, mask, self._dilate)
+    def learn(self, frame, exclude=()) -> None:
+        self.median.learn(frame, exclude)
 
     def track(self, frame, target_detected, post_warmup_count, segment_open,
               current_bg_frame, enhancer, upscale_output):
@@ -596,13 +587,14 @@ class _Mode2Plate:
             # No copy needed: every read returns a fresh array and a skipped
             # frame is never modified after this point.
             self._buffer.append(frame)
-        # No quiet gap for a while: refresh the plate from the learned
-        # background so lighting changes still show up.
+        # No quiet gap for a while: refresh the plate from the median so
+        # lighting changes still show up.
         self._frames_since += 1
-        if (segment_open and current_bg_frame is not None and self.accum is not None
-                and self._frames_since >= self._refresh_frames):
+        if (segment_open and current_bg_frame is not None
+                and self._frames_since >= self._refresh_frames
+                and self.median.image() is not None):
             self._frames_since = 0
-            refreshed = cv2.convertScaleAbs(self.accum)
+            refreshed = self.median.image()
             if upscale_output and enhancer is not None:
                 refreshed = enhancer.upscale_frame(refreshed)
             if refreshed.shape == current_bg_frame.shape:
@@ -1017,6 +1009,11 @@ class _PipelineRun:
         self._is_live_source = not (isinstance(self.input_source, (str, os.PathLike))
                                     and os.path.isfile(self.input_source))
         self.object_only = (self.mode == "mode3")
+        self.holder = None
+        self.held_boxes: list = []
+        if self.mode in ("mode2", "mode3") and self.obj_filter is not None \
+                and self.obj_filter.active:
+            self.holder = ObjectHolder(self.obj_filter.locate, self.fps)
         self.camera_was_moving = False
         self.camera_was_shaky = False
         self.still_check = StillCheck(self.fps)
@@ -1052,7 +1049,7 @@ class _PipelineRun:
             # The written frames may be upscaled; the background must match
             # them whichever source it came from.
             bg = _segment_background(
-                self.plate.last_clean, self.plate.accum, first_frame,
+                self.plate.last_clean, self.plate.median.image(), first_frame,
                 self.enhancer if o.upscale_output else None)
         # Pass source path so the encoder can mux audio back in after encoding.
         # Only file sources have audio, and only modes that keep every frame
@@ -1187,10 +1184,7 @@ class _PipelineRun:
         if mode == "mode2" and self.source_frame_index % 2 == 0:
             # Lined up with the model, so a wobbling camera does not blur the plate.
             aligned = getattr(self.subtractor, "aligned_frame", None)
-            if aligned is None or aligned is frame:
-                self.plate.learn(frame, mask)
-            else:
-                self.plate.learn(aligned, self.subtractor.aligned_mask)
+            self.plate.learn(frame if aligned is None else aligned, self.held_boxes)
         raw_regions = self.subtractor.get_foreground_regions(mask)
 
         # R5 TASK 5.6: exclude-zone mask. A region dropped here never
@@ -1233,6 +1227,10 @@ class _PipelineRun:
         if not self.camera_was_moving:
             self.camera_was_moving = True
             self.plate.forget()
+            # Held boxes belong to the old view.
+            self.held_boxes = []
+            if self.holder is not None:
+                self.holder.reset()
             self.still_check.reset()
             log.info("Camera moved at %.1fs: keeping whole frames until it settles.",
                      _frames_to_seconds(self.source_frame_index, self.fps))
@@ -1285,7 +1283,7 @@ class _PipelineRun:
         enhancer = self.enhancer if self.o.upscale_output else None
         first = enhancer.upscale_frame(frame) if enhancer is not None else frame
         self.current_bg_frame = _segment_background(
-            self.plate.last_clean, self.plate.accum, first, enhancer)
+            self.plate.last_clean, self.plate.median.image(), first, enhancer)
 
     def _handle_frame(self, frame) -> bool:
         o = self.o
@@ -1313,6 +1311,10 @@ class _PipelineRun:
             frame = self.enh.step(frame, regions)
 
         mode_decision = get_mode_decision(mode, regions)
+        # Modes 2 and 3 show only the boxes, so an object that stopped (or
+        # that motion missed for a moment) needs a box of its own. It does not
+        # count as activity for mode 3: which frames are kept is unchanged.
+        held = self._held_regions(frame, regions, region_labels)
 
         # Track clean-background streak for mode2 keyframe refresh.
         #
@@ -1329,26 +1331,59 @@ class _PipelineRun:
         # skipped frame that may still contain a missed object.
         if mode == "mode2":
             self.current_bg_frame = self.plate.track(
-                frame, mode_decision.target_detected, self.post_warmup_frame_count,
+                frame, mode_decision.target_detected or bool(held),
+                self.post_warmup_frame_count,
                 self.segment_open, self.current_bg_frame, self.enhancer, o.upscale_output)
 
         if mode_decision.target_detected:
             self.target_frames_this_segment += 1
 
-        if o.show_preview:
-            vis = self.subtractor.draw_regions(frame, regions)
-            cv2.imshow("Pipeline Preview", vis)
-            if cv2.waitKey(1) & 0xFF == ord("q"):
-                return False
+        if o.show_preview and self._preview_quit(frame, regions):
+            return False
 
         if not mode_decision.buffer_frame:
             # Modes 1 and 3: a frame with no activity is not part of any segment
             return True
-        return self._write_and_count_opening(frame, regions, region_labels)
+        return self._write_and_count_opening(frame, regions, region_labels, held)
 
-    def _write_and_count_opening(self, frame, regions, region_labels) -> bool:
+    def _preview_quit(self, frame, regions) -> bool:
+        """Show the preview window; True when the user pressed q."""
+        cv2.imshow("Pipeline Preview", self.subtractor.draw_regions(frame, regions))
+        return cv2.waitKey(1) & 0xFF == ord("q")
+
+    def _held_regions(self, frame, regions, region_labels) -> list:
+        """Boxes for objects that are still there; adds their labels."""
+        if self.holder is None or self.camera_was_moving:
+            return []
+        held = []
+        for x, y, w, h, label in self.holder.step(
+                frame, [r.to_tuple() for r in regions]):
+            region = ForegroundRegion(x, y, w, h, w * h)
+            region_labels[id(region)] = label
+            held.append(region)
+        self.held_boxes = [r.to_tuple() for r in held]
+        return held
+
+    def _unlisted_boxes(self, boxes, labels, motion_count: int) -> set:
+        """Positions in ``boxes`` that stay in the picture but are not shown.
+
+        The first ``motion_count`` are motion boxes: hidden when they are a
+        whole-frame box or nothing in them went anywhere. The rest are held
+        objects: shown only if they have travelled and no shown motion box
+        already covers them, so one car does not get two boxes.
+        """
+        unlisted = {i for i in range(motion_count)
+                    if labels[i] in _WHOLE_FRAME_LABELS
+                    or self.still_check.is_still(boxes[i], pad=_MOTION_PAD)}
+        listed = [boxes[i] for i in range(motion_count) if i not in unlisted]
+        for i in range(motion_count, len(boxes)):
+            if boxes[i] not in self.holder.travelled_boxes or covered(boxes[i], listed):
+                unlisted.add(i)
+        return unlisted
+
+    def _write_and_count_opening(self, frame, regions, region_labels, held=()) -> bool:
         was_open = self.segment_open
-        keep_going = self._write_frame(frame, regions, region_labels)
+        keep_going = self._write_frame(frame, regions, region_labels, held)
         if self.segment_open and not was_open:
             # The opening frame was classified before a segment existed to
             # collect its stats, so count it now.
@@ -1359,14 +1394,7 @@ class _PipelineRun:
                 self.stats.note_pose(self.obj_filter.pose_confirmed_count())
         return keep_going
 
-    def _unlisted_boxes(self, regions, box_labels) -> set[int]:
-        """Boxes on things that went nowhere (a parked car), and the whole-frame
-        box of warmup or a camera move: kept in the picture but not shown."""
-        return {i for i, r in enumerate(regions)
-                if box_labels[i] in _WHOLE_FRAME_LABELS
-                or self.still_check.is_still(r.to_tuple(), pad=_MOTION_PAD)}
-
-    def _write_frame(self, frame, regions, region_labels) -> bool:
+    def _write_frame(self, frame, regions, region_labels, held=()) -> bool:
         """Encode one kept frame, opening and closing segments as needed."""
         o = self.o
         # Full-frame output upscale - increases the output video resolution.
@@ -1387,9 +1415,10 @@ class _PipelineRun:
             return False
 
         self.still.add(frame)
-        boxes = [r.to_tuple() for r in regions]
-        box_labels = [region_labels.get(id(r), "") for r in regions]
-        unlisted = self._unlisted_boxes(regions, box_labels)
+        shown = [*regions, *held]
+        boxes = [r.to_tuple() for r in shown]
+        box_labels = [region_labels.get(id(r), "") for r in shown]
+        unlisted = self._unlisted_boxes(boxes, box_labels, len(regions))
         time_text = _overlay_time_text(o.overlays, self._is_live_source,
                                        self.source_frame_index, self.fps)
         if o.upscale_output and o.enhance_scale > 1 and boxes:

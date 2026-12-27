@@ -637,6 +637,10 @@ class ObjectFilter:
         return found, pose_confirmed
 
 
+    def classes_in_picture(self, picture) -> set:
+        """Target classes anywhere in a whole picture; empty without a model."""
+        return self._classes_in_crop(picture) if self.active else set()
+
     def _classes_in_crop(self, crop) -> set:
         """Target classes anywhere in the bare box."""
         if self._backend == "onnx":

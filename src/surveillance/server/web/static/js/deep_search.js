@@ -191,11 +191,12 @@ function _dsTile(item) {
   const when = _dsClock(item.first_s)
     + (item.last_s > item.first_s ? ' to ' + _dsClock(item.last_s) : '');
   const what = [_dsColors(item), item.name, item.plate && 'plate ' + item.plate].filter(Boolean).join(' ');
+  const still = item.from_still ? ', did not move (from the original picture)' : '';
   return '<div class="x-shot ds-shot">'
     + '<button type="button" class="ds-play" title="Play from here" data-on-click="dsPlay" data-args-click="'
     + escHtml(JSON.stringify([item.path, item.first_s])) + '">'
     + '<img loading="lazy" alt="' + escHtml(what) + '" src="/api/deep_search/thumb?id=' + Number(item.id) + '"></button>'
-    + '<span>' + escHtml(what) + '</span><span>' + escHtml(when + '  ' + item.file) + '</span>'
+    + '<span>' + escHtml(what) + '</span><span>' + escHtml(when + '  ' + item.file + still) + '</span>'
     + '<button type="button" class="btn btn-ghost" data-on-click="dsMoreLike" data-args-click="['
     + Number(item.id) + ']">Find similar</button></div>';
 }

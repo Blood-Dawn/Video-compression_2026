@@ -13,7 +13,7 @@ from pathlib import Path
 from surveillance.storage.db.schema import get_connection
 
 _OBJECT_COLUMNS = ("id", "video_id", "name", "first_s", "last_s", "moved", "box", "colors",
-                   "plate", "vec")
+                   "plate", "vec", "from_still")
 
 
 def ensure_tables(db_path: str | Path) -> None:
@@ -26,6 +26,8 @@ def ensure_tables(db_path: str | Path) -> None:
                      " name TEXT NOT NULL, first_s REAL NOT NULL, last_s REAL NOT NULL,"
                      " moved INTEGER NOT NULL, box TEXT NOT NULL, colors TEXT NOT NULL,"
                      " plate TEXT, vec BLOB NOT NULL, thumb BLOB NOT NULL)")
+        if "from_still" not in [row[1] for row in conn.execute("PRAGMA table_info(deep_objects)")]:
+            conn.execute("ALTER TABLE deep_objects ADD COLUMN from_still INTEGER NOT NULL DEFAULT 0")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_deep_video ON deep_objects(video_id)")
 
 
@@ -39,9 +41,10 @@ def save(db_path: str | Path, path: str, duration: float, scanned_at: str,
             (path, duration, scanned_at)).lastrowid
         conn.executemany(
             "INSERT INTO deep_objects (video_id, name, first_s, last_s, moved, box, colors,"
-            " plate, vec, thumb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " plate, vec, thumb, from_still) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [(video_id, o["name"], o["first_s"], o["last_s"], int(o["moved"]),
-              json.dumps(o["box"]), json.dumps(o["colors"]), o["plate"], o["vec"], o["thumb"])
+              json.dumps(o["box"]), json.dumps(o["colors"]), o["plate"], o["vec"], o["thumb"],
+              int(o.get("from_still", False)))
              for o in objects])
     return video_id
 

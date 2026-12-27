@@ -174,11 +174,26 @@ def _parse_counts(text: str, clauses: list, params: list, explain: dict) -> str:
     return text
 
 
+# How something moves is not stored per clip. These words must not become free
+# text, which would have to appear in the clip's data and so match nothing.
+_MOTION_WORDS = {"parked": "still", "stationary": "still", "stopped": "still",
+                 "motionless": "still", "moving": "moving", "driving": "moving"}
+_FILLER = {"that", "is", "are", "was", "were", "not", "still"}
+
+
 def _parse_word_filters(text: str, clauses: list, params: list, explain: dict) -> list[str]:
     """Map colors, classes, scenes and times of day; returns the unknown words."""
     # Word-mapped filters over the remaining tokens.
     free_text: list[str] = []
-    for token in re.findall(r"[a-z0-9_-]+", text):
+    tokens = re.findall(r"[a-z0-9_-]+", text)
+    motion = [_MOTION_WORDS[t] for t in tokens if t in _MOTION_WORDS]
+    if motion:
+        explain["motion"] = motion[0]
+        tokens = [t for t in tokens if t not in _MOTION_WORDS and t not in _FILLER]
+        # "parked" on its own means parked vehicles.
+        if "parked" in text and not any(t in _CLASS_WORDS for t in tokens):
+            tokens.append("car")
+    for token in tokens:
         if token in _STOPWORDS:
             continue
         if token in _COLOR_WORDS:

@@ -54,6 +54,7 @@ PASSWORD_ONLY = {
 # Routes the phone app or its own device identity needs, or that only act on
 # data the caller names inside the media roots. Each one is a deliberate choice.
 TOKEN_OK = {
+    ("POST", "/api/visual_search/image"),  # a search, the picture is not kept
     ("POST", "/api/cameras/rtsp_url"), ("POST", "/api/config/import"),
     ("POST", "/api/decrypt"), ("POST", "/api/demo"), ("POST", "/api/detect_content"),
     ("POST", "/api/encrypt"), ("POST", "/api/enhance/benchmark"),

@@ -17,9 +17,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from surveillance.engine.search import model_files
+from surveillance.engine.search import model_files, still_scene
 from surveillance.engine.search.embed_model import EmbeddingModel
-from surveillance.engine.search.frames import crops_for, sample_frames
+from surveillance.engine.search.frames import crops_for, sample_frames, still_crops
 from surveillance.server.security.path_safety import allowed_media_roots, is_path_allowed
 from surveillance.server.services.nl_query import split_filters
 from surveillance.storage.db import vectors
@@ -73,6 +73,9 @@ def index_clip(db_path, model, segment_id: int, file_path: str, duration: float)
     # A model or detector error is not the clip's fault, so it is not caught
     # here: the job stops and the clip stays pending.
     crops = crops_for(frames, _detector())
+    picture = still_scene.load(path)
+    if picture is not None:
+        crops += still_crops(picture, _detector())
     rows = []
     for start in range(0, len(crops), _BATCH):
         batch = crops[start:start + _BATCH]
@@ -172,7 +175,7 @@ def _playable(db_path, ranked: list, limit: int) -> list[dict]:
             if row is None or resolve_clip(db_path, row["file_path"]) is None:
                 continue
             results.append({**row, "score": round(score, 4), "moment_id": vector_id,
-                            "seek_seconds": round(seconds, 1)})
+                            "seek_seconds": round(max(seconds, 0.0), 1)})
             if len(results) == limit:
                 return results
     return results
@@ -190,10 +193,21 @@ def search(q: str, db_path: str | Path, model, limit: int = 24) -> dict:
     vectors.ensure_tables(db_path)
     filters = split_filters(q)
     phrase = filters["rest"] or q.strip().lower()
-    query = phrase_vector(model, phrase)
-    best = _best_per_clip(db_path, model.model_id, filters, query)
-    limit = max(1, min(int(limit), 100))
-    ranked = sorted(best.items(), key=lambda item: item[1][0], reverse=True)
-    results = _playable(db_path, ranked, limit)
+    results = _closest(db_path, model.model_id, filters, phrase_vector(model, phrase), limit)
     return {"query": q, "looked_for": phrase, "explain": filters["explain"],
             "count": len(results), "segments": results}
+
+
+def _closest(db_path, model_id: str, filters: dict, query: np.ndarray, limit: int) -> list[dict]:
+    best = _best_per_clip(db_path, model_id, filters, query)
+    ranked = sorted(best.items(), key=lambda item: item[1][0], reverse=True)
+    return _playable(db_path, ranked, max(1, min(int(limit), 100)))
+
+
+def search_picture(picture: np.ndarray, db_path: str | Path, model, limit: int = 24) -> dict:
+    """The clips with something that looks most like a picture the user chose."""
+    initialize_database(db_path)
+    vectors.ensure_tables(db_path)
+    results = _closest(db_path, model.model_id, {"clauses": [], "params": []},
+                       model.embed_images([picture])[0], limit)
+    return {"count": len(results), "segments": results}

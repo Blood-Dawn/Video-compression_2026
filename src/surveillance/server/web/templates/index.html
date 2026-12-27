@@ -4336,7 +4336,9 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <input id="nl-search-q" type="text" class="x-grow" placeholder="red car after 9pm on cam2"
                    data-on-keydown="@enter" data-args-keydown='["runNlSearch"]' aria-label="Describe what you are looking for, in plain English"/>
             <button class="btn btn-primary" data-on-click="runNlSearch">Search</button>
-            <button class="btn btn-ghost" data-on-click="runVisualSearch" title="Ranks clips by what their pictures look like, using a model that runs on this computer">Search by picture</button>
+            <button class="btn btn-ghost" data-on-click="runVisualSearch" title="Ranks clips by how well they match what you typed, using a model that runs on this computer">Search by looks</button>
+            <button type="button" class="btn btn-ghost" data-on-click="vsChoose" title="Choose a photo of a car or person and find clips that show something like it">Search by picture</button>
+            <input id="vs-file" type="file" accept="image/*" data-on-change="vsPicture" data-args-change='["$this"]' hidden/>
           </div>
           <div class="x-chips" aria-label="Examples">
             <span class="x-chips-lbl">Try</span>

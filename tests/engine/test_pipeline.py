@@ -547,9 +547,11 @@ class TestMode2Behavior:
         assert calls["encode_segment"] == 9
         assert calls["encoded_frame_counts"] == [1] * 9
         assert calls["object_only"] == [False] * 9
-        # The plate only refreshes once a clean stretch of 2 s has ended: the
-        # last frame's segment starts from the plate learned in frames 4 to 7.
-        assert calls["background_values"] == [0] * 8 + [4]
+        # The clean keyframe is only taken once a clean stretch of 2 s has
+        # ended: the last frame's segment starts from frames 4 to 7. Before
+        # that, segments start from the median plate, which holds frame 2's
+        # value once it has sampled frames 0, 2 and 4.
+        assert calls["background_values"] == [0] * 4 + [2] * 4 + [4]
 
     def test_mode2_does_not_learn_clean_background_during_first_second_after_warmup(
         self, monkeypatch, tmp_path

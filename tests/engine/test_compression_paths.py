@@ -15,24 +15,39 @@ import numpy as np
 import cv2
 
 from surveillance.engine.compression.roi_encoder import draw_corner_overlay, draw_labeled_boxes, _box_color
+from surveillance.engine.motion.background_plate import BackgroundPlate, median_of
 from surveillance.engine.pipeline import pipeline as P
 
 
-def test_background_plate_ignores_moving_pixels():
-    plate = None
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+def test_background_plate_ignores_moving_objects():
+    plate = BackgroundPlate(fps=10)
     bg = np.full((40, 40, 3), 100, np.uint8)
-    for i in range(200):
+    rng = np.random.default_rng(3)
+    for _ in range(200):
         frame = bg.copy()
-        mask = np.zeros((40, 40), np.uint8)
-        x = (i * 3) % 30
+        x = int(rng.integers(0, 30))
         frame[10:20, x:x + 8] = 250          # something always moving
-        mask[10:20, x:x + 8] = 255
-        plate = P._update_background_plate(plate, frame, mask, kernel, alpha=0.1)
-    out = cv2.convertScaleAbs(plate)
-    # The plate converges on the empty scene, not on the moving object.
-    assert abs(int(out[15, 5, 0]) - 100) <= 5
-    assert out.max() < 150
+        plate.learn(frame)
+    # The plate is the empty scene, with nothing blended into it.
+    assert np.array_equal(plate.image(), bg)
+
+
+def test_background_plate_leaves_out_a_known_waiting_car():
+    plate = BackgroundPlate(fps=10)
+    bg = np.full((40, 40, 3), 100, np.uint8)
+    for _ in range(20):
+        plate.learn(bg)
+    waiting = bg.copy()
+    waiting[10:20, 5:15] = 250
+    for _ in range(300):                     # far longer than the window
+        plate.learn(waiting, exclude=[(5, 10, 10, 10)])
+    assert np.array_equal(plate.image(), bg)
+
+
+def test_median_of_nine_matches_numpy():
+    rng = np.random.default_rng(1)
+    frames = [rng.integers(0, 256, (16, 16, 3), np.uint8) for _ in range(9)]
+    assert np.array_equal(median_of(frames), np.median(np.stack(frames), axis=0))
 
 
 def test_overlay_draws_class_label_with_its_own_color():

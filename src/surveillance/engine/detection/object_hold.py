@@ -25,7 +25,10 @@ from __future__ import annotations
 
 import numpy as np
 
-_CHECK_EVERY = 5        # frames between looks at each object
+_CHECK_EVERY = 5        # frames between looks at a moving object
+_STILL_EVERY = 5        # frames between looks at an object that is not moving
+_SCAN_EVERY = 5         # frames between searches of motion for new objects
+_STILL_PX = 4           # a smaller move than this counts as not moving
 _COAST_SECONDS = 1.0    # how long a box outlives the last sighting
 _TRAVEL_FRACTION = 0.4  # of the object's longer side, to count as travelled
 _TRAVEL_MIN_PX = 16
@@ -77,9 +80,11 @@ class _Held:
         self.last_seen = frame_no
         self.last_check = frame_no
         self.last_motion = frame_no
+        self.still = False
         self.travelled = False
 
     def saw(self, label: str, box, frame_no: int) -> None:
+        self.still = max(abs(a - b) for a, b in zip(box, self.box)) < _STILL_PX
         self.label, self.box, self.last_seen = label, box, frame_no
         need = max(_TRAVEL_MIN_PX,
                    _TRAVEL_FRACTION * max(box[2] - box[0], box[3] - box[1]))
@@ -92,7 +97,7 @@ class ObjectHolder:
 
     def __init__(self, locate, fps: float) -> None:
         self._locate = locate
-        self._coast = max(_CHECK_EVERY * 2, int(round((fps or 25) * _COAST_SECONDS)))
+        self._coast = max(_STILL_EVERY * 2, int(round((fps or 25) * _COAST_SECONDS)))
         self._idle = int(round((fps or 25) * _IDLE_SECONDS))
         self._objects: list[_Held] = []
         self._frame_no = 0
@@ -109,7 +114,7 @@ class ObjectHolder:
         fh, fw = frame.shape[:2]
 
         # Motion that no held object explains may be a new one.
-        if (now - 1) % _CHECK_EVERY == 0:
+        if (now - 1) % _SCAN_EVERY == 0:
             for x, y, w, h in motion_boxes:
                 area = (x, y, x + w, y + h)
                 # A region that held boxes already fill holds nothing new;
@@ -124,7 +129,7 @@ class ObjectHolder:
 
         # Look again for objects that motion did not bring up just now.
         for obj in self._objects:
-            if now - obj.last_check < _CHECK_EVERY:
+            if now - obj.last_check < (_STILL_EVERY if obj.still else _CHECK_EVERY):
                 continue
             obj.last_check = now
             found = [(label, box) for label, box in self._locate(frame, obj.box)

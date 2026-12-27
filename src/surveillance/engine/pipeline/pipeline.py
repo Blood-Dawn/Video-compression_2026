@@ -38,6 +38,7 @@ from surveillance.engine.motion.background_subtraction import (
     BackgroundSubtractor, ForegroundRegion,
 )
 from surveillance.engine.detection.object_hold import ObjectHolder
+from surveillance.engine.motion.background_plate import BackgroundPlate
 from surveillance.engine.compression.roi_encoder import ROIEncoder, _MODE_LABELS
 from surveillance.engine.enhancement.enhancer import Enhancer
 from surveillance.demo.demo_metadata import DemoMetadataWriter
@@ -322,19 +323,6 @@ def _yolo_model_available() -> bool:
         return False
 
 
-def _update_background_plate(accum, frame, mask, dilate_kernel, alpha=0.03):
-    """Running average of the pixels that are background in this frame.
-
-    Pixels under (a dilated) foreground mask are not learned, so moving
-    objects do not smear into the plate. Returns the float32 accumulator.
-    """
-    if accum is None or accum.shape != frame.shape:
-        return frame.astype(np.float32)
-    keep = cv2.bitwise_not(cv2.dilate(mask, dilate_kernel)) if mask is not None else None
-    cv2.accumulateWeighted(frame, accum, alpha, mask=keep)
-    return accum
-
-
 NIGHT_LUMA_THRESHOLD = 60.0
 
 
@@ -375,17 +363,17 @@ def _resolve_denoise(denoise, mode: str, input_source) -> str:
         return "hqdn3d"
     return ""
 
-def _segment_background(clean_background, bg_accum, first_frame, enhancer):
+def _segment_background(clean_background, median, first_frame, enhancer):
     """The background a mode2 segment starts from, at the written frame size.
 
-    Prefers the learned clean plate, then the running average, then black.
+    Prefers the learned clean plate, then the median plate, then black.
     The clean plate is always stored at source size, so it is upscaled when
     ``enhancer`` is given (only when output is upscaled) and the sizes differ.
     """
     if clean_background is not None:
         raw_bg = clean_background.copy()
-    elif bg_accum is not None:
-        raw_bg = cv2.convertScaleAbs(bg_accum)
+    elif median is not None:
+        raw_bg = median.copy()
     else:
         raw_bg = np.zeros_like(first_frame)
     if enhancer is not None and raw_bg.shape[:2] != first_frame.shape[:2]:
@@ -534,9 +522,9 @@ class _Mode2Plate:
     Mode 2 needs a clean background to paste the moving patches on. It used
     to come only from a gap with no detections; a scene that never goes fully
     quiet (a swaying branch, busy road) never had one, so mode 2 was patches
-    on black and looked exactly like mode 3. The running average in ``accum``
-    learns every pixel only while it is background (mask == 0), so it
-    converges to a clean plate even when something is always moving.
+    on black and looked exactly like mode 3. ``median`` (see
+    motion/background_plate.py) gives a clean plate even when something is
+    always moving.
 
     The clean keyframe is chosen when a quiet gap ends, not during it. That
     lets us pick a frame from before the detected object re-entered the
@@ -550,8 +538,8 @@ class _Mode2Plate:
         self.lag_frames = lag_frames
         self.guard_frames = guard_frames
         self.last_clean = None
-        self.accum = None
-        self._dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+        # Learns from every second source frame.
+        self.median = BackgroundPlate(fps, every_nth=2)
         self._refresh_frames = max(1, int(round((fps or 25) * 10)))
         self._frames_since = 0
         self._streak = 0
@@ -559,17 +547,18 @@ class _Mode2Plate:
 
     def forget(self) -> None:
         """Drop everything learned: it shows a view the camera has left."""
-        self.last_clean = self.accum = None
+        self.last_clean = None
+        self.median.clear()
         self._streak = self._frames_since = 0
         self._buffer.clear()
 
     def restart(self, background) -> None:
         """Start the plate again from the model's picture of the new view."""
         self.last_clean = background.copy()
-        self.accum = background.astype(np.float32)
+        self.median.restart(background)
 
-    def learn(self, frame, mask) -> None:
-        self.accum = _update_background_plate(self.accum, frame, mask, self._dilate)
+    def learn(self, frame, exclude=()) -> None:
+        self.median.learn(frame, exclude)
 
     def track(self, frame, target_detected, post_warmup_count, segment_open,
               current_bg_frame, enhancer, upscale_output):
@@ -592,13 +581,14 @@ class _Mode2Plate:
             # No copy needed: every read returns a fresh array and a skipped
             # frame is never modified after this point.
             self._buffer.append(frame)
-        # No quiet gap for a while: refresh the plate from the learned
-        # background so lighting changes still show up.
+        # No quiet gap for a while: refresh the plate from the median so
+        # lighting changes still show up.
         self._frames_since += 1
-        if (segment_open and current_bg_frame is not None and self.accum is not None
-                and self._frames_since >= self._refresh_frames):
+        if (segment_open and current_bg_frame is not None
+                and self._frames_since >= self._refresh_frames
+                and self.median.image() is not None):
             self._frames_since = 0
-            refreshed = cv2.convertScaleAbs(self.accum)
+            refreshed = self.median.image()
             if upscale_output and enhancer is not None:
                 refreshed = enhancer.upscale_frame(refreshed)
             if refreshed.shape == current_bg_frame.shape:
@@ -1048,7 +1038,7 @@ class _PipelineRun:
             # The written frames may be upscaled; the background must match
             # them whichever source it came from.
             bg = _segment_background(
-                self.plate.last_clean, self.plate.accum, first_frame,
+                self.plate.last_clean, self.plate.median.image(), first_frame,
                 self.enhancer if o.upscale_output else None)
         # Pass source path so the encoder can mux audio back in after encoding.
         # Only file sources have audio, and only modes that keep every frame
@@ -1166,17 +1156,7 @@ class _PipelineRun:
         if mode == "mode2" and self.source_frame_index % 2 == 0:
             # Lined up with the model, so a wobbling camera does not blur the plate.
             aligned = getattr(self.subtractor, "aligned_frame", None)
-            if aligned is None or aligned is frame:
-                learn_frame, learn_mask = frame, mask
-            else:
-                learn_frame, learn_mask = aligned, self.subtractor.aligned_mask
-            # A held object may have stopped and left the motion mask; it
-            # must not be learned into the background plate.
-            if self.held_boxes:
-                learn_mask = learn_mask.copy()
-                for x, y, w, h in self.held_boxes:
-                    learn_mask[y:y + h, x:x + w] = 255
-            self.plate.learn(learn_frame, learn_mask)
+            self.plate.learn(frame if aligned is None else aligned, self.held_boxes)
         raw_regions = self.subtractor.get_foreground_regions(mask)
 
         # R5 TASK 5.6: exclude-zone mask. A region dropped here never

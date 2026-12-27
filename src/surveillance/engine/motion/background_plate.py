@@ -24,7 +24,7 @@ import numpy as np
 
 _SAMPLES = 9
 _FILL_SECONDS = 0.45    # between samples until the window is full (warmup)
-_SPACING_SECONDS = 1.5  # between samples after that
+_SPACING_SECONDS = 1.0  # between samples after that
 
 # Sorting network that leaves the median of nine values in position 4.
 _MEDIAN9 = ((1, 2), (4, 5), (7, 8), (0, 1), (3, 4), (6, 7), (1, 2), (4, 5),

@@ -725,7 +725,9 @@ class TestMode2Behavior:
         assert calls["encode_segment"] == 1
         # Every frame is written. The plate refreshes when the first target
         # arrives after the clean gap (frame 9), so frames 9 and 10 get 5.
-        assert calls["background_values_per_write"] == [0] * 9 + [5, 5]
+        # At 2 fps the 4 s periodic refresh also falls due at frame 7, which
+        # takes the median plate (frame 2's value by then).
+        assert calls["background_values_per_write"] == [0] * 7 + [2, 2, 5, 5]
 
 
 # mode3 behavior

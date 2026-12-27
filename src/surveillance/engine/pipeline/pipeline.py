@@ -545,7 +545,7 @@ class _Mode2Plate:
         self.last_clean = None
         # Learns from every second source frame.
         self.median = BackgroundPlate(fps, every_nth=2)
-        self._refresh_frames = max(1, int(round((fps or 25) * 10)))
+        self._refresh_frames = max(1, int(round((fps or 25) * 4)))
         self._frames_since = 0
         self._streak = 0
         self._buffer = deque(maxlen=max(1, lag_frames + 1))

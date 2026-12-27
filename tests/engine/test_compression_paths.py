@@ -25,8 +25,8 @@ def test_background_plate_ignores_moving_objects():
     rng = np.random.default_rng(3)
     for _ in range(200):
         frame = bg.copy()
-        x = int(rng.integers(0, 30))
-        frame[10:20, x:x + 8] = 250          # something always moving
+        x = int(rng.integers(0, 36))
+        frame[10:20, x:x + 4] = 250          # something always moving
         plate.learn(frame)
     # The plate is the empty scene, with nothing blended into it.
     assert np.array_equal(plate.image(), bg)

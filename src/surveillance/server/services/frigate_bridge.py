@@ -201,30 +201,34 @@ class Bridge:
         made. So age only counts the first time the list is read; an export that
         appears later is wanted however old its footage is.
         """
-        cameras = self.settings.cameras.split(",") if self.settings.cameras else []
-        items = self.client.json("/api/exports")
-        listed = {f"export-{item['id']}": item for item in items}
+        listed = {f"export-{item['id']}": item
+                  for item in self.client.json("/api/exports")}
         if self.skip_exports is None:
-            oldest = self._clock() - self.settings.backfill_hours * 3600
-            self.skip_exports = [ident for ident, item in listed.items()
-                                 if ident not in self.clips
-                                 and float(item.get("date") or oldest) < oldest]
+            self.skip_exports = self._too_old(listed)
         skip = set(self.skip_exports) & set(listed)     # forget deleted exports
         for ident, item in listed.items():
             if _stop.is_set():
                 break
-            if ident in skip or item.get("in_progress") \
-                    or (cameras and item.get("camera") not in cameras):
-                continue
-            name = Path(str(item.get("video_path", ""))).name
-            if not name.lower().endswith(".mp4"):
-                continue
-            made = float(item.get("date") or self._clock())
-            # keep_days counts from the day SVCS copied it.
-            if self._fetch(ident, item["camera"], made,
-                           f"/exports/{urllib.parse.quote(name)}", self._clock()):
+            if ident not in skip and self._fetch_export(ident, item):
                 skip.add(ident)
         self.skip_exports = sorted(skip)
+
+    def _too_old(self, listed: dict[str, dict]) -> list[str]:
+        oldest = self._clock() - self.settings.backfill_hours * 3600
+        return [ident for ident, item in listed.items()
+                if ident not in self.clips and float(item.get("date") or oldest) < oldest]
+
+    def _fetch_export(self, ident: str, item: dict) -> bool:
+        """True once this export needs no further look."""
+        cameras = self.settings.cameras.split(",") if self.settings.cameras else []
+        name = Path(str(item.get("video_path", ""))).name
+        if item.get("in_progress") or not name.lower().endswith(".mp4") \
+                or (cameras and item.get("camera") not in cameras):
+            return False
+        made = float(item.get("date") or self._clock())
+        # keep_days counts from the day SVCS copied it.
+        return self._fetch(ident, item["camera"], made,
+                           f"/exports/{urllib.parse.quote(name)}", self._clock())
 
     # -- searching and compressing ----------------------------------------
 

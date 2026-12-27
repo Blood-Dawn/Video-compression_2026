@@ -1,0 +1,35 @@
+name: "SVCS compressor for Frigate"
+version: "1.0.0"
+slug: svcs_compressor
+description: Keeps a much smaller archive copy of Frigate recordings and exports. No dashboard.
+url: https://github.com/Blood-Dawn/Video-compression_2026/tree/main/homeassistant/svcs_compressor
+arch:
+  - amd64
+  - aarch64
+stage: experimental
+startup: application
+boot: auto
+init: true
+map:
+  # Frigate's footage is mounted read-only, so this add-on cannot change it.
+  - type: media
+    read_only: true
+  - type: share
+    read_only: false
+options:
+  archive_recordings: false
+  archive_exports: false
+  preset: continuous_cctv
+  cameras: []
+  delay_minutes: 10
+  interval_minutes: 5
+  min_free_gb: 5
+schema:
+  archive_recordings: bool
+  archive_exports: bool
+  preset: list(continuous_cctv|motion_event)
+  cameras:
+    - str
+  delay_minutes: int(1,1440)
+  interval_minutes: int(1,1440)
+  min_free_gb: float(0,)

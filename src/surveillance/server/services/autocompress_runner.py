@@ -41,7 +41,7 @@ from pathlib import Path
 from surveillance.server.logging_setup import log
 
 from surveillance.engine import watchfolder as wf
-from surveillance.storage import compressed_index as cidx
+from surveillance.storage import box_track, compressed_index as cidx
 from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 
 from surveillance.engine.pipeline.pipeline import run_pipeline
@@ -265,6 +265,7 @@ def _discard_if_not_smaller(src: Path, src_bytes: int, new_files) -> bool:
                 "(%d >= %d bytes); keeping the original and discarding the "
                 "output.", src.name, out_total, src_bytes)
     for p in new_files:
+        box_track.remove(p)
         try:
             p.unlink()
         except OSError as exc:
@@ -400,6 +401,10 @@ def _process_one(
     _record_recent(record)
     _security_cam_alert(record)
     return record
+
+
+# The one-file compress step, shared with the Frigate import.
+compress_file = _process_one
 
 
 def _safe_delete_original(src: Path, output: Path, comp_dir: Path, watch_root: Path) -> bool:

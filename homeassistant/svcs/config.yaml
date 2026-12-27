@@ -1,0 +1,59 @@
+name: "SVCS video search"
+version: "1.0.0"
+slug: svcs
+description: "Search your Frigate footage for people and cars, on your own hardware"
+url: "https://github.com/Blood-Dawn/Video-compression_2026/tree/main/homeassistant/svcs"
+stage: experimental
+arch:
+  - amd64
+  - aarch64
+init: true
+ports:
+  5000/tcp: 8585
+webui: "http://[HOST]:[PORT:5000]/"
+watchdog: "tcp://[HOST]:[PORT:5000]"
+map:
+  - type: media
+    read_only: false
+backup_exclude:
+  - "**/*.onnx"
+  - "**/*.part"
+options:
+  username: operator
+  password: null
+  allowed_hosts:
+    - homeassistant.local
+    - homeassistant
+  frigate_url: "http://ccab4aaf-frigate:5000"
+  frigate_user: ""
+  frigate_password: ""
+  frigate_verify_tls: true
+  cameras: []
+  labels:
+    - person
+    - car
+  include_exports: true
+  backfill_hours: 24
+  keep_days: 30
+  download_search_models: true
+  compress: false
+  compress_hours: "01:00-06:00"
+schema:
+  username: str
+  password: password
+  allowed_hosts:
+    - str
+  frigate_url: url
+  frigate_user: str?
+  frigate_password: password?
+  frigate_verify_tls: bool
+  cameras:
+    - str
+  labels:
+    - str
+  include_exports: bool
+  backfill_hours: int(0,2160)
+  keep_days: int(0,3650)
+  download_search_models: bool
+  compress: bool
+  compress_hours: str?

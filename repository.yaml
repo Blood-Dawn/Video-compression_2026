@@ -1,0 +1,4 @@
+# Home Assistant app (add-on) repository. The app itself is in homeassistant/svcs.
+name: Surveillance Video Compression System
+url: https://github.com/Blood-Dawn/Video-compression_2026
+maintainer: Blood-Dawn

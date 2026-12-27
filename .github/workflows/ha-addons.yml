@@ -1,0 +1,72 @@
+name: Home Assistant apps
+
+on:
+  pull_request:
+    paths:
+      - "homeassistant/**"
+      - "repository.yaml"
+      - ".github/workflows/ha-addons.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "src/surveillance/server/services/frigate_*.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build both images
+        # The search app is built from the commit under test. The compressor
+        # keeps the source it pins, which is what people will install.
+        env:
+          REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          docker build -t svcs-search --build-arg SVCS_REF="$REF" homeassistant/svcs
+          docker build -t svcs-compressor homeassistant/svcs_compressor
+      - name: Install FFmpeg for the test clips
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Compressor stays idle until switched on, then archives
+        run: |
+          set -eu
+          hour="media/frigate/recordings/2026-01-01/10/front"
+          mkdir -p "$hour" media/frigate/exports out
+          for name in 00.00 00.10; do
+            ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=15:duration=10 \
+              -c:v libx264 -b:v 3M -pix_fmt yuv420p "$hour/$name.mp4"
+          done
+          cp "$hour/00.00.mp4" media/frigate/exports/clip.mp4
+          touch -d "1 hour ago" media/frigate/exports/clip.mp4
+          run() {
+            docker run --rm -e SVCS_MIN_FREE_GB=0 "$@" \
+              -v "$PWD/media:/media:ro" -v "$PWD/out:/share/svcs/archive" \
+              svcs-compressor /app/.venv/bin/python /app/frigate_archive.py --once
+          }
+          run
+          test -z "$(find out -name '*.mp4')"
+          run -e SVCS_ARCHIVE_RECORDINGS=true -e SVCS_ARCHIVE_EXPORTS=true
+          test -s out/front/2026-01-01/front_2026-01-01_10.mp4
+          test -s out/exports/clip.mp4
+      - name: Search app starts and asks for the password
+        run: |
+          set -eu
+          mkdir -p data
+          python3 - <<'PY'
+          import json, yaml
+          options = yaml.safe_load(open("homeassistant/svcs/config.yaml"))["options"]
+          options.update(password="ci-only-password", download_search_models=False)
+          json.dump(options, open("data/options.json", "w"))
+          PY
+          docker run -d --name search -p 5000:5000 \
+            -v "$PWD/data:/data" -v "$PWD/media:/media" svcs-search
+          for _ in $(seq 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/api/capabilities || true)
+            [ "$code" != 000 ] && break
+            sleep 2
+          done
+          docker logs search
+          curl -fsS -u operator:ci-only-password http://127.0.0.1:5000/api/capabilities
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/api/status)" = 401

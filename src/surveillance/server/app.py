@@ -239,6 +239,10 @@ def create_app() -> Flask:
     # demo segments after a restart. Here, not at import, so importing the app
     # never reads the user's saved state.
     _load_gui_state()
+    # Frigate first: it may set the output folder the indexer watches.
+    # Does nothing unless SVCS_FRIGATE_URL is set.
+    from surveillance.server.services import frigate_bridge
+    frigate_bridge.start_if_configured()
     # After the saved folders are loaded, so it watches the right ones.
     from surveillance.server.services import auto_index
     auto_index.start()

@@ -181,19 +181,24 @@ _MOTION_WORDS = {"parked": "still", "stationary": "still", "stopped": "still",
 _FILLER = {"that", "is", "are", "was", "were", "not", "still"}
 
 
+def _without_motion_words(tokens: list[str], explain: dict) -> list[str]:
+    """The words left to filter on, noting how the thing was said to move."""
+    motion = [_MOTION_WORDS[t] for t in tokens if t in _MOTION_WORDS]
+    if not motion:
+        return tokens
+    explain["motion"] = motion[0]
+    left = [t for t in tokens if t not in _MOTION_WORDS and t not in _FILLER]
+    # "parked" on its own means parked vehicles.
+    if "parked" in tokens and not any(t in _CLASS_WORDS for t in left):
+        left.append("car")
+    return left
+
+
 def _parse_word_filters(text: str, clauses: list, params: list, explain: dict) -> list[str]:
     """Map colors, classes, scenes and times of day; returns the unknown words."""
     # Word-mapped filters over the remaining tokens.
     free_text: list[str] = []
-    tokens = re.findall(r"[a-z0-9_-]+", text)
-    motion = [_MOTION_WORDS[t] for t in tokens if t in _MOTION_WORDS]
-    if motion:
-        explain["motion"] = motion[0]
-        tokens = [t for t in tokens if t not in _MOTION_WORDS and t not in _FILLER]
-        # "parked" on its own means parked vehicles.
-        if "parked" in text and not any(t in _CLASS_WORDS for t in tokens):
-            tokens.append("car")
-    for token in tokens:
+    for token in _without_motion_words(re.findall(r"[a-z0-9_-]+", text), explain):
         if token in _STOPWORDS:
             continue
         if token in _COLOR_WORDS:

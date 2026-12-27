@@ -224,6 +224,13 @@ def movement_in(text: str) -> str:
     return ""
 
 
+def _with_movement(asked: dict) -> dict:
+    """"parked truck" means the ones that stayed put, unless the menu says otherwise."""
+    if asked.get("movement") or asked.get("like"):
+        return asked
+    return {**asked, "movement": movement_in(asked.get("q") or "")}
+
+
 def _colour_share(item: dict, wanted: dict[str, str]) -> float | None:
     """How strongly the asked colours show, or None when one is missing."""
     total = 0.0
@@ -271,9 +278,7 @@ def search(db_path: Path, asked: dict, model=visual_search.get_model, limit: int
     deep_objects.ensure_tables(db_path)
     videos = _visible_videos(db_path)
     wanted = asked.get("colors") or {}
-    # "parked truck" means the ones that stayed put, unless the menu says otherwise.
-    if not asked.get("movement") and not asked.get("like"):
-        asked = {**asked, "movement": movement_in(asked.get("q") or "")}
+    asked = _with_movement(asked)
     found = []
     for item in deep_objects.objects(db_path, asked.get("video_id")):
         share = _colour_share(item, wanted)

@@ -33,8 +33,14 @@ from surveillance.storage import active_outputs as _active_outputs
 log = logging.getLogger(__name__)
 
 
-def _unique_segment_path(output_dir, camera_id: str, timestamp: str) -> Path:
+def _unique_segment_path(output_dir, camera_id: str, timestamp: str,
+                         mode: str | None = None) -> Path:
     """Output path for a segment, never one that already exists.
+
+    The name is ``<camera>_<mode>_<timestamp>.mp4``, e.g.
+    ``gate_mode2_20261227T140009Z.mp4``, so clips of one source made in
+    different modes can be told apart in any file list. Callers that have no
+    mode (demo and legacy paths) get ``<camera>_<timestamp>.mp4``.
 
     The timestamp has one second resolution, and a file processed faster than
     real time can finish several segments inside one second. Without this the
@@ -43,11 +49,12 @@ def _unique_segment_path(output_dir, camera_id: str, timestamp: str) -> Path:
     segment of a second keeps the plain name; later ones get _1, _2, ...
     The timestamp stored in the database is unchanged.
     """
-    base = Path(output_dir) / f"{camera_id}_{timestamp}.mp4"
+    stem = f"{camera_id}_{mode}_{timestamp}" if mode else f"{camera_id}_{timestamp}"
+    base = Path(output_dir) / f"{stem}.mp4"
     candidate, n = base, 0
     while candidate.exists():
         n += 1
-        candidate = base.with_name(f"{camera_id}_{timestamp}_{n}.mp4")
+        candidate = base.with_name(f"{stem}_{n}.mp4")
     return candidate
 
 
@@ -362,6 +369,9 @@ class ROIEncoder:
     encode_frame_sequence() is kept for backward compatibility with code that
     passes a pre-written video file path.
     """
+
+    #: "mode0".."mode3", set by the pipeline so it appears in output names.
+    mode: str | None = None
 
     def __init__(
         self,
@@ -860,7 +870,7 @@ class ROIEncoder:
         roi_count = sum(len(b) for b in bboxes_per_frame)
 
         timestamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
-        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp)
+        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp, self.mode)
 
         h, w = shape[:2]
         _ffmpeg_args = (
@@ -990,7 +1000,7 @@ class ROIEncoder:
         h, w = frame_shape[:2]
         crf = self.foreground_crf if has_targets else self.background_crf
         timestamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
-        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp)
+        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp, self.mode)
 
         # Build codec-specific output kwargs (extracted to a helper in R4
         # Phase 2 so the long-GOP / capped-CRF / NVENC handling is shared and
@@ -1366,7 +1376,7 @@ class ROIEncoder:
         """
         timestamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
         has_targets = any(len(r) > 0 for r in regions_per_frame)
-        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp)
+        output_path = _unique_segment_path(self.output_dir, camera_id, timestamp, self.mode)
 
         crf = self.foreground_crf if has_targets else self.background_crf
 

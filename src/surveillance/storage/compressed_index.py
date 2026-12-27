@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -40,6 +41,11 @@ INDEX_FILENAME = "compressed_index.json"
 # a folder with this name is classified "compressed" without needing the index.
 COMPRESSED_DIRNAME = "compressed"
 SCHEMA_VERSION = 1
+
+# A file name the encoder writes (see roi_encoder._unique_segment_path), with or
+# without the mode (clips made before 4.2 have none).
+OUTPUT_NAME_RE = re.compile(
+    r"_(?:mode[0-3]_)?\d{8}T\d{6}Z(?:_\d+)?\.mp4(?:\.enc)?$", re.IGNORECASE)
 
 # Serialises read-modify-write of the index across threads (the auto-compress
 # daemon's record() and retention's prune_missing() can run concurrently).
@@ -96,12 +102,27 @@ def _entries_for_read(index_path: Path | None = None) -> "tuple[dict, frozenset]
     if key is not None and key == cached_key:
         return entries, outputs
     entries = _load(index_path)["entries"]
-    outputs = frozenset(
-        out for e in entries.values()
-        if isinstance(e, dict) and isinstance(out := e.get("output"), str))
+    outputs = frozenset(out for e in entries.values() for out in entry_outputs(e))
     if key is not None:
         _read_cache = (key, entries, outputs)
     return entries, outputs
+
+
+def entry_outputs(entry) -> list:
+    """Every output path an index entry names, oldest first.
+
+    One source compressed several times (say in modes 1, 2 and 3) keeps all of
+    its files here; ``output`` is the newest. Entries written before 4.2 have
+    ``output`` only.
+    """
+    if not isinstance(entry, dict):
+        return []
+    found = entry.get("outputs")
+    found = [o for o in found if isinstance(o, str) and o] if isinstance(found, list) else []
+    newest = entry.get("output")
+    if isinstance(newest, str) and newest and newest not in found:
+        found.append(newest)
+    return found
 
 
 def _resolved(source) -> Path:
@@ -126,12 +147,16 @@ def signature(source) -> str:
 def record(source, output, preset: str | None = None,
            mode: str | None = None, when: float | None = None,
            index_path: Path | None = None,
-           output_bytes: int | None = None) -> dict:
+           output_bytes: int | None = None,
+           outputs=None) -> dict:
     """Record that ``source`` was compressed to ``output``. Returns the entry.
 
     ``output_bytes`` is the combined size of every file the job wrote. A job
     split into segments has several outputs but ``output`` names only the
     newest, so the saving would be measured against one segment without it.
+
+    ``outputs`` lists all of those files. Files from earlier runs on the same
+    source that are still on disk are kept alongside them.
     """
     sig = signature(source)
     entry = {
@@ -148,6 +173,9 @@ def record(source, output, preset: str | None = None,
     # clobber the file and lose entries.
     with _index_lock:
         data = _load(index_path)
+        kept = [o for o in entry_outputs(data["entries"].get(sig)) if Path(o).is_file()]
+        made = [str(_resolved(o)) for o in (outputs or [])]
+        entry["outputs"] = list(dict.fromkeys(kept + made + [entry["output"]]))
         data["entries"][sig] = entry
         _save(data, index_path)
     return entry
@@ -164,8 +192,19 @@ def prune_missing(index_path: Path | None = None) -> int:
         with _index_lock:
             data = _load(index_path)
             entries = data.get("entries", {})
-            dead = [sig for sig, e in entries.items() if not _output_exists(e)]
-            if not dead:
+            dead, repointed = [], False
+            for sig, e in entries.items():
+                if _output_exists(e):
+                    continue
+                left = [o for o in entry_outputs(e) if Path(o).is_file()]
+                if not left:
+                    dead.append(sig)
+                    continue
+                # The newest file is gone but an earlier one survives.
+                e["output"], e["outputs"] = left[-1], left
+                e.pop("output_bytes", None)
+                repointed = True
+            if not dead and not repointed:
                 return 0
             for sig in dead:
                 entries.pop(sig, None)

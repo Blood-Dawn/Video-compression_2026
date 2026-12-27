@@ -936,6 +936,7 @@ class _PipelineRun:
             gop_seconds=int(o.gop_seconds if o.gop_seconds is not None else 20),
         )
         encoder = self.encoder
+        encoder.mode = mode
         # getattr fallbacks keep this diagnostic line working against lightweight
         # encoder doubles in the tests; the real ROIEncoder always has these.
         log.info("Encoder: codec=%s (resolved %s), fg_crf=%d, bg_crf=%d, gop=%ss, "

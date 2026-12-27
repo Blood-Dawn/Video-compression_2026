@@ -96,3 +96,10 @@ body.svcs-advanced .step-card .config-section{padding-top:0.25rem;padding-bottom
 /* The result card and the profile box line up with the cards around them. */
 body.svcs-advanced .activity-col>#last-result{margin:0 24px 12px}
 @media (min-width:1400px){ body.svcs-advanced .compress-col .adv-b>#profile-card{margin:12px 0 0 14px} }
+
+/* Codec description and CRF guidance (js/codec_info.js). */
+.codec-info{margin-top:0.5rem;padding:0.6rem 0.75rem;border-left:3px solid var(--amber-text);font-size:0.875rem;line-height:1.5;color:var(--text)}
+.codec-info p{margin:0 0 0.3rem}
+.codec-info p:last-child{margin-bottom:0}
+.crf-hint{font-size:0.875rem;line-height:1.5;color:var(--text);margin-top:0.35rem}
+.crf-warn{font-size:0.875rem;line-height:1.5;color:var(--amber-text);margin-top:0.25rem}

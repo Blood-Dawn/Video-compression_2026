@@ -315,7 +315,7 @@ def search(q: str, db_path: str, limit: int = 100) -> dict[str, Any]:
     sql = (
         "SELECT id, timestamp, camera_id, file_path, object_type, object_classes,"
         " dominant_color, scene_type, time_of_day, person_count, vehicle_count,"
-        " duration, file_size, detection_times FROM segments"
+        " duration, file_size, detection_times, mode FROM segments"
         f" WHERE {where} ORDER BY timestamp DESC LIMIT ?"
     )
     limit = max(1, min(int(limit), 500))

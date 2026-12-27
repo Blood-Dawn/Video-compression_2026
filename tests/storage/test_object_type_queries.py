@@ -165,6 +165,16 @@ def test_query_by_type_list_form_unaffected(temp_db_with_combo):
 
 # Planner 6.11: pose_verified_person_count column
 
+def _column(db_path, name):
+    """Where a column sits in a SELECT * row."""
+    import sqlite3
+    conn = sqlite3.connect(db_path)
+    try:
+        return [c[1] for c in conn.execute("PRAGMA table_info(segments)")].index(name)
+    finally:
+        conn.close()
+
+
 def test_insert_segment_pose_verified_person_count_defaults_to_zero(tmp_path):
     db_path = str(tmp_path / "metadata.db")
     initialize_database(db_path)
@@ -181,7 +191,7 @@ def test_insert_segment_pose_verified_person_count_defaults_to_zero(tmp_path):
     )
     results = query_by_type("person", db_path=db_path)
     assert len(results) == 1
-    assert results[0][-2] == 0  # pose_verified_person_count is second to last (detection_times is last)
+    assert results[0][_column(db_path, "pose_verified_person_count")] == 0
 
 
 def test_insert_segment_pose_verified_person_count_is_stored(tmp_path):
@@ -202,7 +212,7 @@ def test_insert_segment_pose_verified_person_count_is_stored(tmp_path):
     )
     results = query_by_type("person", db_path=db_path)
     assert len(results) == 1
-    assert results[0][-2] == 1
+    assert results[0][_column(db_path, "pose_verified_person_count")] == 1
 
 
 def test_schema_migration_adds_pose_column_to_old_database(tmp_path):

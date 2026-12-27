@@ -168,7 +168,7 @@ const _SEG = {
 function loadSegmentsEnv(segments) {
   const { ctx, els } = load('files.js', {
     fetch: async () => ({ ok: true, status: 200, json: async () => ({ segments }) }),
-    numText: (v) => String(Number(v) || 0), _segMode: () => 'mode1', _segModeColor: () => 'red', _colorSwatch: () => '#000',
+    numText: (v) => String(Number(v) || 0), _segMode: () => 'mode1', _segCodec: () => ' - ', _segModeColor: () => 'red', _colorSwatch: () => '#000',
     _updateCompressionRatio() {}, _updateLibrarySummary() {},
   });
   const tbody = ctx.document.getElementById('segments-tbody');

@@ -1,0 +1,6 @@
+4.1.0:
+- Live view jumps back to live instead of stopping for good
+- An upload is no longer compressed twice when auto compress is on
+- Compressing on the phone no longer saves a copy bigger than the original
+- Back gesture preview in the player, compress picker as a bottom sheet
+- Library shows placeholders while thumbnails load

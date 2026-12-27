@@ -25,7 +25,7 @@ from pathlib import Path
 from surveillance.telemetry.version import APP_VERSION, is_newer
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPECTED = "4.0.0"
+EXPECTED = "4.1.0"
 
 # The last tag this project actually published for the desktop app. Update
 # this the moment a newer desktop tag ships - if you forget, this test

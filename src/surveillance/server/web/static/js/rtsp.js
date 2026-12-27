@@ -65,7 +65,7 @@ function _rtspApplyState(d) {
     serverMsg.textContent = '[!] ' + d.server_error;
     serverMsg.style.color = 'var(--red)';
   } else if (d.server_running) {
-    serverMsg.textContent = '● Server running on rtsp://localhost:8554/';
+    serverMsg.textContent = '● Server running on rtsp://127.0.0.1:8554/';
     serverMsg.style.color = 'var(--green)';
   } else {
     serverMsg.textContent = '';
@@ -89,7 +89,7 @@ function _rtspApplyState(d) {
     urlText.textContent = d.rtsp_url;
   } else if (d.server_running) {
     urlBox.style.display = 'block';
-    urlText.textContent = 'rtsp://localhost:8554/live';
+    urlText.textContent = 'rtsp://127.0.0.1:8554/live';
   } else {
     urlBox.style.display = 'none';
   }

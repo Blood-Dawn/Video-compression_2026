@@ -9,9 +9,9 @@ and cached in <project_root>/tools/mediamtx/.
 Typical flow:
     mgr = RtspServerManager(tools_dir=Path("tools"))
     mgr.download()              # first time: pulls the right binary for the OS
-    mgr.start()                 # starts mediamtx on rtsp://localhost:8554/
-    mgr.push("highway.mp4")    # FFmpeg loops the file into rtsp://localhost:8554/live
-    # point the HLS panel at rtsp://localhost:8554/live
+    mgr.start()                 # starts mediamtx on rtsp://127.0.0.1:8554/
+    mgr.push("highway.mp4")    # FFmpeg loops the file into rtsp://127.0.0.1:8554/live
+    # point the HLS panel at rtsp://127.0.0.1:8554/live
     mgr.stop()                  # stops everything cleanly
 
 Author: EGN 4950C Group 16
@@ -58,6 +58,9 @@ MEDIAMTX_SHA256 = {
 _DOWNLOAD_TIMEOUT_S = 30
 _CHUNK = 1 << 16
 RTSP_PORT = 8554
+# The address the server binds, and the one every URL must name: "localhost"
+# resolves to ::1 first on Windows, where nothing listens and FFmpeg hangs.
+RTSP_HOST = "127.0.0.1"
 # How long start() waits for MediaMTX to open its port or exit.
 _START_TIMEOUT_S = 5.0
 
@@ -76,7 +79,7 @@ webrtc: no
 srt: no
 rtsp: yes
 protocols: [tcp]
-rtspAddress: 127.0.0.1:{RTSP_PORT}
+rtspAddress: {RTSP_HOST}:{RTSP_PORT}
 authInternalUsers:
   - user: any
     ips: ['127.0.0.1', '::1']
@@ -467,7 +470,7 @@ class RtspServerManager:
         """
         self.stop_push()
 
-        rtsp_dest = f"rtsp://localhost:{RTSP_PORT}/{stream_name}"
+        rtsp_dest = f"rtsp://{RTSP_HOST}:{RTSP_PORT}/{stream_name}"
         cmd = [
             ffmpeg_path(), "-y",
             "-re",               # real-time pacing (simulate live camera)
@@ -532,7 +535,7 @@ class RtspServerManager:
             "push_source": push_source,
             "push_stream": push_stream,
             "rtsp_url": (
-                f"rtsp://localhost:{RTSP_PORT}/{push_stream or DEFAULT_STREAM}"
+                f"rtsp://{RTSP_HOST}:{RTSP_PORT}/{push_stream or DEFAULT_STREAM}"
                 if running else None
             ),
             "downloading": self._downloading,

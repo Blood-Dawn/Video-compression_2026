@@ -1789,10 +1789,12 @@ def ui_walk(base: str):
             browser = None
             for opts in ({"channel": "msedge"}, {"channel": "chrome"}, {}):
                 try:
-                    browser = p.chromium.launch(**opts)
+                    # The browser needs your real environment to start. The page it
+                    # opens is still the sandboxed server.
+                    browser = p.chromium.launch(env=dict(ORIGINAL_ENV), **opts)
                     break
-                except Exception:  # noqa: BLE001
-                    continue
+                except Exception as exc:  # noqa: BLE001
+                    say("could not start", opts.get("channel", "chromium"), "-", str(exc).splitlines()[0])
             if browser is None:
                 raise Skip("no Edge, Chrome or Playwright Chromium found")
             page = browser.new_page(http_credentials={"username": "tester",
@@ -1802,6 +1804,14 @@ def ui_walk(base: str):
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(base, wait_until="domcontentloaded")
             time.sleep(3)
+            page.screenshot(path=str(shots / "00_first_run.png"))
+            for button in ("Skip (use local folder)", "No thanks"):
+                try:
+                    page.get_by_role("button", name=button).click(timeout=5000)
+                    say("answered the first run dialog:", button)
+                    time.sleep(1)
+                except Exception:  # noqa: BLE001 - not shown
+                    say("first run dialog button not shown:", button)
             page.screenshot(path=str(shots / "00_home.png"))
             tabs = page.locator("[role=tab]:visible, [data-tab]:visible, .tab-btn:visible")
             total = tabs.count()
@@ -1834,7 +1844,10 @@ def s_suites():
     with check("existing pytest suite"):
         if not ARGS.pytest:
             raise Skip("run with --pytest (takes several minutes)")
-        r = run([sys.executable, "-m", "pytest", "-q"], timeout=3600, env=dict(ORIGINAL_ENV))
+        # Some tests write to the user profile, so they get the sandbox one too.
+        env = dict(ORIGINAL_ENV)
+        env.update({k: v for k, v in sandbox_env().items() if not k.startswith(("SVCS_", "PYTHON"))})
+        r = run([sys.executable, "-m", "pytest", "-q"], timeout=3600, env=env)
         tail(r.stdout, 30)
         (OUT / "pytest.log").write_text(r.stdout + r.stderr, encoding="utf-8")
         expect(r.returncode == 0, "pytest reported failures, see pytest.log")

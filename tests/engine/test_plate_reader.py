@@ -25,6 +25,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 # Make sure src/ is importable
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -59,6 +60,13 @@ def _write_synthetic_video(path: Path, n_frames: int = 30, w: int = 320, h: int 
             writer.write(frame)
     finally:
         writer.release()
+
+
+@pytest.fixture(autouse=True)
+def _no_vehicle_detector(monkeypatch):
+    """These tests use made-up frames, so a downloaded detector must not judge them."""
+    from surveillance.engine.enhancement import plate_reader
+    monkeypatch.setattr(plate_reader, "deep_search_vehicles", lambda: None)
 
 
 class _FakeOcr:

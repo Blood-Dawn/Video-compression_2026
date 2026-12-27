@@ -55,6 +55,9 @@ SetupIconFile=svcs.ico
 ; Drawn at 2.5x so they stay sharp on high DPI screens.
 WizardImageFile=wizard_banner.png
 WizardSmallImageFile=wizard_small.png
+; Dark mode reads its own settings; without them Setup shows stock art.
+WizardImageFileDynamicDark=wizard_banner.png
+WizardSmallImageFileDynamicDark=wizard_small.png
 DisableWelcomePage=no
 
 [Languages]
@@ -62,7 +65,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
 WelcomeLabel1=Welcome to SVCS
-WelcomeLabel2=This installs [name/ver] on your computer.%n%nSVCS shrinks camera video and helps you search it for people and cars.%n%nClick Next to continue.
+WelcomeLabel2=This installs [name/ver] on your computer.%n%nSVCS shrinks camera video and helps you search it for people and cars.
 FinishedHeadingLabel=SVCS is ready
 FinishedLabelNoIcons=SVCS is installed. It opens in your web browser.
 FinishedLabel=SVCS is installed. It opens in your web browser, and you can find it in the Start menu as SVCS Dashboard.
@@ -168,7 +171,12 @@ begin
   if not IsUpdate then
     exit;
   if CurPageID = wpReady then
+  begin
     WizardForm.NextButton.Caption := 'Update';
+    WizardForm.PageNameLabel.Caption := 'Ready to Update';
+    WizardForm.PageDescriptionLabel.Caption := 'Setup is now ready to update SVCS on your computer.';
+    WizardForm.ReadyLabel.Caption := 'Click Update to continue, or click Back if you want to review or change any settings.';
+  end;
   if CurPageID = wpFinished then
     WizardForm.FinishedHeadingLabel.Caption := 'SVCS is up to date';
 end;

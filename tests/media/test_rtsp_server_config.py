@@ -82,3 +82,23 @@ def test_start_waits_for_the_download_to_finish(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="still downloading"):
         server.start()
     popen.assert_not_called()
+
+
+def test_urls_name_the_address_the_server_binds(monkeypatch, tmp_path):
+    # "localhost" resolves to ::1 first on Windows and FFmpeg hangs there,
+    # because the server listens on 127.0.0.1 only.
+    server, popen = _manager(monkeypatch, tmp_path)
+    popen.return_value.poll.return_value = None
+    server._downloading = False
+    server._push_proc = None
+    server._pushing = False
+    server._push_source = None
+    server._push_stream = None
+    server._download_progress = None
+    server._download_error = None
+    server.start()
+
+    server.push("clip.mp4")
+
+    assert popen.call_args.args[0][-1] == "rtsp://127.0.0.1:8554/live"
+    assert server.get_state()["rtsp_url"] == "rtsp://127.0.0.1:8554/live"

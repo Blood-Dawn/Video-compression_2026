@@ -31,7 +31,7 @@ EXPECTED = "4.2.0"
 # this the moment a newer desktop tag ships - if you forget, this test
 # starts failing instead of silently letting APP_VERSION fall behind it
 # again, which is exactly how the update-check nag bug happened.
-_LAST_PUBLISHED_DESKTOP_TAG = "v4.1.0"
+_LAST_PUBLISHED_DESKTOP_TAG = "v4.2.0"
 
 
 def _pyproject_version():

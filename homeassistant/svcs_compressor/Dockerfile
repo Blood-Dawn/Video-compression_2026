@@ -7,7 +7,7 @@ RUN pip install --no-cache-dir uv==0.11.7
 
 # The app is fetched at a pinned commit because a Home Assistant add-on can only
 # copy files from its own folder.
-ARG SVCS_REF=e3e53370147214b56d25acaab90cdc4b753f05e3
+ARG SVCS_REF=3aa4c60c6d133881548175a8fb1dfb34c688c0f5
 ENV UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/app/.venv PYTHONUNBUFFERED=1
 WORKDIR /app
 RUN curl -fsSL "https://github.com/Blood-Dawn/Video-compression_2026/archive/${SVCS_REF}.tar.gz" \

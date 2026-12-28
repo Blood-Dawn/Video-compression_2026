@@ -1,5 +1,5 @@
 name: "SVCS compressor for Frigate"
-version: "1.0.0"
+version: "1.1.0"
 slug: svcs_compressor
 description: Keeps a much smaller archive copy of Frigate recordings and exports. No dashboard.
 url: https://github.com/Blood-Dawn/Video-compression_2026/tree/main/homeassistant/svcs_compressor

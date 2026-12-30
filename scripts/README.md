@@ -49,6 +49,7 @@ own tooling under `mobile/android/` (Gradle, `verify-toolchain.ps1`).
 | `data/render_virat_overlays.py` | Draw VIRAT annotations as preview videos. |
 | `dev/fuzz_ingest_upload.py` | Adversarial and mutation fuzzing of the upload and ingest paths. |
 | `dev/eval_plates.py` | Score a plate detector and reader pair on a local copy of RodoSol-ALPR (not included, academic and non commercial use). |
+| `dev/eval_plates_us.py` | Compare the general and Brazilian plate readers on the United States plates of openalpr/benchmarks (not included). |
 
 ## archive/
 

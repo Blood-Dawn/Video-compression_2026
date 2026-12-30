@@ -216,7 +216,7 @@ function _updateHeroStrip(data) {
     label.style.color = 'var(--red)';
   } else {
     dot.className   = 'home-hero-dot';
-    label.textContent = 'OFFLINE';
+    label.textContent = 'IDLE';
     label.style.color = 'var(--text-dim)';
     label.title = 'Pipeline is idle: nothing is compressing right now. The web server itself is up. Press Start to begin.';
   }

@@ -1,0 +1,102 @@
+/*
+ * src/surveillance/server/web/static/css/desktop.css
+ *
+ * The desktop layout: sections in a navigation pane down the left side, one
+ * header row, and one page that scrolls under it. Follows the Windows guidance
+ * for NavigationView: a labelled left pane from 1008px, icons only below that.
+ * Phones (720px and down) keep the bottom bar, so nothing here applies to them.
+ *
+ * Author: Bloodawn (KheivenD), 2026-12-30.
+ */
+
+header .header-right > .hdr-btn { min-width: 44px; min-height: 44px; background: transparent; border: 1px solid var(--border-ctl); border-radius: 6px; color: var(--text-dim); font: 500 0.85rem var(--body); cursor: pointer; }
+
+.nav-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 44px; min-height: 44px; background: transparent; color: var(--text-dim); border: 1px solid var(--border-ctl); border-radius: 6px; font: 500 0.85rem var(--body); cursor: pointer; }
+.nav-refresh:hover { color: var(--text-bright); background: var(--surface2); }
+
+@media (min-width: 721px) {
+  .page { height: 100vh; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+  main { height: auto; min-height: 0; }
+
+  /* One header row. The full name stays for screen readers. */
+  header { padding: 0.35rem 1rem; gap: 1rem; flex-wrap: nowrap; }
+  .logo-sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .header-right { gap: 0.5rem; flex-wrap: nowrap; }
+  header .header-right > .hdr-btn,
+  header .header-right > #theme-toggle,
+  header .header-right > #global-activity-toggle {
+    width: auto; min-width: 44px; height: 44px; padding: 0 0.7rem; gap: 0.4rem; margin: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: 1px solid transparent; border-radius: 6px;
+    color: var(--text); font: 500 0.85rem var(--body); cursor: pointer;
+  }
+  header .header-right > .hdr-btn:hover,
+  header .header-right > #theme-toggle:hover,
+  header .header-right > #global-activity-toggle:hover,
+  header .header-right > #global-activity-toggle.lit { background: var(--surface2); border-color: var(--border-ctl); color: var(--text-bright); }
+
+  /* The pane takes width from Home, so its setup column gives a little back. */
+  .home-grid { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
+
+  /* Navigation pane */
+  .tab-area { display: grid; grid-template-columns: 208px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
+  .tab-area > .tab-page { grid-column: 2; grid-row: 1; min-height: 0; }
+  .tab-nav {
+    grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; gap: 2px;
+    height: auto; min-height: 0; padding: 0.6rem 0.5rem;
+    overflow-x: hidden; overflow-y: auto;
+    border: 0; border-right: 1px solid var(--border); background: var(--surface);
+  }
+  .tab-nav .tab-btn {
+    display: flex; align-items: center; gap: 0.75rem; flex: none; width: 100%; height: 40px; min-height: 40px;
+    position: relative; margin: 0; padding: 0 0.75rem; text-align: left; white-space: nowrap;
+    border: 0; border-radius: 6px; background: transparent; color: var(--text);
+    font: 500 0.92rem var(--body); letter-spacing: 0; text-transform: none;
+  }
+  .tab-nav .tab-btn::before {
+    content: ""; flex: none; width: 20px; height: 20px; background: currentColor;
+    -webkit-mask: var(--nav-icon) center / contain no-repeat; mask: var(--nav-icon) center / contain no-repeat;
+  }
+  .tab-nav .tab-btn[data-tab="home"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-7 9 7'/%3E%3Cpath d='M5 10v10h14V10'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn[data-tab="library"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='7' height='7' rx='1'/%3E%3Crect x='14' y='4' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='6' rx='1'/%3E%3Crect x='14' y='14' width='7' height='6' rx='1'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn[data-tab="autocompress"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14-4L4 9'/%3E%3Cpath d='M4 4v5h5'/%3E%3Cpath d='M4 13a8 8 0 0 0 14 4l2-2'/%3E%3Cpath d='M20 20v-5h-5'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn[data-tab="security"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h11v10H3z'/%3E%3Cpath d='M14 11l7-4v10l-7-4'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn[data-tab="metrics"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V10'/%3E%3Cpath d='M10 20V4'/%3E%3Cpath d='M16 20v-7'/%3E%3Cpath d='M22 20H2'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn[data-tab="deep"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15l6 6'/%3E%3Cpath d='M10 7v6M7 10h6'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn[data-tab="search"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15l6 6'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn[data-tab="tools"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 6a4 4 0 0 0 5 5L9 21l-4-4L15 7'/%3E%3Cpath d='M14 6l3-3 1 3 3 1-2 4'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn[data-tab="encrypt"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn[data-tab="dev"] { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l6 6-6 6'/%3E%3Cpath d='M12 19h8'/%3E%3C/svg%3E"); }
+  .tab-nav .tab-btn:hover { background: var(--surface2); }
+  /* The selected page: a filled row with a bar on its left, in the section's colour. */
+  .tab-nav .tab-btn.active { background: var(--surface2); font-weight: 600; box-shadow: inset 3px 0 0 currentColor; }
+  /* Thin lines between groups: keep, automate, review, protect. */
+  .tab-nav .tab-btn[data-tab="autocompress"],
+  .tab-nav .tab-btn[data-tab="metrics"],
+  .tab-nav .tab-btn[data-tab="tools"] { margin-top: 13px; }
+  .tab-nav .tab-btn[data-tab="autocompress"]::after,
+  .tab-nav .tab-btn[data-tab="metrics"]::after,
+  .tab-nav .tab-btn[data-tab="tools"]::after { content: ""; position: absolute; left: 0.5rem; right: 0.5rem; top: -8px; height: 1px; background: var(--border); }
+  .tab-nav .tab-nav-right { margin: auto 0 0; padding-top: 0.6rem; }
+  .tab-nav .nav-refresh { width: 100%; justify-content: flex-start; padding: 0 0.75rem; gap: 0.75rem; border-color: transparent; }
+  .tab-nav .nav-refresh > span:first-child { width: 20px; font-size: 1.15rem; text-align: center; }
+}
+
+/* The pane beside Home leaves no room for two columns sooner than before. */
+@media (min-width: 721px) and (max-width: 1240px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Room for button names beside their symbols. */
+@media (min-width: 1200px) {
+  header #theme-toggle::after { content: "Theme"; }
+  header #global-activity-toggle::after { content: "Activity"; }
+  header .hdr-btn[aria-label="Send feedback"]::after { content: "Feedback"; }
+  header .hdr-btn[aria-label="Help"]::after { content: "Help"; }
+}
+
+/* Narrow windows: the pane shrinks to icons; each keeps its name as a tooltip. */
+@media (min-width: 721px) and (max-width: 1007px) {
+  .tab-area { grid-template-columns: 60px minmax(0, 1fr); }
+  .tab-nav .tab-btn { justify-content: center; padding: 0; gap: 0; font-size: 0; }
+  .tab-nav .nav-refresh { justify-content: center; padding: 0; gap: 0; }
+  .tab-nav .nav-refresh-text { display: none; }
+}

@@ -27,6 +27,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from surveillance.engine.enhancement import enhancer, plate_reader  # noqa: E402
+from surveillance.engine.enhancement import plate_backends as plate_backends_mod
 
 
 # Helpers
@@ -46,10 +47,10 @@ def _stub_backend(name: str, available: bool):
 
 def _patch_all(monkeypatch, *, onnx: bool, easy: bool, paddle: bool, tess: bool):
     """Patch every real backend class with stubs of the given availability."""
-    monkeypatch.setattr(plate_reader, "_FastPlateOcrBackend", _stub_backend("onnx-alpr", onnx))
-    monkeypatch.setattr(plate_reader, "_EasyOcrBackend", _stub_backend("easyocr", easy))
-    monkeypatch.setattr(plate_reader, "_PaddleOcrBackend", _stub_backend("paddleocr", paddle))
-    monkeypatch.setattr(plate_reader, "_TesseractBackend", _stub_backend("tesseract", tess))
+    monkeypatch.setattr(plate_backends_mod, "_FastPlateOcrBackend", _stub_backend("onnx-alpr", onnx))
+    monkeypatch.setattr(plate_backends_mod, "_EasyOcrBackend", _stub_backend("easyocr", easy))
+    monkeypatch.setattr(plate_backends_mod, "_PaddleOcrBackend", _stub_backend("paddleocr", paddle))
+    monkeypatch.setattr(plate_backends_mod, "_TesseractBackend", _stub_backend("tesseract", tess))
 
 
 def _patch_three(monkeypatch, *, easy: bool, paddle: bool, tess: bool):
@@ -185,12 +186,12 @@ class TestGpuFlag:
 
             def ocr(self, *a, **kw): return []
 
-        monkeypatch.setattr(plate_reader, "_FastPlateOcrBackend",
+        monkeypatch.setattr(plate_backends_mod, "_FastPlateOcrBackend",
                             _stub_backend("onnx-alpr", False))
-        monkeypatch.setattr(plate_reader, "_EasyOcrBackend", _Stub)
-        monkeypatch.setattr(plate_reader, "_PaddleOcrBackend",
+        monkeypatch.setattr(plate_backends_mod, "_EasyOcrBackend", _Stub)
+        monkeypatch.setattr(plate_backends_mod, "_PaddleOcrBackend",
                             _stub_backend("paddleocr", False))
-        monkeypatch.setattr(plate_reader, "_TesseractBackend",
+        monkeypatch.setattr(plate_backends_mod, "_TesseractBackend",
                             _stub_backend("tesseract", False))
 
         plate_reader._select_backend(prefer="auto", use_gpu=True)

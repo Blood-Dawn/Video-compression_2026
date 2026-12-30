@@ -25,6 +25,7 @@ from surveillance.server.services import (  # noqa: E402
     update_manager as um,
 )
 from surveillance.server.state import _state_lock, _status  # noqa: E402
+from surveillance.server.services import upload_storage as upload_storage_mod
 
 
 @pytest.fixture()
@@ -702,4 +703,5 @@ def test_keygen_reports_an_unwritable_folder_instead_of_crashing(saved_status, t
 def test_without_a_saved_output_dir_uploads_and_storage_use_the_default(saved_status, tmp_path, monkeypatch):
     from surveillance.server.routes import files_bp
     monkeypatch.setattr(files_bp, "_default_output_dir", lambda: tmp_path / "default")
+    monkeypatch.setattr(upload_storage_mod, "_default_output_dir", lambda: tmp_path / "default")
     assert files_bp._upload_dir() == tmp_path / "default" / "uploads"

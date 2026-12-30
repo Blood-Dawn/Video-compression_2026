@@ -23,6 +23,8 @@ if str(SRC) not in sys.path:
 import cv2  # noqa: E402
 
 import surveillance.server.routes.library_bp as lib  # noqa: E402
+from surveillance.server.services import library_thumbnails as library_thumbnails_mod
+from surveillance.server.services import library_thumbnails
 
 
 def _make_clip(path, n=20, size=(160, 120), fps=10.0):
@@ -47,7 +49,7 @@ def client():
 @pytest.fixture()
 def lib_folder(tmp_path, monkeypatch):
     # Redirect the thumbnail cache so we never touch the real one.
-    monkeypatch.setattr(lib._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
+    monkeypatch.setattr(library_thumbnails._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
     (tmp_path / "thumbs").mkdir()
     # Isolate the persisted-folder side effect (R2.3 set_library_folder).
     from surveillance.server.services import gui_state_persist as gsp
@@ -141,7 +143,7 @@ def test_endpoints_reject_non_video(client, tmp_path):
 
 @pytest.fixture()
 def flat_folder(tmp_path, monkeypatch):
-    monkeypatch.setattr(lib._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
+    monkeypatch.setattr(library_thumbnails._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
     (tmp_path / "thumbs").mkdir()
     from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
@@ -230,7 +232,7 @@ def test_browse_folder_uses_powershell_dialog_on_windows(client, monkeypatch):
 
 
 def test_videos_recursive_finds_nested(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(lib._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
+    monkeypatch.setattr(library_thumbnails._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
     (tmp_path / "thumbs").mkdir()
     from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")
@@ -277,7 +279,7 @@ def test_list_dirs_bad_path(client, tmp_path):
 def test_thumb_falls_back_gracefully_when_ffmpeg_broken(client, lib_folder, monkeypatch):
     # If ffmpeg cannot make a thumbnail, the endpoint returns 404 (not 500) so
     # the UI can show a placeholder.
-    monkeypatch.setattr(lib, "ffmpeg_path", lambda: "definitely-not-ffmpeg-xyz")
+    monkeypatch.setattr(library_thumbnails_mod, "ffmpeg_path", lambda: "definitely-not-ffmpeg-xyz")
     clip = lib_folder / "alpha.avi"
     resp = client.get("/api/library/thumb", query_string={"path": str(clip)})
     assert resp.status_code == 404
@@ -291,7 +293,7 @@ def kind_folder(tmp_path, monkeypatch):
 
     Isolates the compressed index to tmp so classification is deterministic.
     """
-    monkeypatch.setattr(lib._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
+    monkeypatch.setattr(library_thumbnails._paths, "thumbs_dir", lambda: tmp_path / "thumbs")
     (tmp_path / "thumbs").mkdir()
     from surveillance.server.services import gui_state_persist as gsp
     monkeypatch.setattr(gsp, "_GUI_STATE_FILE", tmp_path / "gui_state.json")

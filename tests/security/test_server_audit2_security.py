@@ -24,6 +24,7 @@ from surveillance.server.routes import autocompress_bp, pipeline_bp, rtsp_bp  # 
 from surveillance.server.security import auth, csrf, device_tokens, host_guard, path_safety  # noqa: E402
 from surveillance.server.security.auth import install_basic_auth  # noqa: E402
 from surveillance.server.state import _state_lock, _status  # noqa: E402
+from surveillance.events import push_config as push_config_mod
 
 BASIC = {"Authorization": "Basic " + base64.b64encode(b"admin:secret").decode()}
 
@@ -140,8 +141,8 @@ def test_autocompress_error_does_not_echo_the_path(api, tmp_path, monkeypatch):
 @pytest.fixture()
 def push_store(tmp_path, monkeypatch):
     from surveillance.events import push_notify
-    monkeypatch.setattr(push_notify, "config_path", lambda: tmp_path / "push.json")
-    monkeypatch.setattr(push_notify, "is_safe_push_url", lambda url: (True, ""))
+    monkeypatch.setattr(push_config_mod, "config_path", lambda: tmp_path / "push.json")
+    monkeypatch.setattr(push_config_mod, "is_safe_push_url", lambda url: (True, ""))
     ok, err, _ = push_notify.save_config({"enabled": True, "topic_url": "https://ntfy.example/a",
                                           "token": "tk_secret"})
     assert ok, err

@@ -11,13 +11,14 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from surveillance.engine.compression import roi_encoder  # noqa: E402
+from surveillance.engine.compression import segment_audio  # noqa: E402
 
 
 def _probe(tmp_path, monkeypatch, body):
     script = tmp_path / "fakeprobe"
     script.write_text(f"#!{sys.executable}\n{body}\n")
     script.chmod(script.stat().st_mode | stat.S_IXUSR)
-    monkeypatch.setattr(roi_encoder, "ffprobe_path", lambda: str(script))
+    monkeypatch.setattr(segment_audio, "ffprobe_path", lambda: str(script))
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     enc = roi_encoder.ROIEncoder.__new__(roi_encoder.ROIEncoder)
     return enc._probe_has_audio("clip.mp4")
@@ -37,7 +38,7 @@ def test_no_audio_stream_is_false(tmp_path, monkeypatch):
 
 
 def test_missing_probe_warns(tmp_path, monkeypatch, caplog):
-    monkeypatch.setattr(roi_encoder, "ffprobe_path", lambda: str(tmp_path / "nope"))
+    monkeypatch.setattr(segment_audio, "ffprobe_path", lambda: str(tmp_path / "nope"))
     enc = roi_encoder.ROIEncoder.__new__(roi_encoder.ROIEncoder)
     with caplog.at_level(logging.WARNING):
         assert enc._probe_has_audio("clip.mp4") is False

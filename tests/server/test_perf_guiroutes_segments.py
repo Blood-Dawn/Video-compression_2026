@@ -20,6 +20,7 @@ import surveillance.server.app as gui_module  # noqa: E402
 from surveillance.server.app import app as flask_app  # noqa: E402
 from surveillance.server.routes import files_bp  # noqa: E402
 from surveillance.storage.db import initialize_database, insert_segment  # noqa: E402
+from surveillance.server.services import segment_catalog as segment_catalog_mod
 
 
 @pytest.fixture
@@ -33,6 +34,7 @@ def seeded(tmp_path, monkeypatch):
                    target_detected=True, roi_count=3, file_size=512_000,
                    duration=60.0, file_path="cam_01_seg1.mp4", db_path=db)
     monkeypatch.setattr(files_bp, "_ROOT", tmp_path / "empty")
+    monkeypatch.setattr(segment_catalog_mod, "_ROOT", tmp_path / "empty")
     with gui_module._state_lock:
         old_cfg = gui_module._status.get("config")
         gui_module._status["config"] = {"output_dir": str(out)}

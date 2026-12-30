@@ -119,33 +119,45 @@ def _vmaf_words(mean: float) -> str:
     return "The picture is clearly worse than the original."
 
 
+def _quality_finding(quality: "dict | None") -> list:
+    if not quality or not quality.get("vmaf"):
+        return []
+    mean = quality["vmaf"]["mean"]
+    return [("ok" if mean >= 88 else "warn", f"VMAF {mean:.1f}. {_vmaf_words(mean)}")]
+
+
+def _stream_findings(info: dict, rates: dict, groups: dict) -> list:
+    out = []
+    ratio = rates.get("peak_to_mean")
+    if ratio and ratio > 2 and len(rates["per_second"]) > 2:
+        out.append(("note", f"The busiest second uses {ratio:.1f} times the average bitrate. "
+                            "Apple's streaming guidance keeps the peak under 2 times."))
+    spacing = groups.get("interval_s")
+    if spacing and spacing["max"] > 10:
+        out.append(("note", f"Keyframes are up to {spacing['max']:.0f} seconds apart, "
+                            "so jumping to a moment in this file can be slow."))
+    nominal, real = info.get("nominal_fps"), info.get("fps")
+    if nominal and real and abs(nominal - real) / nominal > 0.02:
+        out.append(("note", f"The frame rate varies: {real} fps on average, "
+                            f"{nominal} fps declared."))
+    return out
+
+
+def _picture_findings(info: dict, events: dict) -> list:
+    out = []
+    for key, level, word in (("frozen", "note", "does not change"), ("black", "warn", "is black")):
+        total = sum(end - start for start, end in events[key])
+        if total:
+            out.append((level, f"The picture {word} for {total:.1f} seconds in total."))
+    if info.get("color_transfer") in ("smpte2084", "arib-std-b67"):
+        out.append(("note", "This is HDR video. Brightness and quality numbers assume "
+                            "ordinary (SDR) video."))
+    return out
+
+
 def findings(info: dict, rates: dict, groups: dict, events: dict,
              quality: "dict | None") -> list:
     """[{"level": "ok"|"note"|"warn", "text": str}] worth saying out loud."""
-    out = []
-
-    def say(level, text):
-        out.append({"level": level, "text": text})
-
-    if quality and quality.get("vmaf"):
-        mean = quality["vmaf"]["mean"]
-        say("ok" if mean >= 88 else "warn", f"VMAF {mean:.1f}. {_vmaf_words(mean)}")
-    ratio = rates.get("peak_to_mean")
-    if ratio and ratio > 2 and len(rates["per_second"]) > 2:
-        say("note", f"The busiest second uses {ratio:.1f} times the average bitrate. "
-                    "Apple's streaming guidance keeps the peak under 2 times.")
-    spacing = groups.get("interval_s")
-    if spacing and spacing["max"] > 10:
-        say("note", f"Keyframes are up to {spacing['max']:.0f} seconds apart, "
-                    "so jumping to a moment in this file can be slow.")
-    nominal, real = info.get("nominal_fps"), info.get("fps")
-    if nominal and real and abs(nominal - real) / nominal > 0.02:
-        say("note", f"The frame rate varies: {real} fps on average, {nominal} fps declared.")
-    for key, word in (("frozen", "does not change"), ("black", "is black")):
-        total = sum(end - start for start, end in events[key])
-        if total:
-            say("warn" if key == "black" else "note",
-                f"The picture {word} for {total:.1f} seconds in total.")
-    if info.get("color_transfer") in ("smpte2084", "arib-std-b67"):
-        say("note", "This is HDR video. Brightness and quality numbers assume ordinary (SDR) video.")
-    return out
+    found = [*_quality_finding(quality), *_stream_findings(info, rates, groups),
+             *_picture_findings(info, events)]
+    return [{"level": level, "text": text} for level, text in found]

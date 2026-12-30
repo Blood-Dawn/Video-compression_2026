@@ -23,22 +23,63 @@ def _ffmpeg_version() -> str:
     return words[2] if len(words) > 2 else "unknown"
 
 
+class _Trace:
+    """Runs each stage, times it and tells the caller which one is running."""
+
+    def __init__(self, progress):
+        self.progress = progress
+        self.stages: list = []
+
+    def run(self, name: str, how: str, work):
+        self.progress(name, 0.0)
+        began = time.perf_counter()
+        result = work()
+        self.stages.append({"stage": name, "how": how,
+                            "seconds": round(time.perf_counter() - began, 2)})
+        return result
+
+
+def _timed(records: list, fps: float) -> list:
+    """Raw camera streams (.h264, .dav) can carry no timestamps at all."""
+    if len(records) > 1 and records[-1]["t"] <= 0:
+        return [{**r, "t": round(i / fps, 4)} for i, r in enumerate(records)]
+    return records
+
+
+def _compare(source: Path, path: Path, info: dict, total: int, trace: _Trace) -> tuple:
+    """(original's stream facts, per-frame scores, None) or (None, None, why not)."""
+    original = probe.stream_info(source)
+    skipped = quality.not_comparable(original, info, len(probe.frames(source)), total)
+    if skipped:
+        return None, None, skipped
+    how = ("libvmaf: VMAF, PSNR (luma), SSIM" if quality.has_libvmaf()
+           else "FFmpeg ssim and psnr filters (this FFmpeg has no libvmaf)")
+    scores = trace.run("Compare with the original", how, lambda: quality.compare(source, path))
+    return original, scores, None
+
+
+def _add_scores(series: dict, original: dict, scores: list) -> dict:
+    """Adds the score series and returns their summary."""
+    times = series["t"]
+    scores = scores[:len(times)]
+    compared = summary.quality_summary(scores, times)
+    compared["source"] = {k: original[k] for k in
+                          ("file_name", "size_bytes", "codec", "overall_bitrate")}
+    for name in ("vmaf", "psnr", "ssim"):
+        if compared[name]:
+            values = [s[name] for s in scores]
+            series[name] = values + [None] * (len(times) - len(values))
+    return compared
+
+
 def analyze(path: Path, source: "Path | None" = None,
             progress: "Callable[[str, float], None]" = lambda stage, frac: None) -> dict:
     """The full report for ``path``; ``source`` adds the quality comparison."""
-    trace: list = []
-
-    def stage(name: str, how: str, work):
-        progress(name, 0.0)
-        began = time.perf_counter()
-        result = work()
-        trace.append({"stage": name, "how": how, "seconds": round(time.perf_counter() - began, 2)})
-        return result
-
-    info = stage("Read stream information", "ffprobe -show_format -show_streams",
-                 lambda: probe.stream_info(path))
-    records = stage("Read every frame's type and size", "ffprobe -show_entries frame",
-                    lambda: probe.frames(path))
+    trace = _Trace(progress)
+    info = trace.run("Read stream information", "ffprobe -show_format -show_streams",
+                     lambda: probe.stream_info(path))
+    records = trace.run("Read every frame's type and size", "ffprobe -show_entries frame",
+                        lambda: probe.frames(path))
     if not records:
         raise ValueError("no frames could be decoded from this file")
     total = len(records)
@@ -47,35 +88,21 @@ def analyze(path: Path, source: "Path | None" = None,
         if n % 15 == 0:
             progress("Measure the picture", min(1.0, n / total))
 
-    pictures = stage("Measure the picture", "8-bit luma, ITU-T P.910 SI and TI",
-                     lambda: content.measure(path, info["width"], info["height"], _tick))
+    pictures = trace.run("Measure the picture", "8-bit luma, ITU-T P.910 SI and TI",
+                         lambda: content.measure(path, info["width"], info["height"], _tick))
     fps = info.get("fps") or info.get("nominal_fps") or 25.0
-    # Raw camera streams (.h264, .dav) can carry no timestamps at all.
-    if total > 1 and records[-1]["t"] <= 0:
-        records = [{**r, "t": round(i / fps, 4)} for i, r in enumerate(records)]
     count = min(total, len(pictures))
-    records, pictures = records[:count], pictures[:count]
+    records, pictures = _timed(records, fps)[:count], pictures[:count]
     times = [r["t"] for r in records]
     series = {"t": times, "frame_kb": [round(r["bytes"] / 1024, 2) for r in records]}
     for name in ("si", "ti", "luma", "contrast", "sharpness"):
         series[name] = [round(p[name], 2) for p in pictures]
 
-    compared, skipped = None, None
+    compared = skipped = None
     if source is not None:
-        original = probe.stream_info(source)
-        skipped = quality.not_comparable(original, info, len(probe.frames(source)), total)
-        if skipped is None:
-            how = ("libvmaf: VMAF, PSNR (luma), SSIM" if quality.has_libvmaf()
-                   else "FFmpeg ssim and psnr filters (this FFmpeg has no libvmaf)")
-            scores = stage("Compare with the original", how,
-                           lambda: quality.compare(source, path))[:count]
-            compared = summary.quality_summary(scores, times)
-            compared["source"] = {k: original[k] for k in
-                                  ("file_name", "size_bytes", "codec", "overall_bitrate")}
-            for name in ("vmaf", "psnr", "ssim"):
-                if compared[name]:
-                    values = [s[name] for s in scores]
-                    series[name] = values + [None] * (count - len(values))
+        original, scores, skipped = _compare(source, path, info, total, trace)
+        if scores is not None:
+            compared = _add_scores(series, original, scores)
 
     rates = summary.bitrate(records, fps)
     groups = summary.gop(records)
@@ -97,7 +124,7 @@ def analyze(path: Path, source: "Path | None" = None,
         "quality": compared,
         "quality_skipped": skipped,
         "findings": summary.findings(info, rates, groups, events, compared),
-        "trace": {"ffmpeg": _ffmpeg_version(), "stages": trace},
+        "trace": {"ffmpeg": _ffmpeg_version(), "stages": trace.stages},
         "series": summary.downsample(series),
         "frame_table": {"columns": [*series, "type", "key"],
                         "rows": [[*values, r["type"], int(r["key"])]

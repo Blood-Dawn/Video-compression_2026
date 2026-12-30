@@ -3,6 +3,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "train"))
 
 import eval_detector  # noqa: E402
@@ -35,3 +37,27 @@ def test_held_out_scoring_counts_hits_and_misses():
     out = eval_detector.report(tally, precision=True)
     assert out["vehicle"]["recall"] == 1.0 and out["vehicle"]["precision"] == 1.0
     assert out["person"]["recall"] == 0.0 and out["person"]["recall_far"] == 0.0
+
+
+def test_exported_weights_stay_visible_to_the_directml_workaround(tmp_path):
+    pytest.importorskip("torch")
+    onnx = pytest.importorskip("onnx")
+    import train_detector
+
+    from surveillance.engine.onnx_directml_fix import vector_weights_as_columns
+
+    make, tensor = onnx.helper.make_node, onnx.helper.make_tensor_value_info
+    graph = onnx.helper.make_graph(
+        [make("Identity", ["project"], ["shared"]), make("MatMul", ["x", "shared"], ["placed"]),
+         make("Reshape", ["placed", "shape"], ["out"])],
+        "g", [tensor("x", onnx.TensorProto.FLOAT, [2, 3])],
+        [tensor("out", onnx.TensorProto.FLOAT, [2])],
+        [onnx.helper.make_tensor("project", onnx.TensorProto.FLOAT, [3], [1.0, 2.0, 3.0]),
+         onnx.helper.make_tensor("shape", onnx.TensorProto.INT64, [1], [2])])
+    path = tmp_path / "model.onnx"
+    onnx.save(onnx.helper.make_model(graph), str(path))
+    assert vector_weights_as_columns(path.read_bytes()) is None    # hidden behind Identity
+
+    train_detector.inline_shared_weights(path)
+    assert [node.op_type for node in onnx.load(str(path)).graph.node] == ["MatMul", "Reshape"]
+    assert vector_weights_as_columns(path.read_bytes()) is not None

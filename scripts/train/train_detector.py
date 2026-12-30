@@ -143,13 +143,79 @@ class _Outputs(torch.nn.Module):
         return result.logits, result.pred_boxes
 
 
+def fix_position_embeddings(model, example) -> None:
+    """Make the position embeddings constants, which they are at one input size.
+
+    Newer transformers work them out in float64, and ONNX Runtime has no ``Cos``
+    for that, so a model exported with the sum still inside it will not load.
+    """
+    modules = [m for m in model.modules() if type(m).__name__ == "DFineSinePositionEmbedding"]
+    values = {}
+    hooks = [m.register_forward_hook(lambda module, _, out: values.update({module: out.detach()}))
+             for m in modules]
+    with torch.no_grad():
+        model(pixel_values=example)
+    for hook in hooks:
+        hook.remove()
+    for module, value in values.items():
+        module.forward = lambda *args, value=value, **kwargs: value
+
+
+def fix_box_weights(model) -> None:
+    """Store the box-placing weights in the file, as the stock detector has them.
+
+    They follow from two trained values. Left as a sum inside the file, the app's
+    DirectML workaround (engine/onnx_directml_fix.py) cannot see them, and the
+    detector finds nothing on a GPU.
+    """
+    from transformers.models.d_fine.modeling_d_fine import weighting_function
+
+    decoder = model.model.decoder
+    with torch.no_grad():
+        value = weighting_function(decoder.max_num_bins, decoder.up, decoder.reg_scale)
+    integral = decoder.integral
+    integral.register_buffer("fixed_project", value)
+    original = integral.forward
+    integral.forward = lambda corners, project: original(corners, integral.fixed_project)
+
+
+def inline_shared_weights(path: Path) -> None:
+    """Wire shared weights straight into the steps that use them.
+
+    The exporter stores a weight once and reaches it through ``Identity``, which
+    hides it from the DirectML workaround all the same.
+    """
+    import onnx
+
+    model = onnx.load(str(path))
+    graph = model.graph
+    weights = {tensor.name for tensor in graph.initializer}
+    outputs = {value.name for value in graph.output}
+    renamed, kept = {}, []
+    for node in graph.node:   # nodes are in order, so chains resolve as they come
+        inputs = [renamed.get(name, name) for name in node.input]
+        del node.input[:]
+        node.input.extend(inputs)
+        if node.op_type == "Identity" and inputs[0] in weights and node.output[0] not in outputs:
+            renamed[node.output[0]] = inputs[0]
+        else:
+            kept.append(node)
+    del graph.node[:]
+    graph.node.extend(kept)
+    onnx.save(model, str(path))
+
+
 def export(model, path: Path) -> None:
     model = model.to("cpu").eval()
-    torch.onnx.export(_Outputs(model), (torch.zeros(1, 3, SIZE, SIZE),), str(path),
+    example = torch.zeros(1, 3, SIZE, SIZE)
+    fix_position_embeddings(model, example)
+    fix_box_weights(model)
+    torch.onnx.export(_Outputs(model), (example,), str(path),
                       input_names=["pixel_values"], output_names=["logits", "pred_boxes"],
                       dynamic_axes={name: {0: "batch"} for name in
                                     ("pixel_values", "logits", "pred_boxes")},
                       opset_version=17, dynamo=False)
+    inline_shared_weights(path)
 
 
 def main() -> None:

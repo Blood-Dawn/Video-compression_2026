@@ -52,7 +52,8 @@ def read_tail(path: Path, after: int | None) -> dict:
         cut = data.find(b"\n") + 1
         data, start = data[cut:], start + cut
     end = data.rfind(b"\n") + 1  # a half written line waits for the next poll
-    return {"text": data[:end].decode("utf-8", errors="replace"),
+    text = data[:end].decode("utf-8", errors="replace").replace("\r\n", "\n")
+    return {"text": text,
             "next": start + end, "reset": reset}
 
 

@@ -67,6 +67,13 @@ def test_tail_of_a_big_file_starts_on_a_line(tmp_path, monkeypatch, length):
     assert dev_bp.read_tail(path, None)["text"] == ("bbbb\ncccc\n" if length == 10 else "cccc\n")
 
 
+def test_tail_drops_windows_carriage_returns(tmp_path):
+    # svcs.log is written in text mode, so Windows ends its lines with CRLF.
+    path = tmp_path / "x.log"
+    path.write_bytes(b"one\r\ntwo\r\n")
+    assert dev_bp.read_tail(path, None) == {"text": "one\ntwo\n", "next": 10, "reset": True}
+
+
 def test_tail_of_a_missing_file(tmp_path):
     assert dev_bp.read_tail(tmp_path / "no.log", 5) == {"text": "", "next": 0, "reset": True}
 

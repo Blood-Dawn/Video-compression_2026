@@ -92,6 +92,7 @@ EXPECTED = {
     "/api/enhance/plates/status": "plates",
     "/api/enhance/benchmark": "plates",
     "/api/enhance/plates": "plates",
+    "/api/enhance/plates/model": "plates",
     "/api/presets": "presets",
     "/api/detect_content": "presets",
     "/api/config/import": "presets",
@@ -212,9 +213,10 @@ def test_route_count():
     # then +1 for /api/upload/limit (GET+POST on one rule, upload size cap),
     # then +2 for /api/upload/arrivals and /api/upload/folder (phone uploads),
     # then +5 for /api/visual_search (status, setup, index, thumb),
-    # then +4 for /api/vehicles (list, add, remove, scan).
+    # then +4 for /api/vehicles (list, add, remove, scan), then +1 for
+    # /api/enhance/plates/model (GET+POST on one rule).
     rules = _rules()
-    assert len(rules) == 129, f"expected 129 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 130, f"expected 130 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

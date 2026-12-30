@@ -2600,6 +2600,19 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             </div>
           </details>
 
+          <!-- Which plate reader model to use (plate_models.py). -->
+          <details class="source-advanced x-card x-tool" id="plate-model-panel" data-sec="plate-model-panel" data-on-toggle="@ifopen" data-args-toggle='["plateModelRefresh"]'>
+            <summary class="x-sum"><span class="x-h3">Plate reader</span><span class="x-hint">Choose which plates it reads best.</span></summary>
+            <label class="x-lbl" for="plate-model">Plate reader model</label>
+            <select id="plate-model" data-on-change="plateModelSave" data-args-change='["$value"]'>
+              <option value="general">General (default, best for United States plates)</option>
+              <option value="rodosol">Brazilian plates (old and Mercosur)</option>
+            </select>
+            <p class="x-hint">The Brazilian model read 94% of 8,000 Brazilian toll camera pictures, against 83% for General. On 222 United States plates it read 75%, against 87%.</p>
+            <p class="x-hint">Brazilian model trained on RodoSol-ALPR: R. Laroca, E. V. Cardoso, D. R. Lucio, V. Estevam and D. Menotti, "On the Cross-dataset Generalization in License Plate Recognition", VISAPP 2022. Non-commercial use only.</p>
+            <p class="x-hint" id="plate-model-status" role="status"></p>
+          </details>
+
           <!-- Upload size limit. One cap for both upload routes so a single
                request cannot fill the disk. Default 8 GB, raise it here. -->
           <details class="source-advanced x-card x-tool" id="upload-limit-panel" data-sec="upload-limit-panel" data-on-toggle="@ifopen" data-args-toggle='["uploadLimitRefresh"]'>

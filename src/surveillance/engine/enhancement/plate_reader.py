@@ -54,6 +54,7 @@ from typing import Any, Sequence
 import cv2
 import numpy as np
 
+from surveillance.engine.enhancement import plate_models
 from surveillance.engine.enhancement.plate_filters import (
     FixedTextFilter, VehicleFinder, deep_search_vehicles)
 from surveillance.media.frame_source import FrameSource
@@ -232,13 +233,13 @@ class _FastPlateOcrBackend(_OcrBackend):
     _OCR_FILES = ("cct_s_v2_global.onnx", "cct_s_v2_global_plate_config.yaml")
     _DET_FILE = "yolo-v9-s-608-license-plates-end2end.onnx"
     # A model trained on this computer (its .onnx file and plate config), used
-    # instead of the ones above. Weights trained on data that may not be
-    # redistributed stay outside the repository and the installer this way.
+    # instead of the ones above and of the model chosen in Tools.
     _LOCAL_OCR_ENV = ("SVCS_PLATE_OCR_MODEL", "SVCS_PLATE_OCR_CONFIG")
 
     def __init__(self, use_gpu: bool = False) -> None:
         self._recognizer = None
         self._detector = None
+        self.model_choice = plate_models.GENERAL
         try:
             from fast_plate_ocr import LicensePlateRecognizer  # type: ignore
         except ImportError:
@@ -250,15 +251,7 @@ class _FastPlateOcrBackend(_OcrBackend):
         # engine/onnx_runtime.py, which crashes DirectML.
         cpu = ["CPUExecutionProvider"]
         try:
-            model, config = (models / name for name in self._OCR_FILES)
-            local = [Path(os.environ[name]) for name in self._LOCAL_OCR_ENV
-                     if os.environ.get(name)]
-            if local:
-                if len(local) == 2 and all(path.is_file() for path in local):
-                    model, config = local
-                else:
-                    log.warning("Ignoring the local plate model: set both %s and %s "
-                                "to existing files.", *self._LOCAL_OCR_ENV)
+            model, config = self._ocr_files(models)
             if model.is_file() and config.is_file():
                 self._recognizer = LicensePlateRecognizer(
                     onnx_model_path=model, plate_config_path=config, providers=cpu)
@@ -282,6 +275,23 @@ class _FastPlateOcrBackend(_OcrBackend):
         except Exception as exc:  # noqa: BLE001
             log.info("open-image-models detector unavailable (%s); OCR-only mode.", exc)
             self._detector = None
+
+    def _ocr_files(self, models: Path) -> tuple[Path, Path]:
+        """The reader to load: a local model, the chosen one, or the default."""
+        local = [Path(os.environ[name]) for name in self._LOCAL_OCR_ENV
+                 if os.environ.get(name)]
+        if len(local) == 2 and all(path.is_file() for path in local):
+            self.model_choice = "local"
+            return local[0], local[1]
+        if local:
+            log.warning("Ignoring the local plate model: set both %s and %s "
+                        "to existing files.", *self._LOCAL_OCR_ENV)
+        chosen = plate_models.chosen_files()
+        if chosen:
+            self.model_choice = plate_models.RODOSOL
+            return chosen
+        model, config = (models / name for name in self._OCR_FILES)
+        return model, config
 
     @property
     def available(self) -> bool:
@@ -728,6 +738,7 @@ class PlateReader:
             "ocr_backend":    self._ocr.name,
             "ocr_available":  self._ocr.available,
             "plate_detector": detector_available,
+            "plate_model":    getattr(self._ocr, "model_choice", None),
             "sr_backend":     sr_backend,
             "sr_available":   sr_backend != "bicubic",
             "sr_scale":       self._sr_scale,

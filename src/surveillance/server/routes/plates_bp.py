@@ -8,6 +8,7 @@ from pathlib import Path
 from flask import Blueprint, jsonify, request
 
 from surveillance.server.logging_setup import log
+from surveillance.server.security.auth import password_only
 from surveillance.server.security.path_safety import allowed_media_roots, is_path_allowed
 
 plates_bp = Blueprint("plates", __name__)
@@ -59,6 +60,48 @@ def _reader_for_status():
                 or not getattr(_status_reader, "ocr_available", False)):
             _status_reader = reader_cls()
         return _status_reader
+
+
+def _forget_readers() -> None:
+    """Drop the shared readers so the next read uses the chosen model."""
+    global _status_reader
+    from surveillance.server.services import known_vehicles
+    with _status_lock:
+        _status_reader = None
+    known_vehicles.forget_reader()
+
+
+def _model_choice_body():
+    from surveillance.engine.enhancement import plate_models
+    return jsonify({"model": plate_models.selected(),
+                    "trained_installed": plate_models.rodosol_files() is not None,
+                    "credit": plate_models.CREDIT})
+
+
+@plates_bp.route("/api/enhance/plates/model")
+def api_plate_model():
+    """Which plate reader model is chosen."""
+    return _model_choice_body()
+
+
+@plates_bp.route("/api/enhance/plates/model", methods=["POST"])
+@password_only
+def api_plate_model_save():
+    """Choose the plate reader model. Body: {"model": "general" | "rodosol"}."""
+    from surveillance.engine.enhancement import plate_models
+    body = request.get_json(silent=True)
+    choice = body.get("model") if isinstance(body, dict) else None
+    if choice not in plate_models.CHOICES:
+        return jsonify({"error": "model must be 'general' or 'rodosol'"}), 400
+    if choice == plate_models.RODOSOL and plate_models.rodosol_files() is None:
+        return jsonify({"error": "The Brazilian plate model is not installed"}), 409
+    try:
+        plate_models.select(choice)
+    except OSError as exc:
+        log.warning("Plate model choice not saved: %s", exc)
+        return jsonify({"error": "The choice could not be saved"}), 500
+    _forget_readers()
+    return _model_choice_body()
 
 
 @plates_bp.route("/api/enhance/plates/status")

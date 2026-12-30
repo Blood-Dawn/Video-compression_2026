@@ -69,6 +69,8 @@ SAMPLES = [
     ("GET", "/api/enhance/plates/status"),
     ("POST", "/api/enhance/benchmark"),
     ("POST", "/api/enhance/plates"),
+    ("GET", "/api/enhance/plates/model"),
+    ("POST", "/api/enhance/plates/model"),
     ("GET", "/api/presets"),
     ("POST", "/api/detect_content"),
     ("POST", "/api/config/import"),
@@ -205,5 +207,6 @@ def test_sample_count_matches_route_count():
     # /api/upload/limit (upload size cap, GET+POST on one rule), +1 for
     # /api/library/delete (move videos to the trash folder), +2 for the phone
     # upload routes (/api/upload/arrivals, /api/upload/folder), +5 for
-    # /api/visual_search (status, setup, index, thumb).
-    assert len(SAMPLES) == len(rules) == 132
+    # /api/visual_search (status, setup, index, thumb), +2 for the plate model
+    # choice (GET and POST).
+    assert len(SAMPLES) == len(rules) == 134

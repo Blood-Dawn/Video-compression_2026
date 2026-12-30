@@ -197,3 +197,12 @@ DIU / NIWC Pacific.
 GNU AGPL-3.0 (see [LICENSE](LICENSE)), for the desktop app and the Android app
 alike. The bundled YOLOv8n weights are AGPL-3.0 (Ultralytics), and the app's
 fonts are SIL OFL 1.1. There is no paid or commercial edition.
+
+### Plate reader credit
+
+The optional "Brazilian plates" reader (Tools, Plate reader) was trained on
+RodoSol-ALPR, introduced by R. Laroca, E. V. Cardoso, D. R. Lucio, V. Estevam
+and D. Menotti in ["On the Cross-dataset Generalization in License Plate
+Recognition"](https://doi.org/10.5220/0010846800003124), VISAPP 2022. It is
+shared with permission, with credit, for non-commercial use. The AGPL does not
+cover that model: see [models/rodosol/NOTICE.md](models/rodosol/NOTICE.md).

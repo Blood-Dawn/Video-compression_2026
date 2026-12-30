@@ -1,0 +1,37 @@
+"""The label handling behind the VIRAT detector training (no torch needed)."""
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "train"))
+
+import eval_detector  # noqa: E402
+import virat_frames  # noqa: E402
+
+from surveillance.engine.search.object_detector import Found  # noqa: E402
+
+
+def test_teacher_refines_and_fills_labels():
+    labelled = [(2, (10, 10, 110, 60))]
+    found = [Found("truck", 0.9, (12, 11, 111, 61)),     # same vehicle, finer name
+             Found("car", 0.8, (300, 300, 360, 330)),    # parked car VIRAT skipped
+             Found("person", 0.3, (500, 100, 520, 160))]  # half seen
+    boxes, paint = virat_frames.merge(labelled, found, 1280, 720)
+    assert boxes == [("truck", [10, 10, 110, 60]), ("car", [300, 300, 360, 330])]
+    assert paint == [(500, 100, 520, 160)]
+
+
+def test_unsure_box_over_a_label_is_not_painted():
+    boxes, paint = virat_frames.merge([(1, (100, 100, 140, 200))],
+                                      [Found("person", 0.3, (100, 100, 140, 150))], 1280, 720)
+    assert boxes == [("person", [100, 100, 140, 200])]
+    assert paint == []
+
+
+def test_held_out_scoring_counts_hits_and_misses():
+    tally = Counter()
+    truth = [("vehicle", (0, 0, 100, 100)), ("person", (200, 200, 220, 240))]
+    eval_detector.match([Found("car", 0.9, (0, 0, 100, 100))], truth, [], tally)
+    out = eval_detector.report(tally, precision=True)
+    assert out["vehicle"]["recall"] == 1.0 and out["vehicle"]["precision"] == 1.0
+    assert out["person"]["recall"] == 0.0 and out["person"]["recall_far"] == 0.0

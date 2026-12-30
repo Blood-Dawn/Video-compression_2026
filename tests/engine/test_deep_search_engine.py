@@ -7,7 +7,9 @@ import numpy as np
 import pytest
 
 from surveillance.engine.search import colors, deep_scan
-from surveillance.engine.search.object_detector import DFineDetector, Found, _merge, decode, tiles
+from surveillance.engine.search import object_detector
+from surveillance.engine.search.object_detector import (
+    DFineDetector, Found, SplitDetector, _merge, decode, load_detector, tiles)
 from surveillance.engine.search.tracks import Tracker
 from surveillance.media.ffmpeg import ffmpeg_path
 
@@ -155,3 +157,26 @@ def test_two_people_overlapping_in_one_piece_stay_two():
     adult = Found("person", 0.9, (100, 100, 180, 320))
     child = Found("person", 0.8, (110, 220, 150, 318))
     assert len(_merge([(2, adult), (2, child)])) == 2
+
+
+def test_split_detector_takes_each_kind_from_its_own_model():
+    class Says:
+        def __init__(self, *names):
+            self.found = [Found(n, 0.9, (0, 0, 50, 50)) for n in names]
+
+        def infer(self, frame):
+            return self.found
+
+    split = SplitDetector(Says("person", "car", "dog"), Says("person", "truck", "bicycle"))
+    assert [f.name for f in split.infer(None)] == ["person", "dog", "truck", "bicycle"]
+
+
+def test_load_detector_stays_stock_without_the_vehicle_file(tmp_path, monkeypatch):
+    made = []
+    monkeypatch.setattr(object_detector, "create_session",
+                        lambda path, options=None: made.append(path))
+    stock = load_detector(tmp_path / "stock.onnx", tmp_path / "missing.onnx")
+    assert isinstance(stock, DFineDetector) and len(made) == 1
+    (tmp_path / "vehicles.onnx").write_bytes(b"x")
+    split = load_detector(tmp_path / "stock.onnx", tmp_path / "vehicles.onnx")
+    assert isinstance(split, SplitDetector) and split.vehicles.confidence == 0.6

@@ -64,6 +64,32 @@ class DFineDetector:
         return _merge(seen)
 
 
+# What the VIRAT trained model is better at; it invents people on lamps and signals.
+_TRAINED_KINDS = {*VEHICLES, "bicycle", "motorcycle"}
+# Its best trade: on city frames 0.6 keeps most of the gain with far fewer false boxes.
+_TRAINED_CONFIDENCE = 0.6
+
+
+class SplitDetector:
+    """People and animals from one detector, vehicles and bicycles from another."""
+
+    def __init__(self, people: DFineDetector, vehicles: DFineDetector):
+        self.people, self.vehicles = people, vehicles
+
+    def infer(self, frame: np.ndarray) -> list[Found]:
+        return ([f for f in self.people.infer(frame) if f.name not in _TRAINED_KINDS]
+                + [f for f in self.vehicles.infer(frame) if f.name in _TRAINED_KINDS])
+
+
+def load_detector(path: str | Path, vehicle_path: str | Path, options=None):
+    """The search detector, joined by the vehicle model when that file is there."""
+    stock = DFineDetector(path, options=options)
+    if not Path(vehicle_path).is_file():
+        return stock
+    vehicles = DFineDetector(vehicle_path, confidence=_TRAINED_CONFIDENCE, options=options)
+    return SplitDetector(stock, vehicles)
+
+
 def _blob(image: np.ndarray) -> np.ndarray:
     small = cv2.resize(image, (_SIZE, _SIZE), interpolation=cv2.INTER_LINEAR)
     return cv2.cvtColor(small, cv2.COLOR_BGR2RGB).transpose(2, 0, 1)[None].astype(np.float32) / 255.0

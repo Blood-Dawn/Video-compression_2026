@@ -159,7 +159,7 @@ def _detector() -> DFineDetector:
     options = ort.SessionOptions()
     options.intra_op_num_threads = max(1, (os.cpu_count() or 2) // 2)
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-    return DFineDetector(model_files.detector_path(), options=options)
+    return DFineDetector(model_files.detector_path(), options=options, quick_pieces=True)
 
 
 def _new_clips(db_path: Path, since: float) -> list[tuple]:

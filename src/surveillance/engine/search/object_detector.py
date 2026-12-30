@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 import cv2
 import numpy as np
 
 from surveillance.engine.onnx_runtime import create_session
+from surveillance.engine.search import changes
 from surveillance.engine.search.tracks import VEHICLES, iou
 
 _SIZE = 640
@@ -24,6 +26,9 @@ _MIN_LONG, _MIN_SHORT = 16, 6    # smaller than this is an unrecognisable blob
 _TILE_FROM_WIDTH = 960
 _COLUMNS, _ROWS = 3, 2
 _TILE_W, _TILE_H = 0.375, 0.556   # share of the picture one piece covers
+# Without a graphics card a scan reads each piece at this size instead of 640.
+# A piece of a 1280-wide picture is 480 pixels wide, so it loses nothing there.
+_QUICK_SIZE = 480
 _PIECE_LARGEST = 0.3  # taller than this share of a piece: the whole picture sees it better
 _CUT = 2            # pixels: a box this close to an inner piece edge was cut by it
 _COVERED = 0.85     # share of the smaller box inside another of the same kind
@@ -41,18 +46,39 @@ class Found:
 
 
 class DFineDetector:
-    def __init__(self, path: str | Path, confidence: float = 0.5, options=None):
+    quick_pieces = False
+
+    def __init__(self, path: str | Path, confidence: float = 0.5, options=None,
+                 quick_pieces: bool = False):
+        """``quick_pieces``: on the CPU, read the close-up pieces smaller, and in
+        a video only those that changed. A graphics card always reads all of them
+        at full size."""
         self._session = create_session(path, options=options)
         self.confidence = confidence
+        self.quick_pieces = quick_pieces
 
-    def infer(self, frame: np.ndarray) -> list[Found]:
+    def _quick(self) -> bool:
+        # Asked every time: a failing graphics card drops to the CPU mid-scan.
+        return self.quick_pieces and self._session.get_providers()[0] == "CPUExecutionProvider"
+
+    def for_video(self) -> Callable[[np.ndarray], list[Found]]:
+        """``infer`` for the frames of one video, in order."""
+        memory: dict = {}
+        return lambda frame: self.infer(frame, memory)
+
+    def infer(self, frame: np.ndarray, memory: dict | None = None) -> list[Found]:
+        """``memory`` holds what each piece showed when it was last read."""
         height, width = frame.shape[:2]
         areas = [(0, 0, width, height), *tiles(width, height)]
-        blob = np.concatenate([_blob(frame[y1:y2, x1:x2]) for x1, y1, x2, y2 in areas])
-        logits, boxes = self._session.run(["logits", "pred_boxes"], {"pixel_values": blob})
+        pieces = list(range(1, len(areas)))
+        if self._quick():
+            read = {0: self._read(frame, areas[:1], _SIZE)[0]}
+            read.update(self._read_changed(frame, areas, pieces, memory))
+        else:
+            read = dict(enumerate(self._read(frame, areas, _SIZE)))
         seen: list[tuple[int, Found]] = []
-        for piece, ((x1, y1, x2, y2), scores, centres) in enumerate(zip(areas, logits, boxes)):
-            for item in decode(scores, centres, x2 - x1, y2 - y1, self.confidence):
+        for piece, (x1, y1, x2, y2) in enumerate(areas):
+            for item in read[piece]:
                 if not _cut_off(item.box, (x1, y1, x2, y2), width, height):
                     bx1, by1, bx2, by2 = item.box
                     # Pieces are for small things. Their view of a big one is often
@@ -63,9 +89,38 @@ class DFineDetector:
                                               (bx1 + x1, by1 + y1, bx2 + x1, by2 + y1))))
         return _merge(seen)
 
+    def _read(self, frame: np.ndarray, areas: list, size: int) -> list[list[Found]]:
+        """What the model sees in each area, in that area's own pixels."""
+        blob = np.concatenate([_blob(frame[y1:y2, x1:x2], size) for x1, y1, x2, y2 in areas])
+        logits, boxes = self._session.run(["logits", "pred_boxes"], {"pixel_values": blob})
+        return [decode(scores, centres, x2 - x1, y2 - y1, self.confidence)
+                for (x1, y1, x2, y2), scores, centres in zip(areas, logits, boxes)]
 
-def _blob(image: np.ndarray) -> np.ndarray:
-    small = cv2.resize(image, (_SIZE, _SIZE), interpolation=cv2.INTER_LINEAR)
+    def _read_changed(self, frame: np.ndarray, areas: list, pieces: list[int],
+                      memory: dict | None) -> dict[int, list[Found]]:
+        """``_read`` for the pieces, reusing the answer for one that looks the same."""
+        read, todo, looks = {}, [], {}
+        thumb = None if memory is None else changes.thumbnail(frame)
+        height, width = frame.shape[:2]
+        for i in pieces:
+            if memory is not None:
+                looks[i] = changes.part(thumb, areas[i], width, height)
+                then, found, skipped = memory.get(i, (None, [], 0))
+                if skipped < changes.RECHECK and not changes.moved(looks[i], then):
+                    memory[i] = (then, found, skipped + 1)
+                    read[i] = found
+                    continue
+            todo.append(i)
+        if todo:
+            for i, found in zip(todo, self._read(frame, [areas[i] for i in todo], _QUICK_SIZE)):
+                read[i] = found
+                if memory is not None:
+                    memory[i] = (looks[i], found, 0)
+        return read
+
+
+def _blob(image: np.ndarray, size: int) -> np.ndarray:
+    small = cv2.resize(image, (size, size), interpolation=cv2.INTER_LINEAR)
     return cv2.cvtColor(small, cv2.COLOR_BGR2RGB).transpose(2, 0, 1)[None].astype(np.float32) / 255.0
 
 

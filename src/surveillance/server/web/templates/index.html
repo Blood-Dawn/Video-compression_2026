@@ -1091,6 +1091,7 @@
     .tab-btn[data-tab="deep"].active    { color: var(--teal);   border-bottom-color: var(--teal); }
     .tab-btn[data-tab="tools"].active   { color: var(--tab-tools);       border-bottom-color: var(--tab-tools); }
     .tab-btn[data-tab="encrypt"].active { color: var(--yellow); border-bottom-color: var(--yellow); }
+    .tab-btn[data-tab="dev"].active     { color: var(--text-bright); border-bottom-color: var(--text-bright); }
     .tab-btn[data-tab="demo"].active    { color: var(--amber);  border-bottom-color: var(--amber); }
     .tab-nav-right {
       margin-left: auto;
@@ -2469,6 +2470,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <button class="tab-btn"        data-tab="tools"   data-on-click="switchTab" data-args-click='["tools"]'>TOOLS</button>
         {% endif %}
         <button class="tab-btn"        data-tab="encrypt" data-on-click="switchTab" data-args-click='["encrypt"]'>ENCRYPT</button>
+        <button class="tab-btn"        data-tab="dev"     data-on-click="switchTab" data-args-click='["dev"]'>DEV</button>
         <div class="tab-nav-right">
           <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.2rem 0.6rem;" data-on-click="loadSegments" title="Refresh segments">↻</button>
         </div>
@@ -3099,6 +3101,61 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       </div>
 
       <!-- ══════════════════ HOME TAB ══════════════════ -->
+      <!-- ══════════════════ DEV TAB ══════════════════ -->
+      <div id="tab-dev" class="tab-page x-page">
+        <div class="x-wrap">
+          <div class="x-head">
+            <div>
+              <h2 class="x-title">Dev</h2>
+              <p class="x-sub">What SVCS would print in a terminal, and the log files it keeps.</p>
+            </div>
+          </div>
+          <div class="x-card">
+            <label class="x-switch">
+              <input type="checkbox" id="dev-switch" data-on-change="devToggle" data-args-change='["$checked"]'/>
+              <span class="x-track" aria-hidden="true"></span>
+              <span class="x-swtext">Show developer output</span>
+              <span class="x-onoff" aria-hidden="true"></span>
+            </label>
+            <div id="dev-viewer" hidden>
+              <div class="x-row x-between dev-bar">
+                <div class="x-seg" role="group" aria-label="Which log">
+                  <button type="button" id="dev-src-terminal" aria-pressed="true" data-on-click="devSource" data-args-click='["terminal"]'>Terminal</button>
+                  <button type="button" id="dev-src-detailed" aria-pressed="false" data-on-click="devSource" data-args-click='["detailed"]'>Detailed log</button>
+                </div>
+                <div class="x-row">
+                  <button type="button" class="btn btn-ghost" id="dev-pause" aria-pressed="false" data-on-click="devPause" data-args-click='["$this"]'>Pause</button>
+                  <button type="button" class="btn btn-ghost" data-on-click="devCopy" data-args-click='["dev-output","$this"]'>Copy output</button>
+                </div>
+              </div>
+              <pre id="dev-output" class="dev-output" tabindex="0" role="region" aria-label="Developer output"></pre>
+            </div>
+          </div>
+          <div class="x-card">
+            <h3 class="x-h3">Log files</h3>
+            <p class="x-hint">Written even while the output above is off. They can contain file paths from this computer.</p>
+            <div class="dev-file">
+              <span class="x-lbl">Terminal output</span>
+              <div class="x-row">
+                <code class="dev-path" id="dev-path-terminal"></code>
+                <button type="button" class="btn btn-ghost" data-on-click="devCopy" data-args-click='["dev-path-terminal","$this"]'>Copy path</button>
+              </div>
+            </div>
+            <div class="dev-file">
+              <span class="x-lbl">Detailed log</span>
+              <div class="x-row">
+                <code class="dev-path" id="dev-path-detailed"></code>
+                <button type="button" class="btn btn-ghost" data-on-click="devCopy" data-args-click='["dev-path-detailed","$this"]'>Copy path</button>
+              </div>
+            </div>
+            <div class="x-row dev-file">
+              <button type="button" class="btn btn-ghost" data-on-click="devOpenFolder">Open log folder</button>
+              <span class="x-hint" id="dev-state" role="status"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div id="tab-home" class="tab-page active">
 <!-- Simple Home (default). The upload box, mode cards, Start button, progress
      and Recent Jobs are MOVED here from the full layout below by simple.js, so
@@ -4592,6 +4649,11 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               RTSP server (MediaMTX) and view a live HLS stream in the browser.</span>
           </div>
           <div class="help-row">
+            <span class="help-term">Dev tab</span>
+            <span class="help-def">Turn on "Show developer output" to see what SVCS would print in a
+              terminal. The tab also lists where the log files are saved.</span>
+          </div>
+          <div class="help-row">
             <span class="help-term">Verbose logging</span>
             <span class="help-def">A checkbox in Advanced settings. Normal shows the key steps;
               Verbose adds per-frame progress and per-segment detail (detections, size, ratio,
@@ -5006,6 +5068,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/autocompress.js') }}"></script>
   <script src="{{ url_for('static', filename='js/security_cam.js') }}"></script>
 <script src="{{ url_for('static', filename='js/tabs.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/dev.js') }}"></script>
   <script src="{{ url_for('static', filename='js/metrics.js') }}"></script>
   <script src="{{ url_for('static', filename='js/plates.js') }}"></script>
   <script src="{{ url_for('static', filename='js/presets.js') }}"></script>

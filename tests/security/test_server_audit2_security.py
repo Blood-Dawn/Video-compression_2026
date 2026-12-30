@@ -50,7 +50,7 @@ PASSWORD_ONLY = {
     ("POST", "/api/webhook/test"),
     ("POST", "/api/visual_search/index"), ("POST", "/api/visual_search/setup"),
     ("POST", "/api/vehicles/known"), ("DELETE", "/api/vehicles/known/<plate>"),
-    ("POST", "/api/vehicles/scan"),
+    ("POST", "/api/vehicles/scan"), ("POST", "/api/dev/open_logs"),
 }
 # Routes the phone app or its own device identity needs, or that only act on
 # data the caller names inside the media roots. Each one is a deliberate choice.

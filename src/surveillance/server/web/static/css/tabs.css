@@ -373,3 +373,9 @@ label.btn[for="ds-file"] { display: inline-flex; align-items: center; }
 .bx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.4rem 0; }
 .bx-bar[hidden] { display: none; }
 .bx-hint { font-size: 0.75rem; color: var(--text-dim); }
+
+/* ---------- Dev tab ---------- */
+.dev-bar { margin: 0.6rem 0; }
+.dev-output { height: min(56vh, 620px); overflow: auto; margin: 0; padding: 0.8rem 0.9rem; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; font: 0.8rem/1.5 var(--mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.dev-file { margin-top: 0.8rem; }
+.dev-path { flex: 1 1 260px; min-width: 0; font: 0.8rem var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }

@@ -295,6 +295,9 @@ function switchTab(name) {
   // Security cam tab: refresh while it is open, stop when it is hidden.
   if (name === 'security' && typeof scOnTabShow === 'function') scOnTabShow();
   if (name !== 'security' && typeof scOnTabHide === 'function') scOnTabHide();
+  // Dev tab: its log poll runs only while it is open.
+  if (name === 'dev' && typeof devOnTabShow === 'function') devOnTabShow();
+  if (name !== 'dev' && typeof devOnTabHide === 'function') devOnTabHide();
 }
 
 // Metrics table filter

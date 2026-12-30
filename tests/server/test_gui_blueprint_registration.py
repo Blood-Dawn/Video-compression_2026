@@ -47,6 +47,8 @@ EXPECTED = {
     "/api/segments/hide_one": "files",
     "/api/segments/cleanup_missing": "files",
     "/api/logs": "sse",
+    "/api/dev/output": "dev",
+    "/api/dev/open_logs": "dev",
     "/api/query_segments": "queries",
     "/api/nl_search": "queries",
     "/api/visual_search": "visual_search",
@@ -189,6 +191,7 @@ EXPECTED_BLUEPRINTS = {
     "webhook",         # Fall Week 3 TASK 3.9: outbound webhook settings
     "update",          # Fall 3.18: auto-update download + verify + install
     "timelapse",       # 2026-10-01: quiet-period timelapse summary generation
+    "dev",             # 2026-12-30: Dev tab (terminal output and log paths)
 }
 
 
@@ -213,8 +216,9 @@ def test_route_count():
     # then +2 for /api/upload/arrivals and /api/upload/folder (phone uploads),
     # then +5 for /api/visual_search (status, setup, index, thumb),
     # then +4 for /api/vehicles (list, add, remove, scan).
+    # then +2 for /api/dev/output and /api/dev/open_logs (Dev tab).
     rules = _rules()
-    assert len(rules) == 129, f"expected 129 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 131, f"expected 131 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

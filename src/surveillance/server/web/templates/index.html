@@ -4042,6 +4042,12 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           </div>
         </div>
 
+        <div class="x-card" id="lm-card" hidden>
+          <h3 class="x-h3" id="lm-title">Compressing now</h3>
+          <div class="x-tiles" id="lm-tiles" role="group" aria-label="Live compression numbers"></div>
+          <div id="lm-charts"></div>
+        </div>
+
         <div id="an-view" hidden>
           <div class="x-card">
             <p class="x-d">Measure one video frame by frame: bitrate, keyframes, picture detail and motion, and quality against the original it was compressed from.</p>
@@ -5068,6 +5074,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
 <script src="{{ url_for('static', filename='js/advanced.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analysis.js') }}"></script>
+<script src="{{ url_for('static', filename='js/live_metrics.js') }}"></script>
   <script src="{{ url_for('static', filename='js/cameras.js') }}"></script>
   <script src="{{ url_for('static', filename='js/usage.js') }}"></script>
   <script src="{{ url_for('static', filename='js/push.js') }}"></script>

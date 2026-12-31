@@ -3,6 +3,14 @@
 Metrics > Video analysis measures one video file frame by frame. You can also
 open it from a clip's details with **Full analysis**.
 
+## While a video is compressing
+
+The Metrics tab shows a **Compressing now** card for runs started from Home:
+progress, speed, time left, output written so far, average output bitrate, an
+estimate of the saving, CPU, motion regions, and the detail and movement in the
+picture (one pair of source frames per second). It stays as **Last compression**
+when the run ends. Auto-compress batches are not shown there.
+
 ## What it measures
 
 | Measure | What it is | How SVCS gets it |

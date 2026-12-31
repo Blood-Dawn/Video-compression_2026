@@ -117,6 +117,7 @@ SAMPLES = [
     ("GET", "/api/capabilities"),
     # M2.3: compression savings summary.
     ("GET", "/api/savings"),
+    ("GET", "/api/live_metrics"),
     ("POST", "/api/analysis/start"),
     ("GET", "/api/analysis/<job_id>"),
     ("GET", "/api/analysis/<job_id>/export.<kind>"),
@@ -209,5 +210,5 @@ def test_sample_count_matches_route_count():
     # /api/library/delete (move videos to the trash folder), +2 for the phone
     # upload routes (/api/upload/arrivals, /api/upload/folder), +5 for
     # /api/visual_search (status, setup, index, thumb),
-    # +3 for /api/analysis (start, status, export).
-    assert len(SAMPLES) == len(rules) == 135
+    # +3 for /api/analysis (start, status, export), +1 for /api/live_metrics.
+    assert len(SAMPLES) == len(rules) == 136

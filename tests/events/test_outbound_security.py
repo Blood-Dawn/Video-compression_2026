@@ -15,6 +15,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from surveillance.events import event_webhook, push_notify  # noqa: E402
+from surveillance.events import push_config as push_config_mod
 
 
 def test_overlapping_pins_restore_the_real_resolver():
@@ -60,7 +61,7 @@ def test_push_save_rejects_non_bool_flags(value):
 @pytest.mark.skipif(os.name == "nt", reason="POSIX modes")
 def test_saved_configs_are_private_without_a_chmod(monkeypatch, tmp_path):
     monkeypatch.setattr(os, "chmod", lambda *a, **k: None)
-    monkeypatch.setattr(push_notify, "config_path", lambda: tmp_path / "push.json")
+    monkeypatch.setattr(push_config_mod, "config_path", lambda: tmp_path / "push.json")
     monkeypatch.setattr(event_webhook, "config_path", lambda: tmp_path / "hook.json")
     ok, err, _ = push_notify.save_config({"topic_url": "http://127.0.0.1:9/x", "token": "s3cret"})
     assert ok, err
@@ -72,7 +73,7 @@ def test_saved_configs_are_private_without_a_chmod(monkeypatch, tmp_path):
 
 def test_failed_write_keeps_the_previous_config(monkeypatch, tmp_path):
     path = tmp_path / "push.json"
-    monkeypatch.setattr(push_notify, "config_path", lambda: path)
+    monkeypatch.setattr(push_config_mod, "config_path", lambda: path)
     ok, err, _ = push_notify.save_config({"topic_url": "http://127.0.0.1:9/x", "token": "old"})
     assert ok, err
 

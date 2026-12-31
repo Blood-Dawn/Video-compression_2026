@@ -90,7 +90,9 @@ def test_hls_runner_is_the_only_place_that_suppresses_scene_cuts():
     lengths. If either shows up in the recording encoder, a recording silently
     loses scene-change keyframes, so this fails when that spreads.
     """
-    enc_src = (SRC / "surveillance" / "engine" / "compression" / "roi_encoder.py").read_text(encoding="utf-8")
+    compression = SRC / "surveillance" / "engine" / "compression"
+    enc_src = "".join((compression / name).read_text(encoding="utf-8")
+                      for name in ("roi_encoder.py", "codec_args.py", "ffmpeg_support.py"))
     assert "sc_threshold" not in enc_src, (
         "roi_encoder must not set sc_threshold; that is an HLS-only concern")
     assert "keyint_min" not in enc_src, (

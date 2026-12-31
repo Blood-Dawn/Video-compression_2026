@@ -40,6 +40,7 @@ if str(SRC) not in sys.path:
 
 from surveillance.server.app import app                          # noqa: E402
 from surveillance.server.routes import library_bp as lib         # noqa: E402
+from surveillance.server.services import library_listing
 
 
 @pytest.fixture(autouse=True)
@@ -185,7 +186,7 @@ def test_forced_refresh_survives_a_coarse_clock(client, tmp_path, monkeypatch):
     """With a clock that does not tick between requests (Windows), a forced
     refresh must still rebuild instead of reusing the build made in the same tick."""
     root = _make_tree(tmp_path / "lib", 3)
-    monkeypatch.setattr(lib.time, "monotonic", lambda: 1000.0)
+    monkeypatch.setattr(library_listing.time, "monotonic", lambda: 1000.0)
     assert client.get(_url(root, page_size=200)).get_json()["total"] == 3
     (root / "cam_00" / "brand_new.mp4").write_bytes(b"")
     forced = client.get(_url(root, page_size=200, refresh=1)).get_json()
@@ -198,7 +199,7 @@ def test_cache_expires_after_the_ttl(client, tmp_path, monkeypatch):
     (root / "cam_00" / "later.mp4").write_bytes(b"")
 
     real = time.monotonic
-    monkeypatch.setattr(lib.time, "monotonic",
+    monkeypatch.setattr(library_listing.time, "monotonic",
                         lambda: real() + lib._LIB_CACHE_TTL_S + 1)
     assert client.get(_url(root, page_size=200)).get_json()["total"] == 3, (
         "the listing did not refresh after the TTL elapsed")
@@ -244,15 +245,15 @@ def test_truncation_flag_survives_the_cache(client, tmp_path):
     silently believes it has seen every clip."""
     lib._reset_library_cache()
     monkey_cap = 5
-    original = lib._LIB_CACHE_CAP
+    original = library_listing._LIB_CACHE_CAP
     try:
-        lib._LIB_CACHE_CAP = monkey_cap
+        library_listing._LIB_CACHE_CAP = monkey_cap
         root = _make_tree(tmp_path / "lib", 20)
         d = client.get(_url(root, page_size=200)).get_json()
         assert d["truncated"] is True
         assert d["total"] == monkey_cap
     finally:
-        lib._LIB_CACHE_CAP = original
+        library_listing._LIB_CACHE_CAP = original
 
 
 # the remembered folder (found during M2.1 device testing)

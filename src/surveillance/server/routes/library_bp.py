@@ -22,12 +22,8 @@ clip. Folder defaults to the user's chosen output directory.
 Author: Bloodawn (KheivenD), 2026-06-03 (FIX 6 - library/gallery).
 """
 
-import hashlib
 import os
-import re
 import subprocess
-import threading
-import time
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request, send_file
@@ -35,9 +31,7 @@ from flask import Blueprint, jsonify, request, send_file
 from surveillance.server.logging_setup import log
 from surveillance.server.services import blurhash as _bh
 from surveillance.server.services.idempotency import idempotent
-from surveillance.server.services.cloud_detection import _default_output_dir
-from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS
-from surveillance.storage import paths as _paths
+from surveillance.media.ffmpeg import ffprobe_path, LOCAL_INPUT_PROTOCOLS
 from surveillance.storage import compressed_index as _cidx
 from surveillance.storage import box_track
 from surveillance.server.security import path_safety as _ps
@@ -47,12 +41,55 @@ library_bp = Blueprint("library", __name__)
 
 # The universal ingest set, so vendor/DVR exports show in the Library. A vendor
 # original will not play in a browser <video> tag, but its mp4 output does.
-from surveillance.media.video_formats import ALL_INGEST_EXTS as _ALL_INGEST_EXTS
-VIDEO_EXTS = set(_ALL_INGEST_EXTS)
+from surveillance.server.services.library_paths import (  # noqa: F401 (re-exported)
+    VIDEO_EXTS,
+    TRASH_DIRNAME,
+    _resolve_folder,
+    _is_fs_root,
+    _safe_video,
+    _resolve_video_file,
+    _inside_context,
+    _safe_enc,
+)
+from surveillance.server.services.library_listing import (  # noqa: F401 (re-exported)
+    _LIB_CACHE_TTL_S,
+    _LIB_CACHE_MAX_FOLDERS,
+    _LIB_CACHE_CAP,
+    _lib_cache_lock,
+    _lib_key_locks,
+    _LIB_MAX_DIRS,
+    _LIB_MAX_WALK_S,
+    _WalkBudget,
+    _lib_cache,
+    _reset_library_cache,
+    _suffix,
+    _iter_video_entries,
+    _classify_items,
+    _walk_and_classify,
+    _cached_listing,
+    _parse_ext_filter,
+    _DIGITS,
+    _natural_key,
+    _name_matches,
+    _filter_library_items,
+    _sort_library_items,
+    _filter_by_label_and_mode,
+)
+from surveillance.server.services.library_thumbnails import (  # noqa: F401 (re-exported)
+    _attach_blurhash,
+    _thumb_path,
+    _THUMB_SLOTS,
+    _make_thumb,
+)
+from surveillance.server.services.library_trash import (  # noqa: F401 (re-exported)
+    _unique_trash_target,
+    _move_one_to_trash,
+    _safe_trashed,
+    _TRASH_MAX_DEPTH,
+    _find_trash_dirs,
+    _drop_if_empty,
+)
 
-# Videos removed from the Library are moved here (beside the file), never
-# erased, so a wrong click can be undone by moving the file back.
-TRASH_DIRNAME = ".svcs_trash"
 _MAX_DELETE_BATCH = 200
 
 _MIME = {
@@ -63,92 +100,6 @@ _MIME = {
 }
 
 
-def _resolve_folder(raw: str) -> Path:
-    """Resolve the requested library folder.
-
-    Order: the explicitly requested folder, then the one the user last browsed
-    (so the Library reopens where the user left off; the phone sends no folder
-    at all and depends on this), then the output dir.
-    """
-    raw = (raw or "").strip()
-    if raw:
-        return Path(raw).resolve()
-    from surveillance.server.services.gui_state_persist import get_library_folder
-    remembered = (get_library_folder() or "").strip()
-    if remembered:
-        p = Path(remembered)
-        # The folder may be unmounted or renamed; fall back instead of
-        # showing an empty library.
-        if p.is_dir():
-            return p
-    return Path(_default_output_dir())
-
-
-def _is_fs_root(p: Path) -> bool:
-    """True for "/" or a drive root such as "C:\\": never a library folder."""
-    return p.parent == p
-
-
-def _safe_video(raw: str, context_folder: str = "", destructive: bool = False):
-    """Resolve a video path; return Path if it is an existing video file, else None.
-
-    ``context_folder`` is the folder the client is browsing. Clients share the
-    server-global "last library folder" that allowed_media_roots() derives
-    from, so when the desktop browses elsewhere a phone's listed paths would
-    fall out of the allowed set mid-session, so reads honor it. The path must
-    still be a real video file strictly inside that folder, and a filesystem
-    root is never accepted as one.
-
-    ``destructive`` (delete, restore, purge) ignores the context folder: a
-    client-named folder must not decide which files can be moved or erased
-    (cleanup review S08-010), and a root such as "/" never counts.
-    """
-    p = _resolve_video_file(raw)
-    if p is None:
-        return None
-    roots = [r for r in _ps.allowed_media_roots() if not _is_fs_root(Path(r))]
-    if _ps.is_path_allowed(p, roots):
-        return p
-    if destructive:
-        return None
-    return p if _inside_context(p, context_folder) else None
-
-
-def _resolve_video_file(raw: str):
-    """Resolve ``raw`` to an existing video file, or None."""
-    raw = (raw or "").strip()
-    if not raw:
-        return None
-    try:
-        p = Path(raw).resolve()
-    except (OSError, ValueError):
-        return None
-    # Must be an existing video file AND confined to one of the operator's media
-    # folders (SEC-003); without the confinement /api/library/file could stream
-    # any video on the host.
-    try:
-        is_video = p.is_file() and p.suffix.lower() in VIDEO_EXTS
-    except OSError:  # name too long and similar: not a video, not a 500
-        return None
-    return p if is_video else None
-
-
-def _inside_context(p: Path, context_folder: str) -> bool:
-    """True when ``p`` is strictly inside the browsed folder, which is a real
-    directory and not a filesystem root."""
-    ctx = (context_folder or "").strip()
-    if not ctx:
-        return False
-    try:
-        root = Path(ctx).resolve()
-        if not root.is_dir() or _is_fs_root(root):
-            return False
-        p.relative_to(root)  # ValueError if p is not inside root
-        return True
-    except (OSError, ValueError):
-        return False
-
-
 def _int_arg(name: str, default=None):
     raw = (request.args.get(name, "") or "").strip()
     if not raw:
@@ -157,286 +108,6 @@ def _int_arg(name: str, default=None):
         return int(float(raw))
     except (TypeError, ValueError):
         return default
-
-
-# Listing cache. The walk (directory listing, a stat per file, classification
-# against the compressed index) is linear in file count and does not depend on
-# the request's filters, so it is cached per (folder, recursive); filter and
-# sort run per request.
-#
-# TTL rather than mtime-watching: a nested tree changes without the root's
-# mtime moving. `refresh=1` forces an exact rebuild.
-_LIB_CACHE_TTL_S = 10.0
-_LIB_CACHE_MAX_FOLDERS = 4      # ~1 MB per cached folder at the 5000 cap
-_LIB_CACHE_CAP = 5000           # max files listed per folder
-
-_lib_cache_lock = threading.Lock()   # guards the table only, never held for a walk
-_lib_key_locks: dict = {}            # one lock per (folder, recursive) being built
-_LIB_MAX_DIRS = 20000                # folders visited per walk
-_LIB_MAX_WALK_S = 15.0               # wall time per walk
-
-
-class _WalkBudget:
-    """Caps one folder walk by folders visited and wall time.
-
-    Video files are capped separately, but a tree with few videos and many
-    folders (a drive, a NAS share) would otherwise walk without end.
-    """
-
-    def __init__(self, max_dirs: int | None = None, max_seconds: float | None = None):
-        self.left = _LIB_MAX_DIRS if max_dirs is None else max_dirs
-        self.deadline = time.monotonic() + (
-            _LIB_MAX_WALK_S if max_seconds is None else max_seconds)
-        self.exhausted = False
-
-    def spend(self) -> bool:
-        if self.left <= 0 or time.monotonic() > self.deadline:
-            self.exhausted = True
-            return False
-        self.left -= 1
-        return True
-_lib_cache: dict = {}           # key -> {"at": float, "items": [...], ...}
-
-
-def _reset_library_cache() -> None:
-    """Drop every cached listing. For tests, and for a factory reset."""
-    with _lib_cache_lock:
-        _lib_cache.clear()
-        _lib_key_locks.clear()
-
-
-def _suffix(name: str) -> str:
-    """Lower-cased extension, with the same edge cases as Path.suffix."""
-    dot = name.rfind(".")
-    return name[dot:].lower() if 0 < dot < len(name) - 1 else ""
-
-
-def _iter_video_entries(folder: Path, recursive: bool, budget: "_WalkBudget | None" = None):
-    """Yield (DirEntry, posix path relative to folder, resolved folder or None).
-
-    A folder's entries come in directory order, then each subfolder depth
-    first. os.scandir answers is_file()/is_dir() from the listing itself (no
-    extra stat per file on Windows), and each folder is resolved once.
-
-    hls/ subfolders are not entered: the HLS runner writes transient
-    playlist*.ts chunks there while a stream runs, and they are not clips to
-    offer for compression. Pointing the library AT an hls folder still lists
-    it, since only subfolders below the listing root are skipped.
-    """
-    stack = [(str(folder), "")]
-    while stack:
-        if budget is not None and not budget.spend():
-            return
-        dirpath, rel_prefix = stack.pop()
-        try:
-            with os.scandir(dirpath) as it:
-                entries = list(it)
-        except PermissionError:
-            # rglob skipped unreadable folders silently; iterdir raised.
-            if not recursive:
-                raise
-            continue
-        try:
-            resolved_dir = str(Path(dirpath).resolve())
-        except (OSError, ValueError):
-            resolved_dir = None
-
-        subdirs = []
-        for entry in entries:
-            try:
-                if recursive and entry.is_dir() and not entry.is_symlink():
-                    if entry.name.lower() not in ("hls", TRASH_DIRNAME):
-                        subdirs.append((entry.path, rel_prefix + entry.name + "/"))
-                    continue
-                if not entry.is_file():
-                    continue
-            except OSError:
-                continue
-            if _suffix(entry.name) in VIDEO_EXTS:
-                yield entry, rel_prefix + entry.name, resolved_dir
-        # Reversed so the first subfolder is popped (walked) first.
-        stack.extend(reversed(subdirs))
-
-
-def _classify_items(items) -> None:
-    """Mark each walked item original or compressed, in place."""
-    from surveillance.server.services import library_labels as _ll
-    # Load the compressed index once. out_to_src maps a recorded output back to
-    # its source so a compressed clip can show where it came from.
-    _idx = _cidx._load()
-    _entries = _idx.get("entries", {})
-    out_to_src = {out: e.get("source", "") for e in _entries.values()
-                  for out in _cidx.entry_outputs(e)}
-    _comp_dirname = _cidx.COMPRESSED_DIRNAME
-
-    for i in items:
-        path_str = i["path"]
-        rp = i.pop("_resolved")
-        if rp is None:
-            try:
-                rp = str(Path(path_str).resolve())
-            except (OSError, ValueError):
-                rp = path_str
-        in_comp_loc = _comp_dirname in {p.lower() for p in Path(rp).parts}
-        # Clips the index no longer names (before 4.2 it kept one output per
-        # source) are still SVCS outputs: the encoder's name plus a database row.
-        made_here = (bool(_cidx.OUTPUT_NAME_RE.search(path_str))
-                     and _ll.recorded_by_pipeline(path_str))
-        if in_comp_loc or rp in out_to_src or made_here:
-            i["kind"] = "compressed"
-            i["source"] = out_to_src.get(rp)
-        else:
-            entry = _entries.get(_cidx.signature(path_str))
-            i["kind"] = "original"
-            i["compressed"] = bool(
-                entry and entry.get("output") and Path(entry["output"]).is_file())
-
-
-def _walk_and_classify(folder: Path, recursive: bool) -> dict:
-    """Walk one folder and classify every video in it. The expensive half.
-
-    Returns the shape the cache stores. Classification lives here because it
-    needs each file's resolved path, which is I/O.
-    """
-    items = []
-    truncated = False
-    budget = _WalkBudget()
-    try:
-        for entry, rel, resolved_dir in _iter_video_entries(folder, recursive, budget):
-            try:
-                st = os.stat(entry.path)
-            except OSError:
-                continue
-            # A symlinked file resolves somewhere else; anything else lives
-            # in its (already resolved) folder.
-            if resolved_dir is not None and not entry.is_symlink():
-                resolved = os.path.join(resolved_dir, entry.name)
-            else:
-                resolved = None
-            items.append({"name": rel, "path": entry.path,
-                          "size": st.st_size, "mtime": st.st_mtime,
-                          "_ext": _suffix(entry.name), "_resolved": resolved})
-            if len(items) >= _LIB_CACHE_CAP:
-                truncated = True
-                break
-    except OSError as exc:
-        log.warning("Library folder walk failed: %s", exc)
-        return {"items": [], "exts": [], "truncated": False, "error": "could not read folder"}
-    truncated = truncated or budget.exhausted
-
-    _classify_items(items)
-
-    exts = sorted({i["_ext"].lstrip(".") for i in items})
-    return {"items": items, "exts": exts, "truncated": truncated, "error": None}
-
-
-def _cached_listing(folder: Path, recursive: bool, force: bool = False) -> dict:
-    """Return the walked+classified listing for a folder, from cache if fresh.
-
-    Each folder has its own build lock, so two clients asking for the same
-    cold folder do not both walk it, while a slow walk of one folder never
-    blocks listings of another.
-    """
-    key = (str(folder), bool(recursive))
-
-    def _fresh():  # caller holds _lib_cache_lock
-        hit = _lib_cache.get(key)
-        if hit and not force and (time.monotonic() - hit["at"]) < _LIB_CACHE_TTL_S:
-            return hit
-        return None
-
-    asked = time.monotonic()
-    with _lib_cache_lock:
-        hit = _fresh()
-        if hit:
-            return hit
-        key_lock = _lib_key_locks.setdefault(key, threading.Lock())
-
-    with key_lock:
-        with _lib_cache_lock:
-            hit = _lib_cache.get(key)
-            # Built by another request while this one waited: use it, even
-            # for a forced refresh, since it started after this was asked.
-            # Strictly later: on Windows the clock ticks about every 15 ms, so
-            # an earlier build can share this request's timestamp.
-            if hit and hit["at"] > asked:
-                return hit
-            hit = _fresh()
-            if hit:
-                return hit
-        now = time.monotonic()
-        built = _walk_and_classify(folder, recursive)
-        built["at"] = now
-        with _lib_cache_lock:
-            _lib_cache[key] = built
-            # Bound the table: drop the least recently built entries.
-            if len(_lib_cache) > _LIB_CACHE_MAX_FOLDERS:
-                for stale in sorted(_lib_cache, key=lambda k: _lib_cache[k]["at"])[
-                        :len(_lib_cache) - _LIB_CACHE_MAX_FOLDERS]:
-                    _lib_cache.pop(stale, None)
-            for k in [k for k in _lib_key_locks if k not in _lib_cache and k != key]:
-                if not _lib_key_locks[k].locked():
-                    _lib_key_locks.pop(k, None)
-        return built
-
-
-def _parse_ext_filter(ext_raw: str):
-    """"mp4, .MKV" (already lowercased) becomes {".mp4", ".mkv"}; empty means no filter."""
-    if not ext_raw:
-        return None
-    return {("." + e.lstrip(".")) for e in ext_raw.split(",") if e.strip()}
-
-
-_DIGITS = re.compile(r"(\d+)")
-
-
-def _natural_key(name: str) -> list:
-    """Sort key where numbers compare as numbers: clip2 sorts before clip10."""
-    return [int(part) if part.isdigit() else part for part in _DIGITS.split(name.lower())]
-
-
-def _name_matches(name: str, q: str) -> bool:
-    """Every word in the query must appear in the name, in any order."""
-    low = name.lower()
-    return all(word in low for word in q.split())
-
-
-def _filter_library_items(all_items, allowed_exts, q, min_size, max_size, kind):
-    """Apply the search and filter query params to a cached listing.
-
-    Returns new public item dicts (the cache's private keys such as _ext are
-    not copied). Compressed items carry their source, originals their
-    "compressed" flag.
-    """
-    items = []
-    for i in all_items:
-        if allowed_exts is not None and i["_ext"] not in allowed_exts:
-            continue
-        if q and not _name_matches(i["name"], q):
-            continue
-        if min_size is not None and i["size"] < min_size:
-            continue
-        if max_size is not None and i["size"] > max_size:
-            continue
-        ikind = i["kind"]
-        if kind != "all" and ikind != kind:
-            continue
-        item = {"name": i["name"], "path": i["path"],
-                "size": i["size"], "mtime": i["mtime"], "kind": ikind}
-        if ikind == "compressed":
-            item["source"] = i.get("source")
-        else:
-            item["compressed"] = i.get("compressed", False)
-        items.append(item)
-    return items
-
-
-def _sort_library_items(items, sort: str, order: str) -> None:
-    """Sort in place by name, size or date (anything else sorts by date)."""
-    key = {"name": lambda x: _natural_key(x["name"]),
-           "size": lambda x: x["size"],
-           "date": lambda x: x["mtime"]}.get(sort, lambda x: x["mtime"])
-    items.sort(key=key, reverse=(order != "asc"))
 
 
 @library_bp.route("/api/library/folder", methods=["POST"])
@@ -471,26 +142,6 @@ def api_library_set_folder():
 def _lower_arg(name: str, default: str = "") -> str:
     """A query parameter, stripped and lower-cased; empty falls back to default."""
     return (request.args.get(name, default) or default).strip().lower()
-
-
-def _filter_by_label_and_mode(items: list, label: str, mode: str) -> list:
-    if label:
-        items = [i for i in items if label in i["labels"]]
-    if mode:
-        items = [i for i in items if i["mode"] == mode]
-    return items
-
-
-def _attach_blurhash(items: list) -> list:
-    """Add the placeholder hash for clips that already have a thumbnail."""
-    out = []
-    for item in items:
-        try:
-            h = _bh.read_for(_thumb_path(Path(item["path"])))
-        except OSError:
-            h = None
-        out.append({**item, "blurhash": h} if h else item)
-    return out
 
 
 @library_bp.route("/api/library/videos", methods=["GET"])
@@ -685,46 +336,6 @@ def api_library_meta():
     return jsonify(meta)
 
 
-def _thumb_path(video: Path) -> Path:
-    st = video.stat()
-    key = hashlib.sha1(
-        f"{video}|{int(st.st_mtime)}|{st.st_size}".encode("utf-8"), usedforsecurity=False
-    ).hexdigest()
-    return _paths.thumbs_dir() / (key + ".jpg")
-
-
-# The grid asks for one thumbnail per visible clip at once; ffmpeg runs a few at a time.
-_THUMB_SLOTS = threading.BoundedSemaphore(3)
-
-
-def _make_thumb(video: Path, thumb: Path) -> bool:
-    """Write ``thumb`` for ``video``. The file only appears once it is complete.
-
-    ffmpeg writes to a temp name that is moved into place on success, so a
-    timeout or a second request for the same clip never leaves or serves a
-    truncated JPEG.
-    """
-    tmp = thumb.with_name(f"{thumb.stem}.{os.getpid()}.{threading.get_ident()}.tmp.jpg")
-    with _THUMB_SLOTS:
-        try:
-            for ss in ("1", "0"):  # try 1s in, then the very first frame
-                try:
-                    r = subprocess.run(
-                        [ffmpeg_path(), "-y", "-ss", ss, *LOCAL_INPUT_PROTOCOLS, "-i", str(video),
-                         "-frames:v", "1", "-vf", "scale=320:-2", str(tmp)],
-                        capture_output=True, timeout=30,
-                    )
-                except (OSError, subprocess.SubprocessError):
-                    break
-                if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
-                    os.replace(tmp, thumb)
-                    _bh.write_for(thumb)
-                    return True
-            return False
-        finally:
-            tmp.unlink(missing_ok=True)
-
-
 @library_bp.route("/api/library/thumb", methods=["GET"])
 def api_library_thumb():
     """Return a cached JPEG thumbnail, generating it once with ffmpeg if needed."""
@@ -761,37 +372,6 @@ def api_library_file():
         return jsonify({"error": "not a video file"}), 400
     mime = _MIME.get(p.suffix.lower(), "application/octet-stream")
     return send_file(str(p), mimetype=mime, conditional=True)
-
-
-def _safe_enc(raw: str, context_folder: str = ""):
-    """Resolve a path to an existing ``.enc`` file inside an allowed folder.
-
-    Same confinement rules as ``_safe_video``. The bytes are ciphertext, so
-    serving them leaks nothing the files themselves would not, but the route
-    still must not read arbitrary files off the host.
-    """
-    raw = (raw or "").strip()
-    if not raw:
-        return None
-    try:
-        p = Path(raw).resolve()
-        if not (p.is_file() and p.suffix.lower() == ".enc"):
-            return None
-    except (OSError, ValueError):
-        return None
-    roots = [r for r in _ps.allowed_media_roots() if not _is_fs_root(Path(r))]
-    if _ps.is_path_allowed(p, roots):
-        return p
-    ctx = (context_folder or "").strip()
-    if ctx:
-        try:
-            root = Path(ctx).resolve()
-            if root.is_dir() and not _is_fs_root(root):
-                p.relative_to(root)
-                return p
-        except (OSError, ValueError):
-            return None
-    return None
 
 
 @library_bp.route("/api/library/encrypted", methods=["GET"])
@@ -860,44 +440,8 @@ def api_library_compress():
     return jsonify({"ok": True, "path": str(p), "name": p.name})
 
 
-def _unique_trash_target(trash: Path, name: str) -> Path:
-    """A name inside ``trash`` that does not exist yet (adds a timestamp)."""
-    target = trash / name
-    if not target.exists():
-        return target
-    stem, suffix = Path(name).stem, Path(name).suffix
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    n = 0
-    while True:
-        tag = stamp if n == 0 else f"{stamp}-{n}"
-        cand = trash / f"{stem}.{tag}{suffix}"
-        if not cand.exists():
-            return cand
-        n += 1
-
-
 _password_only = password_only(
     message="Deleting videos needs the dashboard password, not a device token.")
-
-
-def _move_one_to_trash(raw, folder: str, moved: list, failed: list) -> None:
-    """Move one requested path into its trash folder, noting the outcome."""
-    p = _safe_video(raw if isinstance(raw, str) else "", folder, destructive=True)
-    if p is None:
-        failed.append({"path": raw if isinstance(raw, str) else "",
-                       "error": "not a video file"})
-        return
-    trash = p.parent / TRASH_DIRNAME
-    try:
-        trash.mkdir(exist_ok=True)
-        target = _unique_trash_target(trash, p.name)
-        p.replace(target)
-    except OSError as exc:
-        log.warning("Library: could not move %s to trash: %s", p.name, exc)
-        failed.append({"path": str(p), "error": "could not move the file"})
-        return
-    log.info("Library: moved %s to %s", p.name, trash)
-    moved.append({"path": str(p), "trash": str(target)})
 
 
 @library_bp.route("/api/library/delete", methods=["POST"])
@@ -944,46 +488,6 @@ def api_library_delete():
 # thing the Library can do, so it needs an explicit ``confirm: true``.
 
 _TRASH_LIST_CAP = 2000
-
-
-def _safe_trashed(raw, context_folder: str = ""):
-    """Like _safe_video, but the file must sit directly inside a trash folder."""
-    p = _safe_video(raw if isinstance(raw, str) else "", context_folder, destructive=True)
-    if p is None or p.parent.name != TRASH_DIRNAME:
-        return None
-    return p
-
-
-_TRASH_MAX_DEPTH = 4
-
-
-def _find_trash_dirs(folder: Path):
-    """Every ``.svcs_trash`` folder at or below ``folder`` (hls folders skipped).
-
-    Same depth limit as the encrypted clip list, plus the listing's folder
-    and time budget, so a broad folder cannot walk the whole disk.
-    """
-    found = []
-    budget = _WalkBudget()
-    base_depth = len(folder.parts)
-    for dirpath, dirnames, _files in os.walk(folder):
-        if not budget.spend():
-            break
-        if TRASH_DIRNAME in dirnames:
-            found.append(Path(dirpath) / TRASH_DIRNAME)
-        if len(Path(dirpath).parts) - base_depth >= _TRASH_MAX_DEPTH:
-            dirnames[:] = []
-            continue
-        dirnames[:] = [d for d in dirnames
-                       if d.lower() not in ("hls", TRASH_DIRNAME) and not d.startswith(".")]
-    return found
-
-
-def _drop_if_empty(trash: Path) -> None:
-    try:
-        trash.rmdir()  # only succeeds when nothing is left inside
-    except OSError:
-        pass
 
 
 @library_bp.route("/api/library/trash", methods=["GET"])

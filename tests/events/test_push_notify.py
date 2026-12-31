@@ -30,6 +30,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from surveillance.events import push_notify  # noqa: E402
+from surveillance.events import outbound_url, push_config
 
 
 # a local ntfy stand-in
@@ -137,7 +138,7 @@ def test_guard_refuses_a_hostname_that_resolves_to_metadata(monkeypatch):
     """
     def fake_getaddrinfo(host, *a, **kw):
         return [(2, 1, 6, "", ("169.254.169.254", 0))]
-    monkeypatch.setattr(push_notify.socket, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr(outbound_url.socket, "getaddrinfo", fake_getaddrinfo)
     ok, why = push_notify.is_safe_push_url("http://ntfy.example.test/topic")
     assert not ok
     assert "link-local" in why
@@ -146,7 +147,7 @@ def test_guard_refuses_a_hostname_that_resolves_to_metadata(monkeypatch):
 def test_guard_refuses_a_host_that_does_not_resolve(monkeypatch):
     def boom(host, *a, **kw):
         raise OSError("no such host")
-    monkeypatch.setattr(push_notify.socket, "getaddrinfo", boom)
+    monkeypatch.setattr(outbound_url.socket, "getaddrinfo", boom)
     ok, why = push_notify.is_safe_push_url("http://nope.invalid/topic")
     assert not ok and "resolve" in why
 
@@ -323,7 +324,7 @@ def test_test_send_accepts_an_unsaved_url(listener):
 def test_config_file_is_json_and_holds_no_surprises(listener):
     push_notify.save_config({"enabled": True, "topic_url": listener + "/svcs",
                              "priority": "urgent"})
-    data = json.loads(push_notify.config_path().read_text(encoding="utf-8"))
+    data = json.loads(push_config.config_path().read_text(encoding="utf-8"))
     assert set(data) == {"enabled", "topic_url", "token", "on_jobs",
                          "on_events", "priority", "saved_at"}
     assert data["priority"] == "urgent"

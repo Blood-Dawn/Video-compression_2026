@@ -183,7 +183,7 @@ class TestPipelineWebcamMode:
         mock_cap = _make_mock_cap(w=320, h=240, fps=15.0, n_frames=45)
         with (
             patch("cv2.VideoCapture", return_value=mock_cap),
-            patch("surveillance.engine.pipeline.pipeline.ObjectFilter") as mock_filter_cls,
+            patch("surveillance.engine.pipeline.components.ObjectFilter") as mock_filter_cls,
         ):
             # Disable the YOLO filter so the test has no model-file dependency
             mock_filter = MagicMock()

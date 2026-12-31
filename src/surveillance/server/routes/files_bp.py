@@ -4,28 +4,41 @@ actions for the dashboard's metrics table.
 Author: Bloodawn (KheivenD), 2026-06-02 (gui refactor - blueprints).
 """
 
-import json
-import sqlite3
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import quote
 from flask import Blueprint, jsonify, request, Response, send_from_directory, abort
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from surveillance.server.state import _state_lock, _status, _demo_lock, _demo_state, _ALLOWED_EXTENSIONS
+from surveillance.server.state import _state_lock, _status, _ALLOWED_EXTENSIONS
 from surveillance.server.logging_setup import log
 from surveillance.server.security import path_safety as _ps
 from surveillance.server.security.auth import is_loopback_addr, password_only
 from surveillance.server.services.db_helpers import _is_empty_db_error
 from surveillance.server.services.cloud_detection import _default_output_dir, _detect_cloud_root  # noqa: F401 (test seam, see below)
-from surveillance.storage.db.schema import add_missing_columns
 from surveillance.storage.db import (get_connection)
 from surveillance.storage import upload_limits as _limits
-# _detect_cloud_root is deliberately in scope but never called here: M0.7 says
-# uploads must not fall into a detected OneDrive/Drive root on the app's own
-# initiative. tests/server/test_upload_dir_policy.py patches this name to a fake cloud
-# root and proves _upload_dir() still picks the local folder.
+from surveillance.server.services.segment_catalog import (  # noqa: F401 (re-exported)
+    _ROOT,
+    _segment_absolute_path,
+    _candidate_roots,
+    _metadata_dbs,
+    _ensure_hidden_column,
+    _segment_filters,
+    _query_segment_rows,
+)
+from surveillance.server.services.segment_json import (  # noqa: F401 (re-exported)
+    _PLAYABLE_EXTS,
+    _cpu_stats_for_dir,
+    _VIDEO_DIMS_CACHE,
+    _video_dims,
+    _segment_to_json,
+)
+from surveillance.server.services.upload_storage import (  # noqa: F401 (re-exported)
+    _CLOUD_MARKERS,
+    _is_cloud_path,
+    _upload_dir,
+)
 
 # Extensions /media/<path> may serve (SEC-004): media + a few preview image
 # types, so it can never hand back source code, the metadata DB, configs, etc.
@@ -40,8 +53,6 @@ _VIDEO_MIME = {
     ".avi": "video/x-msvideo",
     ".mkv": "video/x-matroska",
 }
-# Containers a browser <video> tag plays, so a segment row gets a play link.
-_PLAYABLE_EXTS = {".mp4", ".webm", ".mov", ".avi"}
 
 _STREAM_CHUNK = 64 * 1024
 
@@ -50,282 +61,8 @@ _STREAM_CHUNK = 64 * 1024
 _MAX_STEM_LEN = 150
 _MULTIPART_OVERHEAD = 1024 * 1024  # form framing allowed on top of the size cap
 
-# Repo root (.../src/surveillance/server/routes/<bp>_bp.py -> parents[4]).
-_ROOT = Path(__file__).resolve().parents[4]
 
 files_bp = Blueprint("files", __name__)
-
-def _segment_absolute_path(file_path: str, output_dir: str) -> Path:
-    """Resolve a segment path from DB into an absolute path."""
-    p = Path(file_path)
-    if not p.is_absolute():
-        p = Path(output_dir) / p
-    return p.resolve()
-
-
-def _candidate_roots() -> list[Path]:
-    """Every folder that may hold a metadata.db, resolved, de-duplicated.
-
-    The pipeline writes <output_dir>/metadata.db. Demo runs write under the
-    demo's last output root, which can legitimately differ (./outputs vs
-    OneDrive/SVCS), and demo recordings went missing from the metrics tab
-    when only the pipeline root was walked. ./outputs is the fallback for a
-    fresh clone.
-    Author: Bloodawn (KheivenD), 2026-05-04 (demo-output discovery).
-    """
-    with _state_lock:
-        cfg = _status.get("config", {})
-    with _demo_lock:
-        demo_last_root = _demo_state.get("last_output_root", "")
-
-    roots: list[Path] = []
-    for raw in (cfg.get("output_dir", ""), demo_last_root, str(_ROOT / "outputs")):
-        if not raw:
-            continue
-        try:
-            p = Path(raw).resolve()
-        except (OSError, ValueError, RuntimeError, TypeError):
-            continue
-        if p not in roots:
-            roots.append(p)
-    return roots
-
-
-def _metadata_dbs(roots: list[Path]) -> list[Path]:
-    """Every metadata.db under the existing roots, each once, sorted.
-
-    A root nested inside another root is not walked a second time: the outer
-    rglob already reaches it, and the walk is the expensive part.
-    """
-    existing = [r for r in roots if r.exists()]
-    outermost = [r for r in existing
-                 if not any(o != r and o in r.parents for o in existing)]
-    found: set[Path] = set()
-    for root in outermost:
-        for db in root.rglob("metadata.db"):
-            found.add(db.resolve())
-    return sorted(found)
-
-
-def _ensure_hidden_column(conn) -> None:
-    """Add segments.hidden to a database created before the column existed."""
-    cols = {c[1] for c in conn.execute("PRAGMA table_info(segments)").fetchall()}
-    if "hidden" not in cols:
-        conn.execute("ALTER TABLE segments ADD COLUMN hidden INTEGER DEFAULT 0")
-
-
-def _segment_filters(args):
-    """WHERE fragments, bound params and row limit for /api/segments.
-
-    ``args`` is the request's query mapping. Every fragment is a literal; user
-    values only ever reach the database as bound parameters. The limit is 500
-    when any filter is set, else 200.
-    """
-    # Same WHERE clause and params for every db.
-    filters: list[str] = ["COALESCE(hidden, 0) = 0"]
-    params:  list      = []
-
-    f_type      = args.get("object_type", "").strip()
-    f_color     = args.get("color", "").strip()
-    f_scene     = args.get("scene_type", "").strip()
-    f_tod       = args.get("time_of_day", "").strip()
-    f_cam       = args.get("camera_id", "").strip()
-    f_start     = args.get("start_time", "").strip()
-    f_end       = args.get("end_time", "").strip()
-    f_min_rois  = args.get("min_roi_count", "").strip()
-    f_enc_only  = args.get("encrypted_only", "").strip() == "1"
-    # Persons whose bbox was also confirmed by YOLO pose keypoints
-    # (surveillance/engine/detection/pose_onnx_backend.py), not just the bbox classifier.
-    f_pose_only = args.get("pose_verified_only", "").strip() == "1"
-
-    if f_type:
-        if f_type in ("person", "vehicle", "animal"):
-            # A single-class pick must also match combo labels such as
-            # "person+vehicle", or mixed-type segments vanish from the
-            # filter. An explicit combo pick falls to the exact match below.
-            filters.append(
-                "(COALESCE(object_type,'unknown') = ?"
-                " OR COALESCE(object_type,'unknown') LIKE ?"
-                " OR COALESCE(object_type,'unknown') LIKE ?)"
-            )
-            params.extend([f_type, f"{f_type}+%", f"%+{f_type}"])
-        else:
-            filters.append("COALESCE(object_type,'unknown') = ?")
-            params.append(f_type)
-    for clause, value in (
-        ("dominant_color = ?", f_color),
-        ("COALESCE(scene_type,'unknown') = ?", f_scene),
-        ("time_of_day = ?", f_tod),
-        ("camera_id = ?", f_cam),
-        ("timestamp >= ?", f_start),
-        ("timestamp <= ?", f_end),
-    ):
-        if value:
-            filters.append(clause)
-            params.append(value)
-    if f_min_rois:
-        try:
-            params.append(int(f_min_rois))
-            filters.append("roi_count >= ?")
-        except ValueError:
-            pass
-    if f_enc_only:
-        filters.append("file_path LIKE ?")
-        params.append("%.enc")
-    if f_pose_only:
-        filters.append("COALESCE(pose_verified_person_count, 0) > 0")
-
-    has_filters = any([f_type, f_color, f_scene, f_tod, f_cam, f_start, f_end, f_min_rois, f_enc_only, f_pose_only])
-    row_limit   = 500 if has_filters else 200
-    return filters, params, row_limit
-
-
-def _query_segment_rows(all_dbs, filters, params, row_limit):
-    """Run the segment query on every metadata db and merge newest first.
-
-    Returns a list of (row, db_folder) capped at ``row_limit``. A corrupt or
-    schema-mismatched db is skipped.
-    """
-    where = " AND ".join(filters)
-    query = f"""
-        SELECT timestamp, camera_id, target_detected, roi_count,
-               file_size, duration, file_path,
-               COALESCE(object_type, 'unknown')  AS object_type,
-               avg_sharpness, sharpness_label,
-               COALESCE(object_classes, '[]')    AS object_classes,
-               dominant_color,
-               COALESCE(scene_type, 'unknown')   AS scene_type,
-               time_of_day,
-               COALESCE(vehicle_count, 0)        AS vehicle_count,
-               COALESCE(person_count, 0)         AS person_count,
-               COALESCE(pose_verified_person_count, 0) AS pose_verified_person_count,
-               mode, codec, codec_requested, crf
-        FROM segments
-        WHERE {where}
-        ORDER BY timestamp DESC
-        LIMIT {row_limit}
-    """
-
-    # Query every db, tagging each row with its db folder so relative file
-    # paths resolve, then merge and re-sort.
-    all_rows: list[tuple] = []
-    for db_path in all_dbs:
-        db_dir = str(db_path.parent)
-        try:
-            with get_connection(str(db_path)) as conn:
-                # A db from an older version lacks the newer columns until a
-                # run touches it; without this its clips would vanish here.
-                add_missing_columns(conn)
-                rows = conn.execute(query, params).fetchall()
-        except sqlite3.Error:
-            continue  # corrupt or schema-mismatched db
-        all_rows.extend((r, db_dir) for r in rows)
-
-    all_rows.sort(key=lambda x: x[0][0], reverse=True)
-    all_rows = all_rows[:row_limit]
-    return all_rows
-
-
-def _cpu_stats_for_dir(d: str, cpu_cache: dict):
-    """cpu_stats.json of one db folder, read once per folder (None when absent).
-
-    Author: Bloodawn (KheivenD), 2026-05-03 (per-clip CPU stats).
-    """
-    if d not in cpu_cache:
-        stats_file = Path(d) / "cpu_stats.json"
-        try:
-            cpu_cache[d] = json.loads(stats_file.read_text()) if stats_file.exists() else None
-        except (OSError, ValueError):
-            cpu_cache[d] = None
-    return cpu_cache[d]
-
-
-_VIDEO_DIMS_CACHE: dict = {}
-
-
-def _video_dims(path: Path):
-    """(width, height, fps) read from the video file itself, or (None, None, None).
-
-    Cached by path and mtime. Encrypted or missing files report unknown, never a
-    guess: the dashboard's "raw size" figures are only shown when these are real.
-    """
-    try:
-        st = path.stat()
-    except OSError:
-        return None, None, None
-    key = (str(path), st.st_mtime_ns)
-    hit = _VIDEO_DIMS_CACHE.get(key)
-    if hit is not None:
-        return hit
-    dims = (None, None, None)
-    if path.suffix.lower() in _PLAYABLE_EXTS:
-        try:
-            import cv2
-            cap = cv2.VideoCapture(str(path))
-            try:
-                w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
-                h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
-                fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
-            finally:
-                cap.release()
-            if w > 0 and h > 0 and fps > 0:
-                dims = (w, h, round(fps, 3))
-        except Exception:  # noqa: BLE001 - probing is best effort
-            pass
-    if len(_VIDEO_DIMS_CACHE) > 4000:
-        _VIDEO_DIMS_CACHE.clear()
-    _VIDEO_DIMS_CACHE[key] = dims
-    return dims
-
-
-def _segment_to_json(r, db_dir: str, cpu_cache: dict) -> dict:
-    """One /api/segments row as the JSON object the dashboard expects."""
-    abs_path = _segment_absolute_path(r[6], db_dir)
-    playable_url = None
-    if abs_path.exists() and abs_path.suffix.lower() in _PLAYABLE_EXTS:
-        playable_url = f"/api/media?path={quote(str(abs_path))}"
-
-    try:
-        obj_classes = json.loads(r[10]) if r[10] else []
-    except (TypeError, ValueError):
-        obj_classes = []
-
-    # None for every cpu_* field when no sampler ran for this folder.
-    cpu_stats = _cpu_stats_for_dir(db_dir, cpu_cache) or {}
-
-    width, height, fps = _video_dims(abs_path)
-    return {
-        "width":           width,
-        "height":          height,
-        "fps":             fps,
-        "timestamp":       r[0],
-        "camera_id":       r[1],
-        "target_detected": bool(r[2]),
-        "roi_count":       r[3],
-        "file_size_kb":    round(r[4] / 1024, 1),
-        "duration_s":      round(r[5], 1),
-        "file_path":       r[6],
-        "object_type":     r[7],
-        "playable_url":    playable_url,
-        "avg_sharpness":   r[8],
-        "sharpness_label": r[9],
-        "object_classes":  obj_classes,
-        "dominant_color":  r[11],
-        "scene_type":      r[12],
-        "time_of_day":     r[13],
-        "vehicle_count":   r[14],
-        "person_count":    r[15],
-        "pose_verified_person_count": r[16],
-        "mode":            r[17],
-        "codec":           r[18],
-        "codec_requested": r[19],
-        "crf":             r[20],
-        "cpu_avg":         cpu_stats.get("avg"),
-        "cpu_max":         cpu_stats.get("max"),
-        "cpu_min":         cpu_stats.get("min"),
-        "cpu_samples":     cpu_stats.get("samples"),
-        "cpu_duration_s":  cpu_stats.get("duration_s"),
-    }
 
 
 @files_bp.route("/api/segments")
@@ -569,43 +306,6 @@ def api_browse():
     from surveillance.server.native_dialog import pick_file
     kind = request.args.get("kind", "video")
     return jsonify({"path": pick_file(kind)})
-
-
-#: Path fragments that mean "this is inside a third-party sync root". Used only
-#: to TELL the user where their upload landed, never to choose the destination.
-_CLOUD_MARKERS = ("onedrive", "google drive", "my drive", "googledrive",
-                  "icloud", "dropbox", "box sync")
-
-
-def _is_cloud_path(p: Path) -> bool:
-    """True if the path sits inside a recognizable cloud sync root."""
-    s = str(p).replace("\\", "/").lower()
-    return any(m in s for m in _CLOUD_MARKERS)
-
-
-def _upload_dir() -> Path:
-    """Return the upload directory, never auto-selecting a cloud folder.
-
-    Resolution order, mirroring _default_output_dir():
-      1. ``<the user's explicitly chosen output_dir>/uploads``. A cloud
-         destination is only ever used when the user chose it in Setup.
-      2. ``<_default_output_dir()>/uploads``.
-
-    Policy: the app never falls through to a OneDrive / Google Drive / iCloud
-    root on its own. Uploads are footage of real people, and the product
-    promises nothing goes to a cloud unless the user picks a cloud folder.
-    """
-    with _state_lock:
-        cfg = _status.get("config", {}) or {}
-        persisted = (cfg.get("output_dir") or "").strip()
-    if persisted and Path(persisted).is_absolute():
-        d = Path(persisted) / "uploads"
-    else:
-        # Same default as every other route: the per-user folder, never the
-        # app bundle, which an installed build cannot write to.
-        d = Path(_default_output_dir()) / "uploads"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
 
 
 @files_bp.route("/api/open_folder", methods=["POST"])

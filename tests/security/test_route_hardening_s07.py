@@ -30,6 +30,7 @@ import surveillance.server.routes.files_bp as files_bp  # noqa: E402
 import surveillance.server.routes.hls_bp as hls_bp  # noqa: E402
 import surveillance.server.services.hls_runner as hls_runner  # noqa: E402
 import surveillance.server.security.path_safety as ps  # noqa: E402
+from surveillance.server.services import segment_catalog as segment_catalog_mod
 
 
 @pytest.fixture()
@@ -226,6 +227,7 @@ def test_media_route_does_not_serve_repo_files_outside_the_media_folders(
     (repo / "docs").mkdir(parents=True)
     (repo / "docs" / "shot.png").write_bytes(b"\x89PNG")
     monkeypatch.setattr(files_bp, "_ROOT", repo)
+    monkeypatch.setattr(segment_catalog_mod, "_ROOT", repo)
     assert client.get("/media/docs/shot.png").status_code == 404
 
 

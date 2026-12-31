@@ -19,6 +19,7 @@ if str(SRC) not in sys.path:
 
 from surveillance.server.routes import library_bp as lib  # noqa: E402
 from surveillance.server.security import path_safety as ps  # noqa: E402
+from surveillance.server.services import library_listing as library_listing_mod
 
 
 @pytest.fixture
@@ -77,7 +78,7 @@ def test_walk_stops_at_the_folder_budget(tmp_path, monkeypatch):
         d = root / f"d{i:02d}"
         d.mkdir(parents=True)
         (d / "x.mp4").write_bytes(b"")
-    monkeypatch.setattr(lib, "_LIB_MAX_DIRS", 10)
+    monkeypatch.setattr(library_listing_mod, "_LIB_MAX_DIRS", 10)
     monkeypatch.setattr(lib._cidx, "prune_missing", lambda *a, **k: 0)
     built = lib._walk_and_classify(root, True)
     assert built["truncated"] is True
@@ -88,7 +89,7 @@ def test_walk_stops_at_the_time_budget(tmp_path, monkeypatch):
     root = tmp_path / "deep"
     for i in range(5):
         (root / f"d{i}").mkdir(parents=True)
-    monkeypatch.setattr(lib, "_LIB_MAX_WALK_S", -1.0)
+    monkeypatch.setattr(library_listing_mod, "_LIB_MAX_WALK_S", -1.0)
     built = lib._walk_and_classify(root, True)
     assert built["truncated"] is True
     assert built["items"] == []
@@ -109,7 +110,7 @@ def test_a_slow_walk_does_not_block_another_folder(tmp_path, monkeypatch):
             release.wait(5)
         return real(folder, recursive)
 
-    monkeypatch.setattr(lib, "_walk_and_classify", walk)
+    monkeypatch.setattr(library_listing_mod, "_walk_and_classify", walk)
     lib._reset_library_cache()
     t = threading.Thread(target=lib._cached_listing, args=(slow_dir, True))
     t.start()
@@ -134,7 +135,7 @@ def test_concurrent_requests_for_one_folder_walk_it_once(tmp_path, monkeypatch):
         time.sleep(0.2)
         return real(f, r)
 
-    monkeypatch.setattr(lib, "_walk_and_classify", walk)
+    monkeypatch.setattr(library_listing_mod, "_walk_and_classify", walk)
     lib._reset_library_cache()
     threads = [threading.Thread(target=lib._cached_listing, args=(folder, True))
                for _ in range(4)]

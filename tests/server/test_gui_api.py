@@ -67,6 +67,7 @@ def reset_pipeline_state(tmp_path, monkeypatch):
     """
     monkeypatch.setattr(gui_module, "_ROOT", tmp_path)
     monkeypatch.setattr("surveillance.server.routes.files_bp._ROOT", tmp_path)
+    monkeypatch.setattr("surveillance.server.services.segment_catalog._ROOT", tmp_path)
     with gui_module._state_lock:
         gui_module._status.update({
             "running": False,

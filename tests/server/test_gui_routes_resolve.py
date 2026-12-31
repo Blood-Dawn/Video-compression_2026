@@ -119,6 +119,9 @@ SAMPLES = [
     ("GET", "/api/capabilities"),
     # M2.3: compression savings summary.
     ("GET", "/api/savings"),
+    ("POST", "/api/analysis/start"),
+    ("GET", "/api/analysis/<job_id>"),
+    ("GET", "/api/analysis/<job_id>/export.<kind>"),
     # Demo branch: segment length plan for a file or live source.
     ("GET", "/api/segment-plan"),
     # Demo branch: Security cam settings and receiving state.
@@ -207,5 +210,6 @@ def test_sample_count_matches_route_count():
     # /api/upload/limit (upload size cap, GET+POST on one rule), +1 for
     # /api/library/delete (move videos to the trash folder), +2 for the phone
     # upload routes (/api/upload/arrivals, /api/upload/folder), +5 for
-    # /api/visual_search (status, setup, index, thumb).
-    assert len(SAMPLES) == len(rules) == 134
+    # /api/visual_search (status, setup, index, thumb),
+    # +2 for /api/dev (output, open_logs), +3 for /api/analysis (start, status, export).
+    assert len(SAMPLES) == len(rules) == 137

@@ -140,6 +140,9 @@ EXPECTED = {
     "/api/capabilities": "capabilities",
     # M2.3: compression savings summary.
     "/api/savings": "savings",
+    "/api/analysis/start": "analysis",
+    "/api/analysis/<job_id>": "analysis",
+    "/api/analysis/<job_id>/export.<kind>": "analysis",
     "/api/segment-plan": "savings",
     "/api/security-cam": "security_cam",
     # R5 5.6/5.7: zones config + behavior events.
@@ -183,6 +186,7 @@ EXPECTED_BLUEPRINTS = {
     "setup", "library", "autocompress",
     "tokens",          # M0.10: device-token management for the mobile client
     "capabilities",    # M0.6: capabilities probe for the mobile client
+    "analysis",
     "savings",         # M2.3: compression savings summary
     "security_cam",    # Demo branch: phone as a camera, compressed here
     "events",          # R5 5.6/5.7: zones config + behavior events
@@ -215,10 +219,11 @@ def test_route_count():
     # then +1 for /api/upload/limit (GET+POST on one rule, upload size cap),
     # then +2 for /api/upload/arrivals and /api/upload/folder (phone uploads),
     # then +5 for /api/visual_search (status, setup, index, thumb),
-    # then +4 for /api/vehicles (list, add, remove, scan).
-    # then +2 for /api/dev/output and /api/dev/open_logs (Dev tab).
+    # then +4 for /api/vehicles (list, add, remove, scan),
+    # then +2 for /api/dev/output and /api/dev/open_logs (Dev tab),
+    # then +3 for /api/analysis (start, status, export).
     rules = _rules()
-    assert len(rules) == 131, f"expected 131 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 134, f"expected 134 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

@@ -2385,6 +2385,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ux.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/advanced.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/desktop.css') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/analysis.css') }}" />
 </head>
 
 <body>
@@ -4068,6 +4069,60 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <h2 class="x-title">Metrics</h2>
             <p class="x-sub">What SVCS has recorded and compressed, and how much room it takes.</p>
           </div>
+          <div class="an-switch" role="group" aria-label="Metrics view">
+            <button type="button" class="btn btn-ghost" id="an-tab-overview" aria-pressed="true" data-on-click="metricsView" data-args-click='["overview"]'>Overview</button>
+            <button type="button" class="btn btn-ghost" id="an-tab-analysis" aria-pressed="false" data-on-click="metricsView" data-args-click='["analysis"]'>Video analysis</button>
+          </div>
+        </div>
+
+        <div id="an-view" hidden>
+          <div class="x-card">
+            <p class="x-d">Measure one video frame by frame: bitrate, keyframes, picture detail and motion, and quality against the original it was compressed from.</p>
+            <div class="an-form">
+              <label for="an-clip">Recorded clip
+                <select id="an-clip" data-on-change="anPickClip"><option value="">Pick a recorded clip</option></select></label>
+              <label for="an-path">Video file
+                <input type="text" id="an-path" placeholder="Full path to a video in your SVCS folders"/></label>
+              <button type="button" class="btn btn-primary" id="an-run" data-on-click="anStart">Analyze</button>
+            </div>
+            <label class="x-switch"><input type="checkbox" role="switch" id="an-compare" checked aria-label="Compare with the original"/><span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span><span class="x-swtext">Compare with the original (takes longer)</span></label>
+            <details><summary class="x-d">Choose the original yourself</summary>
+              <input type="text" id="an-source" style="width:100%;" aria-label="Path to the original video" placeholder="Leave empty to use the one SVCS recorded"/>
+            </details>
+            <p class="x-d" id="an-status" role="status"></p>
+            <div class="an-bar" id="an-bar" hidden><div></div></div>
+          </div>
+          <div id="an-result" hidden>
+            <div class="x-tiles" id="an-tiles" role="group" aria-label="Analysis summary"></div>
+            <div class="an-grid">
+              <div class="x-card"><h3 class="x-h3">What stands out</h3><ul class="an-findings" id="an-findings"></ul>
+                <p class="x-d" id="an-quality-note"></p>
+                <div class="x-row"><a class="btn btn-ghost" id="an-csv" download>Download every frame (CSV)</a>
+                  <a class="btn btn-ghost" id="an-json" download>Download report (JSON)</a></div></div>
+              <div class="x-card"><video class="an-player" id="an-player" controls playsinline preload="metadata"></video>
+                <p class="x-d">Click a chart or a time to jump there.</p></div>
+            </div>
+            <div class="an-grid" id="an-charts"></div>
+            <div class="x-card x-tablewrap"><h3 class="x-h3">Statistics over all frames</h3><table class="an-table" id="an-stats"></table></div>
+            <div class="an-grid">
+            <div class="x-card"><h3 class="x-h3">Stream</h3><table class="an-table" id="an-stream"></table></div>
+            <div class="x-card"><h3 class="x-h3">Keyframes and frame types</h3><table class="an-table" id="an-gop"></table></div>
+            <div class="x-card"><h3 class="x-h3">What SVCS recorded</h3><table class="an-table" id="an-record"></table></div>
+            <div class="x-card"><h3 class="x-h3">Timeline</h3><table class="an-table" id="an-events"></table></div>
+            </div>
+            <div class="x-card"><h3 class="x-h3">How this was measured <span class="x-n" id="an-ffmpeg"></span></h3>
+              <table class="an-table" id="an-trace"></table>
+              <details><summary class="x-d">What the numbers mean</summary>
+                <dl class="an-methods">
+                  <dt>VMAF</dt><dd>Netflix's score from 0 to 100 for how good a video looks next to its original. About 6 points is the smallest step most viewers notice.</dd>
+                  <dt>PSNR and SSIM</dt><dd>Older full-reference scores. PSNR measures pixel error in decibels. SSIM compares structure and is 1 for an identical picture.</dd>
+                  <dt>SI and TI</dt><dd>ITU-T P.910 measures of a scene: spatial information is how much detail it has, temporal information how much changes between frames. High values are harder to compress.</dd>
+                  <dt>Bits per pixel</dt><dd>Average bitrate divided by pixels per second. It lets you compare files of different sizes.</dd>
+                  <dt>GOP and keyframes</dt><dd>A keyframe stores a whole picture. The frames after it store changes. Fewer keyframes save space and make seeking slower.</dd>
+                </dl>
+              </details>
+            </div>
+          </div>
         </div>
 
         <div class="x-tiles" role="group" aria-label="Library summary">
@@ -4218,6 +4273,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             </div>
             <div class="metrics-meta-grid" id="metrics-meta-grid"></div>
             <div class="x-row">
+              <button type="button" class="btn btn-primary" id="metrics-analyze-btn" data-on-click="anAnalyzeSelected">Full analysis</button>
               <button class="btn btn-ghost" id="metrics-enc-btn" data-on-click="_metricsEncryptBtn">Encrypt this clip</button>
               <button class="btn btn-ghost" id="metrics-timelapse-btn">Make a timelapse</button>
             </div>
@@ -5051,6 +5107,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/presets.js') }}"></script>
 <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
 <script src="{{ url_for('static', filename='js/advanced.js') }}"></script>
+<script src="{{ url_for('static', filename='js/analysis.js') }}"></script>
   <script src="{{ url_for('static', filename='js/cameras.js') }}"></script>
   <script src="{{ url_for('static', filename='js/usage.js') }}"></script>
   <script src="{{ url_for('static', filename='js/push.js') }}"></script>

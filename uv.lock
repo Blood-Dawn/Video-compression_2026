@@ -4186,7 +4186,7 @@ wheels = [
 
 [[package]]
 name = "video-compression"
-version = "5.0.0"
+version = "5.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },

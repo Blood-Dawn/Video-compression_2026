@@ -39,8 +39,8 @@
 .PARAMETER Version
     Version in the installer's file name, SVCS-Setup-<Version>.exe. Separate
     from -Tag because the two can differ: tag v2.2.0-beta shipped
-    SVCS-Setup-2.2.0.dev0.exe. Default 5.0.0 (tag v5.0.0 ships
-    SVCS-Setup-5.0.0.exe).
+    SVCS-Setup-2.2.0.dev0.exe. Default 5.1.0 (tag v5.1.0 ships
+    SVCS-Setup-5.1.0.exe).
 
 .EXAMPLE
     pwsh installer/Install-SVCS.ps1
@@ -59,8 +59,8 @@ param(
     [Alias('WhatIf')]
     [switch]$DryRun,
     [string[]]$Components,
-    [string]$Tag = 'v5.0.0',
-    [string]$Version = '5.0.0'
+    [string]$Tag = 'v5.1.0',
+    [string]$Version = '5.1.0'
 )
 
 Set-StrictMode -Version Latest

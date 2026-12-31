@@ -91,4 +91,7 @@ def only_in_picture(picture: np.ndarray, detector, tracks: list[Track],
                if not any(iou(_fractions(t.box, width, height), box) > _SAME_PLACE for box in seen)]
     for track in missing:
         track.last = duration
+        # Nothing ever moved it, so its one box holds to the end.
+        end = round(max(duration - SAMPLE_SECONDS, 0.0), 2)
+        track.path = [track.path[0], (end, *track.path[0][1:])]
     return missing

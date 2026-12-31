@@ -41,6 +41,7 @@ class Track:
     best_score: float = 0.0
     names: dict[str, float] = field(default_factory=dict)
     views: list[View] = field(default_factory=list)
+    path: list[tuple] = field(default_factory=list)   # (seconds, x, y, w, h), fractions
     look: np.ndarray | None = None
 
     @property
@@ -124,6 +125,10 @@ def _add(track: Track, found, seconds: float, frame: np.ndarray) -> None:
     track.hits += 1
     track.best_score = max(track.best_score, found.score)
     track.names[found.name] = track.names.get(found.name, 0.0) + found.score
+    height, width = frame.shape[:2]
+    x1, y1, x2, y2 = found.box
+    track.path.append((round(seconds, 2), round(x1 / width, 4), round(y1 / height, 4),
+                       round((x2 - x1) / width, 4), round((y2 - y1) / height, 4)))
     _keep_view(track, found, seconds, frame)
 
 

@@ -65,6 +65,9 @@ EXPECTED = {
     "/api/deep_search/forget": "deep_search",
     "/api/deep_search/auto": "deep_search",
     "/api/deep_search/thumb": "deep_search",
+    "/api/labels": "labeling",
+    "/api/labels/frame": "labeling",
+    "/api/labels/export": "labeling",
     "/api/vehicles": "known_vehicles",
     "/api/vehicles/known": "known_vehicles",
     "/api/vehicles/known/<plate>": "known_vehicles",
@@ -181,7 +184,7 @@ EXPECTED = {
 
 EXPECTED_BLUEPRINTS = {
     "visual_search",
-    "deep_search",
+    "deep_search", "labeling",
     "known_vehicles",
     "ui", "sse", "metrics", "presets", "encryption", "plates",
     "queries", "rtsp", "demo", "hls", "files", "pipeline", "cameras", "usage",
@@ -225,9 +228,10 @@ def test_route_count():
     # then +2 for /api/dev/output and /api/dev/open_logs (Dev tab),
     # then +3 for /api/analysis (start, status, export),
     # then +1 for /api/enhance/plates/model (GET+POST on one rule),
-    # then +1 for /api/live_metrics.
+    # then +1 for /api/live_metrics,
+    # then +3 for /api/labels (GET+POST on one rule), its frame and its export.
     rules = _rules()
-    assert len(rules) == 136, f"expected 136 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 139, f"expected 139 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

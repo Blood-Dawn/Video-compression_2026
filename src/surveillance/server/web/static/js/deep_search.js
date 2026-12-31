@@ -225,7 +225,9 @@ function _dsTile(item) {
     + '<img loading="lazy" alt="' + escHtml(what) + '" src="/api/deep_search/thumb?id=' + Number(item.id) + '"></button>'
     + '<span>' + escHtml(what) + '</span><span>' + escHtml(when + '  ' + item.file + still + weak) + '</span>'
     + '<button type="button" class="btn btn-ghost" data-on-click="dsMoreLike" data-args-click="['
-    + Number(item.id) + ']">Find similar</button></div>';
+    + Number(item.id) + ']">Find similar</button>'
+    + '<button type="button" class="btn btn-ghost" data-on-click="lbOpenAt" data-args-click="'
+    + escHtml(JSON.stringify([item.path, item.first_s])) + '">Fix labels</button></div>';
 }
 
 function dsPlay(path, seconds) {

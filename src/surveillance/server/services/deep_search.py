@@ -25,7 +25,7 @@ from surveillance.engine.search.tracks import VEHICLES
 from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS, ffprobe_path
 from surveillance.media.video_formats import ALL_INGEST_EXTS
 from surveillance.server.security.path_safety import allowed_media_roots, is_path_allowed
-from surveillance.server.services import known_vehicles, visual_search
+from surveillance.server.services import deep_vectors, known_vehicles, visual_search
 from surveillance.storage.db import deep_objects, plates
 from surveillance.storage.db.schema import initialize_database
 
@@ -282,10 +282,6 @@ def _passes(item: dict, asked: dict) -> bool:
     return asked.get("to_s") is None or item["first_s"] <= asked["to_s"]
 
 
-def _vectors(item: dict) -> np.ndarray:
-    return np.frombuffer(item["vec"], dtype=np.float16).astype(np.float32).reshape(-1, 768)
-
-
 @lru_cache(maxsize=1)
 def _generic_vectors(model) -> np.ndarray:
     return np.stack([visual_search.phrase_vector(model, p) for p in match_strength.GENERIC_PHRASES])
@@ -294,27 +290,39 @@ def _generic_vectors(model) -> np.ndarray:
 def _rank(items: list[dict], db_path, model, asked: dict) -> list[tuple[bool, float, dict]] | None:
     """(strong, score, item) against a picked object ("find similar") or a
     description, or None when neither was given."""
-    if asked.get("like"):
-        for picked in deep_objects.objects(db_path):
-            if picked["id"] == asked["like"]:
-                query = _vectors(picked)[0]
-                return [(match_strength.same_group(item["name"], picked["name"]),
-                         float((_vectors(item) @ query).max()), item)
-                        for item in items if item["id"] != picked["id"]]
     text = (asked.get("q") or "").lower()
+    if not (asked.get("like") or text):
+        return None
+    table = deep_vectors.current(db_path)
+    if asked.get("like"):
+        picked = deep_objects.objects(db_path, object_id=asked["like"])
+        row = table.rows([asked["like"]])[0]
+        if picked and row >= 0:
+            query = table.views[row, 0]
+            items = [item for item in items if item["id"] != asked["like"]]
+            items, rows = _held(table, items)
+            scores = table.similarity(rows, query[None]).max(axis=(1, 2))
+            return [(match_strength.same_group(item["name"], picked[0]["name"]), score, item)
+                    for item, score in zip(items, scores.tolist())]
     if not text:
         return None
     loaded = model()
     query = visual_search.phrase_vector(loaded, text)
     kinds = match_strength.plain_kinds(text)
-    generic = _generic_vectors(loaded) if kinds is None else None
-    ranked = []
-    for item in items:
-        views = _vectors(item)
-        strong = (item["name"] in kinds if kinds is not None
-                  else match_strength.fits_description(views, query, generic))
-        ranked.append((strong, float((views @ query).max()), item))
-    return ranked
+    targets = query[None] if kinds is not None else np.concatenate(
+        [query[None], _generic_vectors(loaded)])
+    items, rows = _held(table, items)
+    similar = table.similarity(rows, targets)
+    strong = ([item["name"] in kinds for item in items] if kinds is not None
+              else match_strength.leads(similar[..., 0], similar[..., 1:]).tolist())
+    return list(zip(strong, similar[..., 0].max(axis=1).tolist(), items))
+
+
+def _held(table, items: list[dict]) -> tuple[list[dict], np.ndarray]:
+    """The items whose vectors are in ``table``, and where. One scanned between
+    reading the two is left for the next search."""
+    rows = table.rows([item["id"] for item in items])
+    return [item for item, row in zip(items, rows) if row >= 0], rows[rows >= 0]
 
 
 def _filtered(db_path, videos: dict, asked: dict) -> list[tuple[bool, float, dict]]:
@@ -329,8 +337,7 @@ def _filtered(db_path, videos: dict, asked: dict) -> list[tuple[bool, float, dic
 
 
 def _result(item: dict, strong: bool, video: dict) -> dict:
-    shown = {key: value for key, value in item.items() if key != "vec"}
-    return {**shown, "weak": not strong, "file": video["file"], "path": video["path"]}
+    return {**item, "weak": not strong, "file": video["file"], "path": video["path"]}
 
 
 def search(db_path: Path, asked: dict, model=visual_search.get_model, limit: int = 60) -> dict:

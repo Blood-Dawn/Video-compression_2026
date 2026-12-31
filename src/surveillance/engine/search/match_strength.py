@@ -45,9 +45,15 @@ def plain_kinds(text: str) -> set[str] | None:
     return {name for word in words for name in _KIND_WORDS[word]}
 
 
+def leads(to_query: np.ndarray, to_generic: np.ndarray) -> np.ndarray:
+    """Which objects fit a description. ``to_query`` is (..., pictures) similarity
+    to it, ``to_generic`` (..., pictures, GENERIC_PHRASES) to each generic phrase."""
+    return to_query.max(axis=-1) - to_generic.max(axis=-2).mean(axis=-1) >= MIN_LEAD
+
+
 def fits_description(views: np.ndarray, query: np.ndarray, generic: np.ndarray) -> bool:
     """``views`` are one object's pictures, ``generic`` one vector per GENERIC_PHRASES."""
-    return float((views @ query).max() - (views @ generic.T).max(axis=0).mean()) >= MIN_LEAD
+    return bool(leads(views @ query, views @ generic.T))
 
 
 def same_group(name: str, other: str) -> bool:

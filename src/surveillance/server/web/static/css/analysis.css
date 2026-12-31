@@ -4,7 +4,11 @@
  */
 .an-switch { display: flex; gap: 0.4rem; }
 .an-switch .btn[aria-pressed="true"] { border-color: var(--teal); color: var(--teal); }
-#tab-metrics.an-on .x-wrap > :not(.x-head):not(#an-view) { display: none; }
+#tab-metrics.an-on .x-wrap > :not(.x-head):not(#an-view):not(#lm-card) { display: none; }
+#lm-card[hidden] { display: none; }
+.an-live { margin: 0; min-width: 0; }
+#lm-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+#lm-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0.8rem; }
 #an-view[hidden], #an-result[hidden] { display: none; }
 #an-view, #an-result { display: flex; flex-direction: column; gap: 0.8rem; }
 .an-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 0.6rem; align-items: end; }

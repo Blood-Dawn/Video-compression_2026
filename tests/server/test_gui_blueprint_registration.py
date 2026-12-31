@@ -141,6 +141,7 @@ EXPECTED = {
     "/api/capabilities": "capabilities",
     # M2.3: compression savings summary.
     "/api/savings": "savings",
+    "/api/live_metrics": "metrics",
     "/api/analysis/start": "analysis",
     "/api/analysis/<job_id>": "analysis",
     "/api/analysis/<job_id>/export.<kind>": "analysis",
@@ -223,9 +224,10 @@ def test_route_count():
     # then +4 for /api/vehicles (list, add, remove, scan),
     # then +2 for /api/dev/output and /api/dev/open_logs (Dev tab),
     # then +3 for /api/analysis (start, status, export),
-    # then +1 for /api/enhance/plates/model (GET+POST on one rule).
+    # then +1 for /api/enhance/plates/model (GET+POST on one rule),
+    # then +1 for /api/live_metrics.
     rules = _rules()
-    assert len(rules) == 135, f"expected 135 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 136, f"expected 136 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

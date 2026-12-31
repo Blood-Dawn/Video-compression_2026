@@ -29,6 +29,7 @@ from surveillance.server.state import _state_lock, _status
 from surveillance.server.logging_setup import log
 from surveillance.server.services.gui_state_persist import _save_gui_state
 from surveillance.server.services.cpu_sampler import _start_cpu_sampler, _stop_cpu_sampler
+from surveillance.server.services import live_metrics
 
 from surveillance.engine.pipeline.pipeline import run_pipeline
 from surveillance.engine import gpu_use
@@ -45,7 +46,7 @@ _active_encoder = None   # set by _patched_re_init so stop can abort a hung FFmp
 # FrameSource.read() is wrapped at runtime so the GUI can count decoded frames
 # without touching the core pipeline code.
 
-def _patch_frame_source(src_obj):
+def _patch_frame_source(src_obj, live=None):
     """Count successful reads into _status['frame_count'] and publish total_frames.
 
     total_frames is 0 for live cameras/RTSP; the progress bar shows a spinner.
@@ -53,6 +54,8 @@ def _patch_frame_source(src_obj):
     total = getattr(src_obj, "total_frames", 0) or 0
     with _state_lock:
         _status["total_frames"] = int(total)
+    if live is not None:
+        live.source_fps = float(getattr(src_obj, "fps", 0) or 0)
 
     original_read = src_obj.read
 
@@ -61,6 +64,8 @@ def _patch_frame_source(src_obj):
         if ret:
             with _state_lock:
                 _status["frame_count"] += 1
+            if live is not None:
+                live.saw_frame(frame)
         return ret, frame
 
     src_obj.read = _counted_read
@@ -174,6 +179,7 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
     _start_cpu_sampler(config.get("mode", "mode0"), output_dir=config.get("output_dir"))
 
     gpu_use.start()
+    live = live_metrics.begin(str(config.get("input_source", "")), lambda: _active_encoder)
 
     log.info("━" * 60)
     log.info("GUI PIPELINE START")
@@ -195,7 +201,7 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
 
         def _patched_fs_init(self_inner, *a, **kw):
             _orig_fs_init(self_inner, *a, **kw)
-            _patch_frame_source(self_inner)
+            _patch_frame_source(self_inner, live)
 
         def _patched_re_init(self_inner, *a, **kw):
             global _active_encoder
@@ -304,6 +310,7 @@ def _run_pipeline_thread(config: dict, stop_event: threading.Event) -> None:
         with _state_lock:
             _status["running"] = False
         global _active_encoder
+        live.finish()
         _active_encoder = None
         _stop_cpu_sampler()
         log.info("Pipeline stopped.")

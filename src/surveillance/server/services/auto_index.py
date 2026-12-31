@@ -26,7 +26,7 @@ from pathlib import Path
 
 from surveillance.engine.onnx_runtime import gpu_provider
 from surveillance.engine.search import model_files
-from surveillance.engine.search.object_detector import DFineDetector
+from surveillance.engine.search.object_detector import DFineDetector, load_detector
 from surveillance.media.video_formats import ALL_INGEST_EXTS
 from surveillance.server.security.path_safety import is_too_broad_root
 from surveillance.server.services import deep_search, known_vehicles, visual_search
@@ -154,12 +154,13 @@ def _progress(_seconds: float) -> None:
 @lru_cache(maxsize=1)
 def _detector() -> DFineDetector:
     if gpu_provider():
-        return DFineDetector(model_files.detector_path())
+        return load_detector(model_files.detector_path(), model_files.vehicle_detector_path())
     import onnxruntime as ort
     options = ort.SessionOptions()
     options.intra_op_num_threads = max(1, (os.cpu_count() or 2) // 2)
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-    return DFineDetector(model_files.detector_path(), options=options, quick_pieces=True)
+    return load_detector(model_files.detector_path(), model_files.vehicle_detector_path(),
+                         options, quick_pieces=True)
 
 
 def _new_clips(db_path: Path, since: float) -> list[tuple]:

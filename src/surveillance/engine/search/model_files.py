@@ -56,6 +56,15 @@ def detector_path(folder: Path | None = None) -> Path:
     return (folder or model_dir()) / DETECTOR_FILE
 
 
+# Optional, trained here on VIRAT (scripts/train/) and not published yet. When the
+# file is in the model folder, vehicles come from it and people from the stock one.
+VEHICLE_DETECTOR_FILE = "dfine_m_virat_vehicles.onnx"
+
+
+def vehicle_detector_path(folder: Path | None = None) -> Path:
+    return (folder or model_dir()) / VEHICLE_DETECTOR_FILE
+
+
 def download_detector(folder: Path | None = None,
                       progress: Callable[[int], None] = lambda n: None) -> Path:
     """Fetch the Deep search detector if it is not there yet."""

@@ -20,7 +20,7 @@ import numpy as np
 
 from surveillance.engine.search import (colors, deep_scan, match_strength, model_files,
                                        still_scene)
-from surveillance.engine.search.object_detector import DFineDetector
+from surveillance.engine.search.object_detector import DFineDetector, load_detector
 from surveillance.engine.search.tracks import VEHICLES
 from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS, ffprobe_path
 from surveillance.media.video_formats import ALL_INGEST_EXTS
@@ -61,7 +61,8 @@ def missing_mb() -> int:
 
 @lru_cache(maxsize=1)
 def _detector() -> DFineDetector:
-    return DFineDetector(model_files.detector_path(), quick_pieces=True)
+    return load_detector(model_files.detector_path(), model_files.vehicle_detector_path(),
+                         quick_pieces=True)
 
 
 def resolve_video(raw: str) -> Path | None:

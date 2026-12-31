@@ -119,6 +119,43 @@ class DFineDetector:
         return read
 
 
+# What the VIRAT trained model is better at; it invents people on lamps and signals.
+_TRAINED_KINDS = {*VEHICLES, "bicycle", "motorcycle"}
+# Its best trade: on city frames 0.6 keeps most of the gain with far fewer false boxes.
+_TRAINED_CONFIDENCE = 0.6
+
+
+class SplitDetector:
+    """People and animals from one detector, vehicles and bicycles from another."""
+
+    def __init__(self, people: DFineDetector, vehicles: DFineDetector):
+        self.people, self.vehicles = people, vehicles
+
+    def infer(self, frame: np.ndarray) -> list[Found]:
+        return self._join(self.people.infer(frame), self.vehicles.infer(frame))
+
+    def for_video(self) -> Callable[[np.ndarray], list[Found]]:
+        """``infer`` for the frames of one video; each model remembers its own pieces."""
+        people, vehicles = self.people.for_video(), self.vehicles.for_video()
+        return lambda frame: self._join(people(frame), vehicles(frame))
+
+    @staticmethod
+    def _join(people: list[Found], vehicles: list[Found]) -> list[Found]:
+        return ([f for f in people if f.name not in _TRAINED_KINDS]
+                + [f for f in vehicles if f.name in _TRAINED_KINDS])
+
+
+def load_detector(path: str | Path, vehicle_path: str | Path, options=None,
+                  quick_pieces: bool = False):
+    """The search detector, joined by the vehicle model when that file is there."""
+    stock = DFineDetector(path, options=options, quick_pieces=quick_pieces)
+    if not Path(vehicle_path).is_file():
+        return stock
+    vehicles = DFineDetector(vehicle_path, confidence=_TRAINED_CONFIDENCE, options=options,
+                             quick_pieces=quick_pieces)
+    return SplitDetector(stock, vehicles)
+
+
 def _blob(image: np.ndarray, size: int) -> np.ndarray:
     small = cv2.resize(image, (size, size), interpolation=cv2.INTER_LINEAR)
     return cv2.cvtColor(small, cv2.COLOR_BGR2RGB).transpose(2, 0, 1)[None].astype(np.float32) / 255.0

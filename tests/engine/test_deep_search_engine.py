@@ -7,7 +7,9 @@ import numpy as np
 import pytest
 
 from surveillance.engine.search import colors, deep_scan
-from surveillance.engine.search.object_detector import DFineDetector, Found, _merge, decode, tiles
+from surveillance.engine.search import object_detector
+from surveillance.engine.search.object_detector import (
+    DFineDetector, Found, SplitDetector, _merge, decode, load_detector, tiles)
 from surveillance.engine.search.tracks import Tracker
 from surveillance.media.ffmpeg import ffmpeg_path
 
@@ -227,3 +229,35 @@ def test_an_unchanged_piece_keeps_its_objects_and_is_rechecked_later():
     session.there = False
     assert look(frame) == []                        # read again, the car has gone
     assert session.runs == [(1, 640), (6, 480)]
+
+
+def test_split_detector_takes_each_kind_from_its_own_model():
+    class Says:
+        def __init__(self, *names):
+            self.found = [Found(n, 0.9, (0, 0, 50, 50)) for n in names]
+
+        def infer(self, frame):
+            return self.found
+
+    split = SplitDetector(Says("person", "car", "dog"), Says("person", "truck", "bicycle"))
+    assert [f.name for f in split.infer(None)] == ["person", "dog", "truck", "bicycle"]
+
+
+def test_load_detector_stays_stock_without_the_vehicle_file(tmp_path, monkeypatch):
+    made = []
+    monkeypatch.setattr(object_detector, "create_session",
+                        lambda path, options=None: made.append(path))
+    stock = load_detector(tmp_path / "stock.onnx", tmp_path / "missing.onnx")
+    assert isinstance(stock, DFineDetector) and len(made) == 1
+    (tmp_path / "vehicles.onnx").write_bytes(b"x")
+    split = load_detector(tmp_path / "stock.onnx", tmp_path / "vehicles.onnx")
+    assert isinstance(split, SplitDetector) and split.vehicles.confidence == 0.6
+
+
+def test_split_detector_skips_unchanged_pieces_in_a_video():
+    people, vehicles = _Sizes(), _Sizes()
+    look = SplitDetector(_quick(people), _quick(vehicles)).for_video()
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    look(frame)
+    look(frame)
+    assert people.runs == vehicles.runs == [(1, 640), (6, 480), (1, 640)]

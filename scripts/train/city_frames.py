@@ -9,9 +9,12 @@ limited to sources a shipped model may be trained on:
   known restrictions, and only ones with street furniture in them.
 * Frames of openly licensed city footage (CC BY), labelled by the teacher model.
   Frames with nothing in them are kept: they show what is not a car or a person.
+  On a fixed road camera (``--road``) the teacher takes some posts and signs for
+  people, so a "person" that stays put through the clip is left unlabelled.
 
     python scripts/train/city_frames.py --data data --teacher dfine_x.onnx \
         --footage meva=D:/meva humynlabs=D:/humynlabs \
+        --road TAG ... \
         --coco annotations/instances_train2017.json --coco-val annotations/instances_val2017.json
 
 Writes into ``--data``: adds to train.json and makes val_coco.json.
@@ -23,12 +26,14 @@ import json
 import random
 import urllib.request
 from collections import defaultdict
+from itertools import islice
 from pathlib import Path
 
 import cv2
 from virat_frames import MAYBE, merge, sample
 
 from surveillance.engine.search.object_detector import DFineDetector
+from surveillance.engine.search.tracks import iou
 
 # COCO category id -> the detector's name for it.
 COCO_NAMES = {1: "person", 2: "bicycle", 3: "car", 4: "motorcycle", 6: "bus", 8: "truck",
@@ -105,8 +110,22 @@ def pictures_of(path: Path, every: float):
             yield "still", picture
 
 
+def without_furniture(frames: list, share: float = 0.5) -> list:
+    """Each frame's detections less any "person" seen in one spot in ``share`` of them.
+
+    ``frames`` holds one fixed camera clip. Under three sightings proves nothing.
+    """
+    people = [[f.box for f in frame if f.name == "person"] for frame in frames]
+    need = max(share * len(frames), 3)
+
+    def stays(box) -> bool:
+        return sum(any(iou(box, other) >= 0.5 for other in boxes) for boxes in people) >= need
+
+    return [[f for f in frame if f.name != "person" or not stays(f.box)] for frame in frames]
+
+
 def footage_frames(tag: str, root: Path, out: Path, teacher, every: float,
-                   quota: int) -> list[dict]:
+                   quota: int, road: bool = False) -> list[dict]:
     files = sorted(p for p in root.rglob("*") if p.suffix.lower() in _PICTURES | _VIDEOS)
     if not files:
         raise FileNotFoundError(f"{root}: no videos or pictures")
@@ -115,11 +134,14 @@ def footage_frames(tag: str, root: Path, out: Path, teacher, every: float,
     each = max(quota // len(files), 1)
     records: list[dict] = []
     for index, path in enumerate(files):
-        for count, (suffix, frame) in enumerate(pictures_of(path, every)):
-            if count >= each or len(records) >= quota:
-                break
+        room = min(each, quota - len(records))
+        clip = list(islice(pictures_of(path, every), room))
+        seen = [teacher.infer(frame) for _, frame in clip]
+        if road:
+            seen = without_furniture(seen)
+        for (suffix, frame), found in zip(clip, seen):
             height, width = frame.shape[:2]
-            boxes, paint = merge([], teacher.infer(frame), width, height)
+            boxes, paint = merge([], found, width, height)
             for x1, y1, x2, y2 in paint:
                 cv2.rectangle(frame, (x1, y1), (x2, y2), _GREY, -1)
             name = f"city/{tag}_{index:04d}_{suffix}.jpg"
@@ -144,6 +166,8 @@ def main() -> None:
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--teacher", type=Path, help="needed with --footage")
     parser.add_argument("--footage", nargs="*", default=[], help="tag=folder of videos or stills")
+    parser.add_argument("--road", nargs="*", default=[],
+                        help="footage tags that are fixed road cameras")
     parser.add_argument("--per-source", type=int, default=600)
     parser.add_argument("--every", type=float, default=2.0, help="seconds between video frames")
     parser.add_argument("--coco", type=Path, help="instances_train2017.json")
@@ -162,7 +186,7 @@ def main() -> None:
         for entry in args.footage:
             tag, root = entry.split("=", 1)
             records += footage_frames(tag, Path(root), args.data, teacher, args.every,
-                                      args.per_source)
+                                      args.per_source, tag in args.road)
     print(f"added {len(records)}, train.json now holds {add_to_train(args.data, records)}")
     if args.coco_val:
         val = coco_frames(args.coco_val, args.data, "coco_val", 2000, None, False)

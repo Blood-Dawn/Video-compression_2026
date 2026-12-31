@@ -53,6 +53,7 @@ from typing import Any, Sequence
 import cv2
 import numpy as np
 
+from surveillance.engine.enhancement import plate_models
 from surveillance.engine.enhancement.plate_filters import (
     FixedTextFilter, VehicleFinder, deep_search_vehicles)
 from surveillance.media.frame_source import FrameSource
@@ -301,6 +302,7 @@ class PlateReader:
             "ocr_backend":    self._ocr.name,
             "ocr_available":  self._ocr.available,
             "plate_detector": detector_available,
+            "plate_model":    getattr(self._ocr, "model_choice", None),
             "sr_backend":     sr_backend,
             "sr_available":   sr_backend != "bicubic",
             "sr_scale":       self._sr_scale,

@@ -154,6 +154,10 @@ _plate_models = _models_dir / "plates"
 if _plate_models.is_dir():
     datas += [(str(_f), "models/plates") for _f in sorted(_plate_models.iterdir())]
 
+# The Brazilian plate model offered in Tools, committed with its NOTICE.
+datas += [(str(_f), "models/rodosol")
+          for _f in sorted((_models_dir / "rodosol").iterdir())]
+
 # Make sure the LICENSE text travels with the binary - required by AGPL.
 _license = REPO_ROOT / "LICENSE"
 if _license.exists():

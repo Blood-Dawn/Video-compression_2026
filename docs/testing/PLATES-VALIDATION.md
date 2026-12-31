@@ -67,8 +67,7 @@ installer - verify the individual model's license before bundling).
 ## Accuracy on RodoSol-ALPR (2026-12-26)
 `scripts/dev/eval_plates.py` scores the detector and reader on a local copy of
 RodoSol-ALPR (Laroca et al., VISAPP 2022: toll cameras in Brazil, academic and
-non commercial use, so no image or weight derived from it is in this
-repository). "Read" means every character right, over 800 validation pictures,
+non commercial use, so no image from it is in this repository). "Read" means every character right, over 800 validation pictures,
 a quarter each of cars and motorcycles with Brazilian and Mercosur plates.
 
 | Detector and reader | Plates found | Plates read |
@@ -92,3 +91,20 @@ before, which cost about a point and a half.
 A model trained on your own data can be tried without adding it to the
 repository or the installer: set `SVCS_PLATE_OCR_MODEL` to its `.onnx` file and
 `SVCS_PLATE_OCR_CONFIG` to its plate config.
+
+## The Brazilian model and United States plates (2026-12-30)
+
+`models/rodosol/` holds the reader further trained on RodoSol-ALPR (credit and
+terms in its NOTICE.md). On the RodoSol testing split it read 94.49% of plates
+against 82.59% for the general reader. `scripts/dev/eval_plates_us.py` compares
+the two on the 222 United States pictures of
+[openalpr/benchmarks](https://github.com/openalpr/benchmarks), same detector:
+
+| Picture size | Plates found | General reads | Brazilian reads |
+|---|---|---|---|
+| full | 100% | 86.9% | 74.8% |
+| half | 100% | 72.1% | 56.3% |
+| 0.35 | 100% | 39.2% | 26.6% |
+
+So the general reader stays the default and the Brazilian one is a choice in
+Tools.

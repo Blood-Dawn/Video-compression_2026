@@ -34,7 +34,7 @@ body.svcs-advanced #tab-home .mode-chip{border-radius:4px}
 
 @media (min-width:1101px){
   body.svcs-advanced .home-grid .activity-col{
-    position:sticky;top:0;max-height:calc(100vh - 104px);overflow-y:auto}
+    position:sticky;top:0;max-height:calc(100vh - 56px);overflow-y:auto}
 }
 @media (max-width:720px){
   body.svcs-advanced #run-bar{margin:0 0.75rem 1rem}
@@ -80,7 +80,7 @@ body.svcs-advanced .step-card .config-section{padding-top:0.25rem;padding-bottom
 
 /* Wide screens: the steps sit side by side and Activity takes the third column, so no
    part of the window is left empty. */
-@media (min-width:1400px){
+@media (min-width:1600px){
   body.svcs-advanced #tab-home .home-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
   body.svcs-advanced #tab-home .compress-col{
     grid-column:1 / span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
@@ -95,7 +95,7 @@ body.svcs-advanced .step-card .config-section{padding-top:0.25rem;padding-bottom
 
 /* The result card and the profile box line up with the cards around them. */
 body.svcs-advanced .activity-col>#last-result{margin:0 24px 12px}
-@media (min-width:1400px){ body.svcs-advanced .compress-col .adv-b>#profile-card{margin:12px 0 0 14px} }
+@media (min-width:1600px){ body.svcs-advanced .compress-col .adv-b>#profile-card{margin:12px 0 0 14px} }
 
 /* Codec description and CRF guidance (js/codec_info.js). */
 .codec-info{margin-top:0.5rem;padding:0.6rem 0.75rem;border-left:3px solid var(--amber-text);font-size:0.875rem;line-height:1.5;color:var(--text)}

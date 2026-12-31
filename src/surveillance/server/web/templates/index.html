@@ -80,18 +80,6 @@
       overflow-x: hidden;
     }
 
-    /* scanline overlay */
-    body::before {
-      content: '';
-      position: fixed; inset: 0; z-index: 9999;
-      background: repeating-linear-gradient(
-        to bottom,
-        transparent 0px, transparent 3px,
-        rgba(0,0,0,0.06) 3px, rgba(0,0,0,0.06) 4px
-      );
-      pointer-events: none;
-    }
-
     /* ─────────────── TYPOGRAPHY ─────────────── */
     h1, h2, h3 { font-family: var(--display); letter-spacing: 0.04em; }
     code, .mono { font-family: var(--mono); }
@@ -2396,6 +2384,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 <link rel="stylesheet" href="{{ url_for('static', filename='css/tabs.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ux.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/advanced.css') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/desktop.css') }}" />
 </head>
 
 <body>
@@ -2419,30 +2408,17 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
     <div class="header-right">
 <div id="status-pill" class="pill offline" title="Pipeline is idle: nothing is compressing right now. The web server itself is up. Press Start to begin." role="status" aria-live="polite">
         <span class="pill-dot"></span>
-        <span id="status-text">OFFLINE</span>
+        <span id="status-text">IDLE</span>
       </div>
       <button class="global-activity-toggle" id="global-activity-toggle" aria-label="Server activity"
               aria-expanded="false" aria-controls="global-drawer"
               data-on-click="toggleGlobalStatus" title="Server activity: live status and log">&#8801;</button>
-      <button data-on-click="sendFeedback" title="Send feedback" aria-label="Send feedback"
-              style="background:none;border:1px solid var(--border);border-radius:50%;
-                     width:26px;height:26px;color:var(--text-dim);font-family:var(--mono);
-                     font-size:0.85rem;cursor:pointer;display:flex;align-items:center;
-                     justify-content:center;flex-shrink:0;transition:border-color 0.15s,color 0.15s;
-                     margin-right:6px;"
-              data-on-mouseover="@style" data-args-mouseover='[{"borderColor":"var(--amber)","color":"var(--amber)"}]'
-              data-on-mouseout="@style" data-args-mouseout='[{"borderColor":"var(--border)","color":"var(--text-dim)"}]'>&#9993;</button>
+      <button type="button" class="hdr-btn" data-on-click="sendFeedback" title="Send feedback" aria-label="Send feedback">&#9993;</button>
       <button type="button" id="cmdk-open" class="ux-cmdk-open" data-on-click="SvcsUx.openPalette"
               aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Commands <kbd id="cmdk-hint">Ctrl K</kbd></button>
       <button type="button" id="adv-toggle" class="adv-toggle" aria-pressed="false"
               data-on-click="SvcsSimple.toggle" title="Show every setting" aria-label="Advanced view"><span class="vs-simple">Simple</span><span class="vs-adv">Advanced</span></button>
-      <button data-on-click="openHelp" title="Help" aria-label="Help"
-              style="background:none;border:1px solid var(--border);border-radius:50%;
-                     width:26px;height:26px;color:var(--text-dim);font-family:var(--mono);
-                     font-size:0.75rem;cursor:pointer;display:flex;align-items:center;
-                     justify-content:center;flex-shrink:0;transition:border-color 0.15s,color 0.15s;"
-              data-on-mouseover="@style" data-args-mouseover='[{"borderColor":"var(--amber)","color":"var(--amber)"}]'
-              data-on-mouseout="@style" data-args-mouseout='[{"borderColor":"var(--border)","color":"var(--text-dim)"}]'>?</button>
+      <button type="button" class="hdr-btn" data-on-click="openHelp" title="Help" aria-label="Help">?</button>
     </div>
   </header>
 
@@ -2459,20 +2435,20 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 
       <!-- Tab strip -->
       <nav class="tab-nav" aria-label="Sections">
-        <button class="tab-btn active" data-tab="home"    aria-current="page" data-on-click="switchTab" data-args-click='["home"]'>HOME</button>
-        <button class="tab-btn"        data-tab="library" data-on-click="switchTab" data-args-click='["library"]'>LIBRARY</button>
-        <button class="tab-btn"        data-tab="autocompress" data-on-click="switchTab" data-args-click='["autocompress"]'>AUTO-COMPRESS</button>
-        <button class="tab-btn"        data-tab="security" data-on-click="switchTab" data-args-click='["security"]'>SECURITY CAM</button>
-        <button class="tab-btn"        data-tab="metrics" data-on-click="switchTab" data-args-click='["metrics"]'>METRICS</button>
-        <button class="tab-btn"        data-tab="deep"    data-on-click="switchTab" data-args-click='["deep"]'>DEEP SEARCH</button>
-        <button class="tab-btn"        data-tab="search"  data-on-click="switchTab" data-args-click='["search"]'>SEARCH</button>
+        <button class="tab-btn active" data-tab="home"    aria-current="page" data-on-click="switchTab" data-args-click='["home"]'>Home</button>
+        <button class="tab-btn"        data-tab="library" data-on-click="switchTab" data-args-click='["library"]'>Library</button>
+        <button class="tab-btn"        data-tab="autocompress" data-on-click="switchTab" data-args-click='["autocompress"]'>Auto compress</button>
+        <button class="tab-btn"        data-tab="security" data-on-click="switchTab" data-args-click='["security"]'>Security cam</button>
+        <button class="tab-btn"        data-tab="metrics" data-on-click="switchTab" data-args-click='["metrics"]'>Metrics</button>
+        <button class="tab-btn"        data-tab="deep"    data-on-click="switchTab" data-args-click='["deep"]'>Deep search</button>
+        <button class="tab-btn"        data-tab="search"  data-on-click="switchTab" data-args-click='["search"]'>Search</button>
         {% if server_features %}
-        <button class="tab-btn"        data-tab="tools"   data-on-click="switchTab" data-args-click='["tools"]'>TOOLS</button>
+        <button class="tab-btn"        data-tab="tools"   data-on-click="switchTab" data-args-click='["tools"]'>Tools</button>
         {% endif %}
-        <button class="tab-btn"        data-tab="encrypt" data-on-click="switchTab" data-args-click='["encrypt"]'>ENCRYPT</button>
-        <button class="tab-btn"        data-tab="dev"     data-on-click="switchTab" data-args-click='["dev"]'>DEV</button>
+        <button class="tab-btn"        data-tab="encrypt" data-on-click="switchTab" data-args-click='["encrypt"]'>Encrypt</button>
+        <button class="tab-btn"        data-tab="dev"     data-on-click="switchTab" data-args-click='["dev"]'>Dev</button>
         <div class="tab-nav-right">
-          <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.2rem 0.6rem;" data-on-click="loadSegments" title="Refresh segments">↻</button>
+          <button type="button" class="nav-refresh" data-on-click="loadSegments" title="Refresh segments" aria-label="Refresh segments"><span aria-hidden="true">↻</span><span class="nav-refresh-text">Refresh</span></button>
         </div>
       </nav>
 
@@ -3911,7 +3887,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <div class="home-hero">
           <div class="home-hero-status">
             <div class="home-hero-dot" id="home-hero-dot"></div>
-            <span class="home-hero-label" id="home-hero-label" title="Pipeline is idle: nothing is compressing right now. The web server itself is up. Press Start to begin.">OFFLINE</span>
+            <span class="home-hero-label" id="home-hero-label" title="Pipeline is idle: nothing is compressing right now. The web server itself is up. Press Start to begin.">IDLE</span>
           </div>
           <div class="home-hero-meta">
             <span class="home-hero-chip" id="hero-chip-camera">No source configured</span>

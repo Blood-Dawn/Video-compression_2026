@@ -28,6 +28,8 @@ def ensure_tables(db_path: str | Path) -> None:
                      " plate TEXT, vec BLOB NOT NULL, thumb BLOB NOT NULL)")
         if "from_still" not in [row[1] for row in conn.execute("PRAGMA table_info(deep_objects)")]:
             conn.execute("ALTER TABLE deep_objects ADD COLUMN from_still INTEGER NOT NULL DEFAULT 0")
+        if "track" not in [row[1] for row in conn.execute("PRAGMA table_info(deep_objects)")]:
+            conn.execute("ALTER TABLE deep_objects ADD COLUMN track TEXT")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_deep_video ON deep_objects(video_id)")
 
 
@@ -41,10 +43,10 @@ def save(db_path: str | Path, path: str, duration: float, scanned_at: str,
             (path, duration, scanned_at)).lastrowid
         conn.executemany(
             "INSERT INTO deep_objects (video_id, name, first_s, last_s, moved, box, colors,"
-            " plate, vec, thumb, from_still) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " plate, vec, thumb, from_still, track) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [(video_id, o["name"], o["first_s"], o["last_s"], int(o["moved"]),
               json.dumps(o["box"]), json.dumps(o["colors"]), o["plate"], o["vec"], o["thumb"],
-              int(o.get("from_still", False)))
+              int(o.get("from_still", False)), json.dumps(o.get("path", []), separators=(",", ":")))
              for o in objects])
     return video_id
 
@@ -88,6 +90,16 @@ def objects(db_path: str | Path, video_id: int | None = None) -> list[dict]:
     for item in out:
         item["box"], item["colors"] = json.loads(item["box"]), json.loads(item["colors"])
     return out
+
+
+def box_paths(db_path: str | Path, path: str) -> list[tuple[str, list]]:
+    """(name, [[seconds, x, y, w, h], ...]) for each appearance in one video.
+    Scans made before boxes were kept have none."""
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            "SELECT o.name, o.track FROM deep_objects o JOIN deep_videos v ON v.id = o.video_id"
+            " WHERE v.path = ? AND o.track IS NOT NULL ORDER BY o.first_s, o.id", (path,)).fetchall()
+    return [(name, json.loads(track)) for name, track in rows if track != "[]"]
 
 
 def thumb(db_path: str | Path, object_id: int) -> tuple[str, bytes] | None:

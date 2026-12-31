@@ -31,6 +31,8 @@ BASIC = {"Authorization": "Basic " + base64.b64encode(b"admin:secret").decode()}
 # Every state-changing route must be listed in exactly one of these two sets.
 # Adding a route without classifying it fails test_every_mutating_route_is_classified.
 PASSWORD_ONLY = {
+    # Hand-made labels: they change saved work and can write the video out.
+    ("POST", "/api/labels"), ("POST", "/api/labels/export"),
     ("POST", "/api/analysis/start"),
     ("POST", "/api/deep_search/setup"), ("POST", "/api/deep_search/scan"),
     ("POST", "/api/deep_search/cancel"), ("POST", "/api/deep_search/forget"),

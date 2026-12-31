@@ -23,6 +23,10 @@ Contents: [What's new](#whats-new-december-2026) |
 The capstone course ended with the final showcase on 2026-12-09. Development
 continues after it on the same repo.
 
+- **v5.1.0**: label videos by hand on top of Deep search, quicker search and
+  motion detection. Release assets are `SVCS-Setup-5.1.0.exe`,
+  `svcs-mobile-v5.1.0.apk` (and `-universal`), `SVCS-5.1.0-macOS-arm64.zip`
+  and `SHA256SUMS.txt`. See `docs/releases/release-notes-v5.1.0.md`.
 - **v5.0.0**: desktop layout, live numbers and video analysis on the Metrics
   tab, the Dev tab, weak search matches hidden, faster scans without a graphics
   card and a Brazilian plate reader choice. Release assets are

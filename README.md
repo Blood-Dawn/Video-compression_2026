@@ -1,7 +1,7 @@
 # SVCS: Selective Video Compression System
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Release: v5.0.0](https://img.shields.io/badge/release-v5.0.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v5.0.0)
+[![Release: v5.0.0](https://img.shields.io/badge/release-v5.1.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v5.1.0)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%2010%2B-brightgreen)](#download)
 
 **Keep what moves. Drop the rest.**
@@ -136,11 +136,11 @@ Average Mode 0 saving by CDnet category:
 
 ## Download
 
-**Mac (Apple Silicon).** Download `SVCS-5.0.0-macOS-arm64.zip` from the same
+**Mac (Apple Silicon).** Download `SVCS-5.1.0-macOS-arm64.zip` from the same
 release, run `brew install ffmpeg` once, then right click SVCS and choose Open.
 
-**Windows desktop.** Download `SVCS-Setup-5.0.0.exe` from the
-[v5.0.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v5.0.0),
+**Windows desktop.** Download `SVCS-Setup-5.1.0.exe` from the
+[v5.1.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v5.1.0),
 or install from PowerShell in one line:
 
 ```powershell
@@ -152,8 +152,8 @@ The installer is not code signed yet, so first check the download against
 `SHA256SUMS.txt` itself and stops on a mismatch). Windows SmartScreen will then warn ("More info", then
 "Run anyway"). Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
 
-**Android.** Download `svcs-mobile-v5.0.0.apk` from the same release
-(`svcs-mobile-v5.0.0-universal.apk` for 32 bit phones and emulators). It is sideloaded, so allow installs from
+**Android.** Download `svcs-mobile-v5.1.0.apk` from the same release
+(`svcs-mobile-v5.1.0-universal.apk` for 32 bit phones and emulators). It is sideloaded, so allow installs from
 your browser or file manager when Android asks.
 
 ## For developers

@@ -66,8 +66,9 @@ android {
         //      compression after an upload, no bigger on-phone copies,
         //      predictive back and faster-feeling library.
         // 24 = 5.0.0: released with the desktop 5.0; no changes in the app itself.
-        versionCode = 24
-        versionName = "5.0.0"
+        // 25 = 5.1.0: released with the desktop 5.1; no changes in the app itself.
+        versionCode = 25
+        versionName = "5.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

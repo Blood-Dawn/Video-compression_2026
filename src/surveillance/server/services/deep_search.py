@@ -18,7 +18,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from surveillance.engine.search import colors, deep_scan, model_files, still_scene
+from surveillance.engine.search import (colors, deep_scan, match_strength, model_files,
+                                       still_scene)
 from surveillance.engine.search.object_detector import DFineDetector
 from surveillance.engine.search.tracks import VEHICLES
 from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS, ffprobe_path
@@ -273,36 +274,68 @@ def _vectors(item: dict) -> np.ndarray:
     return np.frombuffer(item["vec"], dtype=np.float16).astype(np.float32).reshape(-1, 768)
 
 
-def _query_vector(db_path, model, asked: dict) -> np.ndarray | None:
-    """The vector to rank by: a picked object ("find similar") or a description."""
+@lru_cache(maxsize=1)
+def _generic_vectors(model) -> np.ndarray:
+    return np.stack([visual_search.phrase_vector(model, p) for p in match_strength.GENERIC_PHRASES])
+
+
+def _rank(items: list[dict], db_path, model, asked: dict) -> list[tuple[bool, float, dict]] | None:
+    """(strong, score, item) against a picked object ("find similar") or a
+    description, or None when neither was given."""
     if asked.get("like"):
-        for item in deep_objects.objects(db_path):
-            if item["id"] == asked["like"]:
-                return _vectors(item)[0]
-    if asked.get("q"):
-        return visual_search.phrase_vector(model(), asked["q"].lower())
-    return None
+        for picked in deep_objects.objects(db_path):
+            if picked["id"] == asked["like"]:
+                query = _vectors(picked)[0]
+                return [(match_strength.same_group(item["name"], picked["name"]),
+                         float((_vectors(item) @ query).max()), item)
+                        for item in items if item["id"] != picked["id"]]
+    text = (asked.get("q") or "").lower()
+    if not text:
+        return None
+    loaded = model()
+    query = visual_search.phrase_vector(loaded, text)
+    kinds = match_strength.plain_kinds(text)
+    generic = _generic_vectors(loaded) if kinds is None else None
+    ranked = []
+    for item in items:
+        views = _vectors(item)
+        strong = (item["name"] in kinds if kinds is not None
+                  else match_strength.fits_description(views, query, generic))
+        ranked.append((strong, float((views @ query).max()), item))
+    return ranked
 
 
-def search(db_path: Path, asked: dict, model=visual_search.get_model, limit: int = 60) -> dict:
-    """Appearances that pass the chosen filters. With a description or a picked
-    object they are ordered closest first, otherwise in the order seen."""
-    deep_objects.ensure_tables(db_path)
-    videos = _visible_videos(db_path)
+def _filtered(db_path, videos: dict, asked: dict) -> list[tuple[bool, float, dict]]:
+    """(strong, colour share, item) for every appearance the filters let through."""
     wanted = asked.get("colors") or {}
-    asked = _with_movement(asked)
     found = []
     for item in deep_objects.objects(db_path, asked.get("video_id")):
         share = _colour_share(item, wanted)
         if item["video_id"] in videos and share is not None and _passes(item, asked):
-            found.append((share, item))
-    query = _query_vector(db_path, model, asked)
-    if query is not None:
-        found = [(float((_vectors(item) @ query).max()), item) for _, item in found
-                 if item["id"] != asked.get("like")]
-    if query is not None or wanted:
-        found.sort(key=lambda pair: pair[0], reverse=True)
-    results = [{**{k: v for k, v in item.items() if k != "vec"},
-                "file": videos[item["video_id"]]["file"],
-                "path": videos[item["video_id"]]["path"]} for _, item in found[:limit]]
-    return {"total": len(found), "ranked": query is not None, "results": results}
+            found.append((True, share, item))
+    return found
+
+
+def _result(item: dict, strong: bool, video: dict) -> dict:
+    shown = {key: value for key, value in item.items() if key != "vec"}
+    return {**shown, "weak": not strong, "file": video["file"], "path": video["path"]}
+
+
+def search(db_path: Path, asked: dict, model=visual_search.get_model, limit: int = 60) -> dict:
+    """Appearances that pass the chosen filters. With a description or a picked
+    object they are ordered closest first and weak matches are left out unless
+    ``asked["weak"]`` is set, otherwise they are in the order seen."""
+    deep_objects.ensure_tables(db_path)
+    videos = _visible_videos(db_path)
+    asked = _with_movement(asked)
+    found = _filtered(db_path, videos, asked)
+    ranked = _rank([item for _, _, item in found], db_path, model, asked)
+    if ranked is not None:
+        found = ranked
+    if ranked is not None or asked.get("colors"):
+        found.sort(key=lambda row: row[:2], reverse=True)
+    weak = sum(not strong for strong, _, _ in found)
+    if not asked.get("weak"):
+        found = [row for row in found if row[0]]
+    results = [_result(item, strong, videos[item["video_id"]]) for strong, _, item in found[:limit]]
+    return {"total": len(found), "weak": weak, "ranked": ranked is not None, "results": results}

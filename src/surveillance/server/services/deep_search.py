@@ -61,7 +61,7 @@ def missing_mb() -> int:
 
 @lru_cache(maxsize=1)
 def _detector() -> DFineDetector:
-    return DFineDetector(model_files.detector_path())
+    return DFineDetector(model_files.detector_path(), quick_pieces=True)
 
 
 def resolve_video(raw: str) -> Path | None:

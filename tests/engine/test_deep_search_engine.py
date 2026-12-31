@@ -155,3 +155,75 @@ def test_two_people_overlapping_in_one_piece_stay_two():
     adult = Found("person", 0.9, (100, 100, 180, 320))
     child = Found("person", 0.8, (110, 220, 150, 318))
     assert len(_merge([(2, adult), (2, child)])) == 2
+
+
+class _Sizes:
+    """A model session that finds nothing and notes what it was asked to read."""
+
+    def __init__(self, provider="CPUExecutionProvider"):
+        self.provider, self.runs = provider, []
+
+    def get_providers(self):
+        return [self.provider]
+
+    def run(self, names, feeds):
+        blob = feeds["pixel_values"]
+        self.runs.append((blob.shape[0], blob.shape[2]))
+        return np.full((len(blob), 1, 80), -10.0), np.zeros((len(blob), 1, 4), dtype=np.float32)
+
+
+def _quick(session):
+    detector = _detector(session)
+    detector.quick_pieces = True
+    return detector
+
+
+def test_on_the_cpu_the_close_up_pieces_are_read_smaller():
+    session = _Sizes()
+    _quick(session).infer(np.zeros((1080, 1920, 3), dtype=np.uint8))
+    assert session.runs == [(1, 640), (6, 480)]
+
+
+@pytest.mark.parametrize("make", [lambda: _quick(_Sizes("CUDAExecutionProvider")),
+                                  lambda: _detector(_Sizes())])
+def test_a_graphics_card_and_other_callers_keep_full_size(make):
+    detector = make()
+    look = detector.for_video()
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    look(frame)
+    look(frame)
+    assert detector._session.runs == [(7, 640), (7, 640)]
+
+
+def test_only_the_pieces_that_changed_are_read_again():
+    session = _Sizes()
+    look = _quick(session).for_video()
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    look(frame)
+    moved = frame.copy()
+    moved[900:1000, 100:200] = 255      # bottom left corner only
+    session.runs.clear()
+    look(moved)
+    assert session.runs == [(1, 640), (1, 480)]
+
+
+def test_an_unchanged_piece_keeps_its_objects_and_is_rechecked_later():
+    class Corner(_Sizes):
+        there = True
+
+        def run(self, names, feeds):
+            logits, boxes = super().run(names, feeds)
+            if self.there and len(feeds["pixel_values"]) == 6:       # a car in the first piece
+                logits[0, 0, 2], boxes[0, 0] = 5.0, (0.5, 0.5, 0.1, 0.1)
+            return logits, boxes
+
+    session = Corner()
+    look = _quick(session).for_video()
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    seen = [len(look(frame)) for _ in range(11)]
+    assert seen == [1] * 11
+    assert session.runs[2:11] == [(1, 640)] * 9     # pieces reused
+    session.runs.clear()
+    session.there = False
+    assert look(frame) == []                        # read again, the car has gone
+    assert session.runs == [(1, 640), (6, 480)]

@@ -11,13 +11,12 @@ from typing import Callable, Iterator
 import cv2
 import numpy as np
 
+from surveillance.engine.search import changes
 from surveillance.engine.search.tracks import Track, Tracker, iou
 from surveillance.media.ffmpeg import LOCAL_INPUT_PROTOCOLS, ffmpeg_path
 
 SAMPLE_SECONDS = 0.5
 _WIDTH = 1920
-_STILL_PIXELS = 12      # changed thumbnail pixels below which nothing has moved
-_RECHECK = 10           # run the detector at least every this many frames
 
 
 def read_ppm(stream) -> np.ndarray | None:
@@ -55,21 +54,17 @@ def stream_frames(path: Path, every: float = SAMPLE_SECONDS) -> Iterator[tuple[f
             raise ValueError(errors.read().decode(errors="replace")[-300:] or "no video frames")
 
 
-def _moved(thumb: np.ndarray, previous: np.ndarray | None) -> bool:
-    if previous is None:
-        return True
-    return np.count_nonzero(cv2.absdiff(thumb, previous) > 25) > _STILL_PIXELS
-
-
 def scan(path: Path, detector, progress: Callable[[float], None] = lambda s: None) -> list[Track]:
     """Every appearance in the video. ``progress`` gets the seconds done."""
     tracker = Tracker()
     previous, found, reused = None, [], 0
+    # A detector that can, also skips the unchanged pieces of a changed picture.
+    look = detector.for_video() if hasattr(detector, "for_video") else detector.infer
     for seconds, frame in stream_frames(path):
-        thumb = cv2.resize(frame, (320, 180), interpolation=cv2.INTER_AREA)
+        thumb = changes.thumbnail(frame)
         # A scene that has not changed holds the same things; skip the model.
-        if reused >= _RECHECK or _moved(thumb, previous):
-            found, previous, reused = detector.infer(frame), thumb, 0
+        if reused >= changes.RECHECK or changes.moved(thumb, previous):
+            found, previous, reused = look(frame), thumb, 0
         else:
             reused += 1
         tracker.update(seconds, found, frame)

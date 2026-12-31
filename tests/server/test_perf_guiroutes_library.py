@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from surveillance.server.routes import library_bp as lib  # noqa: E402
+from surveillance.server.services import library_listing as library_listing_mod
 
 LAYOUT = [
     "a.mp4", "B.MKV", ".mp4", "x.", "notes.txt",
@@ -72,7 +73,7 @@ def test_items_carry_size_path_and_classification(tmp_path):
 
 def test_cap_keeps_the_first_files_in_walk_order(tmp_path, monkeypatch):
     folder = _make_tree(tmp_path)
-    monkeypatch.setattr(lib, "_LIB_CACHE_CAP", 3)
+    monkeypatch.setattr(library_listing_mod, "_LIB_CACHE_CAP", 3)
     out = lib._walk_and_classify(folder, True)
     assert out["truncated"] is True
     names = [i["name"] for i in out["items"]]

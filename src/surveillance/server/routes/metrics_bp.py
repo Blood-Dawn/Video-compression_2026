@@ -7,6 +7,7 @@ import socket
 
 from flask import Blueprint, jsonify, request
 
+from surveillance.server.services import live_metrics
 from surveillance.server.state import _power_lock, _power_state
 from surveillance.server.services.cpu_sampler import _PSUTIL_OK
 metrics_bp = Blueprint("metrics", __name__)
@@ -38,6 +39,12 @@ def api_system_metrics():
     # as "this session". The key stays in the payload for metrics.js.
     snap["storage_mb_hr"] = None
     return jsonify(snap)
+
+
+@metrics_bp.route("/api/live_metrics")
+def api_live_metrics():
+    """Numbers and history for the run that is going on, or the last one."""
+    return jsonify(live_metrics.report())
 
 
 @metrics_bp.route("/api/gpu_info")

@@ -48,6 +48,11 @@ def _detector():
     return detector if detector.available else None
 
 
+def forget_reader() -> None:
+    """Build a new reader next time, after the plate model choice changes."""
+    _reader.cache_clear()
+
+
 def reader_ready() -> bool:
     """Whether the plate reader and both detectors are installed."""
     try:

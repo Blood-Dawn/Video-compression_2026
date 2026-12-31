@@ -1,7 +1,7 @@
 # SVCS: Selective Video Compression System
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Release: v4.2.0](https://img.shields.io/badge/release-v4.2.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v4.2.0)
+[![Release: v5.0.0](https://img.shields.io/badge/release-v5.0.0-orange)](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v5.0.0)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%2010%2B-brightgreen)](#download)
 
 **Keep what moves. Drop the rest.**
@@ -136,11 +136,11 @@ Average Mode 0 saving by CDnet category:
 
 ## Download
 
-**Mac (Apple Silicon).** Download `SVCS-4.2.0-macOS-arm64.zip` from the same
+**Mac (Apple Silicon).** Download `SVCS-5.0.0-macOS-arm64.zip` from the same
 release, run `brew install ffmpeg` once, then right click SVCS and choose Open.
 
-**Windows desktop.** Download `SVCS-Setup-4.2.0.exe` from the
-[v4.2.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v4.2.0),
+**Windows desktop.** Download `SVCS-Setup-5.0.0.exe` from the
+[v5.0.0 release](https://github.com/Blood-Dawn/Video-compression_2026/releases/tag/v5.0.0),
 or install from PowerShell in one line:
 
 ```powershell
@@ -152,8 +152,8 @@ The installer is not code signed yet, so first check the download against
 `SHA256SUMS.txt` itself and stops on a mismatch). Windows SmartScreen will then warn ("More info", then
 "Run anyway"). Full instructions: [docs/releases/INSTALL.md](docs/releases/INSTALL.md).
 
-**Android.** Download `svcs-mobile-v4.2.0.apk` from the same release
-(`svcs-mobile-v4.2.0-universal.apk` for 32 bit phones and emulators). It is sideloaded, so allow installs from
+**Android.** Download `svcs-mobile-v5.0.0.apk` from the same release
+(`svcs-mobile-v5.0.0-universal.apk` for 32 bit phones and emulators). It is sideloaded, so allow installs from
 your browser or file manager when Android asks.
 
 ## For developers
@@ -197,3 +197,12 @@ DIU / NIWC Pacific.
 GNU AGPL-3.0 (see [LICENSE](LICENSE)), for the desktop app and the Android app
 alike. The bundled YOLOv8n weights are AGPL-3.0 (Ultralytics), and the app's
 fonts are SIL OFL 1.1. There is no paid or commercial edition.
+
+### Plate reader credit
+
+The optional "Brazilian plates" reader (Tools, Plate reader) was trained on
+RodoSol-ALPR, introduced by R. Laroca, E. V. Cardoso, D. R. Lucio, V. Estevam
+and D. Menotti in ["On the Cross-dataset Generalization in License Plate
+Recognition"](https://doi.org/10.5220/0010846800003124), VISAPP 2022. It is
+shared with permission, with credit, for non-commercial use. The AGPL does not
+cover that model: see [models/rodosol/NOTICE.md](models/rodosol/NOTICE.md).

@@ -55,7 +55,7 @@ function _dsJobLine(job) {
 
 function _dsShowState(state) {
   const running = state.job.running;
-  _dsEl('ds-setup').hidden = state.installed || running;
+  _dsEl('ds-setup').hidden = (state.installed && !state.upgrade) || running;
   _dsEl('ds-scan').disabled = !state.installed || running;
   _dsEl('ds-cancel').hidden = !(running && state.job.kind === 'scan');
   const list = _dsEl('ds-video');
@@ -70,6 +70,9 @@ function _dsShowState(state) {
   else if (!state.installed) {
     _dsSay('Deep search needs a one time download of about ' + state.download_mb
       + ' MB. It then runs on this computer and your footage is not sent anywhere.');
+  } else if (state.upgrade) {
+    _dsSay('A model that finds more far away vehicles is available (' + state.download_mb
+      + ' MB). Scans take about twice as long with it.');
   } else _dsSay('');
 }
 
@@ -218,11 +221,12 @@ function _dsTile(item) {
     + (item.last_s > item.first_s ? ' to ' + _dsClock(item.last_s) : '');
   const what = [_dsColors(item), item.name, item.plate && 'plate ' + item.plate].filter(Boolean).join(' ');
   const still = item.from_still ? ', did not move (from the original picture)' : '';
+  const weak = item.weak ? ', weak match' : '';
   return '<div class="x-shot ds-shot">'
     + '<button type="button" class="ds-play" title="Play from here" data-on-click="dsPlay" data-args-click="'
     + escHtml(JSON.stringify([item.path, item.first_s])) + '">'
     + '<img loading="lazy" alt="' + escHtml(what) + '" src="/api/deep_search/thumb?id=' + Number(item.id) + '"></button>'
-    + '<span>' + escHtml(what) + '</span><span>' + escHtml(when + '  ' + item.file + still) + '</span>'
+    + '<span>' + escHtml(what) + '</span><span>' + escHtml(when + '  ' + item.file + still + weak) + '</span>'
     + '<button type="button" class="btn btn-ghost" data-on-click="dsMoreLike" data-args-click="['
     + Number(item.id) + ']">Find similar</button></div>';
 }
@@ -240,22 +244,27 @@ function dsPlay(path, seconds) {
   player.scrollIntoView({ block: 'nearest' });
 }
 
-async function _dsRun() {
+async function _dsRun(showWeak) {
   const params = new URLSearchParams();
   Object.entries(_DS_FIELDS).forEach(([name, id]) => {
     const value = _dsEl(id).value.trim();
     if (value) params.set(name, value);
   });
   if (_dsLike) { params.set('like', _dsLike); params.delete('q'); }
+  if (showWeak) params.set('weak', '1');
+  _dsEl('ds-weak').hidden = true;
   // Old results stay on screen while the new ones load; grey cards the first time.
   if (window.SvcsUx && !_dsEl('ds-results').children.length) window.SvcsUx.skeletonCards(_dsEl('ds-results'), 4);
   try {
     const data = await _dsJson('/api/deep_search?' + params.toString());
     const shown = data.results.length;
-    let line = data.total === 0 ? 'Nothing matches. Try fewer filters.'
-      : 'Showing ' + shown + ' of ' + data.total + ' matches';
-    if (shown && data.ranked) line += ', closest first. The last ones may not be what you asked for.';
+    const hidden = showWeak ? 0 : data.weak;
+    let line = 'Showing ' + shown + ' of ' + data.total + ' matches';
+    if (!data.total) line = hidden ? 'Nothing looks like a good match.' : 'Nothing matches. Try fewer filters.';
+    if (shown && data.ranked) line += ', closest first. Check the pictures, a match can still be wrong.';
     if (_dsLike) line += ' Looking alike does not prove it is the same one.';
+    _dsEl('ds-weak').hidden = !hidden;
+    _dsEl('ds-weak').textContent = 'Show ' + hidden + (hidden === 1 ? ' weaker match' : ' weaker matches');
     _dsEl('ds-count').textContent = line;
     _dsEl('ds-results').innerHTML = data.results.map(_dsTile).join('');
   } catch (e) {
@@ -270,11 +279,15 @@ function dsSearch() {
   return _dsRun();
 }
 
+function dsShowWeak() {
+  return _dsRun(true);
+}
+
 function dsMoreLike(id) {
   _dsLike = id;
   return _dsRun();
 }
 
 Object.assign(window, {
-  dsAuto, dsKindChanged, dsOnTabShow, dsSetup, dsScan, dsUpload, dsCancel, dsForget, dsSearch, dsPlay, dsMoreLike,
+  dsAuto, dsKindChanged, dsOnTabShow, dsSetup, dsScan, dsUpload, dsCancel, dsForget, dsSearch, dsPlay, dsMoreLike, dsShowWeak,
 });

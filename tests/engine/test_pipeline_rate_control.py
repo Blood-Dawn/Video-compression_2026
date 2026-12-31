@@ -12,6 +12,7 @@ if str(SRC) not in sys.path:
 
 from surveillance.engine.compression import vmaf_target  # noqa: E402
 from surveillance.engine.pipeline import pipeline as pl  # noqa: E402
+from surveillance.engine.pipeline import run_settings as run_settings_mod
 
 
 def _result(used, crf=26, reason="no libvmaf"):
@@ -84,7 +85,7 @@ def measured(monkeypatch):
         return fake.value
 
     fake.value = 1500
-    monkeypatch.setattr(pl, "_source_bitrate_kbps", fake)
+    monkeypatch.setattr(run_settings_mod, "_source_bitrate_kbps", fake)
     return fake, calls
 
 

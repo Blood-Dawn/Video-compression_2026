@@ -26,6 +26,7 @@ from surveillance.server.security import device_tokens                       # n
 from surveillance.server.security.auth import install_basic_auth             # noqa: E402
 from surveillance.server.routes.push_bp import push_bp              # noqa: E402
 from surveillance.server.routes.tokens_bp import tokens_bp          # noqa: E402
+from surveillance.events import outbound_url
 
 ENDPOINT = "https://ntfy.example.org/upAbC123?up=1"
 LAN_ENDPOINT = "http://192.168.1.50:8080/upXyZ789?up=1"
@@ -42,13 +43,12 @@ def isolated_store(tmp_path, monkeypatch):
 def fake_dns(monkeypatch):
     """No test may depend on real DNS. example.org names get a public address;
     anything else fails to resolve, which the guard reports and refuses."""
-    from surveillance.events import push_notify
 
     def fake_getaddrinfo(host, *_a, **_k):
         if str(host).endswith("example.org"):
             return [(2, 1, 6, "", ("93.184.216.34", 0))]
         raise OSError("no such host")
-    monkeypatch.setattr(push_notify.socket, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr(outbound_url.socket, "getaddrinfo", fake_getaddrinfo)
 
 
 @pytest.fixture()

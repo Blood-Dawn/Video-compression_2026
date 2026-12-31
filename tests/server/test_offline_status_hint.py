@@ -1,4 +1,7 @@
-"""The OFFLINE pill and hero label say what offline means (issue #21)."""
+"""The idle pill and hero label say what idle means (issue #21).
+
+The word was OFFLINE until the desktop redesign; the app is up, so it says IDLE.
+"""
 
 from pathlib import Path
 
@@ -23,7 +26,7 @@ def test_hero_label_has_tooltip_in_markup():
 
 def test_status_js_sets_a_title_for_every_hero_state():
     js = _read("static/js/status.js")
-    for state in ("LIVE", "ERROR", "OFFLINE"):
+    for state in ("LIVE", "ERROR", "IDLE"):
         block = js.split(f"label.textContent = '{state}';")[1].split("}")[0]
         assert "label.title" in block, state
 

@@ -17,14 +17,7 @@ import subprocess
 from pathlib import Path
 from datetime import datetime
 
-# Encryption is imported lazily in finish_segment so the encoder still works
-# on machines where the `cryptography` package is not installed.
-try:
-    from surveillance.crypto.encryption import encrypt_file as _encrypt_file
-    from surveillance.crypto.encryption import is_available as _crypto_installed
-    _CRYPTO_AVAILABLE = _crypto_installed()
-except ImportError:
-    _CRYPTO_AVAILABLE = False
+from surveillance.engine.compression.segment_encryption import _CRYPTO_AVAILABLE  # noqa: F401 (re-exported)
 
 # In-flight output guard (R4 Phase 3 review): register the segment path being
 # written so retention never deletes a clip mid-encode.
@@ -58,138 +51,30 @@ def _unique_segment_path(output_dir, camera_id: str, timestamp: str,
     return candidate
 
 
-def _ffmpeg_pipe_process(args: list) -> subprocess.Popen:
-    """Spawn FFmpeg with stdin as a pipe and stdout/stderr discarded.
-
-    ffmpeg-python's quiet=True pipes stdout and stderr too. Nothing reads them,
-    so FFmpeg blocks once the OS pipe buffer fills (~65 KB on Windows) and
-    process.wait() deadlocks. DEVNULL lets FFmpeg always write.
-    """
-    try:
-        return subprocess.Popen(
-            args,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except FileNotFoundError as exc:
-        # A "Compact" install (installer/svcs.iss) does not bundle FFmpeg. On a
-        # machine without a system FFmpeg the bare "[WinError 2]" names no
-        # culprit, so say what is missing and how to fix it.
-        raise RuntimeError(
-            "FFmpeg was not found (looked for it bundled with this install, "
-            "then on PATH). This SVCS install does not bundle FFmpeg -- "
-            "either install FFmpeg and add it to PATH, or reinstall using "
-            "the Full installer option, which bundles FFmpeg for you. "
-            "Setup > Help > Check dependencies shows exactly what is "
-            "missing."
-        ) from exc
-
 from surveillance.engine.motion.background_subtraction import ForegroundRegion
-from surveillance.storage.db import initialize_database, insert_segment, get_connection
+from surveillance.storage.db import initialize_database, insert_segment
 from surveillance.storage import box_track
-from surveillance.engine import gpu_use
-from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path, LOCAL_INPUT_PROTOCOLS   # bundled-first ffmpeg resolution (TASK 2.3)
+from surveillance.engine.compression import codec_args, scene_activity, segment_audio, segment_encryption
+from surveillance.engine.compression.codec_args import _NVENC_NO_CAP_KBPS  # noqa: F401 (re-exported)
+from surveillance.engine.compression.scene_activity import _ROI_ACTIVE_THRESH  # noqa: F401 (re-exported)
+from surveillance.storage.storage_report import storage_report
+from surveillance.media.ffmpeg import ffmpeg_path   # bundled-first ffmpeg resolution (TASK 2.3)
+from surveillance.engine.compression.roi_overlays import (  # noqa: F401 (re-exported)
+    draw_corner_overlay,
+    _MODE_LABELS,
+    _VEHICLES,
+    _box_color,
+    draw_labeled_boxes,
+)
+from surveillance.engine.compression.ffmpeg_support import (  # noqa: F401 (re-exported)
+    _ffmpeg_pipe_process,
+    _ENCODER_CACHE,
+    _ffmpeg_has_encoder,
+    _HW_ENCODERS,
+    _USABLE_CACHE,
+    _ffmpeg_encoder_usable,
+)
 
-
-def draw_corner_overlay(frame: np.ndarray, mode_label: str, elapsed_s: int,
-                        time_text: str | None = None) -> None:
-    """Burn a semi-transparent info box into the top-left corner of *frame*.
-
-    Modifies the array in-place. Shows the mode name on the first line and
-    a MM:SS elapsed timer on the second. Designed to match the HLS live-stream
-    overlay so saved segments and the live preview look identical.
-
-    Args:
-        frame:      BGR uint8 numpy array (modified in-place).
-        mode_label: Short mode string, e.g. "MODE 0 · 24/7".
-        elapsed_s:  Seconds elapsed since the segment started.
-    """
-    if time_text:
-        lines = [mode_label, time_text]
-    else:
-        mins, secs = divmod(elapsed_s, 60)
-        lines = [mode_label, f"{mins:02d}:{secs:02d}"]
-
-    # Scale with the picture so the label stays readable on 1080p and 4K.
-    k          = max(1.0, frame.shape[0] / 540.0)
-    font       = cv2.FONT_HERSHEY_SIMPLEX
-    font_scale = 0.42 * k
-    thickness  = max(1, int(round(k)))
-    line_h     = int(18 * k)
-    padding    = int(6 * k)
-
-    sizes = [cv2.getTextSize(ln, font, font_scale, thickness)[0] for ln in lines]
-    box_w = max(sz[0] for sz in sizes) + 2 * padding
-    box_h = len(lines) * line_h + 2 * padding
-
-    bx1, by1 = 8, 8
-    bx2, by2 = bx1 + box_w, by1 + box_h
-
-    # Darken only the box (corners inclusive, like a filled cv2.rectangle).
-    # Blending a black copy of the whole frame gives the same pixels, since
-    # 0.55*p + 0.45*p == p outside the box, but costs a full-frame copy and
-    # blend on every frame.
-    box = frame[by1:by2 + 1, bx1:bx2 + 1]
-    if box.size:
-        frame[by1:by2 + 1, bx1:bx2 + 1] = cv2.addWeighted(
-            np.zeros_like(box), 0.55, box, 0.45, 0)
-
-    y = by1 + padding + line_h - 4
-    for ln in lines:
-        cv2.putText(frame, ln, (bx1 + padding, y),
-                    font, font_scale, (255, 255, 255), thickness, cv2.LINE_AA)
-        y += line_h
-
-
-_MODE_LABELS = {
-    "mode0": "MODE 0 - 24/7",
-    "mode1": "MODE 1 - EVENT",
-    "mode2": "MODE 2 - SMART",
-    "mode3": "MODE 3 - OBJ ONLY",
-}
-
-#: Box colors (BGR) by what YOLO said is inside; anything else stays green.
-_VEHICLES = {"car", "truck", "bus", "motorcycle", "bicycle"}
-
-
-def _box_color(label: str) -> tuple[int, int, int]:
-    name = (label or "").split(" ")[0].lower()
-    if name == "person":
-        return (0, 165, 255)      # orange
-    if name in _VEHICLES:
-        return (255, 160, 0)      # blue
-    return (0, 255, 0)            # green: moving, not classified
-
-
-def draw_labeled_boxes(out: np.ndarray, boxes, labels=None) -> None:
-    """Draw each ROI box, with its class name (e.g. "person") when known."""
-    h, w = out.shape[:2]
-    font = cv2.FONT_HERSHEY_SIMPLEX
-    k = max(1.0, h / 540.0)
-    fs, th_line = 0.45 * k, max(2, int(round(2 * k)))
-    for i, (bx, by, bw, bh) in enumerate(boxes):
-        x1, y1 = max(0, bx), max(0, by)
-        x2, y2 = min(w, bx + bw), min(h, by + bh)
-        if x2 <= x1 or y2 <= y1:
-            continue
-        label = (labels[i] if labels and i < len(labels) else "") or ""
-        color = _box_color(label)
-        cv2.rectangle(out, (x1, y1), (x2, y2), color, th_line)
-        if label:
-            tt = max(1, int(round(k)))
-            (tw, th), _ = cv2.getTextSize(label, font, fs, tt)
-            ty = y1 - 4 if y1 - th - 6 >= 0 else y1 + th + 4
-            cv2.rectangle(out, (x1, ty - th - 3), (x1 + tw + 6, ty + 3), color, -1)
-            cv2.putText(out, label, (x1 + 3, ty), font, fs, (0, 0, 0), tt, cv2.LINE_AA)
-
-
-# Cached encoder availability - `_ffmpeg_has_encoder()` checks the ffmpeg
-# binary on PATH for a given encoder name and caches the result. Used by
-# ROIEncoder to fall back from libsvtav1 → libx264 when the running ffmpeg
-# build doesn't ship libsvtav1 (Ubuntu 22.04 stock, basic Windows ffmpeg).
-# Author: Bloodawn (KheivenD), 2026-05-03 (codec-default flip).
-_ENCODER_CACHE: dict = {}
 
 # Codecs ROIEncoder knows how to drive (R4 Phase 2 adds x265 + hardware
 # NVENC encoders; anything else falls back to libx264).
@@ -198,30 +83,11 @@ _KNOWN_CODECS = {
     "h264_nvenc", "hevc_nvenc", "av1_nvenc",
 }
 
-# NVENC speed presets are p1 (fastest) .. p7 (best); map the x264-style
-# preset names the rest of the app uses onto that scale.
-_NVENC_PRESETS = {
-    "ultrafast": "p1", "superfast": "p2", "veryfast": "p3",
-    "faster": "p4", "fast": "p4", "medium": "p5",
-    "slow": "p6", "slower": "p7", "veryslow": "p7",
-}
-
-# Stands for "no cap" on NVENC, which needs an explicit rate to mean it.
-_NVENC_NO_CAP_KBPS = 300_000
-
 # Activity-grid geometry for encoder-level ROI (R4 Phase 2 finding 1).
 # 16x9 cells on a 16:9 frame = square-ish cells; coarse on purpose - the goal
 # is "which parts of this static scene ever see motion", not per-object masks.
 _ROI_GRID_W = 16
 _ROI_GRID_H = 9
-# A cell counts as "static" (eligible for addroi degradation) once its decayed
-# activity falls BELOW this. A cell that saw one box (1.0) then goes quiet
-# decays 1.0 -> 0.5 -> 0.25 and crosses under 0.5 after ~2 idle segments, so
-# the *= 0.5 aging actually reclassifies stale motion within a few segments
-# (a pure "<= 0.0" test never fires: 0.5**n only underflows to 0 after ~1075
-# halvings, making the decay dead). Fail-safe: a currently/recently active
-# cell (>= threshold) is always protected at full quality.
-_ROI_ACTIVE_THRESH = 0.5
 
 # Static-scene measurement (R5 TASK 5.2)
 # Is the camera ACTUALLY static? The R4 ROI cannot tell: if the camera shakes or
@@ -249,77 +115,12 @@ _STATIC_SCENE_MAX_ACTIVE_FRAC = 0.35
 _STATIC_SCENE_MIN_FRAMES = 30
 
 
-def _ffmpeg_has_encoder(name: str) -> bool:
-    """Return True if `ffmpeg -encoders` lists the given encoder name.
-
-    A successful listing is cached per process. A timeout or a missing binary
-    returns False without caching, since a cold start of a large FFmpeg under
-    antivirus can be slow and must not pin libx264 for the whole run.
-    """
-    name = (name or "").strip().lower()
-    if not name:
-        return False
-    if name in _ENCODER_CACHE:
-        return _ENCODER_CACHE[name]
-    try:
-        out = subprocess.check_output(
-            [ffmpeg_path(), "-hide_banner", "-encoders"],
-            stderr=subprocess.DEVNULL, timeout=30,
-        ).decode(errors="replace")
-    except (subprocess.SubprocessError, OSError) as exc:
-        log.warning("Could not list FFmpeg encoders (%s); treating %s as unavailable", exc, name)
-        return False
-    # Each encoder line looks like " V..... libsvtav1            SVT-AV1 ..."
-    present = any(len(f) >= 2 and f[1].lower() == name
-                  for f in (line.split() for line in out.splitlines()))
-    _ENCODER_CACHE[name] = present
-    return present
-
-
-# Hardware encoders are listed by `ffmpeg -encoders` whenever FFmpeg was BUILT
-# with them, which says nothing about the machine: Ubuntu's stock ffmpeg and
-# the common Windows builds list h264_nvenc on a laptop with no NVIDIA GPU at
-# all. Choosing one there passes the check above and then dies mid-segment
-# with a BrokenPipeError when ffmpeg cannot open the device. For these,
-# "usable" means a tiny real encode succeeds.
-# Author: Bloodawn (KheivenD), 2026-09-24 (cleanup sweep).
-_HW_ENCODERS = {"h264_nvenc", "hevc_nvenc", "av1_nvenc"}
 _AV1_CODECS = ("libaom-av1", "libsvtav1", "av1", "av1_nvenc")
 
 # The quality number a user gives, on the H.264 scale. 0 is left out on
 # purpose: NVENC reads cq 0 as "automatic", the opposite of what was asked.
 # Above 51 x264 silently stops at 51 and NVENC refuses to start.
 CRF_USER_MIN, CRF_USER_MAX = 1, 51
-_USABLE_CACHE: dict = {}
-
-
-def _ffmpeg_encoder_usable(name: str) -> bool:
-    """True if this machine can actually encode with ``name``.
-
-    Software encoders only need to be listed. Hardware encoders must also
-    open and encode a few frames of a synthetic source, since being compiled
-    into FFmpeg does not mean the GPU and driver are present. Cached per
-    process; any error counts as unusable, which routes to libx264.
-    """
-    name = (name or "").strip().lower()
-    if not _ffmpeg_has_encoder(name):
-        return False
-    if name not in _HW_ENCODERS:
-        return True
-    if name in _USABLE_CACHE:
-        return _USABLE_CACHE[name]
-    try:
-        proc = subprocess.run(
-            [ffmpeg_path(), "-hide_banner", "-loglevel", "error",
-             "-f", "lavfi", "-i", "color=c=black:size=256x256:rate=10:duration=0.3",
-             "-c:v", name, "-f", "null", "-"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
-        )
-        usable = proc.returncode == 0
-    except Exception:
-        usable = False
-    _USABLE_CACHE[name] = usable
-    return usable
 
 
 def _clip_box(box, w: int, h: int) -> tuple[int, int, int, int] | None:
@@ -667,68 +468,11 @@ class ROIEncoder:
 
     def _build_output_kwargs(self, crf: int, fps: float,
                              codec: str | None = None) -> dict:
-        """FFmpeg output kwargs for one segment: codec, quality, long GOP,
-        optional capped-CRF rate bound."""
-        codec = (codec or self.codec or "libx264").lower()
-        safe_fps = fps if fps and fps > 0 else 30.0
-        gop = int(round(self.gop_seconds * safe_fps)) if self.gop_seconds else 0
-        kbps = self.max_bitrate_kbps
-        kw: dict = {"vcodec": codec, "pix_fmt": "yuv420p"}
-        if codec in ("libaom-av1", "av1"):
-            kw.update(self._av1_aom_kwargs(crf, gop))
-        elif codec == "libsvtav1":
-            kw.update(self._svtav1_kwargs(crf, gop, kbps))
-        elif codec in ("h264_nvenc", "hevc_nvenc", "av1_nvenc"):
-            kw.update(self._nvenc_kwargs(crf, gop, kbps))
-            gpu_use.note(gpu_use.ENCODING)
-        else:  # libx264 / libx265
-            kw.update(self._x26x_kwargs(crf, gop, kbps))
-        return kw
+        """FFmpeg output kwargs for one segment (see codec_args)."""
+        return codec_args.output_kwargs(
+            crf, fps, codec=codec or self.codec, gop_seconds=self.gop_seconds,
+            max_bitrate_kbps=self.max_bitrate_kbps, preset=self.preset)
 
-    @staticmethod
-    def _av1_aom_kwargs(crf: int, gop: int) -> dict:
-        kw: dict = {"crf": crf, "cpu-used": 8, "row-mt": 1}   # fastest, threaded rows
-        if gop:
-            kw["g"] = gop
-        return kw
-
-    @staticmethod
-    def _svtav1_kwargs(crf: int, gop: int, kbps) -> dict:
-        kw: dict = {"crf": crf, "preset": 10}
-        params = []
-        if gop:
-            params.append(f"keyint={gop}")
-        if kbps:
-            # SVT-AV1's capped CRF: soft max bitrate in kbps (CRF-only).
-            params.append(f"mbr={kbps}")
-        if params:
-            kw["svtav1-params"] = ":".join(params)
-        return kw
-
-    def _nvenc_kwargs(self, crf: int, gop: int, kbps) -> dict:
-        # Constant-quality VBR: the NVENC analogue of CRF. b:v 0 lets CQ
-        # drive the rate; av1_nvenc's CQ scale (0-63) got the same +5
-        # translation as the software AV1 encoders in __init__.
-        kw: dict = {"rc": "vbr", "cq": crf, "b:v": "0",
-                    "preset": _NVENC_PRESETS.get(self.preset, "p4")}
-        if gop:
-            kw["g"] = gop
-        # With no cap NVENC still applies a low ceiling of its own, so every
-        # quality number below about 20 gave the same file. Lift it.
-        ceiling = kbps or _NVENC_NO_CAP_KBPS
-        kw["maxrate"] = f"{ceiling}k"
-        kw["bufsize"] = f"{2 * ceiling}k"
-        return kw
-
-    def _x26x_kwargs(self, crf: int, gop: int, kbps) -> dict:
-        kw: dict = {"crf": crf, "preset": self.preset}
-        if gop:
-            kw["g"] = gop
-        if kbps:
-            # Classic capped CRF: CRF quality target bounded by VBV.
-            kw["maxrate"] = f"{kbps}k"
-            kw["bufsize"] = f"{2 * kbps}k"
-        return kw
 
     def _build_vf(self, frame_w: int, frame_h: int) -> str | None:
         """The -vf chain for one segment: optional denoise, then ROI rects."""
@@ -753,49 +497,16 @@ class ROIEncoder:
         return max(0.05, min(0.6, qoff))
 
     def _build_roi_filters(self, frame_w: int, frame_h: int) -> list[str]:
-        """addroi filter instances degrading long-static grid cells.
+        """addroi filters for long-static cells (see scene_activity).
 
-        Only for libx264/libx265 (verified: libsvtav1/libaom and the FFmpeg
-        NVENC wrapper do not consume ROI side data). Cells that saw NO
-        foreground activity in the recent segments get a positive qoffset
-        scaled from the foreground/background CRF gap; anything with activity
-        keeps full quality. Requires >= 2 prior segments of observation so a
-        fresh session never degrades unproven areas.
+        Only for libx264/libx265: libsvtav1, libaom and the FFmpeg NVENC
+        wrapper do not consume ROI side data.
         """
         if not self.roi_qp or self.codec not in ("libx264", "libx265"):
             return []
-        if self._roi_segments_seen < 2:
-            return []
-        grid = self._activity_grid
-        if grid is None or float(grid.sum()) <= 0.0:
-            # No motion observed anywhere yet: nothing is PROVEN active, so
-            # degrade nothing (fail-safe direction).
-            return []
-        # A cell is degradable only once its decayed activity drops below the
-        # threshold; recently-active cells stay full quality (fail-safe).
-        static_mask = grid < _ROI_ACTIVE_THRESH
-        qoff = self._background_qoffset()
-        gh, gw = grid.shape
-        cell_w = frame_w / gw
-        cell_h = frame_h / gh
-        filters: list[str] = []
-        for row in range(gh):
-            run_start = None
-            for col in range(gw + 1):
-                is_static = col < gw and bool(static_mask[row, col])
-                if is_static and run_start is None:
-                    run_start = col
-                elif not is_static and run_start is not None:
-                    x = int(run_start * cell_w)
-                    wpx = int((col - run_start) * cell_w)
-                    y = int(row * cell_h)
-                    hpx = int(cell_h)
-                    filters.append(
-                        f"addroi=x={x}:y={y}:w={wpx}:h={hpx}:qoffset={qoff:.3f}")
-                    run_start = None
-        # Hard cap: an absurd number of tiny rects means the scene is mostly
-        # active anyway; drop ROI rather than build a mile-long filter graph.
-        return filters if len(filters) <= 40 else []
+        return scene_activity.roi_filters(
+            self._activity_grid, self._roi_segments_seen,
+            self._background_qoffset(), frame_w, frame_h)
 
     def _on_segment_opened(self) -> None:
         """Age the activity grid so stale motion decays over a few segments."""
@@ -811,21 +522,8 @@ class ROIEncoder:
         """
         if frame_w <= 0 or frame_h <= 0:
             return
-        grid = self._activity_grid
-        gh, gw = grid.shape
-        touched = np.zeros((gh, gw), dtype=bool)
-        for bx, by, bw, bh in (boxes or []):
-            c0 = max(0, min(gw - 1, int(bx * gw / frame_w)))
-            c1 = max(0, min(gw - 1, int((bx + max(1, bw)) * gw / frame_w)))
-            r0 = max(0, min(gh - 1, int(by * gh / frame_h)))
-            r1 = max(0, min(gh - 1, int((by + max(1, bh)) * gh / frame_h)))
-            grid[r0:r1 + 1, c0:c1 + 1] += 1.0
-            touched[r0:r1 + 1, c0:c1 + 1] = True
-        # Static score: EMA of the per-frame lit-cell fraction. An empty frame
-        # (no boxes) legitimately scores 0 and pulls the average toward static.
-        frac = float(touched.sum()) / float(gh * gw)
-        alpha = 0.05
-        self._bg_motion_score = (1.0 - alpha) * self._bg_motion_score + alpha * frac
+        self._bg_motion_score = scene_activity.mark_activity(
+            self._activity_grid, boxes, frame_w, frame_h, self._bg_motion_score)
         self._bg_frames_seen += 1
 
     @property
@@ -1349,57 +1047,14 @@ class ROIEncoder:
         }
 
     def _encrypt_output(self, output_path: Path) -> Path | None:
-        """AES-encrypt the finished segment; None means it stays plaintext.
+        """Encrypt the finished segment; None means it stays plaintext.
 
-        Runs after the audio mux so the final .mp4 is what gets locked, and
-        encrypt_file deletes the plaintext. Every failure keeps the plaintext
-        (never lose footage) and is counted in encryption_failures.
+        Every failure keeps the plaintext and is counted in encryption_failures.
         """
-        if not _CRYPTO_AVAILABLE:
-            log.warning(
-                "encrypt=True but the `cryptography` package is not installed. "
-                "Segment %s will not be encrypted. "
-                "Install it with: pip install cryptography",
-                output_path.name,
-            )
+        enc_path = segment_encryption.encrypt_segment(
+            output_path, self._stream_encrypt_password, self._stream_encrypt_key_file)
+        if enc_path is None:
             self.encryption_failures += 1
-            return None
-
-        raw_key: bytes | None = None
-        if self._stream_encrypt_key_file:
-            try:
-                with open(self._stream_encrypt_key_file, "rb") as kf:
-                    raw_key = kf.read()
-            except OSError as exc:
-                log.warning(
-                    "Could not read key file %s: %s. Segment will not be encrypted.",
-                    self._stream_encrypt_key_file, exc,
-                )
-
-        if self._stream_encrypt_password is None and raw_key is None:
-            log.warning(
-                "encrypt=True but neither password nor valid key file provided. "
-                "Segment %s will not be encrypted.",
-                output_path.name,
-            )
-            self.encryption_failures += 1
-            return None
-
-        try:
-            enc_path = _encrypt_file(
-                output_path,
-                password=self._stream_encrypt_password,
-                key=raw_key,
-                delete_original=True,
-            )
-        except Exception as exc:  # any crypto/IO failure: keep the plaintext
-            log.warning(
-                "Encryption failed for %s: %s. Keeping plaintext output.",
-                output_path.name, exc,
-            )
-            self.encryption_failures += 1
-            return None
-        log.info("Encrypted segment -> %s", enc_path.name)
         return enc_path
 
 
@@ -1482,113 +1137,24 @@ class ROIEncoder:
 
     def _probe_has_audio(self, path: str) -> bool:
         """Return True if the file has at least one audio stream."""
-        try:
-            out = subprocess.run(
-                [ffprobe_path(), *LOCAL_INPUT_PROTOCOLS, "-v", "error",
-                 "-select_streams", "a", "-show_entries", "stream=index",
-                 "-of", "csv=p=0", str(path)],
-                capture_output=True, text=True, timeout=30, check=True,
-            )
-        except (OSError, subprocess.SubprocessError) as exc:
-            log.warning("Audio probe failed for %s, output will have no audio: %s", path, exc)
-            return False
-        return bool(out.stdout.strip())
+        return segment_audio.probe_has_audio(path)
 
     def _mux_audio_from_source(self, video_path: Path, source_path: str,
                                start_s: float = 0.0) -> None:
-        """Re-attach source_path's audio to the video-only video_path, in place.
+        """Re-attach the source's audio (see segment_audio). The probe is cached."""
+        def has_audio() -> bool:
+            if self._source_has_audio is None:
+                self._source_has_audio = self._probe_has_audio(source_path)
+            return self._source_has_audio
 
-        The frame pipe carries video only. The audio probe is cached per
-        session. AAC 128k because browsers play it inline without extra codecs.
-        On any failure the video-only output is kept.
-        """
-        if "://" in str(source_path):
-            # A live URL (RTSP, HTTP, RTMP) cannot be reopened later and seeked
-            # to a past moment: the new connection starts at "now", so the
-            # audio would be from the wrong time or missing. Keep video only.
-            log.debug("No audio muxed for %s: the source is a live stream", video_path.name)
-            return
-
-        if self._source_has_audio is None:
-            self._source_has_audio = self._probe_has_audio(source_path)
-
-        if not self._source_has_audio:
-            return  # Source has no audio. Nothing to mux
-
-        temp_path = video_path.with_suffix(".audio_tmp.mp4")
-        try:
-            mux_args = [
-                ffmpeg_path(), "-y",
-                *LOCAL_INPUT_PROTOCOLS, "-i", str(video_path),
-                *(["-ss", f"{start_s:.3f}"] if start_s > 0 else []),
-                *LOCAL_INPUT_PROTOCOLS, "-i", str(source_path),
-                "-map", "0:v:0", "-map", "1:a:0",
-                "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
-                "-shortest",
-                str(temp_path),
-            ]
-            proc = subprocess.run(
-                mux_args,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                # SEC-007: bound the mux so a crafted/corrupt input cannot hang
-                # the encode worker forever. On timeout this raises
-                # TimeoutExpired, caught below -> keep the video-only output.
-                timeout=300,
-            )
-            if proc.returncode != 0:
-                log.warning(
-                    "Audio mux failed (exit %d) for %s. Keeping video-only output.",
-                    proc.returncode, video_path.name,
-                )
-                if temp_path.exists():
-                    temp_path.unlink()
-                return
-
-            temp_path.replace(video_path)
-            log.debug("Audio muxed into %s (AAC 128k from %s)", video_path.name, source_path)
-
-        except Exception as exc:
-            log.warning(
-                "Audio mux raised %s for %s. Keeping video-only output. Error: %s",
-                type(exc).__name__, video_path.name, exc,
-            )
-            if temp_path.exists():
-                try:
-                    temp_path.unlink()
-                except OSError:
-                    pass
+        segment_audio.mux_audio(video_path, source_path, start_s, has_audio)
 
     def get_storage_report(self) -> dict:
         """
         Return aggregate statistics from the metadata index.
 
-        Uses get_connection() and a context manager so the connection is
-        always closed even if the query raises.
-
         Returns:
             Dict with keys: total_segments, total_bytes, total_gb,
             segments_with_targets, total_roi_detections, total_duration_hours.
         """
-        with get_connection(self.db_path) as conn:
-            cursor = conn.execute(
-                """
-                SELECT
-                    COUNT(*)                 AS total_segments,
-                    COALESCE(SUM(file_size), 0)   AS total_bytes,
-                    COALESCE(SUM(target_detected), 0) AS segments_with_targets,
-                    COALESCE(SUM(roi_count), 0)   AS total_roi_detections,
-                    COALESCE(SUM(duration),  0.0) AS total_duration_s
-                FROM segments
-                """
-            )
-            row = cursor.fetchone()
-
-        return {
-            "total_segments":       row[0],
-            "total_bytes":          row[1],
-            "total_gb":             round(row[1] / 1e9, 3),
-            "segments_with_targets": row[2],
-            "total_roi_detections": row[3],
-            "total_duration_hours": round(row[4] / 3600, 2),
-        }
+        return storage_report(self.db_path)

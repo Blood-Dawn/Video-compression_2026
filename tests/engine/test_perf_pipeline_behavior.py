@@ -25,6 +25,7 @@ from surveillance.engine.pipeline.pipeline import (
     _time_of_day_from_mean,
     run_pipeline,
 )
+from surveillance.engine.pipeline import components as components_mod
 
 
 def _original_match(curr, prev):
@@ -187,6 +188,7 @@ def test_upscale_output_without_enhance_does_not_crash(monkeypatch, tmp_path):
     monkeypatch.setattr(pp, "initialize_database", lambda *a, **k: None)
     monkeypatch.setattr(pp, "ROIEncoder", lambda *a, **k: _Encoder(written))
     monkeypatch.setattr(pp, "Enhancer", _Enhancer)
+    monkeypatch.setattr(components_mod, "Enhancer", _Enhancer)
 
     run_pipeline(
         input_source="dummy.mp4", camera_id="cam_perf", output_dir=str(tmp_path),

@@ -31,6 +31,7 @@ if str(SRC) not in sys.path:
 
 import surveillance.server.app as gui_module  # noqa: E402
 from surveillance.crypto import encryption as enc  # noqa: E402
+from surveillance.server.services import encryption_records
 
 KEY = bytes(range(32))
 PLAIN = b"surveillance-segment-bytes " * 300   # 8,100 bytes
@@ -400,7 +401,7 @@ def test_encrypt_records_a_database_row_when_a_database_exists(env):
     from surveillance.storage.db import initialize_database
     db = env.out / "metadata.db"
     initialize_database(db)
-    env.monkeypatch.setattr(env.eb, "_get_db_path", lambda: db)
+    env.monkeypatch.setattr(encryption_records, "_get_db_path", lambda: db)
     src = _plain(env.allowed)
     good = _keyfile(env.allowed)
     r = env.client.post("/api/encrypt", json={"file_path": str(src), "key_file": str(good)})
@@ -416,7 +417,7 @@ def test_encrypt_creates_the_database_when_none_exists_yet(env):
     """Encrypting before any compress still counts in Metrics and the Library."""
     db = env.out / "metadata.db"
     assert not db.exists()
-    env.monkeypatch.setattr(env.eb, "_get_db_path", lambda: db)
+    env.monkeypatch.setattr(encryption_records, "_get_db_path", lambda: db)
     r = env.client.post("/api/encrypt", json={"file_path": str(_plain(env.allowed)),
                                               "key_file": str(_keyfile(env.allowed))})
     assert r.status_code == 200
@@ -429,7 +430,7 @@ def test_encrypt_creates_the_database_when_none_exists_yet(env):
 
 def test_encrypt_does_not_invent_an_output_folder_for_the_database(env):
     db = env.out / "no-such-folder" / "metadata.db"
-    env.monkeypatch.setattr(env.eb, "_get_db_path", lambda: db)
+    env.monkeypatch.setattr(encryption_records, "_get_db_path", lambda: db)
     r = env.client.post("/api/encrypt", json={"file_path": str(_plain(env.allowed)),
                                               "key_file": str(_keyfile(env.allowed))})
     assert r.status_code == 200                        # the encrypt itself still succeeds

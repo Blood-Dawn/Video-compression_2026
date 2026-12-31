@@ -16,10 +16,11 @@ import time
 import urllib.request
 from urllib.parse import urlsplit
 
+from surveillance.server import window_state
 from surveillance.server.logging_setup import log
 
 TITLE = "SVCS"
-_BACKGROUND = "#f4f6fb"
+_BACKGROUND = {"light": "#f4f6fb", "dark": "#0a0e14"}
 
 # Same-origin links that open a "new tab" (a result picture, a demo video) would
 # otherwise leave for the browser. They open in a second SVCS window. Links to
@@ -46,6 +47,34 @@ _OWN_LINKS_JS = """
   };
 })();
 """
+
+
+# The Windows title bar follows the light or dark choice made in the page.
+_THEME_JS = """
+(function () {
+  var root = document.documentElement;
+  function send() {
+    var api = window.pywebview && window.pywebview.api;
+    if (api && api.set_theme) api.set_theme(root.getAttribute('data-theme'));
+  }
+  if (window.__svcsTheme) return;
+  window.__svcsTheme = true;
+  new MutationObserver(send).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  send();
+})();
+"""
+
+
+def _dark_title_bar(hwnd: int, dark: bool) -> None:
+    """Ask Windows to draw this window's title bar dark or light."""
+    import ctypes
+
+    value = ctypes.c_int(1 if dark else 0)
+    # 20 is DWMWA_USE_IMMERSIVE_DARK_MODE; Windows 10 before 20H1 used 19.
+    for attribute in (20, 19):
+        if ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                ctypes.c_void_p(hwnd), attribute, ctypes.byref(value), ctypes.sizeof(value)) == 0:
+            return
 
 
 def available() -> bool:
@@ -155,8 +184,23 @@ def wait_until_listening(port: int, server: threading.Thread, seconds: float = 3
 class _Api:
     """What the page may ask the window to do."""
 
-    def __init__(self, base: str):
+    def __init__(self, base: str, tracker: window_state.Tracker | None = None):
         self._origin = urlsplit(base)[:2]
+        self._tracker = tracker or window_state.Tracker({})
+        self._window = None
+
+    def set_theme(self, theme: str) -> None:
+        """Match the title bar to the page, and remember it for the next start."""
+        if theme not in _BACKGROUND:
+            return
+        self._tracker.state["theme"] = theme
+        form = getattr(self._window, "native", None)
+        if form is None:
+            return
+        try:
+            _dark_title_bar(form.Handle.ToInt64(), theme == "dark")
+        except Exception as exc:  # noqa: BLE001 - cosmetic, never worth a crash
+            log.warning("Could not colour the title bar: %s", exc)
 
     def open_page(self, url: str) -> None:
         """Open one of SVCS's own pages in another window."""
@@ -198,23 +242,37 @@ def run_window(url: str) -> None:
 
     webview.settings["ALLOW_DOWNLOADS"] = True  # "Save profile" and saved clips
 
+    state_path = data_dir() / "window.json"
+    tracker = window_state.Tracker(window_state.load(state_path))
+    api = _Api(url, tracker)
     window = webview.create_window(
-        TITLE, url, width=1440, height=900, min_size=(900, 600),
-        background_color=_BACKGROUND, text_select=True, zoomable=True,
-        js_api=_Api(url),
+        TITLE, url, min_size=window_state.MIN_SIZE,
+        background_color=_BACKGROUND.get(tracker.state.get("theme"), _BACKGROUND["light"]),
+        text_select=True, zoomable=True, js_api=api,
+        **window_state.geometry(tracker.state, webview.screens),
     )
+    api._window = window
+    window.events.maximized += tracker.maximized
+    window.events.minimized += tracker.minimized
+    window.events.restored += tracker.restored
+    window.events.resized += tracker.resized
+    window.events.moved += tracker.moved
 
     followed = []
 
     def on_loaded():
         window.run_js(_OWN_LINKS_JS)
+        window.run_js(_THEME_JS)
         if not followed:  # "loaded" fires again after every page reload
             followed.append(True)
             _follow_fullscreen(window)
 
     def on_closing():
         work = busy_with()
-        return not work or _ask_to_quit(work)
+        close = not work or _ask_to_quit(work)
+        if close:
+            window_state.save(state_path, tracker.state)
+        return close
 
     window.events.loaded += on_loaded
     window.events.closing += on_closing

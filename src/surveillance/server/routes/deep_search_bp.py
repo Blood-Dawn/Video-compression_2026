@@ -46,6 +46,7 @@ def _asked() -> dict:
              "movement": args.get("movement", ""), "plate": args.get("plate", "").strip()[:12],
              "from_s": _seconds("from"), "to_s": _seconds("to"),
              "video_id": args.get("video", type=int), "like": args.get("like", type=int),
+             "weak": args.get("weak") == "1",
              "colors": {p: args[p] for p in deep_search.COLOR_PARTS if args.get(p)}}
     if asked["kind"] and asked["kind"] not in deep_search.KINDS:
         raise ValueError("unknown kind")

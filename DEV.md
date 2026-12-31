@@ -23,6 +23,12 @@ Contents: [What's new](#whats-new-december-2026) |
 The capstone course ended with the final showcase on 2026-12-09. Development
 continues after it on the same repo.
 
+- **v5.0.0**: desktop layout, live numbers and video analysis on the Metrics
+  tab, the Dev tab, weak search matches hidden, faster scans without a graphics
+  card and a Brazilian plate reader choice. Release assets are
+  `SVCS-Setup-5.0.0.exe`, `svcs-mobile-v5.0.0.apk` (and `-universal`),
+  `SVCS-5.0.0-macOS-arm64.zip` and `SHA256SUMS.txt`. See
+  `docs/releases/release-notes-v5.0.0.md`.
 - **v4.2.0** (Dec 27): SVCS in its own window on Windows, stopped cars kept in
   modes 2 and 3, shaky camera handling, automatic indexing and the redesigned
   Advanced view. Release assets are `SVCS-Setup-4.2.0.exe`,

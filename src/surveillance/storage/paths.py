@@ -155,6 +155,7 @@ STATE_FILE_NAMES = [
     "flask_secret",
     "mode_cpu_avgs.json",
     "gui_state.json",
+    "window.json",          # desktop window size, position and theme
     "usage_consent.json",
     "usage_events.jsonl",
     "job_history.json",     # R4 Phase 1: recent-jobs log (surveillance/server/services/job_history.py)

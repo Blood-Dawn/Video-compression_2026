@@ -38,6 +38,10 @@ own tooling under `mobile/android/` (Gradle, `verify-toolchain.ps1`).
 
 | Script | What it does |
 |---|---|
+| `train/virat_frames.py` | Build training frames from VIRAT videos and labels, with a larger teacher model filling unlabelled cars and people. |
+| `train/city_frames.py` | Add city scenes to those frames: openly licensed COCO street photos and CC BY footage. |
+| `train/train_detector.py` | Fine-tune the Deep search detector on those frames and export it to ONNX (needs `torch`, `transformers`, `scipy`, `onnx` in a separate environment). |
+| `train/eval_detector.py` | Score two or more detector files as Deep search runs them, on held out VIRAT cameras and MOT17. |
 | `bench/run_benchmark.py` | Selective compression vs plain H.264 on one clip or category. |
 | `bench/run_full_test_matrix.py` | Many scenes, methods and warmups in one pass, compared against an older CSV. |
 | `bench/run_all_cdnet.py` | MOG2 and KNN over every CDnet 2014 scene (uses `bench/demo_detection.py`). |
@@ -49,6 +53,7 @@ own tooling under `mobile/android/` (Gradle, `verify-toolchain.ps1`).
 | `data/render_virat_overlays.py` | Draw VIRAT annotations as preview videos. |
 | `dev/fuzz_ingest_upload.py` | Adversarial and mutation fuzzing of the upload and ingest paths. |
 | `dev/eval_plates.py` | Score a plate detector and reader pair on a local copy of RodoSol-ALPR (not included, academic and non commercial use). |
+| `dev/eval_plates_us.py` | Compare the general and Brazilian plate readers on the United States plates of openalpr/benchmarks (not included). |
 
 ## archive/
 

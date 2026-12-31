@@ -47,6 +47,8 @@ EXPECTED = {
     "/api/segments/hide_one": "files",
     "/api/segments/cleanup_missing": "files",
     "/api/logs": "sse",
+    "/api/dev/output": "dev",
+    "/api/dev/open_logs": "dev",
     "/api/query_segments": "queries",
     "/api/nl_search": "queries",
     "/api/visual_search": "visual_search",
@@ -92,6 +94,7 @@ EXPECTED = {
     "/api/enhance/plates/status": "plates",
     "/api/enhance/benchmark": "plates",
     "/api/enhance/plates": "plates",
+    "/api/enhance/plates/model": "plates",
     "/api/presets": "presets",
     "/api/detect_content": "presets",
     "/api/config/import": "presets",
@@ -138,6 +141,10 @@ EXPECTED = {
     "/api/capabilities": "capabilities",
     # M2.3: compression savings summary.
     "/api/savings": "savings",
+    "/api/live_metrics": "metrics",
+    "/api/analysis/start": "analysis",
+    "/api/analysis/<job_id>": "analysis",
+    "/api/analysis/<job_id>/export.<kind>": "analysis",
     "/api/segment-plan": "savings",
     "/api/security-cam": "security_cam",
     # R5 5.6/5.7: zones config + behavior events.
@@ -181,6 +188,7 @@ EXPECTED_BLUEPRINTS = {
     "setup", "library", "autocompress",
     "tokens",          # M0.10: device-token management for the mobile client
     "capabilities",    # M0.6: capabilities probe for the mobile client
+    "analysis",
     "savings",         # M2.3: compression savings summary
     "security_cam",    # Demo branch: phone as a camera, compressed here
     "events",          # R5 5.6/5.7: zones config + behavior events
@@ -189,6 +197,7 @@ EXPECTED_BLUEPRINTS = {
     "webhook",         # Fall Week 3 TASK 3.9: outbound webhook settings
     "update",          # Fall 3.18: auto-update download + verify + install
     "timelapse",       # 2026-10-01: quiet-period timelapse summary generation
+    "dev",             # 2026-12-30: Dev tab (terminal output and log paths)
 }
 
 
@@ -212,9 +221,13 @@ def test_route_count():
     # then +1 for /api/upload/limit (GET+POST on one rule, upload size cap),
     # then +2 for /api/upload/arrivals and /api/upload/folder (phone uploads),
     # then +5 for /api/visual_search (status, setup, index, thumb),
-    # then +4 for /api/vehicles (list, add, remove, scan).
+    # then +4 for /api/vehicles (list, add, remove, scan),
+    # then +2 for /api/dev/output and /api/dev/open_logs (Dev tab),
+    # then +3 for /api/analysis (start, status, export),
+    # then +1 for /api/enhance/plates/model (GET+POST on one rule),
+    # then +1 for /api/live_metrics.
     rules = _rules()
-    assert len(rules) == 129, f"expected 129 non-static routes, got {len(rules)}: {sorted(rules)}"
+    assert len(rules) == 136, f"expected 136 non-static routes, got {len(rules)}: {sorted(rules)}"
 
 
 def test_all_blueprints_registered():

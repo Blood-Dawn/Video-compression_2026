@@ -14,6 +14,7 @@ import pytest
 
 import surveillance.engine.pipeline.pipeline as pp
 from surveillance.engine.pipeline.pipeline import run_pipeline
+from surveillance.engine.pipeline import components as components_mod
 
 
 class _Source:
@@ -97,6 +98,7 @@ def _patch(monkeypatch, frames, log, fps=10.0):
     monkeypatch.setattr(pp, "initialize_database", lambda *a, **k: None)
     monkeypatch.setattr(pp, "ROIEncoder", lambda *a, **k: _Encoder(log))
     monkeypatch.setattr(pp, "Enhancer", _Enhancer)
+    monkeypatch.setattr(components_mod, "Enhancer", _Enhancer)
 
 
 def _frames(n, side=64):

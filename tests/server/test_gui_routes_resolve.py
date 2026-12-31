@@ -43,6 +43,8 @@ SAMPLES = [
     ("POST", "/api/segments/hide_one"),
     ("POST", "/api/segments/cleanup_missing"),
     ("GET", "/api/logs"),
+    ("GET", "/api/dev/output"),
+    ("POST", "/api/dev/open_logs"),
     ("GET", "/api/query_segments"),
     ("GET", "/api/daily_summary"),
     ("GET", "/api/busiest"),
@@ -69,6 +71,8 @@ SAMPLES = [
     ("GET", "/api/enhance/plates/status"),
     ("POST", "/api/enhance/benchmark"),
     ("POST", "/api/enhance/plates"),
+    ("GET", "/api/enhance/plates/model"),
+    ("POST", "/api/enhance/plates/model"),
     ("GET", "/api/presets"),
     ("POST", "/api/detect_content"),
     ("POST", "/api/config/import"),
@@ -117,6 +121,10 @@ SAMPLES = [
     ("GET", "/api/capabilities"),
     # M2.3: compression savings summary.
     ("GET", "/api/savings"),
+    ("GET", "/api/live_metrics"),
+    ("POST", "/api/analysis/start"),
+    ("GET", "/api/analysis/<job_id>"),
+    ("GET", "/api/analysis/<job_id>/export.<kind>"),
     # Demo branch: segment length plan for a file or live source.
     ("GET", "/api/segment-plan"),
     # Demo branch: Security cam settings and receiving state.
@@ -205,5 +213,8 @@ def test_sample_count_matches_route_count():
     # /api/upload/limit (upload size cap, GET+POST on one rule), +1 for
     # /api/library/delete (move videos to the trash folder), +2 for the phone
     # upload routes (/api/upload/arrivals, /api/upload/folder), +5 for
-    # /api/visual_search (status, setup, index, thumb).
-    assert len(SAMPLES) == len(rules) == 132
+    # /api/visual_search (status, setup, index, thumb),
+    # +2 for /api/dev (output, open_logs), +3 for /api/analysis (start, status, export),
+    # +2 for the plate model choice (GET and POST),
+    # +1 for /api/live_metrics.
+    assert len(SAMPLES) == len(rules) == 140

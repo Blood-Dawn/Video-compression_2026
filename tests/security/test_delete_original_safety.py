@@ -103,6 +103,6 @@ def test_real_output_is_attributed_and_deletes_when_opted_in(iso, monkeypatch):
 
 
 def test_audio_mux_runs_with_timeout():
-    import surveillance.engine.compression.roi_encoder as roi
-    src = inspect.getsource(roi)
+    import surveillance.engine.compression.segment_audio as audio
+    src = inspect.getsource(audio)
     assert "timeout=300" in src, "SEC-007: audio-mux subprocess.run lost its timeout"

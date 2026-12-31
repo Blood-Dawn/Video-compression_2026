@@ -32,6 +32,7 @@ from surveillance.engine.compression import roi_encoder as roi_mod  # noqa: E402
 from surveillance.engine.compression.roi_encoder import ROIEncoder, _ffmpeg_encoder_usable  # noqa: E402
 from surveillance.telemetry import metrics  # noqa: E402
 from surveillance.media.ffmpeg import ffmpeg_path, ffprobe_path  # noqa: E402
+from surveillance.engine.compression import ffmpeg_support as ffmpeg_support_mod
 
 
 def _enc(tmp_path, **kw):
@@ -259,14 +260,14 @@ def test_unusable_hw_encoder_falls_back_to_x264(tmp_path, monkeypatch):
     Before 2026-09-24 only `ffmpeg -encoders` was consulted, so this case
     passed the check and then crashed the segment with a BrokenPipeError.
     """
-    monkeypatch.setattr(roi_mod, "_ffmpeg_has_encoder", lambda name: True)
+    monkeypatch.setattr(ffmpeg_support_mod, "_ffmpeg_has_encoder", lambda name: True)
     monkeypatch.setitem(roi_mod._USABLE_CACHE, "hevc_nvenc", False)
     e = _enc(tmp_path, codec="hevc_nvenc")
     assert e.codec == "libx264"
 
 
 def test_software_encoder_needs_no_trial_encode(monkeypatch):
-    monkeypatch.setattr(roi_mod, "_ffmpeg_has_encoder", lambda name: True)
+    monkeypatch.setattr(ffmpeg_support_mod, "_ffmpeg_has_encoder", lambda name: True)
 
     def boom(*a, **k):  # pragma: no cover - must not be reached
         raise AssertionError("software encoders must not run a trial encode")

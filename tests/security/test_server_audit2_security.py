@@ -24,12 +24,14 @@ from surveillance.server.routes import autocompress_bp, pipeline_bp, rtsp_bp  # 
 from surveillance.server.security import auth, csrf, device_tokens, host_guard, path_safety  # noqa: E402
 from surveillance.server.security.auth import install_basic_auth  # noqa: E402
 from surveillance.server.state import _state_lock, _status  # noqa: E402
+from surveillance.events import push_config as push_config_mod
 
 BASIC = {"Authorization": "Basic " + base64.b64encode(b"admin:secret").decode()}
 
 # Every state-changing route must be listed in exactly one of these two sets.
 # Adding a route without classifying it fails test_every_mutating_route_is_classified.
 PASSWORD_ONLY = {
+    ("POST", "/api/analysis/start"),
     ("POST", "/api/deep_search/setup"), ("POST", "/api/deep_search/scan"),
     ("POST", "/api/deep_search/cancel"), ("POST", "/api/deep_search/forget"),
     ("POST", "/api/deep_search/auto"),
@@ -50,7 +52,8 @@ PASSWORD_ONLY = {
     ("POST", "/api/webhook/test"),
     ("POST", "/api/visual_search/index"), ("POST", "/api/visual_search/setup"),
     ("POST", "/api/vehicles/known"), ("DELETE", "/api/vehicles/known/<plate>"),
-    ("POST", "/api/vehicles/scan"),
+    ("POST", "/api/vehicles/scan"), ("POST", "/api/dev/open_logs"),
+    ("POST", "/api/enhance/plates/model"),
 }
 # Routes the phone app or its own device identity needs, or that only act on
 # data the caller names inside the media roots. Each one is a deliberate choice.
@@ -140,8 +143,8 @@ def test_autocompress_error_does_not_echo_the_path(api, tmp_path, monkeypatch):
 @pytest.fixture()
 def push_store(tmp_path, monkeypatch):
     from surveillance.events import push_notify
-    monkeypatch.setattr(push_notify, "config_path", lambda: tmp_path / "push.json")
-    monkeypatch.setattr(push_notify, "is_safe_push_url", lambda url: (True, ""))
+    monkeypatch.setattr(push_config_mod, "config_path", lambda: tmp_path / "push.json")
+    monkeypatch.setattr(push_config_mod, "is_safe_push_url", lambda url: (True, ""))
     ok, err, _ = push_notify.save_config({"enabled": True, "topic_url": "https://ntfy.example/a",
                                           "token": "tk_secret"})
     assert ok, err

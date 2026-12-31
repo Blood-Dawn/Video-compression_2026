@@ -74,7 +74,25 @@ def test_a_description_ranks_and_find_similar_leaves_out_the_picked_one(scanned)
     db, _, video_id = scanned
     assert _names(db, q="red car")[0] == "car"
     car = next(r for r in deep_objects.objects(db, video_id) if r["name"] == "car")
-    assert _names(db, like=car["id"]) == ["person"]
+    assert _names(db, like=car["id"], weak=True) == ["person"]
+
+
+def test_weak_matches_are_hidden_until_asked_for(scanned):
+    db, _, video_id = scanned
+    found = deep_search.search(db, {"q": "red car"}, FakeModel)
+    assert [r["name"] for r in found["results"]] == ["car"]
+    assert (found["total"], found["weak"]) == (1, 1)
+    everything = deep_search.search(db, {"q": "red car", "weak": True}, FakeModel)
+    assert [(r["name"], r["weak"]) for r in everything["results"]] == [("car", False), ("person", True)]
+    car = next(r for r in deep_objects.objects(db, video_id) if r["name"] == "car")
+    assert _names(db, like=car["id"]) == []    # a person is not a weak copy of a car
+
+
+def test_a_plain_word_goes_by_what_the_detector_saw(scanned):
+    db, *_ = scanned
+    assert _names(db, q="a parked car") == ["car"]
+    assert _names(db, q="person") == ["person"]
+    assert _names(db, q="dog") == []
 
 
 def test_scanning_again_replaces_and_a_deleted_video_takes_its_rows_with_it(scanned):

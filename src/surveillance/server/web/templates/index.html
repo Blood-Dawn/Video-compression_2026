@@ -80,18 +80,6 @@
       overflow-x: hidden;
     }
 
-    /* scanline overlay */
-    body::before {
-      content: '';
-      position: fixed; inset: 0; z-index: 9999;
-      background: repeating-linear-gradient(
-        to bottom,
-        transparent 0px, transparent 3px,
-        rgba(0,0,0,0.06) 3px, rgba(0,0,0,0.06) 4px
-      );
-      pointer-events: none;
-    }
-
     /* ─────────────── TYPOGRAPHY ─────────────── */
     h1, h2, h3 { font-family: var(--display); letter-spacing: 0.04em; }
     code, .mono { font-family: var(--mono); }
@@ -1091,6 +1079,7 @@
     .tab-btn[data-tab="deep"].active    { color: var(--teal);   border-bottom-color: var(--teal); }
     .tab-btn[data-tab="tools"].active   { color: var(--tab-tools);       border-bottom-color: var(--tab-tools); }
     .tab-btn[data-tab="encrypt"].active { color: var(--yellow); border-bottom-color: var(--yellow); }
+    .tab-btn[data-tab="dev"].active     { color: var(--text-bright); border-bottom-color: var(--text-bright); }
     .tab-btn[data-tab="demo"].active    { color: var(--amber);  border-bottom-color: var(--amber); }
     .tab-nav-right {
       margin-left: auto;
@@ -2395,6 +2384,8 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 <link rel="stylesheet" href="{{ url_for('static', filename='css/tabs.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ux.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/advanced.css') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/desktop.css') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/analysis.css') }}" />
 </head>
 
 <body>
@@ -2418,30 +2409,17 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
     <div class="header-right">
 <div id="status-pill" class="pill offline" title="Pipeline is idle: nothing is compressing right now. The web server itself is up. Press Start to begin." role="status" aria-live="polite">
         <span class="pill-dot"></span>
-        <span id="status-text">OFFLINE</span>
+        <span id="status-text">IDLE</span>
       </div>
       <button class="global-activity-toggle" id="global-activity-toggle" aria-label="Server activity"
               aria-expanded="false" aria-controls="global-drawer"
               data-on-click="toggleGlobalStatus" title="Server activity: live status and log">&#8801;</button>
-      <button data-on-click="sendFeedback" title="Send feedback" aria-label="Send feedback"
-              style="background:none;border:1px solid var(--border);border-radius:50%;
-                     width:26px;height:26px;color:var(--text-dim);font-family:var(--mono);
-                     font-size:0.85rem;cursor:pointer;display:flex;align-items:center;
-                     justify-content:center;flex-shrink:0;transition:border-color 0.15s,color 0.15s;
-                     margin-right:6px;"
-              data-on-mouseover="@style" data-args-mouseover='[{"borderColor":"var(--amber)","color":"var(--amber)"}]'
-              data-on-mouseout="@style" data-args-mouseout='[{"borderColor":"var(--border)","color":"var(--text-dim)"}]'>&#9993;</button>
+      <button type="button" class="hdr-btn" data-on-click="sendFeedback" title="Send feedback" aria-label="Send feedback">&#9993;</button>
       <button type="button" id="cmdk-open" class="ux-cmdk-open" data-on-click="SvcsUx.openPalette"
               aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Commands <kbd id="cmdk-hint">Ctrl K</kbd></button>
       <button type="button" id="adv-toggle" class="adv-toggle" aria-pressed="false"
               data-on-click="SvcsSimple.toggle" title="Show every setting" aria-label="Advanced view"><span class="vs-simple">Simple</span><span class="vs-adv">Advanced</span></button>
-      <button data-on-click="openHelp" title="Help" aria-label="Help"
-              style="background:none;border:1px solid var(--border);border-radius:50%;
-                     width:26px;height:26px;color:var(--text-dim);font-family:var(--mono);
-                     font-size:0.75rem;cursor:pointer;display:flex;align-items:center;
-                     justify-content:center;flex-shrink:0;transition:border-color 0.15s,color 0.15s;"
-              data-on-mouseover="@style" data-args-mouseover='[{"borderColor":"var(--amber)","color":"var(--amber)"}]'
-              data-on-mouseout="@style" data-args-mouseout='[{"borderColor":"var(--border)","color":"var(--text-dim)"}]'>?</button>
+      <button type="button" class="hdr-btn" data-on-click="openHelp" title="Help" aria-label="Help">?</button>
     </div>
   </header>
 
@@ -2458,19 +2436,20 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
 
       <!-- Tab strip -->
       <nav class="tab-nav" aria-label="Sections">
-        <button class="tab-btn active" data-tab="home"    aria-current="page" data-on-click="switchTab" data-args-click='["home"]'>HOME</button>
-        <button class="tab-btn"        data-tab="library" data-on-click="switchTab" data-args-click='["library"]'>LIBRARY</button>
-        <button class="tab-btn"        data-tab="autocompress" data-on-click="switchTab" data-args-click='["autocompress"]'>AUTO-COMPRESS</button>
-        <button class="tab-btn"        data-tab="security" data-on-click="switchTab" data-args-click='["security"]'>SECURITY CAM</button>
-        <button class="tab-btn"        data-tab="metrics" data-on-click="switchTab" data-args-click='["metrics"]'>METRICS</button>
-        <button class="tab-btn"        data-tab="deep"    data-on-click="switchTab" data-args-click='["deep"]'>DEEP SEARCH</button>
-        <button class="tab-btn"        data-tab="search"  data-on-click="switchTab" data-args-click='["search"]'>SEARCH</button>
+        <button class="tab-btn active" data-tab="home"    aria-current="page" data-on-click="switchTab" data-args-click='["home"]'>Home</button>
+        <button class="tab-btn"        data-tab="library" data-on-click="switchTab" data-args-click='["library"]'>Library</button>
+        <button class="tab-btn"        data-tab="autocompress" data-on-click="switchTab" data-args-click='["autocompress"]'>Auto compress</button>
+        <button class="tab-btn"        data-tab="security" data-on-click="switchTab" data-args-click='["security"]'>Security cam</button>
+        <button class="tab-btn"        data-tab="metrics" data-on-click="switchTab" data-args-click='["metrics"]'>Metrics</button>
+        <button class="tab-btn"        data-tab="deep"    data-on-click="switchTab" data-args-click='["deep"]'>Deep search</button>
+        <button class="tab-btn"        data-tab="search"  data-on-click="switchTab" data-args-click='["search"]'>Search</button>
         {% if server_features %}
-        <button class="tab-btn"        data-tab="tools"   data-on-click="switchTab" data-args-click='["tools"]'>TOOLS</button>
+        <button class="tab-btn"        data-tab="tools"   data-on-click="switchTab" data-args-click='["tools"]'>Tools</button>
         {% endif %}
-        <button class="tab-btn"        data-tab="encrypt" data-on-click="switchTab" data-args-click='["encrypt"]'>ENCRYPT</button>
+        <button class="tab-btn"        data-tab="encrypt" data-on-click="switchTab" data-args-click='["encrypt"]'>Encrypt</button>
+        <button class="tab-btn"        data-tab="dev"     data-on-click="switchTab" data-args-click='["dev"]'>Dev</button>
         <div class="tab-nav-right">
-          <button class="btn btn-ghost" style="font-size: 0.75rem;padding:0.2rem 0.6rem;" data-on-click="loadSegments" title="Refresh segments">↻</button>
+          <button type="button" class="nav-refresh" data-on-click="loadSegments" title="Refresh segments" aria-label="Refresh segments"><span aria-hidden="true">↻</span><span class="nav-refresh-text">Refresh</span></button>
         </div>
       </nav>
 
@@ -2598,6 +2577,19 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
               </div>
               <div id="webhook-status" role="status" style="font-family:var(--mono);font-size: 0.75rem;color:var(--text-dim);margin-top:0.5rem;line-height:1.6;"></div>
             </div>
+          </details>
+
+          <!-- Which plate reader model to use (plate_models.py). -->
+          <details class="source-advanced x-card x-tool" id="plate-model-panel" data-sec="plate-model-panel" data-on-toggle="@ifopen" data-args-toggle='["plateModelRefresh"]'>
+            <summary class="x-sum"><span class="x-h3">Plate reader</span><span class="x-hint">Choose which plates it reads best.</span></summary>
+            <label class="x-lbl" for="plate-model">Plate reader model</label>
+            <select id="plate-model" data-on-change="plateModelSave" data-args-change='["$value"]'>
+              <option value="general">General (default, best for United States plates)</option>
+              <option value="rodosol">Brazilian plates (old and Mercosur)</option>
+            </select>
+            <p class="x-hint">The Brazilian model read 94% of 8,000 Brazilian toll camera pictures, against 83% for General. On 222 United States plates it read 75%, against 87%.</p>
+            <p class="x-hint">Brazilian model trained on RodoSol-ALPR: R. Laroca, E. V. Cardoso, D. R. Lucio, V. Estevam and D. Menotti, "On the Cross-dataset Generalization in License Plate Recognition", VISAPP 2022. Non-commercial use only.</p>
+            <p class="x-hint" id="plate-model-status" role="status"></p>
           </details>
 
           <!-- Upload size limit. One cap for both upload routes so a single
@@ -3099,6 +3091,61 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
       </div>
 
       <!-- ══════════════════ HOME TAB ══════════════════ -->
+      <!-- ══════════════════ DEV TAB ══════════════════ -->
+      <div id="tab-dev" class="tab-page x-page">
+        <div class="x-wrap">
+          <div class="x-head">
+            <div>
+              <h2 class="x-title">Dev</h2>
+              <p class="x-sub">What SVCS would print in a terminal, and the log files it keeps.</p>
+            </div>
+          </div>
+          <div class="x-card">
+            <label class="x-switch">
+              <input type="checkbox" id="dev-switch" data-on-change="devToggle" data-args-change='["$checked"]'/>
+              <span class="x-track" aria-hidden="true"></span>
+              <span class="x-swtext">Show developer output</span>
+              <span class="x-onoff" aria-hidden="true"></span>
+            </label>
+            <div id="dev-viewer" hidden>
+              <div class="x-row x-between dev-bar">
+                <div class="x-seg" role="group" aria-label="Which log">
+                  <button type="button" id="dev-src-terminal" aria-pressed="true" data-on-click="devSource" data-args-click='["terminal"]'>Terminal</button>
+                  <button type="button" id="dev-src-detailed" aria-pressed="false" data-on-click="devSource" data-args-click='["detailed"]'>Detailed log</button>
+                </div>
+                <div class="x-row">
+                  <button type="button" class="btn btn-ghost" id="dev-pause" aria-pressed="false" data-on-click="devPause" data-args-click='["$this"]'>Pause</button>
+                  <button type="button" class="btn btn-ghost" data-on-click="devCopy" data-args-click='["dev-output","$this"]'>Copy output</button>
+                </div>
+              </div>
+              <pre id="dev-output" class="dev-output" tabindex="0" role="region" aria-label="Developer output"></pre>
+            </div>
+          </div>
+          <div class="x-card">
+            <h3 class="x-h3">Log files</h3>
+            <p class="x-hint">Written even while the output above is off. They can contain file paths from this computer.</p>
+            <div class="dev-file">
+              <span class="x-lbl">Terminal output</span>
+              <div class="x-row">
+                <code class="dev-path" id="dev-path-terminal"></code>
+                <button type="button" class="btn btn-ghost" data-on-click="devCopy" data-args-click='["dev-path-terminal","$this"]'>Copy path</button>
+              </div>
+            </div>
+            <div class="dev-file">
+              <span class="x-lbl">Detailed log</span>
+              <div class="x-row">
+                <code class="dev-path" id="dev-path-detailed"></code>
+                <button type="button" class="btn btn-ghost" data-on-click="devCopy" data-args-click='["dev-path-detailed","$this"]'>Copy path</button>
+              </div>
+            </div>
+            <div class="x-row dev-file">
+              <button type="button" class="btn btn-ghost" data-on-click="devOpenFolder">Open log folder</button>
+              <span class="x-hint" id="dev-state" role="status"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div id="tab-home" class="tab-page active">
 <!-- Simple Home (default). The upload box, mode cards, Start button, progress
      and Recent Jobs are MOVED here from the full layout below by simple.js, so
@@ -3854,7 +3901,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
         <div class="home-hero">
           <div class="home-hero-status">
             <div class="home-hero-dot" id="home-hero-dot"></div>
-            <span class="home-hero-label" id="home-hero-label" title="Pipeline is idle: nothing is compressing right now. The web server itself is up. Press Start to begin.">OFFLINE</span>
+            <span class="home-hero-label" id="home-hero-label" title="Pipeline is idle: nothing is compressing right now. The web server itself is up. Press Start to begin.">IDLE</span>
           </div>
           <div class="home-hero-meta">
             <span class="home-hero-chip" id="hero-chip-camera">No source configured</span>
@@ -4035,6 +4082,66 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <h2 class="x-title">Metrics</h2>
             <p class="x-sub">What SVCS has recorded and compressed, and how much room it takes.</p>
           </div>
+          <div class="an-switch" role="group" aria-label="Metrics view">
+            <button type="button" class="btn btn-ghost" id="an-tab-overview" aria-pressed="true" data-on-click="metricsView" data-args-click='["overview"]'>Overview</button>
+            <button type="button" class="btn btn-ghost" id="an-tab-analysis" aria-pressed="false" data-on-click="metricsView" data-args-click='["analysis"]'>Video analysis</button>
+          </div>
+        </div>
+
+        <div class="x-card" id="lm-card" hidden>
+          <h3 class="x-h3" id="lm-title">Compressing now</h3>
+          <div class="x-tiles" id="lm-tiles" role="group" aria-label="Live compression numbers"></div>
+          <div id="lm-charts"></div>
+        </div>
+
+        <div id="an-view" hidden>
+          <div class="x-card">
+            <p class="x-d">Measure one video frame by frame: bitrate, keyframes, picture detail and motion, and quality against the original it was compressed from.</p>
+            <div class="an-form">
+              <label for="an-clip">Recorded clip
+                <select id="an-clip" data-on-change="anPickClip"><option value="">Pick a recorded clip</option></select></label>
+              <label for="an-path">Video file
+                <input type="text" id="an-path" placeholder="Full path to a video in your SVCS folders"/></label>
+              <button type="button" class="btn btn-primary" id="an-run" data-on-click="anStart">Analyze</button>
+            </div>
+            <label class="x-switch"><input type="checkbox" role="switch" id="an-compare" checked aria-label="Compare with the original"/><span class="x-track" aria-hidden="true"></span><span class="x-onoff" aria-hidden="true"></span><span class="x-swtext">Compare with the original (takes longer)</span></label>
+            <details><summary class="x-d">Choose the original yourself</summary>
+              <input type="text" id="an-source" style="width:100%;" aria-label="Path to the original video" placeholder="Leave empty to use the one SVCS recorded"/>
+            </details>
+            <p class="x-d" id="an-status" role="status"></p>
+            <div class="an-bar" id="an-bar" hidden><div></div></div>
+          </div>
+          <div id="an-result" hidden>
+            <div class="x-tiles" id="an-tiles" role="group" aria-label="Analysis summary"></div>
+            <div class="an-grid">
+              <div class="x-card"><h3 class="x-h3">What stands out</h3><ul class="an-findings" id="an-findings"></ul>
+                <p class="x-d" id="an-quality-note"></p>
+                <div class="x-row"><a class="btn btn-ghost" id="an-csv" download>Download every frame (CSV)</a>
+                  <a class="btn btn-ghost" id="an-json" download>Download report (JSON)</a></div></div>
+              <div class="x-card"><video class="an-player" id="an-player" controls playsinline preload="metadata"></video>
+                <p class="x-d">Click a chart or a time to jump there.</p></div>
+            </div>
+            <div class="an-grid" id="an-charts"></div>
+            <div class="x-card x-tablewrap"><h3 class="x-h3">Statistics over all frames</h3><table class="an-table" id="an-stats"></table></div>
+            <div class="an-grid">
+            <div class="x-card"><h3 class="x-h3">Stream</h3><table class="an-table" id="an-stream"></table></div>
+            <div class="x-card"><h3 class="x-h3">Keyframes and frame types</h3><table class="an-table" id="an-gop"></table></div>
+            <div class="x-card"><h3 class="x-h3">What SVCS recorded</h3><table class="an-table" id="an-record"></table></div>
+            <div class="x-card"><h3 class="x-h3">Timeline</h3><table class="an-table" id="an-events"></table></div>
+            </div>
+            <div class="x-card"><h3 class="x-h3">How this was measured <span class="x-n" id="an-ffmpeg"></span></h3>
+              <table class="an-table" id="an-trace"></table>
+              <details><summary class="x-d">What the numbers mean</summary>
+                <dl class="an-methods">
+                  <dt>VMAF</dt><dd>Netflix's score from 0 to 100 for how good a video looks next to its original. About 6 points is the smallest step most viewers notice.</dd>
+                  <dt>PSNR and SSIM</dt><dd>Older full-reference scores. PSNR measures pixel error in decibels. SSIM compares structure and is 1 for an identical picture.</dd>
+                  <dt>SI and TI</dt><dd>ITU-T P.910 measures of a scene: spatial information is how much detail it has, temporal information how much changes between frames. High values are harder to compress.</dd>
+                  <dt>Bits per pixel</dt><dd>Average bitrate divided by pixels per second. It lets you compare files of different sizes.</dd>
+                  <dt>GOP and keyframes</dt><dd>A keyframe stores a whole picture. The frames after it store changes. Fewer keyframes save space and make seeking slower.</dd>
+                </dl>
+              </details>
+            </div>
+          </div>
         </div>
 
         <div class="x-tiles" role="group" aria-label="Library summary">
@@ -4185,6 +4292,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             </div>
             <div class="metrics-meta-grid" id="metrics-meta-grid"></div>
             <div class="x-row">
+              <button type="button" class="btn btn-primary" id="metrics-analyze-btn" data-on-click="anAnalyzeSelected">Full analysis</button>
               <button class="btn btn-ghost" id="metrics-enc-btn" data-on-click="_metricsEncryptBtn">Encrypt this clip</button>
               <button class="btn btn-ghost" id="metrics-timelapse-btn">Make a timelapse</button>
             </div>
@@ -4258,6 +4366,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <button type="button" class="btn btn-ghost" data-on-click="dsForget" title="Removes the chosen scan. The video is not touched.">Remove scan</button>
           </div>
           <p class="x-hint" id="ds-count" role="status"></p>
+          <button type="button" class="btn btn-ghost" id="ds-weak" data-on-click="dsShowWeak" hidden>Show weaker matches</button>
           <video id="ds-player" class="ds-player" controls muted preload="metadata" hidden></video>
           <div id="ds-results" class="x-shots"></div>
         </div>
@@ -4590,6 +4699,11 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
             <span class="help-term">Tools tab (RTSP + HLS)</span>
             <span class="help-def">Advanced streaming tools live on the Tools tab: run a local
               RTSP server (MediaMTX) and view a live HLS stream in the browser.</span>
+          </div>
+          <div class="help-row">
+            <span class="help-term">Dev tab</span>
+            <span class="help-def">Turn on "Show developer output" to see what SVCS would print in a
+              terminal. The tab also lists where the log files are saved.</span>
           </div>
           <div class="help-row">
             <span class="help-term">Verbose logging</span>
@@ -5006,11 +5120,14 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/autocompress.js') }}"></script>
   <script src="{{ url_for('static', filename='js/security_cam.js') }}"></script>
 <script src="{{ url_for('static', filename='js/tabs.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/dev.js') }}"></script>
   <script src="{{ url_for('static', filename='js/metrics.js') }}"></script>
   <script src="{{ url_for('static', filename='js/plates.js') }}"></script>
   <script src="{{ url_for('static', filename='js/presets.js') }}"></script>
 <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
 <script src="{{ url_for('static', filename='js/advanced.js') }}"></script>
+<script src="{{ url_for('static', filename='js/analysis.js') }}"></script>
+<script src="{{ url_for('static', filename='js/live_metrics.js') }}"></script>
   <script src="{{ url_for('static', filename='js/cameras.js') }}"></script>
   <script src="{{ url_for('static', filename='js/usage.js') }}"></script>
   <script src="{{ url_for('static', filename='js/push.js') }}"></script>

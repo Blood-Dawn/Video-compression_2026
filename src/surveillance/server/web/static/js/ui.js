@@ -15,7 +15,7 @@ function setPipelineRunning(running) {
   const btnStop  = document.getElementById('btn-stop');
 
   pill.className = 'pill ' + (running ? 'running' : 'offline');
-  text.textContent = running ? 'RUNNING' : 'OFFLINE';
+  text.textContent = running ? 'RUNNING' : 'IDLE';
   pill.title = running
     ? 'Compression pipeline is running.'
     : 'Pipeline is idle: nothing is compressing right now. The web server itself is up. Press Start to begin.';

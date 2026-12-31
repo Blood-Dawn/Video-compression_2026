@@ -56,6 +56,19 @@ def detector_path(folder: Path | None = None) -> Path:
     return (folder or model_dir()) / DETECTOR_FILE
 
 
+# D-FINE-M fine-tuned by this project (scripts/train/, models/dfine_vehicles/NOTICE.md).
+# Vehicles and bicycles come from it, people and animals from the stock detector.
+VEHICLE_DETECTOR_FILE = "dfine_m_virat_vehicles.onnx"
+_VEHICLE_URL = ("https://github.com/Blood-Dawn/Video-compression_2026/releases/download/v5.0.0/"
+                + VEHICLE_DETECTOR_FILE)
+VEHICLE_BYTES = 79018788
+_VEHICLE_SHA256 = "97de4f4fd0b8deda23ece8734663201ddc565f1645db79f8d3f6863cf0d50cd0"
+
+
+def vehicle_detector_path(folder: Path | None = None) -> Path:
+    return (folder or model_dir()) / VEHICLE_DETECTOR_FILE
+
+
 def download_detector(folder: Path | None = None,
                       progress: Callable[[int], None] = lambda n: None) -> Path:
     """Fetch the Deep search detector if it is not there yet."""
@@ -65,6 +78,18 @@ def download_detector(folder: Path | None = None,
         progress(DETECTOR_BYTES)
     else:
         _fetch(_DETECTOR_URL, dest, _DETECTOR_SHA256, progress)
+    return dest
+
+
+def download_vehicle_detector(folder: Path | None = None,
+                              progress: Callable[[int], None] = lambda n: None) -> Path:
+    """Fetch the vehicle detector if it is not there yet."""
+    dest = vehicle_detector_path(folder)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_file():
+        progress(VEHICLE_BYTES)
+    else:
+        _fetch(_VEHICLE_URL, dest, _VEHICLE_SHA256, progress)
     return dest
 
 
@@ -98,7 +123,8 @@ def download(folder: Path | None = None, progress: Callable[[int], None] = lambd
 
 
 if __name__ == "__main__":
-    print(f"Downloading about {(TOTAL_BYTES + DETECTOR_BYTES) // 1_000_000} MB to {model_dir()}")
+    print(f"Downloading about {(TOTAL_BYTES + DETECTOR_BYTES + VEHICLE_BYTES) // 1_000_000} MB to {model_dir()}")
     download()
     download_detector()
+    download_vehicle_detector()
     print("Done.")

@@ -32,6 +32,7 @@ from surveillance.storage import paths as _paths  # noqa: E402
 from surveillance.storage.db import initialize_database, insert_segment  # noqa: E402
 from surveillance.events import push_notify as _push_notify  # noqa: E402
 from surveillance.events import event_webhook as _event_webhook  # noqa: E402
+from surveillance.events import push_config as push_config_mod
 
 
 # Safety fixtures
@@ -60,7 +61,7 @@ def _isolate_push_config(_push_config_dir, monkeypatch):
     path = _push_config_dir / _push_notify.CONFIG_FILENAME
     if path.exists():
         path.unlink()
-    monkeypatch.setattr(_push_notify, "config_path", lambda: path)
+    monkeypatch.setattr(push_config_mod, "config_path", lambda: path)
     yield
 
 

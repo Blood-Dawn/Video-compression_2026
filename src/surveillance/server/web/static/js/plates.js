@@ -138,3 +138,40 @@ function _renderPlateResults(data, busy) {
 
   if (!busy) _setPlateStatus('Done. ' + list.length + ' candidate plate' + (list.length === 1 ? '' : 's') + '.');
 }
+
+// Plate reader model choice (Tools tab).
+function _plateModelApply(data, saved) {
+  const select = document.getElementById('plate-model');
+  const status = document.getElementById('plate-model-status');
+  if (!select || !data) return;
+  select.value = data.model;
+  select.options[1].disabled = !data.trained_installed;
+  if (status) {
+    if (!data.trained_installed) status.textContent = 'The Brazilian model is not installed.';
+    else status.textContent = saved ? 'Saved. The next plate read uses it.' : '';
+  }
+}
+
+async function plateModelRefresh() {
+  try {
+    const res = await fetch('/api/enhance/plates/model');
+    if (res.ok) _plateModelApply(await res.json(), false);
+  } catch (e) { /* keep what is on screen */ }
+}
+
+async function plateModelSave(model) {
+  const status = document.getElementById('plate-model-status');
+  try {
+    const res = await fetch('/api/enhance/plates/model', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: model }),
+    });
+    const data = await res.json();
+    if (res.ok) { _plateModelApply(data, true); return; }
+    if (status) status.textContent = data.error || ('HTTP ' + res.status);
+  } catch (e) {
+    if (status) status.textContent = 'Not saved: ' + e.message;
+  }
+  await plateModelRefresh();
+}

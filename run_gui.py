@@ -225,6 +225,14 @@ def main():
         except Exception:  # noqa: BLE001 - older/odd streams may lack reconfigure
             pass
 
+    # Keep a copy of this terminal output for the Dev tab. The installed app
+    # has no console, so this is the only place its user can read it.
+    try:
+        from surveillance.server import terminal_capture
+        terminal_capture.install()
+    except Exception as exc:  # noqa: BLE001 - a log file never blocks startup
+        print(f"  [warn] terminal log unavailable: {exc}")
+
     parser = argparse.ArgumentParser(description="SVCS Web Dashboard")
     parser.add_argument("--host", default="127.0.0.1",
                         help="Bind address (default: 127.0.0.1, this machine only). "

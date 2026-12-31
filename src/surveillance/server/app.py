@@ -140,12 +140,13 @@ def register_blueprints(flask_app: Flask, edition: str | None = None) -> None:
     from surveillance.server.routes.visual_search_bp import visual_search_bp
     from surveillance.server.routes.deep_search_bp import deep_search_bp
     from surveillance.server.routes.known_vehicles_bp import known_vehicles_bp
+    from surveillance.server.routes.dev_bp import dev_bp
     all_bps = [ui_bp, sse_bp, metrics_bp, presets_bp, encryption_bp, plates_bp,
                queries_bp, rtsp_bp, demo_bp, hls_bp, files_bp, pipeline_bp,
                cameras_bp, usage_bp, setup_bp, library_bp, autocompress_bp,
                tokens_bp, capabilities_bp, savings_bp, events_bp, ingest_bp,
                push_bp, webhook_bp, update_bp, timelapse_bp, security_cam_bp,
-               visual_search_bp, known_vehicles_bp, deep_search_bp]
+               visual_search_bp, known_vehicles_bp, deep_search_bp, dev_bp]
     if field:
         server_only = {rtsp_bp, hls_bp}
         all_bps = [bp for bp in all_bps if bp not in server_only]
@@ -264,6 +265,8 @@ def _field_safe_host(host: str) -> str:
 
 
 if __name__ == "__main__":
+    from surveillance.server import terminal_capture
+    terminal_capture.install()
     log.info("=" * 60)
     log.info("SVCS SERVER STARTUP: %s", datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC"))
     log.info("Project root:  %s", _ROOT)

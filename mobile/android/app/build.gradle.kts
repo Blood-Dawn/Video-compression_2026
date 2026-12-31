@@ -65,8 +65,9 @@ android {
         // 22 = 4.1.0: live view rejoins after falling behind, no double
         //      compression after an upload, no bigger on-phone copies,
         //      predictive back and faster-feeling library.
-        versionCode = 23
-        versionName = "4.2.0"
+        // 24 = 5.0.0: released with the desktop 5.0; no changes in the app itself.
+        versionCode = 24
+        versionName = "5.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

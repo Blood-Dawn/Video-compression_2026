@@ -67,6 +67,12 @@ class ForegroundRegion:
         return ForegroundRegion(x, y, x2 - x, y2 - y, (x2 - x) * (y2 - y))
 
 
+# MOG2 is the largest single cost of motion detection, so frames at least this
+# wide are halved first, which more than halves that cost. Averaging four pixels
+# also lowers the noise, so the threshold comes down with it: on labelled and
+# hand checked footage this keeps as much of each moving object as full size did.
+_HALF_FROM_WIDTH = 1280
+_HALF_THRESHOLD = 0.7
 # Brightness levels of slack around the neighbouring background pixels.
 _EDGE_GIVE = 10
 # A blob is real motion when at least this share of it matches no neighbour.
@@ -188,6 +194,7 @@ class BackgroundSubtractor:
         # the inputs until the camera is found to wobble.
         self.aligned_frame = None
         self.aligned_mask = None
+        self._frame_size = (0, 0)
         # True while the view is new: the caller keeps the whole frame.
         self.camera_moving = False
         self._build_model(method)
@@ -241,6 +248,18 @@ class BackgroundSubtractor:
         lab[:, :, 0] = self._clahe.apply(lab[:, :, 0])
         return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
 
+    def _model_input(self, frame: np.ndarray) -> np.ndarray:
+        """What the background model sees: a large frame halved, CLAHE if asked."""
+        height, width = frame.shape[:2]
+        self._frame_size = (width, height)
+        if self.method == "MOG2":
+            half = width >= _HALF_FROM_WIDTH
+            if half:
+                frame = cv2.resize(frame, (width // 2, height // 2), interpolation=cv2.INTER_AREA)
+            self._subtractor.setVarThreshold(
+                self._var_threshold * (_HALF_THRESHOLD if half else 1.0))
+        return self._apply_clahe(frame) if self.use_clahe else frame
+
     def apply(self, frame: np.ndarray) -> np.ndarray:
         """
         Apply background subtraction to a frame, with optional CLAHE preprocessing.
@@ -271,7 +290,7 @@ class BackgroundSubtractor:
         if to_current is not None:
             frame = self._warp(frame, to_current, back=True)
         self.aligned_frame = frame
-        model_input = self._apply_clahe(frame) if self.use_clahe else frame
+        model_input = self._model_input(frame)
 
         raw_mask = self._subtractor.apply(model_input, learningRate=self.learning_rate)
 
@@ -283,6 +302,8 @@ class BackgroundSubtractor:
         mask = cv2.morphologyEx(cleaned, cv2.MORPH_OPEN, self._kernel)
         if to_current is not None:
             mask = self._drop_edge_blobs(model_input, mask)
+        if mask.shape[:2] != frame.shape[:2]:
+            mask = cv2.resize(mask, self._frame_size, interpolation=cv2.INTER_NEAREST)
         self.aligned_mask = mask
         if self.camera_moving:
             self._relearning -= 1
@@ -300,7 +321,13 @@ class BackgroundSubtractor:
         return cv2.warpAffine(image, to_current, (w, h), flags=flags, borderMode=border)
 
     def background_image(self) -> np.ndarray | None:
-        """The model's picture of the empty scene, or None if it has none."""
+        """The model's picture of the empty scene at frame size, or None."""
+        background = self._model_background()
+        if background is None or background.shape[1::-1] == self._frame_size:
+            return background
+        return cv2.resize(background, self._frame_size, interpolation=cv2.INTER_LINEAR)
+
+    def _model_background(self) -> np.ndarray | None:
         try:
             return self._subtractor.getBackgroundImage()
         except cv2.error:
@@ -315,7 +342,7 @@ class BackgroundSubtractor:
         """
         self._bg_age -= 1
         if self._bg_range is None or self._bg_age < 0:
-            background = self.background_image()
+            background = self._model_background()
             if background is None or background.shape != frame.shape:
                 return mask
             square = np.ones((3, 3), np.uint8)

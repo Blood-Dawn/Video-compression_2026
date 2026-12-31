@@ -350,3 +350,21 @@ class TestForegroundRegion:
         expanded = r.expand(pad=20, frame_w=640, frame_h=480)
         assert expanded.x + expanded.w <= 640
         assert expanded.y + expanded.h <= 480
+
+
+@pytest.mark.parametrize("width, height, halved", [(1920, 1080, True), (1279, 720, False),
+                                                   (1281, 721, True)])
+def test_large_frames_are_halved_for_the_model_but_the_mask_is_full_size(width, height, halved):
+    sub = BackgroundSubtractor(steady_camera=False)
+    still = np.full((height, width, 3), 60, dtype=np.uint8)
+    for _ in range(20):
+        sub.apply(still)
+    moved = still.copy()
+    moved[200:400, 300:500] = 220
+    mask = sub.apply(moved)
+    assert mask.shape == (height, width)
+    assert mask[300, 400] == 255 and mask[50, 50] == 0
+    [region] = sub.get_foreground_regions(mask, pad=0)
+    assert abs(region.x - 300) <= 3 and abs(region.w - 200) <= 6
+    assert sub.background_image().shape == (height, width, 3)
+    assert sub._subtractor.getVarThreshold() == (35 if halved else 50)

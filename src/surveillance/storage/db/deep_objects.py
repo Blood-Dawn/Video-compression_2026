@@ -13,7 +13,7 @@ from pathlib import Path
 from surveillance.storage.db.schema import get_connection
 
 _OBJECT_COLUMNS = ("id", "video_id", "name", "first_s", "last_s", "moved", "box", "colors",
-                   "plate", "vec", "from_still")
+                   "plate", "from_still")
 
 
 def ensure_tables(db_path: str | Path) -> None:
@@ -79,17 +79,43 @@ def videos(db_path: str | Path) -> list[dict]:
     return [dict(zip(("id", "path", "duration", "scanned_at", "objects"), row)) for row in rows]
 
 
-def objects(db_path: str | Path, video_id: int | None = None) -> list[dict]:
-    """Stored appearances (without their pictures), in the order they were seen."""
+def objects(db_path: str | Path, video_id: int | None = None,
+            object_id: int | None = None) -> list[dict]:
+    """Stored appearances (without their pictures and vectors), in the order seen."""
     where, params = ("WHERE video_id = ?", (video_id,)) if video_id else ("", ())
+    if object_id:
+        where, params = "WHERE id = ?", (object_id,)
     with get_connection(db_path) as conn:
         rows = conn.execute(
             f"SELECT {', '.join(_OBJECT_COLUMNS)} FROM deep_objects {where}"
             " ORDER BY video_id DESC, first_s", params).fetchall()
     out = [dict(zip(_OBJECT_COLUMNS, row)) for row in rows]
-    for item in out:
-        item["box"], item["colors"] = json.loads(item["box"]), json.loads(item["colors"])
+    # One decode for each column is several times faster than one for each row.
+    for column in ("box", "colors"):
+        for item, value in zip(out, json.loads(f"[{','.join(item[column] for item in out)}]")):
+            item[column] = value
     return out
+
+
+def keys(db_path: str | Path) -> list[tuple[int, str]]:
+    """(object id, when its video was scanned) for every appearance, by id."""
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            "SELECT o.id, v.scanned_at FROM deep_objects o JOIN deep_videos v"
+            " ON v.id = o.video_id ORDER BY o.id").fetchall()
+    return [tuple(row) for row in rows]
+
+
+def vectors(db_path: str | Path, ids: list[int]) -> dict[int, bytes]:
+    """{object id: stored search vectors} for the asked objects."""
+    found = {}
+    with get_connection(db_path) as conn:
+        for start in range(0, len(ids), 500):
+            part = ids[start:start + 500]
+            marks = ",".join("?" * len(part))
+            found.update((row[0], row[1]) for row in conn.execute(
+                f"SELECT id, vec FROM deep_objects WHERE id IN ({marks})", part))
+    return found
 
 
 def box_paths(db_path: str | Path, path: str) -> list[tuple[str, list]]:

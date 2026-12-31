@@ -5,7 +5,8 @@
         stock=dfine_m_obj2coco.onnx trained=runs/virat/dfine_m_virat.onnx
 
 VIRAT's held out cameras give recall only, because their labels are incomplete.
-MOT17 (people) gives recall and precision on footage the training never saw.
+MOT17 (people) gives recall and precision on footage the training never saw, and
+COCO street photos (val_coco.json from city_frames.py) do the same for both.
 """
 from __future__ import annotations
 
@@ -52,10 +53,10 @@ def match(found, truth, ignore, tally: Counter) -> None:
             tally[group, "got", size] += 1
 
 
-def virat_pictures(root: Path):
-    for record in json.loads((root / "val.json").read_text(encoding="utf-8")):
+def listed_pictures(root: Path, listing: str):
+    for record in json.loads((root / listing).read_text(encoding="utf-8")):
         truth = [(kind(n), tuple(box)) for n, *box in record["boxes"] if kind(n)]
-        yield root / record["image"], truth, []
+        yield root / record["image"], truth, [tuple(box) for box in record.get("ignore", [])]
 
 
 def mot_pictures(root: Path, step: int = 30):
@@ -119,7 +120,11 @@ def main() -> None:
             detector = DFineDetector(path, confidence=confidence)
             row = results[f"{name}@{confidence}"] = {}
             if args.val:
-                row["virat_held_out"] = report(score(detector, virat_pictures(args.val)), False)
+                held_out = listed_pictures(args.val, "val.json")
+                row["virat_held_out"] = report(score(detector, held_out), False)
+            if args.val and (args.val / "val_coco.json").is_file():
+                photos = listed_pictures(args.val, "val_coco.json")
+                row["coco_street"] = report(score(detector, photos), True)
             if args.mot:
                 row["mot17"] = report(score(detector, mot_pictures(args.mot)), True)
             print(f"{name}@{confidence}", json.dumps(row), flush=True)

@@ -7,6 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "train"))
 
+import city_frames  # noqa: E402
 import eval_detector  # noqa: E402
 import virat_frames  # noqa: E402
 
@@ -61,3 +62,19 @@ def test_exported_weights_stay_visible_to_the_directml_workaround(tmp_path):
     train_detector.inline_shared_weights(path)
     assert [node.op_type for node in onnx.load(str(path)).graph.node] == ["MatMul", "Reshape"]
     assert vector_weights_as_columns(path.read_bytes()) is not None
+
+
+def test_coco_picks_only_shippable_street_photos():
+    data = {"images": [{"id": 1, "license": 4}, {"id": 2, "license": 1}, {"id": 3, "license": 4}],
+            "annotations": [
+                {"image_id": i, "category_id": c, "bbox": [1, 2, 10, 20], "iscrowd": crowd}
+                for i, c, crowd in [(1, 10, 0), (1, 1, 0), (1, 3, 1), (2, 10, 0), (3, 1, 0)]]}
+    picked = city_frames.coco_pick(data, 10, {4, 5})
+    assert [(image["id"], boxes, crowd) for image, boxes, crowd in picked] == [
+        (1, [["person", 1, 2, 11, 22]], [[1, 2, 11, 22]])]
+
+
+def test_city_frames_replace_their_earlier_run(tmp_path):
+    (tmp_path / "train.json").write_text('[{"image": "train/a.jpg"}, {"image": "city/old.jpg"}]')
+    assert city_frames.add_to_train(tmp_path, [{"image": "coco/new.jpg"}]) == 2
+    assert "old" not in (tmp_path / "train.json").read_text()

@@ -55,7 +55,7 @@ function _dsJobLine(job) {
 
 function _dsShowState(state) {
   const running = state.job.running;
-  _dsEl('ds-setup').hidden = state.installed || running;
+  _dsEl('ds-setup').hidden = (state.installed && !state.upgrade) || running;
   _dsEl('ds-scan').disabled = !state.installed || running;
   _dsEl('ds-cancel').hidden = !(running && state.job.kind === 'scan');
   const list = _dsEl('ds-video');
@@ -70,6 +70,9 @@ function _dsShowState(state) {
   else if (!state.installed) {
     _dsSay('Deep search needs a one time download of about ' + state.download_mb
       + ' MB. It then runs on this computer and your footage is not sent anywhere.');
+  } else if (state.upgrade) {
+    _dsSay('A model that finds more far away vehicles is available (' + state.download_mb
+      + ' MB). Scans take about twice as long with it.');
   } else _dsSay('');
 }
 

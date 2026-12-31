@@ -52,10 +52,17 @@ def installed() -> bool:
     return model_files.installed() and model_files.detector_path().is_file()
 
 
+def upgrade_available() -> bool:
+    """Search works, but the newer vehicle detector has not been downloaded."""
+    return installed() and not model_files.vehicle_detector_path().is_file()
+
+
 def missing_mb() -> int:
     missing = 0 if model_files.installed() else model_files.TOTAL_BYTES
     if not model_files.detector_path().is_file():
         missing += model_files.DETECTOR_BYTES
+    if not model_files.vehicle_detector_path().is_file():
+        missing += model_files.VEHICLE_BYTES
     return missing // 1_000_000
 
 
@@ -182,8 +189,11 @@ def start_download() -> bool:
     def work():
         model_files.download(progress=_count_bytes)
         model_files.download_detector(progress=_count_bytes)
+        model_files.download_vehicle_detector(progress=_count_bytes)
+        _detector.cache_clear()     # the next scan picks up what has arrived
 
-    return _start("download", "", model_files.TOTAL_BYTES + model_files.DETECTOR_BYTES, work)
+    total = model_files.TOTAL_BYTES + model_files.DETECTOR_BYTES + model_files.VEHICLE_BYTES
+    return _start("download", "", total, work)
 
 
 def cancel() -> None:
@@ -222,7 +232,8 @@ def status(db_path: Path | None) -> dict:
     if db_path and db_path.exists():
         deep_objects.ensure_tables(db_path)
         videos = list(_visible_videos(db_path).values())
-    return {"installed": installed(), "download_mb": missing_mb(), "job": job, "videos": videos}
+    return {"installed": installed(), "upgrade": upgrade_available(),
+            "download_mb": missing_mb(), "job": job, "videos": videos}
 
 
 _MOTION_WORDS = {"still": r"parked|stationary|stopped|motionless|not moving",

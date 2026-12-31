@@ -11,7 +11,9 @@ import city_frames  # noqa: E402
 import eval_detector  # noqa: E402
 import virat_frames  # noqa: E402
 
+from surveillance.engine.search import model_files  # noqa: E402
 from surveillance.engine.search.object_detector import Found  # noqa: E402
+from surveillance.server.services import deep_search  # noqa: E402
 
 
 def test_teacher_refines_and_fills_labels():
@@ -94,3 +96,13 @@ def test_a_person_that_never_moves_on_a_road_camera_is_furniture():
 def test_too_few_frames_to_call_anything_furniture():
     frames = [[Found("person", 0.9, (100, 100, 120, 160))]] * 2
     assert city_frames.without_furniture(frames) == frames
+
+
+def test_people_with_the_stock_models_are_offered_the_vehicle_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("SVCS_SEARCH_MODEL_DIR", str(tmp_path))
+    for name in [*model_files.FILES, model_files.DETECTOR_FILE]:
+        (tmp_path / name).write_bytes(b"x")
+    assert deep_search.upgrade_available()
+    assert deep_search.missing_mb() == model_files.VEHICLE_BYTES // 1_000_000
+    (tmp_path / model_files.VEHICLE_DETECTOR_FILE).write_bytes(b"x")
+    assert not deep_search.upgrade_available() and deep_search.missing_mb() == 0

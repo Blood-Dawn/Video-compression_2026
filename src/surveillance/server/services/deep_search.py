@@ -113,7 +113,7 @@ def _row(track, model, reader) -> dict:
             "moved": track.moved, "box": [round(v, 4) for v in track.views[0].box],
             "colors": colors.average([colors.regions(track.name, v.image) for v in track.views]),
             "plate": _plate_of(track, reader), "vec": vectors.astype(np.float16).tobytes(),
-            "thumb": _jpeg(track.views[0].image)}
+            "thumb": _jpeg(track.views[0].image), "path": track.path}
 
 
 def scan_video(db_path, path: Path, model, detector, reader=None,

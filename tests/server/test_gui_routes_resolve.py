@@ -174,6 +174,10 @@ SAMPLES = [
     ("POST", "/api/deep_search/forget"),
     ("POST", "/api/deep_search/auto"),
     ("GET", "/api/deep_search/thumb"),
+    ("GET", "/api/labels"),
+    ("POST", "/api/labels"),
+    ("GET", "/api/labels/frame"),
+    ("POST", "/api/labels/export"),
     ("GET", "/api/vehicles"),
     ("POST", "/api/vehicles/known"),
     ("DELETE", "/api/vehicles/known/ABC1234"),
@@ -217,4 +221,4 @@ def test_sample_count_matches_route_count():
     # +2 for /api/dev (output, open_logs), +3 for /api/analysis (start, status, export),
     # +2 for the plate model choice (GET and POST),
     # +1 for /api/live_metrics.
-    assert len(SAMPLES) == len(rules) == 140
+    assert len(SAMPLES) == len(rules) == 144

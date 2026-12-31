@@ -379,3 +379,9 @@ label.btn[for="ds-file"] { display: inline-flex; align-items: center; }
 .dev-output { height: min(56vh, 620px); overflow: auto; margin: 0; padding: 0.8rem 0.9rem; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; font: 0.8rem/1.5 var(--mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .dev-file { margin-top: 0.8rem; }
 .dev-path { flex: 1 1 260px; min-width: 0; font: 0.8rem var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
+
+/* Labeling: the boxes are drawn over the frame picture. */
+.lb-stage { position: relative; line-height: 0; }
+.lb-stage img { width: 100%; height: auto; }
+.lb-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; }
+.lb-slider { width: 100%; }

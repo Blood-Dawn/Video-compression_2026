@@ -4314,6 +4314,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <div class="x-row">
             <select id="ds-library" class="x-grow"><option value="">Pick a video</option></select>
             <button type="button" class="btn btn-primary" id="ds-scan" data-on-click="dsScan">Scan video</button>
+            <button type="button" class="btn btn-ghost" data-on-click="lbOpenPicked" title="Check, fix and add boxes by hand, then export them">Label video</button>
             <label class="btn btn-ghost" for="ds-file">Upload a video</label>
             <input id="ds-file" type="file" accept="video/*" data-on-change="dsUpload" data-args-change='["$this"]' hidden/>
             <button type="button" class="btn btn-ghost" id="ds-cancel" data-on-click="dsCancel" hidden>Stop</button>
@@ -4325,6 +4326,49 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
           <p class="x-hint">A scan looks twice a second. Without a graphics card it takes several times as long as the video. It can only find what the video still holds, so anything compression left out stays out.</p>
           <label class="x-row"><input type="checkbox" id="ds-auto" data-on-change="dsAuto" data-args-change='["$this"]'/> Scan new recordings automatically</label>
           <p class="x-hint" id="ds-auto-status" role="status"></p>
+        </div>
+
+        <div class="x-card" id="lb-card" hidden>
+          <div class="x-row x-between">
+            <h3 class="x-lbl" id="lb-title">Labeling</h3>
+            <button type="button" class="btn btn-ghost" data-on-click="lbClose">Close</button>
+          </div>
+          <p class="x-hint" id="lb-status" role="status"></p>
+          <div class="lb-stage">
+            <img id="lb-image" alt="The video frame being labelled"/>
+            <svg id="lb-boxes"></svg>
+          </div>
+          <input id="lb-slider" class="lb-slider" type="range" min="0" value="0" step="1" aria-label="Frame" data-on-input="lbSeek" data-args-input='["$this"]'/>
+          <div class="x-row">
+            <button type="button" class="btn btn-ghost" data-on-click="lbStep" data-args-click='[-5]'>Back 5 s</button>
+            <button type="button" class="btn btn-ghost" data-on-click="lbStep" data-args-click='[-0.5]'>Back 0.5 s</button>
+            <button type="button" class="btn btn-ghost" data-on-click="lbStep" data-args-click='["back"]'>Previous frame</button>
+            <button type="button" class="btn btn-ghost" data-on-click="lbStep" data-args-click='["next"]'>Next frame</button>
+            <button type="button" class="btn btn-ghost" data-on-click="lbStep" data-args-click='[0.5]'>Forward 0.5 s</button>
+            <button type="button" class="btn btn-ghost" data-on-click="lbStep" data-args-click='[5]'>Forward 5 s</button>
+          </div>
+          <p class="x-hint"><span id="lb-time"></span>. <span id="lb-count"></span></p>
+          <div class="x-row">
+            <input id="lb-new-name" type="text" list="lb-names" maxlength="40" value="person" aria-label="Name for a new box"/>
+            <button type="button" class="btn btn-primary" data-on-click="lbAdd">Add box</button>
+            <button type="button" class="btn btn-primary" data-on-click="lbSave">Save labels</button>
+            <button type="button" class="btn btn-ghost" data-on-click="lbRestart">Start over from Deep search</button>
+          </div>
+          <div class="x-row" id="lb-picked" hidden>
+            <strong id="lb-picked-title"></strong>
+            <input id="lb-name" type="text" list="lb-names" maxlength="40" aria-label="Name of the picked object" data-on-change="lbRename" data-args-change='["$this"]'/>
+            <button type="button" class="btn btn-ghost" data-on-click="lbHide">Gone from this frame on</button>
+            <button type="button" class="btn btn-ghost" data-on-click="lbRemove">Remove object</button>
+          </div>
+          <datalist id="lb-names"></datalist>
+          <p class="x-hint">Click a box to pick it. Drag to move it, or drag its square corner to resize. A change applies to the frame you are on, and the frames between two changes follow along.</p>
+          <p class="x-lbl">Export (CVAT and COCO files in a zip)</p>
+          <label class="x-row"><input type="checkbox" id="lb-video"/> Include a copy of the video</label>
+          <div class="x-row">
+            <input id="lb-password" type="password" autocomplete="new-password" placeholder="Password to encrypt (optional)" aria-label="Password to encrypt the export"/>
+            <input id="lb-password2" type="password" autocomplete="new-password" placeholder="Password again" aria-label="Password again"/>
+            <button type="button" class="btn btn-primary" data-on-click="lbExport">Export</button>
+          </div>
         </div>
 
         <div class="x-card" id="ds-search-card" hidden>
@@ -5107,6 +5151,7 @@ html[data-theme="light"] .btn-primary:hover:not(:disabled){background:#a15f00;bo
   <script src="{{ url_for('static', filename='js/visual_search.js') }}"></script>
   <script src="{{ url_for('static', filename='js/known_vehicles.js') }}"></script>
   <script src="{{ url_for('static', filename='js/deep_search.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/labeling.js') }}"></script>
   <script src="{{ url_for('static', filename='js/job_filters.js') }}"></script>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
   <script src="{{ url_for('static', filename='js/jobs_panel.js') }}"></script>

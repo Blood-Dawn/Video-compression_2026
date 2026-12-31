@@ -313,7 +313,7 @@ def _searchable(db_path: Path, path: Path, download_models: bool) -> bool:
 def _compress_copy(db_path: Path, output_dir: Path, path: Path) -> Path | None:
     """Compress SVCS's copy and drop the larger one; search follows the new file."""
     from surveillance.server.services.autocompress_runner import compress_file
-    from surveillance.storage.db import deep_objects
+    from surveillance.storage.db import deep_objects, video_labels
 
     record = compress_file(path, str(output_dir), "mode0", None, False,
                            output_dir / "frigate", _stop)
@@ -321,6 +321,7 @@ def _compress_copy(db_path: Path, output_dir: Path, path: Path) -> Path | None:
         return None
     # Point search at the new file before the old one goes, so it is never lost.
     deep_objects.repoint(db_path, str(path), record["output"])
+    video_labels.repoint(db_path, str(path), record["output"])
     path.unlink(missing_ok=True)
     path.with_name(path.name + ".ingested").unlink(missing_ok=True)
     return Path(record["output"])

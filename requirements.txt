@@ -45,7 +45,7 @@ pytest==9.0.3
 pytest-cov==7.1.0
 pythonnet==3.2.1 ; sys_platform == 'win32'
 pywebview==6.2.1 ; sys_platform == 'win32'
-pyyaml==6.0.3
+pyyaml==6.0.5
 scikit-image==0.26.0
 scipy==1.17.1
 sympy==1.14.0 ; platform_machine == 'AMD64' and sys_platform == 'win32'
